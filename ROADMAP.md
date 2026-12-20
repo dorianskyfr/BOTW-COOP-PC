@@ -12,7 +12,7 @@ L'état réel de chaque point se trouve dans [docs/MATRICE_VALIDATION.md](docs/M
 | 2 | Progression collective (G1–G3) : journal, rattrapage, étapes, objets de quête | Livré. Niveau E sur l'exemple du casque |
 | 3 | Chaînes d'étapes pour toute l'histoire : Plateau, Cocorico, Elimith, 4 créatures, château | 3 chaînes ; générateur `gen_steps.py` prêt. Les libérations et les retours aux villages passent déjà par FARQUEST et G4 |
 | 4 | Victoire collective et fin du jeu (G4, G5) : réceptacles, pouvoirs de Prodige, GameClear, générique, sauvegardes étoilées | G4 : niveau E (Rudania, 3 joueurs). G5 : compilé |
-| 5 | Identité persistante (G7) et échanges durables (G6) | G7 : niveau E. G6 : à faire |
+| 5 | Identité persistante (G7) et échanges durables (G6) | G7 : niveau E. G6 : registre et reprise au niveau A. Intégration du menu, des inventaires et du transport à faire |
 
 ## P1
 - Monde partagé : extension de ONEWORLD, avec butin individuel ou collectif au choix.

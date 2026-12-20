@@ -71,7 +71,9 @@ Ordre retenu :
    - [ ] Remise à Riju jouée en natif.
    - [x] Essai à 3 joueurs, avec la reconnexion d'un joueur (Rudania, G4).
 3. **Échanges d'objets durables (G6).**
-   - Journal transactionnel (états INTENT → ESCROW → ASSIGNED → DELIVERED, CANCELLED, REVERTED, DISPUTED), idempotent.
+   - [x] Registre local append-only par identité, partie et mode. Le destinataire est fixé dès INTENT. ESCROW reste en attente si le sac est plein. Le journal enregistre DELIVERED, CANCELLED, REVERTED ou DISPUTED.
+   - [x] Tests de calcul des écarts entre un point de sauvegarde et le registre courant, avec contrôle des empreintes.
+   - [ ] Relier les marqueurs à la fermeture effective du fichier et au chargement du bon emplacement. Bloquer les échanges pendant ces opérations.
    - Rapprochement avec la sauvegarde au chargement d'un point.
    - Durabilité et bonus conservés.
    - Inventaire plein : l'échange reste en attente.

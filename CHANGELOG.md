@@ -5,6 +5,8 @@
 Built on Savage Wind Co-op 0.6.9.5. Levels: C compiled, A automated tests, E assisted in-game test (see
 `docs/MATRICE_VALIDATION.md`).
 
+- **Trade ledger** (G6, A). Synthetic tests cover per-save reconciliation, full inventory, retries and late
+  cancellation. In-game trading is still pending.
 - **Protocol 242** (Seamless 2): a Seamless game and an upstream co-op game refuse each other. The launcher looks for
   updates in BOTW-COOP-PC's releases. (C)
 - **Durable identities** (`seamless_identity.inc`, G7): a player id per installation, a hello on each new session, a
