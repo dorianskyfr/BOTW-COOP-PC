@@ -2,6 +2,20 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-20 — Sprint 2 : identités (G7), récompenses des Créatures (G4), victoire collective (G5)
+- `seamless_identity.inc` (G7) :
+  - un identifiant durable par installation ;
+  - un « hello » à chaque nouvelle session, et le roster des joueurs rencontrés ;
+  - l'auteur de chaque entrée du journal ;
+  - l'identifiant de partie par profil et par mode (Normal / Expert), qui remplace l'heuristique ; journaux séparés par mode.
+- `seamless_rewards.inc` (G4) : capacité du Prodige et réceptacle pour un joueur absent ou éloigné lors de la libération. Le réceptacle posé sur la carte reste propre à chaque joueur.
+- `seamless_ending.inc` (G5) : la mort de la Bête vaut pour un joueur éloigné ou absent, par le flux du jeu lui-même.
+- `tools/seamless/gen_steps.py` : générateur d'étapes collectives, vérifié sur la remise du casque.
+- Protocole 242. Tests : 30/30.
+- Essais en jeu à 2 puis 3 instances, avec les vraies sauvegardes Switch (Rudania). J2 et J3 reçoivent chacun la Protection de Daruk et un réceptacle (4 → 5 cœurs, vu à l'image). J2 garde son identité après un redémarrage.
+- Un défaut trouvé et corrigé : une reconnexion dans un autre emplacement réseau était prise pour un doublon.
+- Preuve : [G4 / G7](docs/evidence/2026-12-20_g4-g7-recompenses-identites.md).
+
 ## 2026-12-20 — Phase 4 : progression collective (G1, G2, G3)
 - Nouveau module `runtime/coop/seamless_progress.inc`, avec `seamless_journal.h` et `seamless_steps.inc`. Il ajoute :
   - un journal persistant des étapes et des drapeaux de quête, avec leurs objets ;

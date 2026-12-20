@@ -5,8 +5,18 @@
 Built on Savage Wind Co-op 0.6.9.5. Levels: C compiled, A automated tests, E assisted in-game test (see
 `docs/MATRICE_VALIDATION.md`).
 
-- **Protocol 241** (Seamless 1): a Seamless game and an upstream co-op game refuse each other. The launcher looks for
+- **Protocol 242** (Seamless 2): a Seamless game and an upstream co-op game refuse each other. The launcher looks for
   updates in BOTW-COOP-PC's releases. (C)
+- **Durable identities** (`seamless_identity.inc`, G7): a player id per installation, a hello on each new session, a
+  roster of players met. The journal entries keep who did them. A reconnect in another slot keeps its identity. (A, E)
+- **Playthrough id** per save profile and mode: the journal lives next to the saves, and Normal and Expert never mix. (E
+  Normal, C Expert)
+- **Divine Beast rewards** (`seamless_rewards.inc`, G4): a player who was away when a beast was freed, or who comes back,
+  gets their own Champion ability and heart container once. Each player's own heart container stays on the map. (E,
+  Rudania with 3 players)
+- **Collective victory** (`seamless_ending.inc`, G5): the Dark Beast's fall ends the game for a far or returning
+  player through the game's own castle flow. (C)
+- **Step generator** `tools/seamless/gen_steps.py`: measures a collective step between two saves.
 - **Collective progression** (`runtime/coop/seamless_progress.inc`, G1–G3):
   - a persistent journal of quest steps and their items;
   - catch-up for late joiners and reconnects;

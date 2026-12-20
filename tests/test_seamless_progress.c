@@ -204,10 +204,54 @@ static void j6(void) {
     on_game = &fresh;
     g_set(&fresh, "Demo004_0", 1);
     CHECK(!sj_same_playthrough(&j, on_fn, NULL, &have, &known));
+    // a young journal (fewer than 4 entries known): the playthrough id decides, the check says "same"
+    memset(&j, 0, sizeof j);
+    sj_add(&j, SJ_KIND_FLAG, "Clear_RemainsFire", NULL, 0, 0, 1, crc, NULL);
+    CHECK(sj_same_playthrough(&j, on_fn, NULL, &have, &known) && known == 1);
+}
+
+// G7: durable ids, the line format with who, duplicates, Normal / Expert
+static void j7(void) {
+    char a[SJ_UID_LEN], b[SJ_UID_LEN], c2[SJ_UID_LEN];
+    sj_uid_make(1, 2, a), sj_uid_make(1, 3, b), sj_uid_make(1, 2, c2);
+    CHECK(sj_uid_ok(a) && sj_uid_ok(b) && strcmp(a, b) && !strcmp(a, c2));
+    CHECK(!sj_uid_ok("") && !sj_uid_ok("ABCDEF0123456789abcdef0123456789") && !sj_uid_ok("0123"));
+    // who survives a line, and an old line (no who) is still read
+    memset(&j, 0, sizeof j);
+    SjItem it = {"Obj_HeroSoul_Zora", 1};
+    int k = sj_add(&j, SJ_KIND_FLAG, "Clear_RemainsWater", &it, 1, 2, 77, crc, NULL);
+    sj_set_who(&j, k, a);
+    sj_set_who(&j, k, b);  // (kept once: the first)
+    char line[640];
+    sj_format(&j.e[k], line, sizeof line);
+    SjEntry e;
+    CHECK(sj_parse(line, &e, crc) && !strcmp(e.who, a) && e.n_items == 1 && e.origin == 2 && e.time == 77);
+    CHECK(sj_parse("1\tOld_Flag\t0\t5\tItem_A:2\n", &e, crc) && e.who[0] == 0 && e.n_items == 1);
+    CHECK(sj_parse("1\tNo_Items\t1\t5\t\t-\n", &e, crc) && e.who[0] == 0 && e.n_items == 0);
+    CHECK(!sj_parse("1\tBad Flag\t1\t5\t\t-\n", &e, crc));
+    // duplicates: our id, another connected player's id, a disconnected one's (no session: free)
+    SjPeer peers[8];
+    memset(peers, 0, sizeof peers);
+    snprintf(peers[1].uid, sizeof peers[1].uid, "%s", b), peers[1].session = 5;
+    CHECK(sj_id_check(peers, 8, 2, a, a) == SJ_ID_DUP_MINE);
+    CHECK(sj_id_check(peers, 8, 2, b, a) == SJ_ID_DUP_OTHER);
+    CHECK(sj_id_check(peers, 8, 1, b, a) == SJ_ID_OK);  // (its own slot again: a reconnect)
+    peers[1].session = 0;
+    CHECK(sj_id_check(peers, 8, 2, b, a) == SJ_ID_OK);
+    // 8 players: all distinct ids accepted
+    for (int p = 0; p < 8; p++) {
+        char u[SJ_UID_LEN];
+        sj_uid_make(100 + p, 7, u);
+        CHECK(sj_id_check(peers, 8, p, u, a) == SJ_ID_OK);
+        snprintf(peers[p].uid, sizeof peers[p].uid, "%s", u), peers[p].session = 10 + p;
+    }
+    // modes
+    CHECK(sj_mode_compatible(0, 0) && sj_mode_compatible(1, 1) && !sj_mode_compatible(0, 1) &&
+          sj_mode_compatible(-1, 1) && sj_mode_compatible(0, -1));
 }
 
 int main(void) {
-    j1(), j2(), j3(), j4(), j5(), j6();
+    j1(), j2(), j3(), j4(), j5(), j6(), j7();
     if (fails) {
         printf("test_seamless_progress: %d FAILED\n", fails);
         return 1;

@@ -36,6 +36,7 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
 static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n);
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin);
 static void seamless_note_peer_item(const char *name, int32_t count, int origin);
+static bool seamless_flag_private(const char *actor);  // (seamless_rewards.inc: each player's own heart container)
 static int seamless_ev_origin = -1;  // (the player the world event being handled comes from)
 // (TOWERSOLO, 2026-12-11, user: GitHub #110) With Shared progression a tower starts with the partner far away: they
 // get MapTower_NN at any distance (the region and the travel point), without the scene. Not the Great Plateau's (both
@@ -88,6 +89,7 @@ static void named_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     }
     if (beast_terminal_name(name) && (strcmp(x->prefix, "MainFieldDungeon") || !beast_on())) return;
     if (castle_flag_private(name)) return;  // (2026-11-14: each player's own Light Bow)
+    if (seamless_flag_private(name)) return;  // (Seamless G4: each player's own heart container)
     uint32_t hid = actor_hash(c, a);
     if (!hid) return;
     char flag[96];

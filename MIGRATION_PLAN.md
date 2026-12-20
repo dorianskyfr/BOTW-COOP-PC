@@ -50,7 +50,12 @@ Ce plan découle de `MIGRATION_AUDIT.md`. Les manques y sont numérotés G1 à G
 
 ### Phase 4 — Intégrer nos systèmes collectifs (P0)
 Ordre retenu :
-1. **Identité persistante (G7).** Identifiant de profil durable par joueur, échangé à l'arrivée. L'hôte garde un état par profil sur disque (étapes appliquées, transactions en cours).
+1. **Identité persistante (G7).** Livrée le 2026-12-20 dans `seamless_identity.inc`, niveau E ([preuve](docs/evidence/2026-12-20_g4-g7-recompenses-identites.md)).
+   - [x] Identifiant durable par installation (`<données>/seamless/identity.txt`, 32 chiffres hexadécimaux), jamais le pseudo ni l'emplacement réseau.
+   - [x] « Hello » à chaque nouvelle session, roster des joueurs rencontrés (`roster.tsv`).
+   - [x] Chaque entrée du journal garde l'identifiant de son auteur.
+   - [x] Doublons : un même identifiant dans deux emplacements donne la main au dernier « hello ». C'est le cas d'une reconnexion vue avant la fin du délai de l'ancien emplacement.
+   - [x] Conservé au redémarrage et à la reconnexion, testé à 3 instances.
 2. **Étapes collectives de quêtes (G1, G2, G3).** Livré le 2026-12-20 dans `seamless_progress.inc`, niveaux C, A et E ([preuve](docs/evidence/2026-12-20_seamless-progression-casque.md)).
    - [x] Modèle de `collective_steps.py` porté : déclencheur, `sets`, `clears`, `after`, `requires`, objet remis (`seamless_steps.inc`, 13 étapes). La table est écrite en C ; un générateur pourra suivre quand elle grandira.
    - [x] Journal persistant (`<données>/seamless/journal.tsv`) des étapes et des drapeaux de quête, avec leurs objets.
@@ -60,10 +65,11 @@ Ordre retenu :
    - [x] Rétablissement après le chargement d'une sauvegarde plus ancienne.
    - [x] Progression à toute distance (`global_prog` dans `gate.inc`), sans l'option « Shared progression ».
    - [x] Exemple du casque du Tonnerre, étapes 2, 3, 5, 6 et 7, en jeu natif. Les étapes 1 et 4 ont été jouées à la main sur Switch.
-   - [ ] Chaînes restantes : fin de Naboris, Ruta, quêtes principales hors créatures, Plateau.
-   - [ ] Identifiant de partie dans la sauvegarde, à la place de l'heuristique.
-   - [ ] Séparer les journaux Normal et Expert.
-   - [ ] Remise à Riju jouée en natif, et essai à 3 joueurs.
+   - [ ] Chaînes restantes : fin de Naboris, Ruta, quêtes principales hors créatures, Plateau. Le générateur `tools/seamless/gen_steps.py` mesure une étape entre deux sauvegardes ; il a été vérifié sur la remise du casque, où il retrouve exactement l'étape portée à la main. Les libérations de Ruta et de Medoh et le retour au roi Zora n'ont pas besoin d'étape : leurs drapeaux de quête passent déjà par FARQUEST, et les récompenses par G4.
+   - [x] Identifiant de partie par profil de sauvegarde (`<sauvegardes>/seamless/<normal|expert>/playthrough.txt`), avec le journal à côté. L'heuristique ne sert plus qu'à repérer une sauvegarde d'une autre partie copiée dans le profil.
+   - [x] Journaux Normal et Expert séparés ; les entrées d'un joueur dans l'autre mode sont refusées. Expert compilé, non testé en jeu.
+   - [ ] Remise à Riju jouée en natif.
+   - [x] Essai à 3 joueurs, avec la reconnexion d'un joueur (Rudania, G4).
 3. **Échanges d'objets durables (G6).**
    - Journal transactionnel (états INTENT → ESCROW → ASSIGNED → DELIVERED, CANCELLED, REVERTED, DISPUTED), idempotent.
    - Rapprochement avec la sauvegarde au chargement d'un point.
@@ -71,8 +77,15 @@ Ordre retenu :
    - Inventaire plein : l'échange reste en attente.
    - Interface : un menu « Donner » qui étend celui des plats (`dishinv.inc`).
    - Stockage : SQLite (amalgamation) seulement si un journal append-only ne suffit pas.
-4. **Fin des créatures divines (G4).** Réceptacle et pouvoir de Prodige pour chaque joueur, y compris un joueur éloigné ou arrivé plus tard.
+4. **Fin des créatures divines (G4).** Livrée dans `seamless_rewards.inc`. Réceptacle et pouvoir de Prodige pour chaque joueur, y compris un joueur éloigné ou arrivé plus tard. Niveau E pour Rudania, à 3 joueurs.
+   - [x] `Clear_Remains*` dans le journal : rattrapage, et amorçage depuis la sauvegarde.
+   - [x] Capacité du Prodige (`Obj_HeroSoul_*`), comme le correctif de chargement du jeu, et `Find_4Relic_NthClear`.
+   - [x] Réceptacle (+4 quarts, `Get_HeartUtuwa_*`), jamais dans la créature elle-même.
+   - [x] Le réceptacle posé sur la carte reste propre à chaque joueur.
+   - [ ] Libération jouée en direct à deux dans une créature ; effets réels des 4 pouvoirs.
 5. **Fin du jeu (G5).** Mort de la Bête pour tous, générique, GameClear, sauvegarde étoilée, contrôle après rechargement.
+   - [x] `seamless_ending.inc` : la mort de la Bête vaut pour un joueur éloigné, par le rattrapage de l'amont qui lance le flux du jeu lui-même, et pour un joueur absent, par le journal. Rien n'est forcé. Compilé, non testé en jeu.
+   - [ ] Combat final à deux en natif, générique, deux sauvegardes étoilées.
 
 ### Phase 5 — Valider toute l'histoire
 Plateau, 4 runes, paravoile, Cocorico, Impa, Elimith, souvenirs, sanctuaires, tours, Ruta, Medoh, Rudania, Naboris, pouvoirs des Prodiges, château, Ganon, Bête, épilogue, générique, sauvegardes étoilées. Les journaux et les points de reprise du projet Switch servent de guide.

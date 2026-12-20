@@ -32,12 +32,13 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 ## Ajouts Seamless (phase 4 et suivantes)
 | Fonction | Niveau | Preuve |
 |---|---|---|
-| Identité persistante (G7) | — | |
+| Identité persistante (G7) : identifiant durable, roster, reconnexion dans un autre emplacement | E | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
+| Identifiant de partie par profil, journaux Normal / Expert | E (Normal), C (Expert) | idem |
 | Étapes collectives de quêtes (G1–G3) : journal, rattrapage, reconnexion, rechargement, objet remis | E | [casque du Tonnerre](evidence/2026-12-20_seamless-progression-casque.md) |
-| Protocole propre au fork (241), refus de l'upstream | C | idem (20 modes réseau en 241) |
+| Protocole propre au fork (242), refus de l'upstream | C | idem (20 modes réseau) |
 | Échanges d'objets durables (G6) | — | |
-| Réceptacle et pouvoir de Prodige (G4) | — | |
-| Fin du jeu et sauvegarde étoilée (G5) | — | |
+| Réceptacle et pouvoir de Prodige (G4) pour un joueur éloigné ou arrivé plus tard | E (Rudania, 3 joueurs) | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
+| Fin du jeu et sauvegarde étoilée (G5) : victoire collective, joueur éloigné ou absent | C | |
 
 ## Histoire principale (phase 5)
 | Étape | Niveau |

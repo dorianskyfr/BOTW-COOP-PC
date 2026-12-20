@@ -91,12 +91,14 @@ static float castle_story_range(const char *flow, const char *entry, float def) 
 // guest's game declined GanonDead "our Link is dead" and stayed before the fight for good.) A boss-death entry the
 // partner ran while we could not start it (dead, loading, busy) is remembered and started here later, once we are back
 // in the world with no event running, if our own game has not done that step itself. Off with SAVAGEWIND_COOP_CASTLE=0.
+static bool seamless_ending_far(const char *entry);  // (BOTW Seamless Coop: seamless_ending.inc)
 static struct { char entry[24]; uint64_t at; int tries; } castle_owed;
 static void castle_missed(const char *flow, const char *entry, const char *why) {
     if (!castle_on() || strcmp(flow, "HyruleCastle")) return;
     if (strcmp(entry, "GanonDead") && strcmp(entry, "BeastGanonDead")) return;
-    // (a player far away when it happened did not take part: no catch-up, the shared-story rule)
-    if (!strcmp(why, "too far") || !strcmp(why, "it ran here already")) return;
+    // (a player far away when it happened did not take part: no catch-up, the shared-story rule; BOTW Seamless Coop:
+    // the Dark Beast's death counts for everyone, seamless_ending.inc)
+    if ((!strcmp(why, "too far") && !seamless_ending_far(entry)) || !strcmp(why, "it ran here already")) return;
     snprintf(castle_owed.entry, sizeof castle_owed.entry, "%s", entry);
     castle_owed.at = plat_now_ns(), castle_owed.tries = 0;
     LOG("[coop] castle: the other player ran %s while we could not (%s): we start it when we are back\n", entry, why);
