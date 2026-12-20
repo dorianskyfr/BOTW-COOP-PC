@@ -30,7 +30,7 @@ Ce plan découle de `MIGRATION_AUDIT.md`. Les manques y sont numérotés G1 à G
 ## Phases
 
 ### Phase 1 — Audit ✅ (2026-12-20)
-`MIGRATION_AUDIT.md` et rapports détaillés dans `../audit-notes/`.
+`MIGRATION_AUDIT.md` et rapports détaillés dans `docs/migration/audit/`.
 
 ### Phase 2 — Compiler et lancer Savage Wind Co-op sans modification
 - [x] MSYS2 et outils (`Co-op/build_coop.ps1 -Setup`).

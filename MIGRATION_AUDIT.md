@@ -4,7 +4,7 @@ Date : 2026-12-20. Branche : `seamless-native`, partie de Savage Wind Co-op 0.6.
 
 Cet audit vient d'une lecture du code. Ni le jeu ni les tests n'ont été lancés pour l'écrire. Les fonctionnalités annoncées par Savage Wind Co-op ne sont donc **pas considérées comme validées** tant qu'un essai ne l'a pas montré.
 
-Rapports détaillés, avec références `fichier:ligne` : `../audit-notes/` (`sw_network.md`, `sw_progression.md`, `sw_combat_world_audio.md`, `switch_project.md`).
+Rapports détaillés, avec références `fichier:ligne` : `docs/migration/audit/` (`sw_network.md`, `sw_progression.md`, `sw_combat_world_audio.md`, `switch_project.md`).
 
 ## 1. Les deux projets
 
