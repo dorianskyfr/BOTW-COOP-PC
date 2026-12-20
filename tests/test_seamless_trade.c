@@ -2,7 +2,7 @@
 //   clang -O1 -Wall -Wno-unused-function -Iruntime tests/test_seamless_trade.c -o build/tests/test_seamless_trade.exe
 #include <stdio.h>
 
-#include "coop/seamless_trade.h"
+#include "coop/seamless_trade_log.h"
 
 static int fails;
 #define CHECK(x)                                                        \
@@ -147,7 +147,49 @@ static void t5(void) {
     for (int i = 0; i < 8; i++) CHECK(l.t[i].state == ST_ESCROW);
 }
 
+static void disk(void) {
+    static StLog log;
+    static StLedger saved;
+    StOwner owner = { "0123456789abcdef0123456789abcdef", "11111111111111111111111111111111", 0 };
+    StTrade t = mk(T1, ST_GIVER, "Weapon_Sword_018", 0, 1, 2700, 1);
+    FILE *f = tmpfile();
+    CHECK(f != NULL);
+    if (!f) return;
+    CHECK(!st_open(&log, f, &owner, false, 0, NULL));
+    CHECK(st_open(&log, f, &owner, true, 0, NULL));
+    long start = log.end;
+    CHECK(st_commit(&log, &t, ST_INTENT, 1) == 1);
+    CHECK(st_commit(&log, &t, ST_ESCROW, 2) == 1);
+    long debit = log.end;
+    CHECK(st_commit(&log, &t, ST_ESCROW, 3) == 0 && log.end == debit);
+    CHECK(st_commit(&log, &t, ST_REVERTED, 4) == 1);
+    StTrade incoming = mk(T2, ST_RECEIVER, "Item_Fruit_A", 7, 3, 3, 0);
+    CHECK(st_commit(&log, &incoming, ST_DELIVERED, 5) == -1);
+    strcpy(incoming.giver, B), strcpy(incoming.receiver, A);
+    CHECK(st_commit(&log, &incoming, ST_DELIVERED, 6) == 1);
+    CHECK(!st_open(&log, f, &owner, true, 0, NULL));
+    owner.mode = 1;
+    CHECK(!st_open(&log, f, &owner, false, 0, NULL));
+    owner.mode = 0;
+    strcpy(owner.uid, B);
+    CHECK(!st_open(&log, f, &owner, false, 0, NULL));
+    strcpy(owner.uid, A);
+    CHECK(!st_open(&log, f, &owner, false, debit - 1, &saved));
+    CHECK(st_open(&log, f, &owner, false, start, &saved) && saved.n == 0);
+    CHECK(st_open(&log, f, &owner, false, debit, &saved) && saved.n == 1);
+    int8_t delta[ST_MAX];
+    CHECK(st_reload_plan(&log.ledger, &saved, delta) && delta[0] == 1 && delta[1] == 1);
+    CHECK(st_commit(&log, &incoming, ST_DELIVERED, 7) == 0);
+    CHECK(fputs("partial", f) >= 0);
+    StTrade next = mk("33333333333333333333333333333333", ST_GIVER, "Item_Fruit_A", 7, 2, 2, 0);
+    CHECK(st_commit(&log, &next, ST_INTENT, 8) == -2 && log.ledger.n == 2 && !log.file);
+    CHECK(!st_open(&log, f, &owner, false, debit, &saved));
+    CHECK(st_commit(&log, &next, ST_INTENT, 9) == -2);
+    fclose(f);
+}
+
 int main(void) {
+    disk();
     t1(), t2(), t3(), t4(), t5(), malformed();
     if (fails) {
         printf("test_seamless_trade: %d FAILED\n", fails);
