@@ -1,0 +1,28 @@
+Phase 2 : compilation et tests automatiques de Savage Wind Co-op sans modification
+Date : 2026-12-20, vers 17:40.
+Source : branche seamless-native, au même commit que l'upstream f3823dd86f44a927075a219cb2ed48a46ace58ed (Savage Wind Co-op 0.6.9.5, protocole 128).
+Machine : AMD Ryzen 5 5600X, NVIDIA GeForce RTX 3070 (le journal Vulkan de Savage Wind indique « RTX 3070 » ; la machine de référence du cahier des charges dit 3070 Ti), 32 Go, Windows 11 Pro 10.0.26300.
+Niveau atteint : compilation réussie + tests automatiques. Aucun essai en jeu.
+
+1. Outils
+   - Commande : powershell -ExecutionPolicy Bypass -File Co-op\build_coop.ps1 -Setup
+   - Premier essai : échec avant compilation. Des miroirs MSYS2 ont expiré (« Operation too slow »), donc clang était absent.
+   - Second essai : sortie 0.
+
+2. Compilation
+   - Résultat : build/coop-dist/Co-op (Savage Wind Co-op.exe, savagewind.exe de 38 980 608 o, build_overlay.py, py/ portable avec oead 1.3.0, manifest.json), ainsi que SavageWind-Coop.zip (24 189 486 o) et son .sha256.
+   - Message de fin : « Online play: everyone needs the same co-op version (0.6.9.5, protocol 128). »
+   - Rien n'a été publié.
+
+3. Test du protocole
+   - Compilation : clang -O1 -Iruntime tests/test_coop_net.c -lws2_32 -liphlpapi
+   - Les 20 modes passent (sortie 0) : (hôte), guest, sim, events, upnp, multi, multi-guest, multi-world, multi-world-guest, multi-target, multi-target-guest, multi-handover, multi-farhost, multi-objects, multi-objects-guest, names, rejoin, utf8, multi-dish, multi-dish-guest.
+   - names, rejoin, utf8, multi-dish et multi-dish-guest ne font pas partie de la boucle de la CI upstream. Ils passent aussi ici.
+
+4. Tests ciblés
+   - Compilation : clang -O1 -Wall -Wno-unused-function -Iruntime
+   - Tous compilent et passent : guardian, downed, downed_die, multi, beast, yiga_reload, shrine_korok, share_idempotency, orbcatch.
+
+Reste pour la phase 2 :
+   - préparer les fichiers du jeu de Savage Wind 0.7.1-beta.1 (savagewind.exe setup, recompilation en cours) ;
+   - premier lancement solo, avec mesures.

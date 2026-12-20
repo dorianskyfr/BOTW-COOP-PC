@@ -1,3 +1,30 @@
+# BOTW-COOP-PC — BOTW Seamless Coop natif
+
+> [!WARNING]
+> **Work in progress, not a release.** This is the native PC continuation of
+> [BOTW Seamless Coop](https://github.com/dorianskyfr/BOTW-COOP-mod) (Switch/emulator mod). It builds on
+> **[Savage Wind Co-op](https://github.com/Jaumjvrs/SavageWind-Coop)** by Jaumjvrs and contributors, itself built on
+> [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) by Revivedx and contributors (MIT, see [LICENSE](LICENSE)).
+> Their full history and credits are kept in this repository.
+>
+> **No game files are included or downloaded.** You need your own legally obtained copy of the game.
+>
+> The goal is to add the systems of BOTW Seamless Coop that Savage Wind Co-op doesn't have:
+> - collective quest steps with catch-up for late joiners and reconnects;
+> - durable item trades that keep durability and modifiers;
+> - persistent player identity;
+> - Champion rewards and the ending for every player.
+>
+> Status and plan (in French): [PROGRESS.md](PROGRESS.md) · [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md) ·
+> [MIGRATION_PLAN.md](MIGRATION_PLAN.md) · [validation matrix](docs/MATRICE_VALIDATION.md).
+>
+> Sessions of this fork will use their own protocol version, so they never connect to upstream Savage Wind Co-op
+> sessions. Until a release is announced here, use the upstream project to play.
+
+The upstream Savage Wind Co-op README follows.
+
+---
+
 <div align="center">
 
 # Savage Wind Co-op

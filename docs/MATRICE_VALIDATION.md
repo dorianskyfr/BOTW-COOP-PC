@@ -1,0 +1,49 @@
+# Matrice de validation — BOTW Seamless Coop natif
+
+Niveaux, dans l'ordre :
+- I : implémenté
+- C : compilé
+- A : tests automatiques
+- S : simulation
+- E : essai en jeu assisté, avec outils de pilotage documentés
+- M : essai manuel
+- L : LAN
+- V : VPN
+- ✔ : validation complète
+
+« — » : pas encore atteint.
+
+Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'aucun essai ne l'a montrée. Les essais L, V et multi-PC sont réservés à Dorian.
+
+## Base Savage Wind Co-op 0.6.9.5 (sans modification)
+| Fonction | Niveau | Preuve | Remarques |
+|---|---|---|---|
+| Compilation du dossier Co-op | C | [phase 2](evidence/2026-12-20_phase2-compilation-tests.log) | |
+| Protocole UDP (handshake, ordre, sessions, validation) | A | idem | 20 modes de `test_coop_net` |
+| Multijoueur 3+ joueurs (ids, relais, monde fusionné, cibles, objets) | A | idem | Simulé en loopback, pas en jeu |
+| Gardiens, à terre, Bête, Yiga, sanctuaires et Koroks, idempotence, orbes | A | idem | Tests ciblés |
+| Lancement solo et arrivée dans le monde | — | | Phase 2 |
+| 2 instances locales en coop | — | | Phase 3 |
+| Écran partagé | — | | Phase 3 |
+| 3 et 4 instances locales | — | | Phase 3 |
+| Voix de proximité | — | | |
+
+## Ajouts Seamless (phase 4 et suivantes)
+| Fonction | Niveau | Preuve |
+|---|---|---|
+| Identité persistante (G7) | — | |
+| Étapes collectives de quêtes (G1–G3) | — | |
+| Échanges d'objets durables (G6) | — | |
+| Réceptacle et pouvoir de Prodige (G4) | — | |
+| Fin du jeu et sauvegarde étoilée (G5) | — | |
+
+## Histoire principale (phase 5)
+| Étape | Niveau |
+|---|---|
+| Plateau du Prélude, 4 runes, paravoile | — |
+| Cocorico, Impa, Elimith, souvenirs | — |
+| Sanctuaires, tours | — |
+| Ruta, Medoh, Rudania, Naboris | — |
+| Pouvoirs des Prodiges | — |
+| Château, Ganon, Bête du Fléau | — |
+| Épilogue, générique, sauvegardes étoilées | — |
