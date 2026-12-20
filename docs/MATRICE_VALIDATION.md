@@ -22,10 +22,11 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Protocole UDP (handshake, ordre, sessions, validation) | A | idem | 20 modes de `test_coop_net` |
 | Multijoueur 3+ joueurs (ids, relais, monde fusionné, cibles, objets) | A | idem | Simulé en loopback, pas en jeu |
 | Gardiens, à terre, Bête, Yiga, sanctuaires et Koroks, idempotence, orbes | A | idem | Tests ciblés |
-| Lancement solo et arrivée dans le monde | — | | Phase 2 |
-| 2 instances locales en coop | — | | Phase 3 |
+| Lancement solo et arrivée dans le monde | E | [phases 2–3](evidence/2026-12-20_phase2-3-lancement-et-instances-locales.md) | Entrée scriptée et téléportation de test ; 60 FPS sur la 3070 |
+| 2 instances locales en coop (connexion, état, étiquettes) | E | idem | Ennemis, objets, heure et météo pas encore observés |
 | Écran partagé | — | | Phase 3 |
-| 3 et 4 instances locales | — | | Phase 3 |
+| 3 instances locales | E | idem | Connexion et relais vus ; environ 51 FPS pour les fenêtres en arrière-plan |
+| 4 instances locales | — | | Pas lancées : environ 26 Go de RAM nécessaires |
 | Voix de proximité | — | | |
 
 ## Ajouts Seamless (phase 4 et suivantes)

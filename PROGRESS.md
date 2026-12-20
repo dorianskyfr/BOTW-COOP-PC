@@ -2,6 +2,21 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-20 — Phases 2 et 3 : premier lancement et instances locales
+- Savage Wind 0.7.1-beta.1 est installé à part, avec `swgame.dll` construit depuis le dump 1.9.0 de Dorian (statut Ready, DLC prêt).
+- Le lanceur coop prépare la surcouche et lance le jeu : écran titre en 12,9 s.
+- Solo, avec entrée scriptée et téléportation de test sur le Plateau : 59,97 FPS de moyenne, environ 2 threads CPU, 6,3 Go de RAM, environ 1,25 Go de VRAM.
+- 2 instances en boucle locale :
+  - Hôte et invité connectés, protocole 128, aucune perte.
+  - Chaque fenêtre affiche l'étiquette de l'autre joueur.
+  - Environ 59,7 FPS pour chacune.
+- 3 instances :
+  - Connexion et relais par l'hôte confirmés.
+  - Environ 51 FPS pour les fenêtres en arrière-plan.
+  - 4 instances pas lancées : environ 26 Go de RAM nécessaires.
+- Scripts : `tools/seamless/run_solo.ps1`, `run_multi.ps1`. Preuve : [phases 2–3](docs/evidence/2026-12-20_phase2-3-lancement-et-instances-locales.md).
+- Reste en phase 3 : avatar visible à distance, ennemis, objets, heure et météo partagés, écran partagé, débit réseau.
+
 ## 2026-12-20 — Phase 2 : base compilée et tests automatiques réussis
 - Savage Wind Co-op 0.6.9.5 (protocole 128) compile sans modification sur ce PC (MSYS2 UCRT64, clang).
 - Tests automatiques :

@@ -36,13 +36,15 @@ Ce plan découle de `MIGRATION_AUDIT.md`. Les manques y sont numérotés G1 à G
 - [x] MSYS2 et outils (`Co-op/build_coop.ps1 -Setup`).
 - [x] Compilation du dossier Co-op 0.6.9.5, protocole 128.
 - [x] Tests automatiques : `test_coop_net` (20 modes, y compris `names`, `rejoin`, `utf8` et `multi-dish`, absents de la CI), plus 9 tests ciblés. Tous réussis.
-- [ ] Savage Wind 0.7.1-beta.1 installé à part (`../sw071`), avec `swgame.dll` construit depuis le dump 1.9.0 de Dorian.
-- [ ] Premier lancement solo : arriver dans le monde, mesurer FPS et frametime.
+- [x] Savage Wind 0.7.1-beta.1 installé à part (`../sw071`), avec `swgame.dll` construit depuis le dump 1.9.0 de Dorian.
+- [x] Premier lancement solo : arriver dans le monde, mesurer FPS et frametime ([preuve](docs/evidence/2026-12-20_phase2-3-lancement-et-instances-locales.md)).
 
 ### Phase 3 — Valider le multijoueur existant (local)
-- [ ] 2 instances sur ce PC (loopback) : hôte et invité, apparition de l'avatar, ennemis partagés, objets, heure, météo.
+- [x] 2 instances sur ce PC (loopback) : connexion hôte et invité, échange d'état, étiquettes de nom.
+- [ ] 2 instances : avatar séparé visible, ennemis partagés, objets, heure, météo (il faut déplacer un joueur).
 - [ ] Écran partagé à 2.
-- [ ] 3 et 4 instances : coût CPU, GPU et RAM par instance ; noter les limites.
+- [x] 3 instances : coût CPU, GPU et RAM par instance ; limites notées.
+- [ ] 4 instances (environ 26 Go de RAM nécessaires : réglage plus léger à trouver).
 - [ ] Mesures de référence (5600X, 3070 Ti, 32 Go) : FPS moyens, 1 % low, frametime, CPU, GPU, RAM, VRAM, débit réseau par joueur.
 - Preuves dans `docs/evidence/`, synthèse dans `docs/MATRICE_VALIDATION.md`.
 
