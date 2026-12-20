@@ -723,6 +723,7 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/gone.inc"  // (116, GONE) what one player destroys is gone in the other game too
 #include "coop/enemyweapon.inc"  // (116, WEAPONSYNC) an enemy's weapons, the same in every game
 #include "coop/hostsave.inc"  // (118, HOSTSAVE) "Host saves for everyone": the guests save / load along with the host
+#include "coop/seamless_progress.inc"  // (BOTW Seamless Coop) collective progression journal: catch-up, steps, reload
 
 // Start of every game frame, on the game's main thread (runtime/hle/framepace.c rt_vfr_update).
 void rt_coop_game_frame(void) {
@@ -880,6 +881,7 @@ void rt_coop_game_frame(void) {
         party_frame(gc);  // (114, PARTYHUD, issue #42)
         korok_dev_frame(gc);
         hostsave_frame(gc);  // (118, HOSTSAVE; also the `coop sv` dev probe)
+        seamless_frame(gc);  // (BOTW Seamless Coop: after hostsave_frame, which says when a save is being written)
         gyro_frame(gc);  // (before objects_frame: it asks gyro_partner_tilting)
         objects_frame(gc);
         rails_frame(gc);

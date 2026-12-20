@@ -2,6 +2,24 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-20 — Phase 4 : progression collective (G1, G2, G3)
+- Nouveau module `runtime/coop/seamless_progress.inc`, avec `seamless_journal.h` et `seamless_steps.inc`. Il ajoute :
+  - un journal persistant des étapes et des drapeaux de quête, avec leurs objets ;
+  - le rattrapage à l'arrivée et à la reconnexion ;
+  - les étapes collectives du projet Switch (Rudania, Medoh, Naboris) ;
+  - le retrait de l'objet remis chez tous ;
+  - le rétablissement après le chargement d'une sauvegarde plus ancienne ;
+  - la progression à toute distance.
+- Changements dans le code upstream : 10 lignes d'accroche marquées « Seamless » (`gate.inc`, `enemies_frame.inc`, `coop.c`).
+- Protocole du fork : 241. Mises à jour du lanceur : releases de BOTW-COOP-PC.
+- Tests : 30/30 automatiques (`tools/seamless/run_tests.ps1`).
+- Exemple du casque du Tonnerre validé en jeu natif avec les vraies sauvegardes Switch de Dorian :
+  - J2 reçoit l'étape (7 drapeaux, pas de casque) ;
+  - le casque quitte l'inventaire de J1 après la remise de J2 ;
+  - rechargement et reconnexion corrects.
+- Un défaut trouvé en essai a été corrigé : une course entre le rattrapage et le contrôle de rechargement.
+- Preuve : [casque](docs/evidence/2026-12-20_seamless-progression-casque.md).
+
 ## 2026-12-20 — Phases 2 et 3 : premier lancement et instances locales
 - Savage Wind 0.7.1-beta.1 est installé à part, avec `swgame.dll` construit depuis le dump 1.9.0 de Dorian (statut Ready, DLC prêt).
 - Le lanceur coop prépare la surcouche et lance le jeu : écran titre en 12,9 s.

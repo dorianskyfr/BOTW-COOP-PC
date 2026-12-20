@@ -1487,7 +1487,8 @@ static int run_game(const wchar_t *exe, const wchar_t *extracted, const wchar_t 
 
 /* ---- Auto-updater ------------------------------------------------------- */
 
-#define UPDATER_API_URL L"https://api.github.com/repos/Jaumjvrs/SavageWind-Coop/releases/latest"
+/* (BOTW Seamless Coop) the fork's own releases: an upstream co-op zip would replace the Seamless program */
+#define UPDATER_API_URL L"https://api.github.com/repos/dorianskyfr/BOTW-COOP-PC/releases/latest"
 #define UPDATER_USER_AGENT L"SavageWind-Coop-Updater"
 
 static BOOL safe_join(Path out, const wchar_t *base, const wchar_t *name) {

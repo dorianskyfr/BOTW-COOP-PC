@@ -33,7 +33,8 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Fonction | Niveau | Preuve |
 |---|---|---|
 | Identité persistante (G7) | — | |
-| Étapes collectives de quêtes (G1–G3) | — | |
+| Étapes collectives de quêtes (G1–G3) : journal, rattrapage, reconnexion, rechargement, objet remis | E | [casque du Tonnerre](evidence/2026-12-20_seamless-progression-casque.md) |
+| Protocole propre au fork (241), refus de l'upstream | C | idem (20 modes réseau en 241) |
 | Échanges d'objets durables (G6) | — | |
 | Réceptacle et pouvoir de Prodige (G4) | — | |
 | Fin du jeu et sauvegarde étoilée (G5) | — | |

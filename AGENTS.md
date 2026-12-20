@@ -2,6 +2,21 @@ Savage Wind Recomp
 
 Read CONTRIBUTING.md before making changes.
 
+━━ BOTW Seamless Coop (this fork, BOTW-COOP-PC)
+
+• Plan and state: MIGRATION_AUDIT.md (gaps G1–G15), MIGRATION_PLAN.md, ROADMAP.md, PROGRESS.md,
+  docs/MATRICE_VALIDATION.md (levels I C A S E M L V ✔), docs/evidence/, docs/CHECKPOINTS.md.
+• Fork code goes in runtime/coop/seamless_*.inc (and seamless_*.h). Upstream files get only short hooks marked
+  "Seamless". Each system can be turned off with SAVAGEWIND_COOP_SEAMLESS_<NAME>=0.
+• Protocol 241 (runtime/coop_net.c COOP_VERSION, Co-op/build_coop.sh PROTOCOL). New events: COOP_EV_SEAMLESS_* from
+  200 up. Change all three together.
+• Tests: powershell -File tools\seamless\run_tests.ps1 (every automated test). In game: tools\seamless\run_multi.ps1
+  (local instances, real saves via -Saves, -Keep for reloads, -RestartAt for reconnects). Write what a test tool did
+  into the evidence. Never force flags, life or wins with dev tools and call it a validation. Never present simulated
+  partners as real players. LAN, VPN and multi-PC tests are Dorian's.
+• Never commit game files, keys, saves, extracted files or generated game code. The upstream remote is read-only.
+• Push: git push origin seamless-native:main (github.com/dorianskyfr/BOTW-COOP-PC). No release without Dorian's OK.
+
 ━━ Project map
 
 Savage Wind statically recompiles Switch BOTW into a locally generated swgame

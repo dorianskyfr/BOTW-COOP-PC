@@ -1,4 +1,4 @@
-﻿param([string]$Name = "solo1", [int]$Seconds = 240, [string]$Warp = "plateau")
+param([string]$Name = "solo1", [int]$Seconds = 240, [string]$Warp = "plateau")
 $ErrorActionPreference = "Stop"
 $sw   = $(if ($env:SEAMLESS_SW_DIR) { $env:SEAMLESS_SW_DIR } else { Join-Path $PSScriptRoot "..\..\..\sw071\Savage Wind" })
 $coop = "$sw\Co-op"

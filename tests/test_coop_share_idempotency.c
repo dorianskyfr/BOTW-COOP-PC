@@ -451,6 +451,18 @@ static bool korok_share_hold_real(Cpu *c, const EvWorld *w) { (void)c, (void)w; 
 static bool korok_hold_item_real(const EvItem *it) { (void)it; return false; }
 
 #include "../runtime/coop/gate.inc"
+// (BOTW Seamless Coop) the journal hooks gate.inc calls: off here, the upstream behaviour is what this test checks
+// (tests/test_seamless_progress.c tests the journal).
+static bool seamless_prog_on(void) { return false; }
+static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin) {
+    (void)c, (void)type, (void)data, (void)len, (void)origin;
+    return false;
+}
+static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n) {
+    (void)flag, (void)hashid, (void)items, (void)n;
+}
+static void seamless_note_peer(const char *flag, uint32_t hashid, int origin) { (void)flag, (void)hashid, (void)origin; }
+static void seamless_note_peer_item(const char *name, int32_t count, int origin) { (void)name, (void)count, (void)origin; }
 
 // Drive world_flags() cleanly in unit tests via a programmable hook
 static bool fake_world_flags_trigger;

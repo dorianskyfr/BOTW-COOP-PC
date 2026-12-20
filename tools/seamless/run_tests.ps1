@@ -1,0 +1,40 @@
+# Runs every automated test of the fork: the protocol test in its 20 modes, upstream's targeted tests and the
+# Seamless tests. Needs MSYS2 (C:\msys64, Co-op\build_coop.ps1 -Setup). Prints one line per test and a summary.
+$ErrorActionPreference = "Continue"
+$repo = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+Push-Location $repo
+$env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
+New-Item -ItemType Directory -Force build\tests | Out-Null
+$fail = 0; $pass = 0
+function Invoke-Exe([string]$name, [string]$exe, [string[]]$a) {
+    & "$env:SystemRoot\System32\cmd.exe" /c "`"$exe`" $($a -join ' ') > build\tests\$name.out 2>&1"
+    $code = $LASTEXITCODE
+    if ($code -eq 0) { $script:pass++; "PASS $name" } else { $script:fail++; "FAIL $name (exit $code)" }
+}
+& clang -O1 -Iruntime tests/test_coop_net.c -lws2_32 -liphlpapi -o build/tests/test_coop_net.exe
+if ($LASTEXITCODE) { "FAIL build test_coop_net"; $fail++ } else {
+    $modes = "", "guest", "sim", "events", "upnp", "multi", "multi-guest", "multi-world", "multi-world-guest",
+             "multi-target", "multi-target-guest", "multi-handover", "multi-farhost", "multi-objects",
+             "multi-objects-guest", "names", "rejoin", "utf8", "multi-dish", "multi-dish-guest"
+    foreach ($m in $modes) {
+        $n = if ($m) { "net-$m" } else { "net-host" }
+        $a = if ($m) { @($m) } else { @() }
+        Invoke-Exe $n "build\tests\test_coop_net.exe" $a
+    }
+}
+$targeted = "guardian", "downed", "downed_die", "multi", "beast", "yiga_reload", "shrine_korok", "share_idempotency",
+            "orbcatch"
+foreach ($t in $targeted) {
+    & clang -O1 -Wall -Wno-unused-function -Iruntime "tests/test_coop_$t.c" -o "build/tests/test_coop_$t.exe" 2>$null
+    if ($LASTEXITCODE) { "FAIL build test_coop_$t"; $fail++; continue }
+    Invoke-Exe "coop_$t" "build\tests\test_coop_$t.exe" @()
+}
+foreach ($t in Get-ChildItem tests -Filter "test_seamless_*.c") {
+    $n = $t.BaseName
+    & clang -O1 -Wall -Wno-unused-function -Iruntime $t.FullName -o "build/tests/$n.exe"
+    if ($LASTEXITCODE) { "FAIL build $n"; $fail++; continue }
+    Invoke-Exe $n "build\tests\$n.exe" @()
+}
+"summary: $pass passed, $fail failed"
+Pop-Location
+exit $fail

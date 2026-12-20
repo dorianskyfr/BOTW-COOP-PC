@@ -1,0 +1,28 @@
+# ROADMAP — BOTW Seamless Coop natif
+
+Objectif prioritaire : toute l'aventure principale jouable en coop seamless avant Noël 2026, si c'est techniquement réalisable.
+Objectif final : BOTW complet, DLC et mode Expert compris, jusqu'à 8 joueurs.
+
+L'état réel de chaque point se trouve dans [docs/MATRICE_VALIDATION.md](docs/MATRICE_VALIDATION.md). Ici figurent l'ordre et les priorités. Les « G » renvoient aux manques de [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
+
+## P0 — Avant Noël
+| # | Chantier | État au 20/12 |
+|---|---|---|
+| 1 | Base Savage Wind validée en local (avatars, combat, PV, ennemis, objets, runes, heure, météo, réanimation, reconnexion, écran partagé, réseau) | Connexion 2 et 3 instances : niveau E. Le reste est à faire. |
+| 2 | Progression collective (G1–G3) : journal, rattrapage, étapes, objets de quête | Livré. Niveau E sur l'exemple du casque |
+| 3 | Chaînes d'étapes pour toute l'histoire : Plateau, Cocorico, Elimith, 4 créatures, château | 3 chaînes sur environ 12 |
+| 4 | Victoire collective et fin du jeu (G4, G5) : réceptacles, pouvoirs de Prodige, GameClear, générique, sauvegardes étoilées | À faire |
+| 5 | Identité persistante (G7) et échanges durables (G6) | À faire |
+
+## P1
+- Monde partagé : extension de ONEWORLD, avec butin individuel ou collectif au choix.
+- Mode Expert et DLC : d'abord en solo natif, puis en coop, avec refus des sessions de mode incompatible.
+- Jusqu'à 8 joueurs : clients simulés (`test_coop_net multi*`), puis instances réelles à mémoire réduite.
+- Chat textuel (G10).
+- Dialogues, cinématiques et sons (G9, G14).
+- Réseau : fiabilité des événements relayés (G15), mot de passe (G11), migration d'hôte (G12), relais facultatif contre le CGNAT.
+
+## P2
+- Performances : coût par joueur, mémoire par instance (environ 6,5 Go aujourd'hui), mesures image par image (1 % low).
+- Installeur et canal de mise à jour propre au fork.
+- RC privée. Pas de release sans l'accord de Dorian.

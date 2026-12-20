@@ -4,7 +4,7 @@
 // turns on then was never seen as new. True when only a few quest steps turned on since the last look and none turned
 // off: a scene, not a save loading. Those steps are then shared as usual.
 static bool world_flags_gap(uint32_t count, uint64_t ptrs, uint32_t last_n) {
-    if (!shared_prog_on() || count != last_n || reload_guard()) return false;
+    if (!(shared_prog_on() || seamless_prog_on()) || count != last_n || reload_guard()) return false;  // (Seamless)
     int on = 0;
     for (uint32_t i = 0; i < count; i++) {
         uint64_t f = LD64(ptrs + 8ull * i);

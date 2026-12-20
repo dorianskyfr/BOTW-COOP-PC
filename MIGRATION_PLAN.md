@@ -8,7 +8,7 @@ Ce plan découle de `MIGRATION_AUDIT.md`. Les manques y sont numérotés G1 à G
   - Nos systèmes vont dans de nouveaux fichiers `runtime/coop/seamless_*.inc`, chacun désactivable par `SAVAGEWIND_COOP_SEAMLESS_<NAME>=0`.
   - Les fichiers upstream reçoivent seulement les points d'accroche nécessaires, pour que le rebase sur l'upstream reste simple.
 - **Fonctions du jeu avant écritures mémoire.** Appeler `GameDataMgr`, `PouchItem`, `EventMgr`… via `guest_call` aux adresses 1.9.0. Ce sont les mêmes que celles de notre plugin Switch.
-- **Protocole.** Les messages nouveaux sont des événements fiables `COOP_EV_SEAMLESS_*`. La version passe de 128 à une valeur propre à Seamless, pour qu'une session Seamless ne parle jamais à une session upstream.
+- **Protocole.** Les messages nouveaux sont des événements fiables `COOP_EV_SEAMLESS_*` (200 et plus). La version est **241** (Seamless 1), au lieu de 128 : une session Seamless refuse une session upstream à la poignée de main. Le lanceur cherche ses mises à jour dans les releases de BOTW-COOP-PC, pas dans celles de l'upstream.
 - **Validation par niveaux**, sans jamais sauter un niveau :
   1. implémenté ;
   2. compilé ;
@@ -51,12 +51,19 @@ Ce plan découle de `MIGRATION_AUDIT.md`. Les manques y sont numérotés G1 à G
 ### Phase 4 — Intégrer nos systèmes collectifs (P0)
 Ordre retenu :
 1. **Identité persistante (G7).** Identifiant de profil durable par joueur, échangé à l'arrivée. L'hôte garde un état par profil sur disque (étapes appliquées, transactions en cours).
-2. **Étapes collectives de quêtes (G1, G2, G3).**
-   - Porter le modèle de `collective_steps.py` : déclencheur, `sets`, `clears`, `after`, `requires`, objets remis.
-   - Le générateur Python reste un outil de build et produit `seamless_steps.inc`.
-   - Application ordonnée hors événement, rejeu à l'arrivée et à la reconnexion, retrait de l'objet remis chez tous, protection contre les doublons.
-   - Chaînes à porter : Rudania, Medoh, Naboris, puis les autres.
-   - Articulation avec la liste blanche `named[]` et l'option « Shared progression ».
+2. **Étapes collectives de quêtes (G1, G2, G3).** Livré le 2026-12-20 dans `seamless_progress.inc`, niveaux C, A et E ([preuve](docs/evidence/2026-12-20_seamless-progression-casque.md)).
+   - [x] Modèle de `collective_steps.py` porté : déclencheur, `sets`, `clears`, `after`, `requires`, objet remis (`seamless_steps.inc`, 13 étapes). La table est écrite en C ; un générateur pourra suivre quand elle grandira.
+   - [x] Journal persistant (`<données>/seamless/journal.tsv`) des étapes et des drapeaux de quête, avec leurs objets.
+   - [x] Application ordonnée hors événement, sans doublon.
+   - [x] Rattrapage à l'arrivée et à la reconnexion.
+   - [x] Retrait de l'objet remis chez tous.
+   - [x] Rétablissement après le chargement d'une sauvegarde plus ancienne.
+   - [x] Progression à toute distance (`global_prog` dans `gate.inc`), sans l'option « Shared progression ».
+   - [x] Exemple du casque du Tonnerre, étapes 2, 3, 5, 6 et 7, en jeu natif. Les étapes 1 et 4 ont été jouées à la main sur Switch.
+   - [ ] Chaînes restantes : fin de Naboris, Ruta, quêtes principales hors créatures, Plateau.
+   - [ ] Identifiant de partie dans la sauvegarde, à la place de l'heuristique.
+   - [ ] Séparer les journaux Normal et Expert.
+   - [ ] Remise à Riju jouée en natif, et essai à 3 joueurs.
 3. **Échanges d'objets durables (G6).**
    - Journal transactionnel (états INTENT → ESCROW → ASSIGNED → DELIVERED, CANCELLED, REVERTED, DISPUTED), idempotent.
    - Rapprochement avec la sauvegarde au chargement d'un point.

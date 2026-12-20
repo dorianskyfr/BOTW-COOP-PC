@@ -1,5 +1,23 @@
 # Changelog
 
+## BOTW Seamless Coop (fork BOTW-COOP-PC), not released
+
+Built on Savage Wind Co-op 0.6.9.5. Levels: C compiled, A automated tests, E assisted in-game test (see
+`docs/MATRICE_VALIDATION.md`).
+
+- **Protocol 241** (Seamless 1): a Seamless game and an upstream co-op game refuse each other. The launcher looks for
+  updates in BOTW-COOP-PC's releases. (C)
+- **Collective progression** (`runtime/coop/seamless_progress.inc`, G1–G3):
+  - a persistent journal of quest steps and their items;
+  - catch-up for late joiners and reconnects;
+  - Rudania / Medoh / Naboris collective steps from the Switch project;
+  - an item handed to an NPC leaves every pouch;
+  - steps set again after loading an older save;
+  - progress shared at any distance.
+  - Levels: A and E. The Thunder Helm example was run with real saves (`docs/evidence/2026-12-20_seamless-progression-casque.md`).
+- **Test tools**: `tools/seamless/run_tests.ps1` (all automated tests), `run_multi.ps1` (N local instances, real
+  saves, reconnect), `run_solo.ps1`.
+
 What changed in each Savage Wind release. The `test` branch holds what the next one will contain.
 
 ## 0.7.1 (0.7.1-beta.1) - 2026-12-09

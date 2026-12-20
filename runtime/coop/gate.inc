@@ -30,6 +30,13 @@ static bool gate_actor_name(const char *n) { return !strncmp(n, "DgnObj_Entrance
 // -560 177.6 1695 that starts the tower, one on top). Locked while the other player is out of range.
 static bool gate_tower_name(const char *n) { return !strcmp(n, "FldObj_DownloadTerminal_A_01"); }
 static bool shared_prog_on(void);  // (106, Issue #9: sharedinv.inc)
+// (BOTW Seamless Coop: runtime/coop/seamless_progress.inc, the collective progression journal)
+static bool seamless_prog_on(void);
+static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin);
+static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n);
+static void seamless_note_peer(const char *flag, uint32_t hashid, int origin);
+static void seamless_note_peer_item(const char *name, int32_t count, int origin);
+static int seamless_ev_origin = -1;  // (the player the world event being handled comes from)
 // (TOWERSOLO, 2026-12-11, user: GitHub #110) With Shared progression a tower starts with the partner far away: they
 // get MapTower_NN at any distance (the region and the travel point), without the scene. Not the Great Plateau's (both
 // pedestals at -560 1695): it raises all the towers, a story moment for both. SAVAGEWIND_COOP_TOWERSOLO=0: off.
@@ -194,6 +201,7 @@ static void acq_send(void) {
     if (!acq.open) return;
     acq.open = false;
     session_flag_record(acq.w.flag, acq.w.hashid, acq.w.area);
+    seamless_note_local(acq.w.flag, acq.w.hashid, acq.items, acq.n);  // (Seamless: journal)
     bool ok = coop_net_send_event(EV_WORLD, &acq.w, sizeof acq.w);
     for (int i = 0; i < acq.n && ok; i++) ok = coop_net_send_event(EV_ITEM, &acq.items[i], sizeof acq.items[i]);
     char list[256] = "";
@@ -257,6 +265,7 @@ static void world_flag_open_acq(const char *flag, uint32_t hashid, uint64_t now,
         w.area = here;
         snprintf(w.flag, sizeof w.flag, "%s", flag);
         session_flag_record(w.flag, w.hashid, w.area);
+        seamless_note_local(w.flag, w.hashid, NULL, 0);  // (Seamless: journal)
         bool ok = coop_net_send_event(EV_WORLD, &w, sizeof w);
         (void)ok;
         LOG("[coop] share: %s turned on here (same tick as %s: sent as flag only%s)\n",
@@ -1016,7 +1025,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         // (2026-11-14) In the Sanctum / Ganon's arena or the Dark Beast's field: story flags from a partner there too.
         bool whole_castle = same_area && !w.hashid && castle_whole(w.pos, me);
         float dist_check = (!w.hashid && fabsf(dy) < 120.0f) ? d_xz : d;
-        bool global_prog = shared_prog_on() &&
+        bool global_prog = (shared_prog_on() || seamless_prog_on()) &&  // (Seamless: progress at any distance)
                            (!strncmp(w.flag, "Clear_Dungeon", 13) || !strncmp(w.flag, "CompleteTreasure_Dungeon", 24) ||
                             !strncmp(w.flag, "MapTower_", 9) ||
                             !strncmp(w.flag, "Clear_Remains", 13) || rune_flag(w.flag) ||
@@ -1145,6 +1154,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         if (global_prog) orbcatch_flag(w.flag, area, plat_now_ns());
         if (!w.hashid) quest_take_note(w.flag);  // (QUESTTAKE)
         session_flag_record(w.flag, w.hashid, w.area);
+        seamless_note_peer(w.flag, w.hashid, seamless_ev_origin);  // (Seamless: journal)
         applied[applied_next].crc = crc_of(w.flag), applied[applied_next].at_ns = plat_now_ns();
         applied_next = (applied_next + 1) % 64;
         // A placed item/weapon the other player picked up: gone here too (its actor; the flag keeps it gone).
@@ -1259,6 +1269,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         it.name[sizeof it.name - 1] = 0;
         if (korok_hold_item(&it)) return;  // (KOROKOWN: kept with its held flag)
         if (!peer_world_taken || it.count <= 0 || it.count > 999) return;
+        seamless_note_peer_item(it.name, it.count, seamless_ev_origin);  // (Seamless: journal)
         if (!strcmp(it.name, FOUND_RUPEE_NAME) && !foundrupees_on()) {
             LOG("[coop] share from the other player: rupees x%d not added (%s)\n", it.count,
                 shared_rupees_on() ? "Share rupees is on: one wallet" : "SAVAGEWIND_COOP_FOUNDRUPEES=0");
@@ -1322,6 +1333,7 @@ static void wildlife_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
 static void fauna_event(Cpu *c, const uint8_t *data, int len, int origin);  // (coop/fauna.inc)
 static void dish_event(uint16_t type, const uint8_t *data, int len, int origin);
 static void world_event_from(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin) {
+    if (seamless_event(c, type, data, len, origin)) return;  // (Seamless: journal entries)
     if (type == COOP_EV_PING) {
         ping_ev(c, data, len, origin);
         return;
@@ -1387,9 +1399,9 @@ static void world_event_from(Cpu *c, uint16_t type, const uint8_t *data, int len
     peer_world_taken = peer_ev_taken[o], peer_world_chest = peer_ev_chest[o], peer_clear_done_before = peer_ev_clear_done[o];
     memcpy(peer_clear_name, peer_ev_clear_name[o], sizeof peer_clear_name);
     if (other) coop_net_view(origin);
-    world_ev_origin = origin;
+    world_ev_origin = origin, seamless_ev_origin = origin;
     world_event(c, type, data, len);
-    world_ev_origin = -1;
+    world_ev_origin = -1, seamless_ev_origin = -1;
     if (other) coop_net_view(-1);
     peer_ev_taken[o] = peer_world_taken, peer_ev_chest[o] = peer_world_chest, peer_ev_clear_done[o] = peer_clear_done_before;
     memcpy(peer_ev_clear_name[o], peer_clear_name, sizeof peer_clear_name);
