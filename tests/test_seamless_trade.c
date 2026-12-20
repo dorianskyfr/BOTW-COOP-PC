@@ -188,7 +188,60 @@ static void disk(void) {
     fclose(f);
 }
 
+static void crossed(void) {
+    static StLog a, b;
+    StOwner oa = { "0123456789abcdef0123456789abcdef", "11111111111111111111111111111111", 0 };
+    StOwner ob = oa;
+    strcpy(ob.uid, B);
+    FILE *fa = tmpfile(), *fb = tmpfile();
+    CHECK(fa && fb);
+    if (!fa || !fb) return;
+    CHECK(st_open(&a, fa, &oa, true, 0, NULL) && st_open(&b, fb, &ob, true, 0, NULL));
+    StTrade t = mk(T1, ST_GIVER, "Weapon_Bow_033", 1, 1, 2345, 2);
+    CHECK(st_commit(&a, &t, ST_INTENT, 1) == 1 && st_commit(&a, &t, ST_ESCROW, 2) == 1);
+    t = a.ledger.t[0];
+    CHECK(st_offer(&b, B, &t, false, true, 3) == ST_IGNORE);
+    CHECK(st_offer(&b, A, &t, false, false, 3) == ST_WAIT && !b.ledger.n);
+    CHECK(st_offer(&b, A, &t, false, true, 4) == ST_ADD);
+    StTrade got = t;
+    got.role = ST_RECEIVER;
+    CHECK(st_commit(&b, &got, ST_DELIVERED, 5) == 1);
+    // Lost ACK, receiver restarts, then a late cancellation crosses the retry.
+    CHECK(st_open(&b, fb, &ob, false, 0, NULL));
+    CHECK(st_offer(&b, A, &t, true, false, 6) == ST_ACK);
+    CHECK(st_offer(&b, A, &t, false, true, 7) == ST_ACK);
+    got = b.ledger.t[0];
+    CHECK(st_answer(&a, A, &got, true) == ST_IGNORE);
+    got.modval++;
+    CHECK(st_answer(&a, B, &got, true) == ST_IGNORE);
+    got.modval--;
+    CHECK(st_answer(&a, B, &got, false) == ST_CONFIRM);
+    CHECK(st_commit(&a, &t, ST_DELIVERED, 8) == 1);
+    CHECK(st_answer(&a, B, &got, true) == ST_IGNORE);
+    // Cancellation arrives first. The late offer must never issue an add.
+    t = mk(T2, ST_GIVER, "NormalArrow", 2, 15, 15, 0);
+    CHECK(st_commit(&a, &t, ST_INTENT, 9) == 1 && st_commit(&a, &t, ST_ESCROW, 10) == 1);
+    t = a.ledger.t[1];
+    CHECK(st_offer(&b, A, &t, true, false, 11) == ST_NACK);
+    CHECK(st_open(&b, fb, &ob, false, 0, NULL));
+    CHECK(st_offer(&b, A, &t, false, true, 12) == ST_NACK);
+    got = b.ledger.t[1];
+    CHECK(st_answer(&a, B, &got, false) == ST_WAIT);
+    CHECK(st_answer(&a, B, &got, true) == ST_RETURN);
+    CHECK(st_commit(&a, &t, ST_REVERTED, 13) == 1);
+    CHECK(st_answer(&a, B, &got, true) == ST_IGNORE);
+    fclose(fa);
+    fclose(fb);
+    t = mk(T1, ST_GIVER, "Weapon_Bow_071", 1, 1, 1, 0);
+    CHECK(!st_trade_ok(&t));
+    t = mk(T1, ST_GIVER, "Weapon_Sword_070", 0, 1, 1, 0);
+    CHECK(!st_trade_ok(&t));
+    t = mk(T1, ST_GIVER, "Obj_HeroSoul_Zora", 7, 1, 1, 0);
+    CHECK(!st_trade_ok(&t));
+}
+
 int main(void) {
+    crossed();
     disk();
     t1(), t2(), t3(), t4(), t5(), malformed();
     if (fails) {

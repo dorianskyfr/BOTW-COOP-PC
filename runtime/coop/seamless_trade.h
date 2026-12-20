@@ -53,7 +53,6 @@ static const char *st_state_name(int s) {
 }
 
 static bool st_stackable(int type) { return type == 2 || type == 7; }
-static bool st_type_ok(int type) { return type == 0 || type == 1 || type == 2 || type == 3 || type == 7; }
 
 // Which moves a side may make. Giver: INTENT -> ESCROW | CANCELLED; ESCROW -> DELIVERED | REVERTED | DISPUTED.
 // Receiver: (new) -> DELIVERED | CANCELLED. A final state never moves again (a repeat of it is idempotent).
@@ -89,10 +88,27 @@ static bool st_id_ok(const char *s) {
         if (n >= 32 || !((s[n] >= '0' && s[n] <= '9') || (s[n] >= 'a' && s[n] <= 'f'))) return false;
     return n == 32;
 }
+// Only accept pouch families handled by this protocol. The runtime must still check
+// the exact actor against the local item database before granting it.
+static bool st_family_ok(const StTrade *t) {
+    const char *s = t->item;
+    if (!strcmp(s, "Weapon_Sword_070") || !strcmp(s, "Weapon_Bow_071")) return false;
+    switch (t->type) {
+        case 0: return !strncmp(s, "Weapon_Sword_", 13) || !strncmp(s, "Weapon_Lsword_", 14) ||
+                       !strncmp(s, "Weapon_Spear_", 13);
+        case 1: return !strncmp(s, "Weapon_Bow_", 11);
+        case 2: return !strcmp(s, "NormalArrow") || !strcmp(s, "FireArrow") || !strcmp(s, "IceArrow") ||
+                       !strcmp(s, "ElectricArrow") || !strcmp(s, "BombArrow_A") || !strcmp(s, "AncientArrow");
+        case 3: return !strncmp(s, "Weapon_Shield_", 14);
+        case 7: return (!strncmp(s, "Item_", 5) && strncmp(s, "Item_Cook_", 10)) ||
+                       !strncmp(s, "Animal_Insect_", 14) || !strcmp(s, "BeeHome");
+        default: return false;
+    }
+}
 static bool st_trade_ok(const StTrade *t) {
     return st_id_ok(t->tid) && st_id_ok(t->giver) && st_id_ok(t->receiver) && strcmp(t->giver, t->receiver) &&
-           st_name_ok(t->item) && st_type_ok(t->type) && t->count >= 1 && t->count <= 999 &&
-           (st_stackable(t->type) ? t->value == t->count : t->count == 1 && t->value >= 0 && t->value <= 1000000) &&
+           st_name_ok(t->item) && st_family_ok(t) && t->count >= 1 && t->count <= 999 &&
+           (st_stackable(t->type) ? t->value == t->count && !t->mod && !t->modval : t->count == 1 && t->value >= 0 && t->value <= 1000000) &&
            t->role <= ST_RECEIVER;
 }
 

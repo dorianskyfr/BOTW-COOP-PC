@@ -91,4 +91,37 @@ static int st_commit(StLog *log, const StTrade *t, int to, int64_t now) {
     log->end += len;
     return 1;
 }
+// A decision is not a grant. Only ST_ADD / ST_RETURN request a pouch operation.
+// Run the decision and the corresponding commit serially on the game thread.
+// Reply only after the actual operation and durable commit have both succeeded.
+enum { ST_IGNORE, ST_WAIT, ST_ADD, ST_ACK, ST_NACK, ST_RETURN, ST_CONFIRM };
+
+static int st_offer(StLog *log, const char *sender, const StTrade *offer, bool cancel, bool room, int64_t now) {
+    if (!log->file || !st_trade_ok(offer) || offer->role != ST_GIVER || offer->state != ST_ESCROW ||
+        strcmp(sender, offer->giver) || strcmp(log->owner.uid, offer->receiver)) return ST_IGNORE;
+    StTrade local = *offer;
+    local.role = ST_RECEIVER;
+    int k = st_find(&log->ledger, local.tid);
+    if (k >= 0) {
+        const StTrade *known = &log->ledger.t[k];
+        if (!st_same(known, &local)) return ST_IGNORE;
+        return known->state == ST_DELIVERED ? ST_ACK : ST_NACK;
+    }
+    if (log->ledger.n == ST_MAX) return ST_WAIT;
+    if (cancel) return st_commit(log, &local, ST_CANCELLED, now) == 1 ? ST_NACK : ST_WAIT;
+    return room ? ST_ADD : ST_WAIT;
+}
+
+// A timeout is never a refund. Only the addressed peer's durable refusal can release escrow.
+static int st_answer(const StLog *log, const char *sender, const StTrade *answer, bool room) {
+    if (!log->file || !st_trade_ok(answer) || answer->role != ST_RECEIVER ||
+        strcmp(sender, answer->receiver) || strcmp(log->owner.uid, answer->giver)) return ST_IGNORE;
+    int k = st_find(&log->ledger, answer->tid);
+    StTrade local = *answer;
+    local.role = ST_GIVER;
+    if (k < 0 || log->ledger.t[k].state != ST_ESCROW || !st_same(&log->ledger.t[k], &local)) return ST_IGNORE;
+    if (answer->state == ST_DELIVERED) return ST_CONFIRM;
+    if (answer->state == ST_CANCELLED) return room ? ST_RETURN : ST_WAIT;
+    return ST_IGNORE;
+}
 #endif
