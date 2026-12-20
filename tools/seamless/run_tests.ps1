@@ -31,7 +31,9 @@ foreach ($t in $targeted) {
 }
 foreach ($t in Get-ChildItem tests -Filter "test_seamless_*.c") {
     $n = $t.BaseName
-    & clang -O1 -Wall -Wno-unused-function -Iruntime $t.FullName -o "build/tests/$n.exe"
+    $extra = @()
+    if ($n -eq "test_seamless_trade") { $extra += "runtime/update_crypto.c" }
+    & clang -O1 -Wall -Wno-unused-function -Iruntime $t.FullName @extra -o "build/tests/$n.exe"
     if ($LASTEXITCODE) { "FAIL build $n"; $fail++; continue }
     Invoke-Exe $n "build\tests\$n.exe" @()
 }

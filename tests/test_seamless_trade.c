@@ -1,8 +1,8 @@
 // Unit tests for the BOTW Seamless Coop trade ledger (runtime/coop/seamless_trade.h). No game, no network.
-//   clang -O1 -Wall -Wno-unused-function -Iruntime tests/test_seamless_trade.c -o build/tests/test_seamless_trade.exe
+//   clang -O1 -Wall -Wno-unused-function -Iruntime tests/test_seamless_trade.c runtime/update_crypto.c -o build/tests/test_seamless_trade.exe
 #include <stdio.h>
 
-#include "coop/seamless_trade_log.h"
+#include "coop/seamless_trade_save.h"
 
 static int fails;
 #define CHECK(x)                                                        \
@@ -240,7 +240,39 @@ static void crossed(void) {
     CHECK(!st_trade_ok(&t));
 }
 
+static void slots(void) {
+    static StLog log;
+    static StLedger scratch;
+    int8_t delta[ST_MAX];
+    StOwner owner = { "0123456789abcdef0123456789abcdef", "11111111111111111111111111111111", 0 };
+    FILE *f = tmpfile(), *save = tmpfile(), *marker = tmpfile(), *other = tmpfile();
+    CHECK(f && save && marker && other);
+    if (!f || !save || !marker || !other) return;
+    CHECK(st_open(&log, f, &owner, true, 0, NULL));
+    StTrade t = mk(T1, ST_GIVER, "Weapon_Spear_001", 0, 1, 200, 1);
+    CHECK(st_commit(&log, &t, ST_INTENT, 1) == 1 && st_commit(&log, &t, ST_ESCROW, 2) == 1);
+    CHECK(!st_mark(&log, save, marker));  // empty slot
+    CHECK(fputs("slot A", save) >= 0 && fputs("slot B", other) >= 0);
+    CHECK(st_mark(&log, save, marker));
+    CHECK(!st_mark(&log, save, marker));  // do not overwrite an existing marker
+    CHECK(st_commit(&log, &t, ST_DELIVERED, 3) == 1);
+    CHECK(!st_restore(&log, f, &owner, other, marker, &scratch, delta) && !log.file);
+    CHECK(st_restore(&log, f, &owner, save, marker, &scratch, delta) && delta[0] == 0);
+    CHECK(scratch.t[0].state == ST_ESCROW && log.ledger.t[0].state == ST_DELIVERED);
+    // Alter a timestamp in the saved prefix. It would still parse as a valid ledger.
+    CHECK(!fseek(f, 0, SEEK_SET));
+    char line[ST_LINE];
+    CHECK(fgets(line, sizeof line, f) && fgets(line, sizeof line, f));
+    CHECK(!fseek(f, -2, SEEK_CUR) && fputc('9', f) == '9');
+    CHECK(!st_restore(&log, f, &owner, save, marker, &scratch, delta) && !log.file);
+    fclose(marker);
+    fclose(save);
+    fclose(other);
+    fclose(f);
+}
+
 int main(void) {
+    slots();
     crossed();
     disk();
     t1(), t2(), t3(), t4(), t5(), malformed();
