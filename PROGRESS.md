@@ -2,6 +2,15 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-21 — Sprint 6 : premier Fléau vaincu sur PC
+L'Ombre d'eau est vaincue sur PC, à deux instances. J1 porte seul le coup final, en 3 flèches touchées sur 8. J2, à 47 m dans la Créature, reçoit la mort du boss et la scène de victoire. Ensuite :
+- chacun ramasse un seul réceptacle ;
+- Annuler à l'unité centrale ne déclenche rien ;
+- J1 libère Ruta, J2 reçoit le pouvoir de Mipha et reste dans la Créature ;
+- la sauvegarde et le rechargement concordent, sans doublon.
+
+Le blocage du sprint 5 venait du pilotage (Link à 1 cœur, sans cesse interrompu), pas de la synchronisation. Nouveaux outils dans `tools/seamless/pilot/`. [Preuve](docs/evidence/2026-12-21_ombre-eau-pc.md).
+
 ## 2026-12-21 — Sprint 5 : Ombre d'eau sur PC, combat partiel
 Combat lancé sur PC à 2 instances. Ont été vérifiés : le boss passé de 800 à 337 PV, les dégâts conservés après les game over, J2 qui reçoit le boss à 337/800 et la scène de phase 2 partagée. La phase 2 n'est pas terminée : sous le pilotage automatique, J1 est interrompu sans arrêt et ne tire pas. Le Fléau n'est donc pas vaincu sur PC.
 

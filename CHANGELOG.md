@@ -6,8 +6,10 @@
   The busy partner now answers after 5 s.
 - Fixed: in Seamless mode, a partner leaving a Divine Beast no longer pulls the others out, so a Blight fight is not
   cut short.
-- The Waterblight fight was played on PC. Life sync, kept damage and the shared phase 2 cutscene were checked. The
-  Blight was not defeated. See [Waterblight](docs/evidence/2026-12-21_ombre-eau-pc.md).
+- Waterblight defeated on PC with 2 instances. One player's final blow counted for both. Each player took one heart
+  container. Ruta was freed and Mipha's Grace was received without duplicates. Saves and reloads were checked. See
+  [Waterblight](docs/evidence/2026-12-21_ombre-eau-pc.md).
+- Added assisted pilot tools in `tools/seamless/pilot/`: control client, Blight bow pilot and save flag reader.
 
 - Freed Ruta (3 players) and Medoh (2 players) on PC. The beasts' Blights were defeated on Switch. Players inside the
   beast and far away each received their own ability and heart container. Saves and reloads were checked.
