@@ -189,10 +189,16 @@ static int sj_pend_add(uint8_t kind, const char *flag, int origin, bool catchup,
     return sj_pend_n++;
 }
 
+#include "seamless_trade_peer.inc"
+
 // The network side (gate.inc world_event_from): true when the event was ours.
 static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin) {
     (void)c;
     type &= 0xff;
+    if (type == COOP_EV_SEAMLESS_TRADE) {
+        st_receive(origin, data, len);
+        return true;
+    }
     if (type != COOP_EV_SEAMLESS_ENTRY && type != COOP_EV_SEAMLESS_ITEM && type != COOP_EV_SEAMLESS_HELLO) return false;
     if (!seamless_prog_on()) return true;
     if (type == COOP_EV_SEAMLESS_HELLO) {
@@ -320,9 +326,12 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                 }
             }
         } else if (seamless_ending_entry(p->e.flag)) {
-            // (G5) a partner's victory: our game runs its own ending (castle.inc catch-up), never on a reload of
-            // ours (an older save, the post-game save) nor twice
-            if (!p->restore && sj_find(&sj, p->e.flag, sj_crc) < 0 && gdt_get_bool("GameClear") != 1) {
+            int k = sj_find(&sj, p->e.flag, sj_crc);
+            if (p->restore) {
+                if (k >= 0 && sj_resume_ending(sj.e[k].who, sid.uid, gdt_get_bool("GameClear"),
+                                               gdt_get_bool(p->e.flag), gdt_get_bool("IsGanonLiving")))
+                    seamless_ending_owed("unfinished partner ending on reload");
+            } else if (k < 0 && gdt_get_bool("GameClear") == 0) {
                 sj_record_who(SJ_KIND_FLAG, p->e.flag, NULL, 0, p->origin, p->who);
                 seamless_ending_owed(p->catchup ? "a partner won while we were away" : "a partner won far from us");
             }
@@ -491,10 +500,37 @@ static void sj_restore_frame(uint64_t now) {
 
 static void sr_frame(Cpu *c, uint64_t now);  // (seamless_rewards.inc)
 static void se_frame(uint64_t now);           // (seamless_ending.inc)
+// Seamless G6: open only after G7 has identified the local profile and mode.
+static void st_profile_frame(void) {
+    if (!st_enabled() || !sj_restore_checked() || !sj_uid_ok(splay.id) || !sj_uid_ok(sid.uid)) return;
+    pthread_mutex_lock(&st_lock);
+    StStore *s = &st_store;
+    if (s->stream && (strcmp(s->log.owner.uid, sid.uid) || strcmp(s->log.owner.play, splay.id) ||
+                      s->log.owner.mode != splay.mode)) st_stop(s);
+    if (!s->stream && !s->failed && !hsv.kind) {
+        char journal[760];
+        StOwner owner = {.mode = splay.mode};
+        strcpy(owner.uid, sid.uid);
+        strcpy(owner.play, splay.id);
+        snprintf(journal, sizeof journal, "%s/g6-%s-%s.log", splay.dir, splay.id, sid.uid);
+        for (int i = 0; i < HS_SLOTS; i++)
+            snprintf(st_paths[i], sizeof st_paths[i], "%s/save_0/%d/game_data.sav", sp_session_save_dir(), i);
+        struct stat sb;
+        bool create = stat(journal, &sb) && errno == ENOENT;
+        if (!st_acquire(s, journal, &owner, create)) st_stop(s);
+        else st_resume_slot(s, st_loaded_slot, st_loaded_slot >= 0 && st_loaded_slot < HS_SLOTS
+                                                  ? st_paths[st_loaded_slot] : NULL);
+        LOG("[seamless] G6 profile: %s (%d entries)\n",
+            s->failed ? "blocked" : s->frozen ? "awaiting first save" : "verified", s->log.ledger.n);
+    }
+    pthread_mutex_unlock(&st_lock);
+}
+
 static void seamless_frame(Cpu *c) {
     if (!seamless_prog_on() || !coop_net_on()) return;
     uint64_t now = plat_now_ns();
     sj_restore_frame(now);
+    st_profile_frame();
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
     sj_catchup_frame(now);

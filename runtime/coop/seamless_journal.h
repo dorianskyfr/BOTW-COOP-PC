@@ -261,4 +261,11 @@ static bool sj_same_playthrough(const SjJournal *j, int (*on)(const char *, void
     return k < 4 || h * 2 >= k;  // (too few to tell: same; else half of them on)
 }
 
+// G5. A journal receipt is not evidence that the game reached its own ending.
+// Only retry a known partner's receipt on an unambiguously unfinished save.
+static bool sj_resume_ending(const char *who, const char *local, int clear, int played, int living) {
+    return sj_uid_ok(who) && sj_uid_ok(local) && strcmp(who, local) &&
+           clear == 0 && played == 0 && living == 1;
+}
+
 #endif

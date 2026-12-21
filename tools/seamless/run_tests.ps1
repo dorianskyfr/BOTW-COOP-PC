@@ -37,6 +37,8 @@ foreach ($t in Get-ChildItem tests -Filter "test_seamless_*.c") {
     if ($LASTEXITCODE) { "FAIL build $n"; $fail++; continue }
     Invoke-Exe $n "build\tests\$n.exe" @()
 }
+& python -I tests/test_gen_steps.py
+if ($LASTEXITCODE) { $fail++; "FAIL gen_steps" } else { $pass++; "PASS gen_steps" }
 "summary: $pass passed, $fail failed"
 Pop-Location
 exit $fail

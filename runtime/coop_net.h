@@ -1163,6 +1163,7 @@ bool coop_enemy_pose_ok(const CoopEnemyPose *p);               // (the receiver'
 // (protocol 12) Reliable events (items, chests, flags): delivered once, in order, while both sessions live.
 // Resent every packet until the peer acknowledges them.
 #define COOP_EVENT_DATA 116
+#define COOP_EV_SEAMLESS_TRADE 203  // Seamless G6: directed receipts only
 // Protocol 99: addressed shrine events.
 #define COOP_EV_SHRINE_RIDE 37
 #define COOP_EV_SHRINE_DOOR 38

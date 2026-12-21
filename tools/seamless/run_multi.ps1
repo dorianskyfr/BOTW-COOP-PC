@@ -12,7 +12,8 @@
 param([string]$Name = "duo1", [int]$Count = 2, [int]$Seconds = 300, [string]$Warp = "plateau",
       [string]$Code = "seamless-local-test", [string]$ShotAt = "3000,6000,9000", [int]$StaggerSec = 0,
       [string]$Saves = "", [string]$Exe = "", [switch]$Keep, [string]$Keys = "900:A:8,1400:A:8,1900:A:8",
-      [int]$RestartAt = 0, [int]$RestartWho = 1, [int]$RestartAfter = 20)
+      [int]$RestartAt = 0, [int]$RestartWho = 1, [int]$RestartAfter = 20,
+      [ValidateRange(0,65528)][int]$ControlBase = 0)
 $ErrorActionPreference = "Stop"
 $sw   = $(if ($env:SEAMLESS_SW_DIR) { $env:SEAMLESS_SW_DIR } else { Join-Path $PSScriptRoot "..\..\..\sw071\Savage Wind" })
 $coop = "$sw\Co-op"
@@ -49,6 +50,8 @@ function Start-Instance([int]$i, [bool]$reuse) {
     $env:SAVAGEWIND_ROMFS_OVERLAY    = "$coop\local\overlay"
     $env:SWMM_MODS                   = "0"
     $env:SAVAGEWIND_TEST_WARP        = $Warp
+    # Optional developer loopback socket per instance, including after restart.
+    if ($ControlBase) { $env:SAVAGEWIND_CONTROL = [string]($ControlBase + $i) }
     $env:SAVAGEWIND_INPUT            = $Keys
     $env:SAVAGEWIND_WINDOW_SHOT_AT   = $ShotAt
     $env:SAVAGEWIND_COOP_CODE        = $Code

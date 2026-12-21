@@ -55,7 +55,7 @@ static bool st_open(StLog *log, FILE *file, const StOwner *owner, bool create, l
         log->end = ftell(file);
         if (log->end < 0) return false;
         if (saved && log->end == offset) {
-            *saved = log->ledger;
+            if (!st_copy(saved, &log->ledger)) return false;
             found = true;
         }
         if (!fgets(line, sizeof line, file)) break;
@@ -107,7 +107,7 @@ static int st_offer(StLog *log, const char *sender, const StTrade *offer, bool c
         if (!st_same(known, &local)) return ST_IGNORE;
         return known->state == ST_DELIVERED ? ST_ACK : ST_NACK;
     }
-    if (log->ledger.n == ST_MAX) return ST_WAIT;
+    if (!st_reserve(&log->ledger, log->ledger.n + 1)) return ST_WAIT;
     if (cancel) return st_commit(log, &local, ST_CANCELLED, now) == 1 ? ST_NACK : ST_WAIT;
     return room ? ST_ADD : ST_WAIT;
 }

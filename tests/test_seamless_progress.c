@@ -251,6 +251,14 @@ static void j7(void) {
 }
 
 int main(void) {
+    const char *partner = "abababababababababababababababab", *me = "11111111111111111111111111111111";
+    assert(sj_resume_ending(partner, me, 0, 0, 1));
+    assert(!sj_resume_ending(me, me, 0, 0, 1));
+    assert(!sj_resume_ending("", me, 0, 0, 1));
+    for (int i = -1; i <= 1; ++i)
+        for (int j = -1; j <= 1; ++j)
+            for (int k = -1; k <= 1; ++k)
+                assert(sj_resume_ending(partner, me, i, j, k) == (i == 0 && j == 0 && k == 1));
     j1(), j2(), j3(), j4(), j5(), j6(), j7();
     if (fails) {
         printf("test_seamless_progress: %d FAILED\n", fails);

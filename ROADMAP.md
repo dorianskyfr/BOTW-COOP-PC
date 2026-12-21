@@ -5,6 +5,10 @@ Objectif final : BOTW complet, DLC et mode Expert compris, jusqu'à 8 joueurs.
 
 L'état réel de chaque point se trouve dans [docs/MATRICE_VALIDATION.md](docs/MATRICE_VALIDATION.md). Ici figurent l'ordre et les priorités. Les « G » renvoient aux manques de [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
 
+## Point du 21 décembre
+
+Les essais de rattrapage à l’intérieur des Créatures et l’entrée conjointe dans la salle de Ganon sont documentés dans [le relevé du sprint 3](docs/evidence/2026-12-21_sprint3.md). Restent les combats, les libérations en direct, les quatre pouvoirs et la fin étoilée. Pour G6, lier durablement le profil distant avant le premier débit et vérifier le catalogue et les opérations natives sur copies.
+
 ## P0 — Avant Noël
 | # | Chantier | État au 20/12 |
 |---|---|---|

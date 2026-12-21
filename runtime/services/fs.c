@@ -38,6 +38,7 @@
 #include "archive.h"
 #include "fs_layout.h"
 #include "save_profiles.h"
+#include "../coop/seamless_trade_io.h" // Seamless G6
 #include "../mods.h"
 #include "../perfcount.h"
 #include "../platform.h"
@@ -2886,7 +2887,7 @@ static Service *open_aoc_storage(int index) {
 
 // ------------------------------------------------------------------ host-directory filesystem
 typedef struct { char root[1024]; } HostFs;
-typedef struct { int fd; char path[1100]; uint8_t *patched; uint64_t patched_size; bool written, save_written; } HostFile;  // (written: since its last Flush)
+typedef struct { int fd; char path[1100]; uint8_t *patched; uint64_t patched_size; bool written, save_written; StWrite trade; } HostFile;  // (written: since its last Flush)
 
 // The game wrote a file of a save (game_data.sav, or caption.sav next to it: Master Mode's mark): the achievements
 // read the save now, as played - before the game may load it back (after Ganon's end it does at once)
@@ -2996,7 +2997,11 @@ static void file_close(Service *s) {
     HostFile *f = s->state;
     if (!f) return;
     s->state = NULL;
-    if (f->fd >= 0) close(f->fd);
+    if (f->trade.epoch) { // Seamless G6: a successful Flush alone is insufficient
+        bool synced = f->fd >= 0 && fsync(f->fd) == 0;
+        bool closed = f->fd >= 0 && close(f->fd) == 0;
+        seamless_trade_closed(&f->trade, synced && closed);
+    } else if (f->fd >= 0) close(f->fd);
     if (f->save_written) save_written(f->path);
     free(f->patched);
     free(f);
@@ -3050,6 +3055,7 @@ static void file(Service *s, IpcReq *req, IpcResp *resp) {
         ssize_t w;
         while ((w = pwrite(f->fd, (void *)(uintptr_t)a->addr, (size_t)size, off)) < 0 && fs_retry(&tries, "write", f->path)) {}
         if (w < 0) resp->result = errno_result();
+        st_write_chunk(&f->trade, (void *)(uintptr_t)a->addr, off, size, w); // Seamless G6
         f->written = true;
         free(f->patched);  // (the game saved: its own data from now on)
         f->patched = NULL;
@@ -3065,6 +3071,7 @@ static void file(Service *s, IpcReq *req, IpcResp *resp) {
         int tries = 0, r;
         while ((r = ftruncate(f->fd, IN(int64_t, 0))) && fs_retry(&tries, "resize", f->path)) {}
         if (r) resp->result = errno_result();
+        if (r || f->trade.bytes) f->trade.bad = true; // Seamless: no truncation after writing
         f->written = true;
         break;
     }
@@ -3217,6 +3224,7 @@ static void filesystem(Service *s, IpcReq *req, IpcResp *resp) {
         f->save_written = (mode & 2) && ((pl >= 13 && !strcmp(p + pl - 13, "game_data.sav")) ||
                                          (pl >= 11 && !strcmp(p + pl - 11, "caption.sav")));
         if (pl >= 13 && !strcmp(p + pl - 13, "game_data.sav")) {  // the playthrough being played (achievements)
+            if (mode & 2) seamless_trade_open(&f->trade, p); // Seamless G6
             ach_set_active(p);
             if (!(mode & 2)) ach_game_loaded(p);  // (opened to read: loaded; to write, it's being saved over)
             if (log_saves) LOG("[fs] save: open %s %s\n", mode & 2 ? "write" : "read", p);

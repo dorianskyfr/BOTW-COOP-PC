@@ -25,7 +25,7 @@
 
 #define ST_ID_LEN 33
 #define ST_ITEM_LEN 40
-#define ST_MAX 512
+#define ST_MAX 65536  // defensive ceiling for untrusted journals, allocated on demand
 
 enum { ST_NONE = 0, ST_INTENT, ST_ESCROW, ST_DELIVERED, ST_REVERTED, ST_CANCELLED, ST_DISPUTED };
 enum { ST_GIVER = 0, ST_RECEIVER = 1 };
@@ -43,9 +43,34 @@ typedef struct {
 } StTrade;
 
 typedef struct {
-    StTrade t[ST_MAX];
-    int n;
+    StTrade *t;
+    int n, cap;
 } StLedger;
+
+// Zero-initialize before first use. Never evict a terminal ID: even a very old slot
+// can cause a replay. Growing the index does not change any on-disk prefix offsets.
+static bool st_reserve(StLedger *l, int count) {
+    if (count <= l->cap) return true;
+    if (count > ST_MAX) return false;
+    int cap = l->cap ? l->cap : 32;
+    while (cap < count) cap *= 2;
+    StTrade *p = realloc(l->t, (size_t)cap * sizeof *p);
+    if (!p) return false;
+    l->t = p, l->cap = cap;
+    return true;
+}
+
+static void st_free(StLedger *l) {
+    free(l->t);
+    *l = (StLedger){0};
+}
+
+static bool st_copy(StLedger *dst, const StLedger *src) {
+    if (dst == src || !st_reserve(dst, src->n)) return false;
+    if (src->n) memcpy(dst->t, src->t, (size_t)src->n * sizeof *src->t);
+    dst->n = src->n;
+    return true;
+}
 
 static const char *st_state_name(int s) {
     static const char *const n[] = {"NONE", "INTENT", "ESCROW", "DELIVERED", "REVERTED", "CANCELLED", "DISPUTED"};
@@ -124,7 +149,7 @@ static int st_apply(StLedger *l, const StTrade *t, int to, int64_t now) {
     if (now < 0 || !st_trade_ok(t) || to <= ST_NONE || to > ST_DISPUTED) return -1;
     int k = st_find(l, t->tid);
     if (k < 0) {
-        if (!st_move_ok(t->role, ST_NONE, to) || l->n >= ST_MAX) return -1;
+        if (!st_move_ok(t->role, ST_NONE, to) || !st_reserve(l, l->n + 1)) return -1;
         k = l->n++;
         l->t[k] = *t;
         l->t[k].state = (uint8_t)to, l->t[k].time = now;

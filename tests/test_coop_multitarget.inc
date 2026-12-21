@@ -82,6 +82,21 @@ static int multitarget_main(void) {
     assert(coop_net_next_event_from(&type,data,&n,&origin) && type==21 && origin==2);
     ALIVE3();
 
+    // Seamless G6: a full-size receipt to the host stays private and duplicate sequence 6 is consumed once.
+    unsigned char receipt[COOP_EVENT_DATA] = {1, 3};
+    receipt[sizeof receipt - 1] = 0x7f;
+    ev_send(gb,&target,702,0,6,COOP_EV_SEAMLESS_TRADE,receipt,sizeof receipt);
+    ev_send(gb,&target,702,0,6,COOP_EV_SEAMLESS_TRADE,receipt,sizeof receipt);
+    assert(coop_net_next_event_from(&type,data,&n,&origin) && type==COOP_EV_SEAMLESS_TRADE && origin==2);
+    assert(n==sizeof receipt && !memcmp(receipt,data,sizeof receipt));
+    assert(!coop_net_next_event_from(&type,data,&n,&origin));
+    for (int L=1;L<=3;L++) for (int k=0;k<wl[L].out_count;k++)
+        assert((wl[L].out[k].type & 0xff)!=COOP_EV_SEAMLESS_TRADE);
+    ev_send(gb,&target,702,0,7,(uint16_t)(COOP_EV_SEAMLESS_TRADE|(3<<8)),receipt,sizeof receipt);
+    assert(!coop_net_next_event_from(&type,data,&n,&origin));
+    assert(ev_has(gc,(uint16_t)(COOP_EV_SEAMLESS_TRADE|(2<<8)),40));
+    ALIVE3();
+
     // 5. relay rate: 10 states of B in a burst: A (80 m) gets them all, C (210 m) at most every 95 ms
     states_from(ga,2,300); states_from(gc,2,300);  // (drain)
     unsigned skipped0 = relay_skipped;

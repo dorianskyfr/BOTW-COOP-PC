@@ -35,6 +35,7 @@
 #define HS_KSM_BUSY 0x38
 #define HS_KSM_SLOT 0x148
 #define HS_SLOTS 8
+#include "seamless_trade_runtime.inc" // Seamless G6
 #define HS_PAUSE_MENU 0x02u                 // (pause bits: the pause menu / map)
 #define HS_WAIT_NS 60000000000ull           // a guest's save / load waits this long for a good moment
 #define HS_FILE "coop_hostsave.txt"
@@ -409,6 +410,7 @@ static void hostsave_frame(Cpu *c) {
 
     // a save starts (manual: GSM 0 -> 1; autosave: 0 -> 8)
     if (st != hsv.gsm_st && hsv.gsm_st == 0 && (st == 1 || st == 8) && !hsv.kind) {
+        st_game_begin(); // Seamless G6
         hsv.kind = st == 1 ? COOP_HOSTSAVE_MANUAL : COOP_HOSTSAVE_AUTO, hsv.kind_ns = now, hsv.cur_id = 0, hsv.wrote = false;
         if (host && hostsave_on()) {
             hsv.cur_id = hs_new_id();
@@ -420,6 +422,7 @@ static void hostsave_frame(Cpu *c) {
     if (hsv.kind && (kb == 2 || st == 2 || st == 11 || st == 28 || st == 29)) hsv.wrote = true;
     if (hsv.kind && st == 0 && hsv.gsm_st != 0 && hsv.wrote) {
         int slot = (int)LD32(gsm + HS_GSM_SLOT);
+        st_game_finish(slot); // Seamless G6
         if (slot >= 0 && slot < HS_SLOTS) {
             hs_record(slot, hsv.cur_id);
             LOG("[coop] hostsave: %s written to slot %d (id %u%s)\n", hs_kind_name(hsv.kind), slot, hsv.cur_id,
@@ -439,6 +442,7 @@ static void hostsave_frame(Cpu *c) {
     if (scene && !hsv.load_seen && st == 5) {
         hsv.load_seen = true;
         kslot = (int)LD32(gsm + HS_GSM_SLOT);
+        st_game_load(kslot); // Seamless G6
         uint32_t id = hs_slot_id(kslot);
         LOG("[coop] hostsave: this game loads slot %d (id %u)\n", kslot, id);
         if (kslot < 0 || kslot >= HS_SLOTS) LOG("[coop] hostsave: not a save slot: nothing sent\n");

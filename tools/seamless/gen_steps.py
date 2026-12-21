@@ -31,7 +31,7 @@ DEFAULT_CATALOG = Path(os.environ.get("SEAMLESS_FLAG_CATALOG", REPO.parent.paren
 
 # Flags that stay each player's own (never part of a collective step).
 OWN = [
-    r"^WM_", r"^Location_", r"^Enter_", r"^IsVisited", r"^PlayerSavePos", r"^Horse", r"_Horse", r"^IsGet_Obj_Item",
+    r"^WM_", r"^Location_", r"^Enter_", r"^IsVisited", r"^PlayerSavePos", r"^Horse", r"_Horse", r"^IsGet_", r"^GuideS_", r"^GameClear$", r"^IsGanonLiving$", r"^IsPlayed_Demo14[578]_",
     r"^MapTower_\d+$", r"_\d{6,}$", r"^Defeated_", r"^SaveProhibition", r"^IsDemoPlayed_Dummy", r"^Open_Dungeon",
     r"^Clear_Dungeon", r"^CompleteTreasure_", r"^IsPlayed_Demo1[34]\d_0_Pre", r"^FirstTouchdown", r"^BloodyMoon",
     r"Playing$", r"_AreaInAppear$", r"^KorokNuts", r"^IsGet_PlayerStole", r"^Npc_.*_Talk$", r"_talk$",
@@ -132,12 +132,24 @@ def main(argv=None):
         return 0
     if not args.label or not args.trigger:
         raise SystemExit("step: --label and --trigger are needed")
+    if not re.fullmatch(r"[A-Za-z0-9 :.,'()_-]+", args.label):
+        cli.error("unsafe C label")
+    if args.index != "N" and not re.fullmatch("[0-9]+", args.index):
+        cli.error("invalid index")
+    if args.after_step < -1 or (args.index != "N" and args.after_step >= int(args.index)):
+        cli.error("the prerequisite must precede the new step")
+    if args.handed and not re.fullmatch("[A-Za-z0-9_]+", args.handed):
+        cli.error("invalid handed item")
+    trig = [r for r in rows if r[0] == args.trigger]
+    if len(trig) != 1 or trig[0][1:3] != (0, 1) or trig[0][3] == "own":
+        cli.error("expected a single rising collective trigger")
+    if not all(re.fullmatch("[A-Za-z0-9_]+", r[0]) for r in rows):
+        cli.error("invalid flag name")
+    if not args.handed and all(r[3] != "step" for r in rows):
+        cli.error("already covered by FARQUEST")
     keep = [r for r in rows if r[3] != "own" and r[0] != args.trigger]
     sets = sorted(n for n, va, vb, _ in keep if vb == 1)
     clears = sorted(n for n, va, vb, _ in keep if vb == 0)
-    trig = [r for r in rows if r[0] == args.trigger]
-    if not trig or trig[0][2] != 1:
-        print(f"# warning: {args.trigger} does not turn on between the two saves", file=sys.stderr)
     handed = f'"{args.handed}"' if args.handed else "NULL"
     print(f'    /* {args.index} */ {{"{args.label}", "{args.trigger}",')
     print(f"             {c_list(sets, 13)},")

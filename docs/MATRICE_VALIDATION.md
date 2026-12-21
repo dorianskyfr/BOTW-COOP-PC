@@ -35,8 +35,13 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Identité persistante (G7) : identifiant durable, roster, reconnexion dans un autre emplacement | E | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
 | Identifiant de partie par profil, journaux Normal / Expert | E (Normal), C (Expert) | idem |
 | Étapes collectives de quêtes (G1–G3) : journal, rattrapage, reconnexion, rechargement, objet remis | E | [casque du Tonnerre](evidence/2026-12-20_seamless-progression-casque.md) |
-| Protocole propre au fork (242), refus de l'upstream | C | idem (20 modes réseau) |
+| Protocole propre au fork (243), refus de l'upstream | C | idem (20 modes réseau) |
 | Registre des échanges et calcul de reprise par sauvegarde (G6) | A | [fichiers synthétiques](evidence/2026-12-20_g6-registre.md) |
+| Marqueur G6 après sauvegarde manuelle | E | [Medoh, deux profils](evidence/2026-12-21_sprint3.md) |
+| Encodage et filtrage des messages G6 | A | [tests du format](evidence/2026-12-21_sprint3.md), aucun don réel |
+| Rattrapage intérieur des quatre Créatures | E | [essais locaux](evidence/2026-12-21_sprint3.md), libérations non testées |
+| Entrée de la salle de Ganon | E | [BossRoom0](evidence/2026-12-21_sprint3.md), combat non terminé |
+| Décision de reprise de la fin après interruption | A | [prédicat G5](evidence/2026-12-21_sprint3.md) |
 | Don depuis le menu, transport et application aux inventaires en jeu (G6) | — | |
 | Réceptacle et pouvoir de Prodige (G4) pour un joueur éloigné ou arrivé plus tard | E (Rudania, 3 joueurs) | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
 | Fin du jeu et sauvegarde étoilée (G5) : victoire collective, joueur éloigné ou absent | C | |

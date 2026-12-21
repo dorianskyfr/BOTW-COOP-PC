@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-21 — Sprint 3, sauvegardes et rattrapage
+
+Le protocole 243 ajoute les reçus G6. Deux sauvegardes de Medoh ont produit des marqueurs vérifiés. Les dons restent désactivés. Essais locaux des quatre Créatures et de l’entrée de Ganon, sans victoire. [Mesures et limites](docs/evidence/2026-12-21_sprint3.md).
+
 ## 2026-12-20 — G6, registre des dons et reprise par sauvegarde
 
 Le registre conserve les deux identités, la quantité, la durabilité et le bonus. Les tests sur fichiers temporaires couvrent la livraison, le refus, le manque de place et une réponse perdue suivie d’une annulation. Le calcul de reprise distingue les sauvegardes antérieures et postérieures au débit. [Preuve et limites](docs/evidence/2026-12-20_g6-registre.md).

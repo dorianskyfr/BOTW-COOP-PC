@@ -1,8 +1,10 @@
 // Unit tests for the BOTW Seamless Coop trade ledger (runtime/coop/seamless_trade.h). No game, no network.
 //   clang -O1 -Wall -Wno-unused-function -Iruntime tests/test_seamless_trade.c runtime/update_crypto.c -o build/tests/test_seamless_trade.exe
 #include <stdio.h>
+#include <unistd.h>
 
-#include "coop/seamless_trade_save.h"
+#include "coop/seamless_trade_store.h"
+#include "coop/seamless_trade_wire.h"
 
 static int fails;
 #define CHECK(x)                                                        \
@@ -98,11 +100,11 @@ static void t4(void) {
     StTrade t = mk(T1, ST_GIVER, "Weapon_Sword_018", 0, 1, 2700, 0);
     CHECK(st_apply(&saved, &t, ST_INTENT, 1) == 1);
     CHECK(st_apply(&saved, &t, ST_ESCROW, 2) == 1);
-    now = saved;
+    CHECK(st_copy(&now, &saved));
     CHECK(st_apply(&now, &t, ST_DELIVERED, 3) == 1);
     CHECK(st_reload_plan(&now, &saved, delta) && delta[0] == 0);
     CHECK(st_reload_plan(&now, &before, delta) && delta[0] == -1);
-    now = saved;
+    CHECK(st_copy(&now, &saved));
     CHECK(st_apply(&now, &t, ST_REVERTED, 4) == 1);
     CHECK(st_reload_plan(&now, &saved, delta) && delta[0] == 1);
     CHECK(st_reload_plan(&now, &before, delta) && delta[0] == 0);
@@ -271,7 +273,115 @@ static void slots(void) {
     fclose(f);
 }
 
+static void storage(void) {
+    char journal[128], path[128], mark[160];
+    snprintf(journal, sizeof journal, "g6-test-%ld.log", (long)getpid());
+    snprintf(path, sizeof path, "g6-test-%ld.sav", (long)getpid());
+    snprintf(mark, sizeof mark, "%s.2.mark", journal);
+    StStore s = {0}, other = {0};
+    StOwner owner = {"0123456789abcdef0123456789abcdef", "11111111111111111111111111111111", 0};
+    static uint8_t bytes[ST_SAVE_BYTES];
+    FILE *save = fopen(path, "wbx");
+    CHECK(save != NULL);
+    if (!save) return;
+    CHECK(fwrite(bytes, 1, sizeof bytes, save) == sizeof bytes && !fclose(save));
+    if (!st_acquire(&s, journal, &owner, true)) {
+        CHECK(false);
+        remove(path);
+        return;
+    }
+    CHECK(!st_acquire(&other, journal, &owner, false));
+    st_shutdown(&other);
+    StWrite w = {.epoch = 1};
+    uc_sha256_init(&w.hash);
+    st_write_chunk(&w, bytes, 0, 100, 99);
+    CHECK(w.bad && !w.bytes);
+    w.bad = false;
+    st_write_chunk(&w, bytes, 10, 10, 10);
+    CHECK(w.bad);
+    w.bad = false;
+    st_write_chunk(&w, bytes, 0, 100, 100);
+    st_write_chunk(&w, bytes + 100, 100, sizeof bytes - 100, sizeof bytes - 100);
+    uint8_t digest[32];
+    uc_sha256_final(&w.hash, digest);
+    CHECK(!w.bad && w.bytes == ST_SAVE_BYTES);
+    StTrade t = mk(T1, ST_GIVER, "Item_Fruit_A", 7, 1, 1, 0);
+    CHECK(st_resume_slot(&s, 2, path) && s.frozen);
+    CHECK(st_begin_save(&s, 1));
+    CHECK(st_record(&s, &t, ST_INTENT, 1) == -1);
+    CHECK(!st_publish(&s, 2, path, digest) && s.failed); // no successful close
+    st_shutdown(&s);
+    CHECK(st_acquire(&s, journal, &owner, false));
+    CHECK(st_begin_save(&s, 2) && st_closed(&s, 2, 1, true));
+    CHECK(!st_publish(&s, 2, path, digest) && s.failed); // wrong slot
+    st_shutdown(&s);
+    CHECK(st_acquire(&s, journal, &owner, false));
+    CHECK(st_begin_save(&s, 3) && st_closed(&s, 3, 2, true));
+    CHECK(st_publish(&s, 2, path, digest) && !s.frozen);
+    st_shutdown(&s);
+    CHECK(st_acquire(&s, journal, &owner, false));
+    CHECK(st_resume_slot(&s, 2, path) && !s.frozen);
+    for (int i = 1; i <= 600; i++) {
+        snprintf(t.tid, sizeof t.tid, "%032x", i);
+        CHECK(st_record(&s, &t, ST_INTENT, i) == 1);
+    }
+    CHECK(st_begin_save(&s, 4) && st_closed(&s, 4, 2, true));
+    CHECK(st_publish(&s, 2, path, digest));
+    st_shutdown(&s);
+    CHECK(st_acquire(&s, journal, &owner, false));
+    CHECK(st_check_slot(&s, 2, path) && s.log.ledger.n == 600);
+    snprintf(t.tid, sizeof t.tid, "%032x", 1);
+    CHECK(st_record(&s, &t, ST_INTENT, 601) == 0);
+    CHECK(st_record(&s, &t, ST_ESCROW, 602) == 1);
+    CHECK(!st_check_slot(&s, 2, path) && s.failed); // unapplied debit
+    CHECK(st_record(&s, &t, ST_DELIVERED, 603) == -2);
+    st_shutdown(&s);
+    CHECK(st_acquire(&s, journal, &owner, false));
+    CHECK(!st_begin_save(&s, 5) && s.failed); // unresolved restore cannot be overwritten
+    st_shutdown(&s);
+    CHECK(remove(journal) == 0);
+    CHECK(!st_acquire(&s, journal, &owner, true) && s.failed);
+    st_shutdown(&s);
+    remove(mark);
+    remove(path);
+}
+
+static void wire(void) {
+    StOwner a = {.mode = 0}, b = {.mode = 0};
+    strcpy(a.uid, A); strcpy(b.uid, B);
+    strcpy(a.play, T1); strcpy(b.play, T2);
+    StTrade t = mk(T1, ST_GIVER, "Weapon_Sword_018", 0, 1, 2700, 1), got;
+    t.state = ST_ESCROW;
+    StWire w;
+    CHECK(st_encode(&w, &a, &b, &t, ST_SEND_OFFER));
+    CHECK(st_decode(&got, &a, &b, &w, sizeof w) == ST_SEND_OFFER && st_same(&got, &t));
+    for (size_t i = 0; i < sizeof w; i++) CHECK(!st_decode(&got, &a, &b, &w, i));
+    CHECK(!st_decode(&got, &b, &a, &w, sizeof w));
+    b.mode = 1;
+    CHECK(!st_decode(&got, &a, &b, &w, sizeof w));
+    b.mode = 0;
+    b.play[0] = '3';
+    CHECK(!st_decode(&got, &a, &b, &w, sizeof w));
+    b.play[0] = '2';
+    w.item[38] = 'Z';
+    CHECK(!st_decode(&got, &a, &b, &w, sizeof w));
+    t = mk(T2, ST_GIVER, "Item_Fruit_A", 7, 45, 45, 0);
+    t.state = ST_ESCROW;
+    CHECK(st_encode(&w, &a, &b, &t, ST_SEND_CANCEL));
+    CHECK(st_decode(&got, &a, &b, &w, sizeof w) == ST_SEND_CANCEL && st_same(&got, &t));
+    t.role = ST_RECEIVER;
+    t.state = ST_CANCELLED;
+    CHECK(st_encode(&w, &b, &a, &t, ST_SEND_NACK));
+    CHECK(st_decode(&got, &b, &a, &w, sizeof w) == ST_SEND_NACK && st_same(&got, &t));
+    CHECK(!st_encode(&w, &b, &a, &t, ST_SEND_ACK));
+    t.state = ST_DELIVERED;
+    CHECK(st_encode(&w, &b, &a, &t, ST_SEND_ACK));
+    CHECK(st_decode(&got, &b, &a, &w, sizeof w) == ST_SEND_ACK && st_same(&got, &t));
+}
+
 int main(void) {
+    wire();
+    storage();
     slots();
     crossed();
     disk();
