@@ -191,6 +191,7 @@ static bool far_quest_crc(uint32_t crc) {
     return false;
 }
 static bool far_quest_flag(const char *f) { return far_quest_crc(crc_of(f)); }
+static bool seamless_flag_own(const char *flag);  // (seamless_rewards.inc: a progress flag each game keeps to itself)
 
 // (MODQUESTS, 2026-12-15, so Second Wind's quests are shared too) The quests a mod adds (and new steps
 // in the game's own quests) are shared like the game's: the co-op setup writes their flags to coop_quests.txt in the
@@ -381,7 +382,8 @@ static void named_story(void) {
             const char *comma = strchr(p, ',');
             int slen = comma ? (int)(comma - p) : (int)strlen(p);
             snprintf(s, sizeof s, "%.*s_%.*s", qlen, q, slen, p);
-            named_add(s, 0, UINT64_MAX), far_quest_add(s);
+            if (!seamless_flag_own(s))  // (Seamless G4: each game counts its own freed beasts)
+                named_add(s, 0, UINT64_MAX), far_quest_add(s);
             p += slen + (comma ? 1 : 0);
         }
     }

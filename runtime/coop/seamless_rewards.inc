@@ -37,6 +37,14 @@ static bool seamless_flag_private(const char *actor) {
            (!strcmp(actor, "Obj_HeartUtuwa_A_01") || !strcmp(actor, "Obj_StaminaUtuwa_A_01"));
 }
 
+// A progress flag each game keeps to itself: the "N Divine Beasts freed" steps of the main quest. Each game sets the
+// next one when a beast is freed there (or here, on catch-up), so one shared from a partner who freed another beast
+// first made ours skip a step (live test s4-ruta-lib, 2026-12-21: J1's first liberation recorded as the 2nd).
+static bool seamless_flag_own(const char *flag) {
+    return seamless_rewards_on() && !strncmp(flag, "Find_4Relic_", 12) && strlen(flag) == 20 &&
+           !strcmp(flag + 15, "Clear");  // (Find_4Relic_1stClear .. 4thClear)
+}
+
 static int32_t sr_check_max;  // a heart container given: the max hearts expected at the next look (0: none)
 static void sr_frame(Cpu *c, uint64_t now) {
     static uint64_t next_ns, missing_since[4][2];
@@ -110,9 +118,10 @@ static void sr_frame(Cpu *c, uint64_t now) {
     if (soul_given && cleared >= 1 && cleared <= 4) {
         static const char *const nth[4] = {"Find_4Relic_1stClear", "Find_4Relic_2ndClear", "Find_4Relic_3rdClear",
                                            "Find_4Relic_4thClear"};
-        if (gdt_get_bool(nth[cleared - 1]) == 0) {
-            gdt_set_bool(c, nth[cleared - 1], true);
-            LOG("[seamless] reward: %s set (%d Divine Beasts freed here)\n", nth[cleared - 1], cleared);
-        }
+        for (int k = 0; k < cleared; k++)
+            if (gdt_get_bool(nth[k]) == 0) {
+                gdt_set_bool(c, nth[k], true);
+                LOG("[seamless] reward: %s set (%d Divine Beasts freed here)\n", nth[k], cleared);
+            }
     }
 }

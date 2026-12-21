@@ -46,7 +46,9 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Lecture du sac et identification des cinq familles G6 | E | [Catalogue local](evidence/2026-12-21_riju-catalogue.md), aucun transfert |
 | Riju à 1 692 m, rechargement antérieur et nouvelle sauvegarde | E | [huit indicateurs et inventaires](evidence/2026-12-21_riju-distance.md) |
 | Don depuis le menu, transport et application aux inventaires en jeu (G6) | — | |
-| Réceptacle et pouvoir de Prodige (G4) pour un joueur éloigné ou arrivé plus tard | E (Rudania, 3 joueurs) | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
+| Réceptacle et pouvoir de Prodige (G4) pour un joueur éloigné ou arrivé plus tard | E (Rudania, Ruta, Medoh) | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md), [Ruta et Medoh](evidence/2026-12-21_ruta-medoh-liberations.md) |
+| Libération collective jouée sur PC (unité centrale, scènes, joueur dans la Créature, joueur éloigné, sauvegarde, rechargement) | E (Ruta à 3, Medoh à 2) | [Ruta et Medoh](evidence/2026-12-21_ruta-medoh-liberations.md), Fléaux vaincus sur Switch |
+| Rang des Créatures libérées propre à chaque partie (`Find_4Relic_*Clear`) | E | idem |
 | Fin du jeu et sauvegarde étoilée (G5) : victoire collective, joueur éloigné ou absent | C | |
 
 ## Histoire principale (phase 5)

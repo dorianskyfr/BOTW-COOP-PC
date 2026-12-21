@@ -2,6 +2,15 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-21 — Sprint 4 : Ruta et Medoh libérées sur PC
+Les points Switch utilisés ont été joués sous Eden : leurs Fléaux y ont été vaincus. Sur PC, ont été joués :
+- les activations des unités centrales ;
+- les cinématiques ;
+- la libération collective à 2 et 3 instances ;
+- les récompenses à distance ;
+- les sauvegardes et le rechargement.
+
+Défaut corrigé : les étapes « N Créatures libérées » (`Find_4Relic_*Clear`) étaient partagées, ce qui décalait le compte de chaque partie. Tests : 32/32. Aucun Fléau vaincu sur PC pour l'instant. [Preuve et limites](docs/evidence/2026-12-21_ruta-medoh-liberations.md).
 ## 2026-12-21 — Riju à distance et ancienne sauvegarde
 
 [Essai à 1 692 m](docs/evidence/2026-12-21_riju-distance.md). J2 reçoit la progression de J1, rend le masque sans le posséder et J1 le perd. Correction du contrôle de journal après rechargement dans la même zone. Les huit indicateurs concordent après nouvelle sauvegarde.

@@ -464,6 +464,7 @@ static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem 
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin) { (void)flag, (void)hashid, (void)origin; }
 static void seamless_note_peer_item(const char *name, int32_t count, int origin) { (void)name, (void)count, (void)origin; }
 static bool seamless_flag_private(const char *actor) { (void)actor; return false; }
+static bool seamless_flag_own(const char *flag) { (void)flag; return false; }
 
 // Drive world_flags() cleanly in unit tests via a programmable hook
 static bool fake_world_flags_trigger;

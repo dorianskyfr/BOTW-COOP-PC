@@ -60,6 +60,7 @@ static bool seamless_prog_on(void) {
 
 // Progress the journal keeps besides the quest lists: a Divine Beast freed (its rewards: seamless_rewards.inc).
 static bool seamless_story_flag(const char *f) {
+    if (seamless_flag_own(f)) return false;  // (an old journal's entry: each game keeps its own)
     return far_quest_flag(f) || !strncmp(f, "Clear_Remains", 13) || !strcmp(f, "IsPlayed_Demo147_0");  // (G5 victory)
 }
 static bool seamless_ending_entry(const char *flag);  // (seamless_ending.inc)
