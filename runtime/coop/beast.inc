@@ -532,6 +532,7 @@ static void beast_catchup_frame(void) {
 // Demo044_0 ClearRemains<Beast>, once our counter is 0 and no event runs: it plays the boss's intro and puts the boss in
 // our world; the enemy sync then has it follow the partner's. Not sent back (story.inc: beast_join_quiet).
 static struct { int b; bool pending, far; uint64_t since, quiet_until, retry_ns; } beast_join = {-1, false, false, 0, 0, 0};
+static float inv_partner_dist(void);  // (invite.inc) metres to the nearest fresh partner in our area (1e30: none)
 static bool beast_join_quiet(void) { return beast_join.quiet_until && plat_now_ns() < beast_join.quiet_until; }
 static bool beast_appear_from_partner(const char *flag, uint32_t area) {
     if (strncmp(flag, "Appear_PGanon", 13)) return false;
@@ -569,19 +570,7 @@ static void beast_join_frame(Cpu *c) {
     // Medoh's entrance, 99 m) is not pulled in. They get the invitation; joining it (or walking up) brings them within
     // 30 m of a partner, and the boss then starts here. Waiting far away does not use up the 60 s.
     if (invite_on()) {
-        const float *me = (const float *)(uintptr_t)(player_info_ptr() + 0x88);
-        char an[96];
-        uint32_t here = local_area(an, sizeof an);
-        float best = 1e30f;
-        for (int pid = 0; pid < COOP_MAX_PLAYERS; pid++) {
-            if (pid == coop_net_my_id()) continue;
-            CoopState rs;
-            double age = 99;
-            coop_net_view(pid);
-            bool have = coop_net_get_remote(&rs, &age) && age < 2.0;
-            coop_net_view(-1);
-            if (have && rs.area == here && dist3(me, rs.pos) < best) best = dist3(me, rs.pos);
-        }
+        float best = inv_partner_dist();
         if (best > 30.0f) {
             if (!beast_join.far) LOG("[coop] beast: our own boss start waits: no partner within 30 m (%.0f m; invitation instead)\n", best);
             beast_join.far = true, beast_join.since = now;

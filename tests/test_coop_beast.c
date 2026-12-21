@@ -74,6 +74,10 @@ static char fake_area_name[96] = "MainField";
 static bool local_in_world(void) { return fake_in_world; }
 static bool local_paused(void) { return fake_paused; }
 static bool spawn_hold(void) { return fake_spawn_hold; }
+static bool fake_invite_on = false;
+static float fake_partner_dist = 0.0f;
+static bool invite_on(void) { return fake_invite_on; }  // (invite.inc: the 30 m wait before the boss start)
+static float inv_partner_dist(void) { return fake_partner_dist; }
 
 static uint32_t local_area(char *out, size_t cap) {
     if (out && cap) snprintf(out, cap, "%s", fake_area_name);
@@ -318,6 +322,36 @@ static void test_beast_join_retry_all_four(void) {
     printf("PASS test_beast_join_retry_all_four (#124)\n");
 }
 
+// Test 2b: (Sprint 7, invitations) a player far from every partner is not pulled into the arena by the boss start;
+// the wait far away does not use up the 60 s; within 30 m (after a join or on foot) the boss starts
+static void test_beast_join_waits_far(void) {
+    Cpu cpu = {0};
+    fake_gdt_init();
+    beast_join.pending = false, beast_join.b = -1, beast_join.quiet_until = 0, beast_join.retry_ns = 0;
+    beast_join.far = false;
+    fake_ev_starts = 0;
+    fake_ev_start_ret = true;
+    snprintf(fake_area_name, sizeof fake_area_name, "MainFieldDungeon/RemainsWind");
+    uint32_t area_crc = crc_of(fake_area_name);
+    fake_gdt_put_bool("Appear_PGanonWind", false);
+    fake_gdt_put_bool("Die_PGanonWind", false);
+    fake_gdt_put_s32("Counter_TerminalWind", 0);
+    fake_invite_on = true;
+    fake_partner_dist = 96.0f;
+    assert(beast_appear_from_partner("Appear_PGanonWind", area_crc) && beast_join.pending);
+    for (int i = 0; i < 10; i++) {  // 100 s far away: still waiting, never started
+        beast_join_frame(&cpu);
+        fake_now_ns += 10000000000ull;
+    }
+    assert(fake_ev_starts == 0 && beast_join.pending && beast_join.far);
+    fake_partner_dist = 5.0f;  // joined: next to the partner
+    beast_join_frame(&cpu);
+    assert(fake_ev_starts == 1 && !beast_join.pending && !strcmp(fake_ev_entry, "ClearRemainsWind"));
+    fake_invite_on = false;
+    fake_partner_dist = 0.0f;
+    printf("PASS test_beast_join_waits_far (invitations)\n");
+}
+
 // Test 3: #124 Verify story.inc solo[] checks entry name (oe) as well as flow name (of)
 static void test_story_solo_checks_entry_name(void) {
     static const char *const solo[] = {"Demo154_", "ClearRemains", "Demo048_", "Demo049_", "Demo005_", "Demo006_", "Demo023_"};
@@ -340,6 +374,7 @@ static void test_story_solo_checks_entry_name(void) {
 int main(void) {
     test_beast_announce_and_3p_catchup();
     test_beast_join_retry_all_four();
+    test_beast_join_waits_far();
     test_story_solo_checks_entry_name();
     printf("PASS all Divine Beast tests\n");
     return 0;

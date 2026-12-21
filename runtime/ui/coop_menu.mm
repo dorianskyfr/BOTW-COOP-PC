@@ -40,6 +40,7 @@ extern "C" {
 #include "../coop_steam.h"
 #include "../coop_dish.h"
 #include "../coop_tpbuddy.h"
+#include "../coop_invite.h"
 #include "../coop_voice.h"
 #include "../input_bind.h"
 #include "../game_place.h"
@@ -66,6 +67,8 @@ enum {
     // (MENUSPLIT, 2026-12-02) R_SUB_OPTS is now "Game rules"; these open the other three option pages
     R_SUB_PLAYER, R_SUB_MARKS, R_SUB_VOICE, R_SUB_PLAYER_L, R_SUB_MARKS_L, R_SUB_VOICE_L,
     R_TP_GO,
+    // (Seamless, Sprint 7) "Fights in progress": one Join row per scripted fight running (coop_invite.h)
+    R_FIGHT0, R_FIGHT_LAST = R_FIGHT0 + COOP_FIGHT_ROWS - 1,
     // (HUDCOOP, GitHub #10) the game's HUD size rows, also on the Your player page (one row for setup and lobby)
     R_HUD_SIZE, R_HUD_HEARTS, R_HUD_STAMINA, R_HUD_MINIMAP, R_HUD_DPAD, R_HUD_SENSORS, R_HUD_PROMPTS,
     // (coop-steam, GitHub #29) Online page: Connection (Direct / Steam) and, with Steam, the Steam host to join
@@ -299,6 +302,10 @@ const CoopMenuRow k_rows[] = {
     {R_SUB_DISH, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Give a dish", "Hand a cooked dish to your partner."},
     {R_TP_GO, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Teleport to partner",
      "Takes you next to the nearest co-op partner. Close the pause menu to go. Also: on the map, put the cursor on a partner and press A."},
+    {R_FIGHT0 + 0, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
+    {R_FIGHT0 + 1, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
+    {R_FIGHT0 + 2, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
+    {R_FIGHT0 + 3, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
     {R_SUB_PLAYER_L, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Your player",
      "Your tunic colour and look, the teleport to a partner, and your HUD size."},
     {R_SUB_MARKS_L, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Partner markers",
@@ -590,6 +597,18 @@ bool ask(const char *title, const char *initial, int max_len, char *out, int cap
 
 }  // namespace
 
+// (Seamless, Sprint 7) "Fights in progress": the list read again at most every 250 ms (rows ask several times a frame)
+static bool fight_row(int id) { return id >= R_FIGHT0 && id <= R_FIGHT_LAST; }
+static const CoopFightInfo *fight_at(int id) {
+    static CoopFightInfo list[COOP_FIGHT_ROWS];
+    static int n;
+    static std::chrono::steady_clock::time_point next;
+    auto now = std::chrono::steady_clock::now();
+    if (now >= next) n = coop_invite_list(list, COOP_FIGHT_ROWS), next = now + std::chrono::milliseconds(250);
+    int k = id - R_FIGHT0;
+    return k >= 0 && k < n ? &list[k] : nullptr;
+}
+
 extern "C" int coop_menu_rows(const CoopMenuRow **rows) {
     *rows = k_rows;
     return (int)(sizeof k_rows / sizeof k_rows[0]);
@@ -654,6 +673,7 @@ extern "C" bool coop_menu_shown(int id) {
     if (id == R_SUB_SPLIT || id == R_SUB_SPLIT_L) return split_menu_available();
     if (id == R_SUB_DISH) return coop_dish_enabled() && g_ndishes > 0;  // (listed when the lobby opened)
     if (id == R_TP_GO) return coop_menu_lobby() && coop_tpbuddy_enabled();
+    if (fight_row(id)) return coop_menu_lobby() && fight_at(id);
     if (id >= R_SUB_ONLINE) return true;
     if (setup_variant(id) && coop_menu_lobby()) return false;
     if (lobby_variant(id) && !coop_menu_lobby()) return false;
@@ -932,6 +952,10 @@ extern "C" bool coop_menu_off(int id, int) {
     if (split_device_row(id)) return coop_split_pending() || g_settings.split_audio != SPLIT_AUDIO_DEVICE || !g_ndevices;
     if (id == R_DISH_GIVE) return !g_ndishes || !coop_dish_can_give();
     if (id == R_TP_GO) return !coop_tpbuddy_can_request();
+    if (fight_row(id)) {
+        const CoopFightInfo *f = fight_at(id);
+        return !f || f->here || !coop_tpbuddy_can_request();
+    }
     if (id == R_USE_SAVE)
         return g_saves.empty() || !strcmp(g_saves[g_selected_save].name, g_active_save);
     if (id == R_HOST) return g_settings.coop_mode != COOP_MODE_JOIN;
@@ -975,6 +999,10 @@ extern "C" bool coop_menu_off(int id, int) {
 
 extern "C" const char *coop_menu_label(int id, int v) {
     std::string &o = buf();
+    if (fight_row(id)) {
+        const CoopFightInfo *f = fight_at(id);
+        return f && f->here ? tr("In it") : tr("Join");
+    }
     if (hud_field(id)) {
         int n = id == R_HUD_SIZE ? HUD_SIZES_N : HUD_ELEMS_N;
         int pct = (id == R_HUD_SIZE ? k_hud_sizes : k_hud_elems)[v >= 0 && v < n ? v : 0];
@@ -1174,6 +1202,13 @@ extern "C" const char *coop_menu_title(int id) {
         const char *title = tr("Save profile");
         return strcmp(title, "Save profile") ? title : "Save";
     }
+    if (fight_row(id)) {
+        const CoopFightInfo *f = fight_at(id);
+        if (!f) return "-";
+        char t[96];
+        snprintf(t, sizeof t, tr("Against %s"), f->boss);
+        return (buf() = t).c_str();
+    }
     if (id < R_PLAYER0 || id > R_PLAYER_LAST) return nullptr;
     int k = id - R_PLAYER0;
     std::string &o = buf();
@@ -1242,6 +1277,21 @@ extern "C" const char *coop_menu_desc(int id) {
     }
     if (id == R_TP_GO) {
         if (const char *notice = coop_menu_tp_notice(true)) return notice;
+    }
+    if (fight_row(id)) {
+        const CoopFightInfo *f = fight_at(id);
+        if (!f) return "";
+        char who[COOP_NAME_LEN] = "";
+        if (f->initiator < 0 || !coop_net_player_name(f->initiator, who, sizeof who) || !who[0])
+            snprintf(who, sizeof who, tr("Player %d"), f->initiator >= 0 ? f->initiator + 1 : 0);
+        char life[64];
+        snprintf(life, sizeof life, tr("Life %d / %d."), f->life, f->base);
+        if (f->here) snprintf(t, sizeof t, tr("You are in this fight. Started by %s. %s"), who, life);
+        else snprintf(t, sizeof t, tr("Started by %s. %s %d fighting. Join: close the pause menu to go next to them. "
+                                      "Not joining changes nothing: the victory's progress reaches you anyway."),
+                      who, life, f->players);
+        o = t;
+        return o.c_str();
     }
     if (id == R_DISH_GIVE) {
         const char *notice = coop_menu_dish_notice(true);
@@ -1332,6 +1382,13 @@ extern "C" int coop_menu_press(int id) {
     case R_TP_GO:
         if (!coop_menu_off(id, 0)) coop_tpbuddy_request(-1);
         return COOP_PRESS_REDRAW;
+    default:
+        if (fight_row(id)) {
+            const CoopFightInfo *f = fight_at(id);
+            if (f && !coop_menu_off(id, 0)) coop_invite_join(f->slot);
+            return COOP_PRESS_REDRAW;
+        }
+        break;
     case R_USE_SAVE: {
         if (!saves_on() || coop_net_on() || coop_menu_off(id, 0)) return COOP_PRESS_NONE;
         SpCode code = sp_set_active(NULL, g_saves[g_selected_save].name);
@@ -1794,6 +1851,10 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
                 opt_section("Teleport to partner");
                 draw_coop_row(R_TP_GO, need_setup);
             }
+            if (fight_at(R_FIGHT0)) {
+                opt_section("Fights in progress");
+                for (int i = R_FIGHT0; i <= R_FIGHT_LAST && fight_at(i); i++) draw_coop_row(i, need_setup);
+            }
         } else {
             opt_section("Co-op");
             if (in_game && saves_on() && !g_saves.empty()) {
@@ -1938,6 +1999,13 @@ extern "C" int coop_menu_dev_press(const char *which) {
         return COOP_PRESS_REDRAW;
     }
     if (!strcmp(which, "hud")) return g_hud_more = !g_hud_more, COOP_PRESS_REDRAW;
+    if (!strncmp(which, "fight=", 6)) {  // (Sprint 7, INVITE test) "Fights in progress" row <n>: its texts, then Join
+        int id = R_FIGHT0 + atoi(which + 6) - 1;
+        if (!fight_row(id) || !coop_menu_shown(id)) { fprintf(stderr, "[coop] menu: fight row %s: not shown\n", which + 6); return COOP_PRESS_NONE; }
+        fprintf(stderr, "[coop] menu: fight row %s: %s | %s | %s%s\n", which + 6, coop_menu_title(id), coop_menu_label(id, 0),
+                coop_menu_desc(id), coop_menu_off(id, 0) ? " (off)" : "");
+        return coop_menu_press(id);
+    }
     if (!strncmp(which, "look=", 5)) {  // (LOOKAPPLY test) pick "Your look" <n>, as the choice row does
         coop_menu_set(R_LOOK_L, atoi(which + 5));
         return COOP_PRESS_REDRAW;

@@ -71,6 +71,8 @@ static char fake_area_name[96] = "MainField";
 static bool local_in_world(void) { return true; }
 static bool local_paused(void) { return false; }
 static bool spawn_hold(void) { return false; }
+static bool invite_on(void) { return false; }  // (invite.inc, not tested here)
+static float inv_partner_dist(void) { return 0.0f; }
 static uint32_t local_area(char *out, size_t cap) {
     if (out && cap) snprintf(out, cap, "%s", fake_area_name);
     return crc_of(fake_area_name);

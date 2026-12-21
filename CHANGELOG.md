@@ -4,7 +4,7 @@
 
 - New: invitations to scripted fights (Blights, Ganon, the Dark Beast). A non-blocking banner names who started which
   fight. Holding Down, or `coop fight join N`, joins through "teleport to partner". `coop fights` lists the fights in
-  progress, and `coop fight ignore N` ignores one. Ordinary enemies never invite. A player more than 30 m away is no
+  progress (also the co-op menu's "Fights in progress" rows, with a Join button), and `coop fight ignore N` ignores one. Ordinary enemies never invite. A player more than 30 m away is no
   longer pulled into the arena by the partner's fight-start scene or the Divine Beast boss catch-up. A join request still
   waiting after 20 s (game paused, tutorial pop-up) is taken back. See
   [invitations](docs/evidence/2026-12-21_invitations-combats.md).

@@ -23,6 +23,7 @@
 // than INV_RETRY_NS ago (no teleport loops). Nothing is ever done automatically.
 // SAVAGEWIND_COOP_INVITE=0: off (no message, no banner).
 #include "coop_tpbuddy.h"
+#include "coop_invite.h"
 
 #define COOP_EV_SEAMLESS_INVITE 204
 #define INV_VER 1
@@ -206,6 +207,25 @@ static void inv_send(uint8_t op, const struct Enemy *e, const InvFight *f, uint6
     coop_net_send_event(COOP_EV_SEAMLESS_INVITE, &w, sizeof w);
 }
 
+// (beast.inc) metres from our Link to the nearest partner heard of in the last 2 s in our area (1e30: none)
+static float inv_partner_dist(void) {
+    uint64_t pi = player_info_ptr();
+    if (!pi) return 1e30f;
+    const float *me = (const float *)(uintptr_t)(pi + 0x88);
+    char an[96];
+    uint32_t here = local_area(an, sizeof an);
+    float best = 1e30f;
+    for (int pid = 0; pid < COOP_MAX_PLAYERS; pid++) {
+        if (pid == coop_net_my_id()) continue;
+        CoopState rs;
+        double age = 99;
+        coop_net_view(pid);
+        bool have = coop_net_get_remote(&rs, &age) && age < 2.0;
+        coop_net_view(-1);
+        if (have && rs.area == here && dist3(me, rs.pos) < best) best = dist3(me, rs.pos);
+    }
+    return best;
+}
 // (story.inc LATEINTRO) our Link has been in a scripted fight for more than `ns` (its boss set up near us)
 static bool invite_in_fight_for(uint64_t ns) {
     uint64_t now = plat_now_ns();
@@ -260,14 +280,15 @@ static void inv_join_result(uint64_t now) {
         pthread_mutex_lock(&inv_lock);
         bool over = invs.wait_k < INV_MAX && (!inv[invs.wait_k].used || inv[invs.wait_k].ended);
         pthread_mutex_unlock(&inv_lock);
+        if (local_paused()) invs.wait_queued_ns = now + 20000000000ull;  // (asked in the pause menu: it goes when it closes)
         bool late = now >= invs.wait_queued_ns;
         if ((late || over) && coop_tpbuddy_cancel()) {  // (no jump long after the player stopped waiting for it)
             int k = invs.wait_k;
             invs.wait_k = -1;
             LOG("[coop] invite: join %d taken back (%s)\n", k + 1, over ? "the fight ended" : "still not started after 20 s");
             if (over) inv_say(now, "Le combat est terminé : téléportation annulée");
-            else inv_say(now, "Téléportation annulée (%s) : réessayez avec « coop fight join %d » ou le menu",
-                         local_paused() ? "jeu en pause, fermez la fenêtre ouverte" : "occupé", k + 1);
+            else inv_say(now, "Téléportation annulée (occupé : scène ou bulle d'aide) : réessayez avec « coop fight join %d » ou le menu",
+                         k + 1);
             pthread_mutex_lock(&inv_lock);
             if (k >= 0 && k < INV_MAX) inv[k].join_ns = 0;
             pthread_mutex_unlock(&inv_lock);
@@ -419,6 +440,37 @@ static void invite_hud_fill(CoopRestHud *h, uint64_t now) {
 }
 
 // `coop fights` / `coop fight join <n>` / `coop fight ignore <n>` (n: the list's number, from 1)
+// ---- the co-op menu's "Fights in progress" (coop_invite.h; render thread)
+bool coop_invite_enabled(void) { return invite_on() && coop_net_on(); }
+int coop_invite_list(CoopFightInfo *out, int max) {
+    if (!coop_invite_enabled()) return 0;
+    uint64_t now = plat_now_ns();
+    int idx[INV_MAX], n = 0;
+    pthread_mutex_lock(&inv_lock);
+    for (int i = 0; i < INV_MAX; i++)
+        if (inv[i].used && !inv[i].ended && inv[i].life > 0 && inv_live_mask(&inv[i], now)) idx[n++] = i;
+    for (int a = 1; a < n; a++)  // (oldest first: the rows keep their order while fights come and go)
+        for (int b = a; b > 0 && inv[idx[b]].start_ns < inv[idx[b - 1]].start_ns; b--) {
+            int t = idx[b]; idx[b] = idx[b - 1]; idx[b - 1] = t;
+        }
+    int m = 0;
+    for (int j = 0; j < n && m < max; j++) {
+        const InvFight *f = &inv[idx[j]];
+        CoopFightInfo *o = &out[m++];
+        memset(o, 0, sizeof *o);
+        o->slot = idx[j];
+        snprintf(o->boss, sizeof o->boss, "%s", inv_boss_title(f->name));
+        o->initiator = f->initiator, o->life = f->life, o->base = f->base;
+        uint32_t live = inv_live_mask(f, now);
+        for (int p = 0; p < COOP_MAX_PLAYERS; p++) o->players += (live >> p) & 1;
+        o->here = f->here, o->ignored = f->ignored;
+    }
+    pthread_mutex_unlock(&inv_lock);
+    return m;
+}
+void coop_invite_join(int slot) { if (slot >= 0 && slot < INV_MAX) invs.req_join = slot + 1; }
+void coop_invite_ignore(int slot) { if (slot >= 0 && slot < INV_MAX) invs.req_ignore = slot + 1; }
+
 static void invite_cmd(int argc, char **argv, ControlReply *r) {
     if (argc >= 2 && !strcmp(argv[1], "fights")) {
         uint64_t now = plat_now_ns();

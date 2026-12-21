@@ -20,7 +20,9 @@ RTX 3070). Ni LAN, ni VPN, ni plusieurs PC. Pas encore de test à 3 joueurs ou p
   - **Rejoindre** : maintenir Bas 0,8 s, ou `coop fight join N`. Vérifications locales (combat encore listé et en cours,
     participants présents, pas déjà dans un autre combat, Fléau pas déjà vaincu ici), puis « téléportation vers un
     partenaire » (`tpbuddy.inc`, emplacement sûr choisi par lancer de rayons) ;
-  - **Rejoindre plus tard** : `coop fights` affiche la liste des combats en cours. La section du menu co-op reste à faire ;
+  - **Rejoindre plus tard** : la section « Combats en cours » du menu co-op (page du salon) affiche une ligne par
+    combat (jusqu'à 4), avec un bouton « Rejoindre ». Elle indique le boss, qui a commencé le combat, les PV et le
+    nombre de combattants. La commande `coop fights` donne la même liste ;
   - **Ignorer** : `coop fight ignore N`. La progression et les récompenses de la victoire arrivent quand même.
 - aucune téléportation forcée :
   - `story.inc` ne lance pas chez un joueur à plus de 30 m la scène de début de combat d'un partenaire
@@ -41,6 +43,7 @@ RTX 3070). Ni LAN, ni VPN, ni plusieurs PC. Pas encore de test à 3 joueurs ou p
 | s7-invite3 (Medoh) | 5 : J2 n'a pas combattu | J2 reçoit `Clear_RemainsWind`, l'âme de Revali (0 → 1), « Wind freed ». Défaut vu : J2 aspiré par la scène de début partagée (corrigé dans story.inc) |
 | s7-invite4 (Medoh) | absence de téléportation forcée | J2 à 99 m : « not starting … (invitation instead; 99 m) ». La demande de J2 est restée en attente derrière une bulle d'aide et a fini en « échec » sans être annulée (corrigé, voir s7-invite5) |
 | s7-invite5 (Medoh) | demande pendant une bulle d'aide | « join 1 taken back (still not started after 20 s) ». Défaut vu : `beast.inc` a démarré le combat chez J2 à distance et l'a placé dans l'arène (corrigé, voir s7-invite6) |
+| s7-invite8 (Medoh) | « Rejoindre » depuis la ligne du menu co-op (`coop menu press fight=1`) | ligne relevée dans le journal : « Contre l'Ombre de vent \| Rejoindre \| Commencé par Test0. PV 800 / 800. 1 au combat… ». Ensuite : saut de 95 m, « Arrivé », démarrage local du boss. Le rendu visuel de la ligne n'a pas été capturé |
 | s7-invite6 (Medoh) | absence de téléportation forcée et « Rejoindre plus tard » | J2 à 96 m reste libre (« our own boss start waits: no partner within 30 m »), la bannière expire. Ensuite `coop fight join 1` : saut de 86 m, « Arrivé », démarrage local du boss chez J2 seul (« not sent »). J1 ne revoit pas l'intro |
 
 ![J2 arrivé dans le combat (s7-invite6)](2026-12-21_invitation-arrivee-j2.png)
@@ -57,12 +60,12 @@ Les captures ne montrent pas l'interface co-op (ImGui). Les textes de bannière 
 - A pour fermer les bulles d'aide ;
 - `coop fight join 1` envoyé par le port de contrôle à la place du bouton.
 
-Dans s7-invite6, J1 n'était pas piloté pendant le combat et est mort (game over). Son boss a donc disparu de son monde et
+Dans s7-invite6 et s7-invite8, J1 n'était pas piloté pendant le combat et est mort (game over). Son boss a donc disparu de son monde et
 le combat est sorti de sa liste. Ce n'est pas un résultat d'invitation.
 
 ## Reste à faire
 
-- Section « Combats en cours » dans le menu co-op ;
+- capture d'écran de la section « Combats en cours » ;
 - scénarios 3 (rejoindre en phase 2), 4 et 6 (partir et revenir, reconnexion), 8 à 10 (3 et 4 joueurs, deux combats en
   même temps), vérification qu'un ennemi ordinaire ne déclenche pas d'invitation en jeu ;
 - tests LAN, VPN et sur plusieurs PC : réservés à Dorian.
