@@ -2,6 +2,14 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC), not released
 
+- Fixed: a Blight or Ganon now keeps one player's game running it for the whole fight. Before, it could change hands
+  with the players' distances and freeze in the new game. It moves only when that player is unavailable for 5 s or its
+  copy is gone (BOSSLOCK; `SAVAGEWIND_COOP_BOSSLOCK=0` turns it off).
+- Windblight defeated on PC with 2 instances. Both players' damage counted, and there was a single final blow. Each
+  player took a heart container. Medoh was freed, and each player got one Revali's Gale, which was used in game. Saves
+  and reloads were checked. See [Windblight](docs/evidence/2026-12-21_ombre-vent-pc.md).
+- The Blight bow pilot opens the bow quick menu after repeated failed draws. `save_flags.py` now reads any beast.
+
 - Fixed: a shared cutscene no longer freezes the other player for 120 s when the partner is busy with another event.
   The busy partner now answers after 5 s.
 - Fixed: in Seamless mode, a partner leaving a Divine Beast no longer pulls the others out, so a Blight fight is not

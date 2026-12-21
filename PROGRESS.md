@@ -2,6 +2,19 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-21 — Sprint 7 : autorité stable des boss, Ombre de vent vaincue sur PC
+Correction BOSSLOCK (C, tests 32/32, E sur Medoh). Un Fléau ou Ganon garde un seul porteur d'IA pendant tout le combat. Il ne change de main que si ce porteur devient indisponible (5 s), si la copie de l'hôte a disparu, ou si le porteur n'envoie plus de position. Le Fléau figé du sprint 6 venait des passages de main en plein combat.
+
+L'Ombre de vent est vaincue à deux instances (run `s7-medoh1`) :
+- 450 + 350 = 800 dégâts, un seul coup final, mort partagée ;
+- l'invité a porté le boss sans figeage après le game over de l'hôte ;
+- chacun a pris son réceptacle (4 → 5 cœurs) ;
+- J1 a libéré Medoh, J2 a répondu Annuler et reste libre ;
+- une Rafale de Revali chacun, utilisée en vrai par J2 (+18 m) ;
+- les sauvegardes concordent, et le rechargement aussi.
+
+Interventions : fées, téléportations vers les postes, pilote d'arc. [Preuve et limites](docs/evidence/2026-12-21_ombre-vent-pc.md).
+
 ## 2026-12-21 — Sprint 6 : premier Fléau vaincu sur PC
 L'Ombre d'eau est vaincue sur PC, à deux instances. J1 porte seul le coup final, en 3 flèches touchées sur 8. J2, à 47 m dans la Créature, reçoit la mort du boss et la scène de victoire. Ensuite :
 - chacun ramasse un seul réceptacle ;

@@ -159,7 +159,10 @@ static struct Enemy {
     bool mine;                // this side runs its AI now (the other side's copy follows ours)
     bool guest_runs;          // host's decision: the guest's player is nearer, the guest runs it
     uint64_t owner_ns;        // host: when guest_runs last changed (hysteresis)
-    int8_t owner_pid;         // (58, host) which guest runs it while guest_runs (the partner with two players)
+    uint64_t boss_away_ns;    // (BOSSLOCK, host) since when the guest running this boss has been unavailable (0: it is not)
+    uint64_t boss_seen_ns;    // (BOSSLOCK, host) last frame its runner was decided here
+    bool boss_said;          // (BOSSLOCK) runner logged
+    int8_t owner_pid;        // (58, host) which guest runs it while guest_runs (the partner with two players)
     int8_t cand_pid;          // (58, host) the guest the distance rule weighs against us (nearest world guest)
     uint64_t cand_ns;         // (58, host) when cand_pid / owner_pid last changed
     uint64_t no_handoff_until;  // host: a hand-over to the guest failed (no position came back): not before this
@@ -3607,6 +3610,12 @@ static bool handoff_on(void) {
     if (on < 0) on = !(getenv("SAVAGEWIND_COOP_HANDOFF") && !strcmp(getenv("SAVAGEWIND_COOP_HANDOFF"), "0"));
     return on;
 }
+// (BOSSLOCK, Sprint 7) one runner per Blight / Ganon for the whole fight (enemy_owner). SAVAGEWIND_COOP_BOSSLOCK=0: off.
+#define BOSS_AWAY_NS 5000000000ull  // the guest running a boss may be unavailable this long before the host takes it
+static bool bosslock_on(void) {
+    static int c = -1;
+    return env_on("SAVAGEWIND_COOP_BOSSLOCK", &c);
+}
 // (58, host, SAVAGEWIND_COOP_MULTIWORLD) With more than one guest sharing the world, the rule below weighs us against
 // one guest: the one running it (while it fights, or until another is OWNER_MARGIN m nearer, at most every
 // OWNER_HOLD_NS), else the nearest world guest that has it loaded. A switch between two guests happens here directly.
@@ -3709,6 +3718,11 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now) {
                 said_ns = now, LOG("[coop] enemy %s %u: not in the host's packet for %.1f s: still followed\n", e->name,
                                    e->hash, age);
         }
+        // (BOSSLOCK) a Blight or Ganon the host runs stays followed through a packet gap of up to BOSS_AWAY_NS: two
+        // runners of a boss for a moment start two different attack patterns (Medoh, s6-medoh3)
+        if (!host_runs && !e->mine && !e->spawned && known && age < BOSS_AWAY_NS / 1e9 && (flags & COOP_ENEMY_LOADED) &&
+            !(flags & COOP_ENEMY_GUEST_RUNS) && shared_boss_name(e->name) && bosslock_on())
+            host_runs = true;
         e->mine = !host_runs;
         return;
     }
@@ -3723,9 +3737,47 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now) {
         got = coop_net_get_remote(&rs, &rage);
         coop_net_view(-1);
     }
-    if (enemy_load_hold(gid, now) || !handoff_on() || !got || rage > 1.0 ||
-        !(rs.flags & COOP_FLAG_IN_WORLD) || !(heard_long && (flags & COOP_ENEMY_LOADED))) {
+    bool guest_absent = enemy_load_hold(gid, now) || !handoff_on() || !got || rage > 1.0 ||
+                        !(rs.flags & COOP_FLAG_IN_WORLD) || !(heard_long && (flags & COOP_ENEMY_LOADED));
+    bool bosslock = !e->spawned && shared_boss_name(e->name) && bosslock_on();
+    if (bosslock && e->guest_runs && guest_absent && (!e->boss_away_ns || now - e->boss_away_ns < BOSS_AWAY_NS)) {
+        // (BOSSLOCK) the guest running this boss is unavailable: it keeps it BOSS_AWAY_NS (a packet gap, a short
+        // reload), then the host takes it (disconnect, left the area)
+        if (!e->boss_away_ns) {
+            e->boss_away_ns = now;
+            LOG("[coop] boss %s %u: the guest that runs it is unavailable: kept %d s before moving it\n", e->name,
+                e->hash, (int)(BOSS_AWAY_NS / 1000000000ull));
+        }
+    } else if (guest_absent) {
+        if (bosslock && e->guest_runs)
+            LOG("[coop] boss %s %u: the guest that ran it stayed unavailable: the host runs it now (BOSSLOCK)\n",
+                e->name, e->hash);
         e->guest_runs = false;  // (the guest is not there, or does not have it loaded; LOADHOLD: or not loaded yet)
+        e->boss_away_ns = 0;
+    } else if (bosslock) {
+        // (BOSSLOCK, Sprint 7) A Blight or Ganon keeps one runner for the whole fight: no aggro, proximity, fight or
+        // notice hand-over. Medoh on PC (2026-12-21, s6-medoh3): the Windblight changed hands with the players'
+        // distances and froze in Wait in the guest's game; while the host ran it, it attacked normally. The first
+        // runner is the side whose game has it set up: the host, unless only the guest's copy has a body and runs
+        // (sends its position). It moves only when that side is unavailable (above, or its copy is gone here).
+        e->boss_away_ns = 0;
+        float bq[3], br[4];
+        double bage = 99;
+        bool guest_sends = coop_net_remote_enemy_pos(e->hash, bq, br, &bage, NULL, 0) && bage < ENEMY_FOLLOW_MAX_AGE;
+        bool body_here = e->actor && enemy_body(e->actor) != 0;
+        // (the host's copy was not loaded for a while - the host left the area and came back - while the guest ran
+        // it: the guest keeps it, the late arrival does not take it back)
+        bool back = e->boss_seen_ns && now - e->boss_seen_ns > 2000000000ull;
+        if (!e->boss_said || back) {
+            e->boss_said = true;
+            if ((!body_here || back) && guest_sends && !e->guest_runs) e->guest_runs = true, e->owner_ns = now;
+            LOG("[coop] boss %s %u: run by the %s for the fight (BOSSLOCK%s)\n", e->name, e->hash,
+                e->guest_runs ? "guest" : "host", back ? ", host's copy back" : "");
+        }
+    }
+    if (bosslock) e->boss_seen_ns = now;
+    if (guest_absent || bosslock) {
+        // (decided above: no hand-over rule below for an absent guest or a locked boss)
     } else if (hand_failed(e, gid, now) && !e->guest_runs) {
         // (HANDFAIL: this guest's copy could not run it last time: the host keeps it)
     } else if (now >= e->no_handoff_until) {

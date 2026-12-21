@@ -52,8 +52,9 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Ombre d'eau vaincue sur PC : PV partagés, coup final unique, mort et victoire chez les deux, réceptacle individuel, Annuler, unité centrale, Prière de Mipha, sauvegarde, rechargement | E (2 instances) | [Ombre d'eau](evidence/2026-12-21_ombre-eau-pc.md), joueur absent ou reconnecté non testé |
 | Maintien dans la Créature quand le partenaire la quitte (Seamless) | E | idem |
 | Réponse « occupé » après 5 s lors d'une scène partagée | C, A | idem |
-| Ombre de vent sur PC : démarrage, 800 → 400 par l'hôte, scène de phase 2 partagée | E partiel | [Ombre de vent](evidence/2026-12-21_ombre-vent-pc.md), Fléau non vaincu, Fléau figé quand l'invité le fait tourner (ouvert) |
-| Dégâts d'un Fléau ou de Ganon gardés après le chargement d'une sauvegarde (BOSSKEEPHP) | C, A | idem |
+| Ombre de vent vaincue sur PC : PV partagés (450 + 350), coup final unique, mort chez les deux, réceptacle individuel, Annuler, libération, Rafale de Revali (×1 chacun, utilisée), sauvegarde, rechargement | E (2 instances) | [Ombre de vent](evidence/2026-12-21_ombre-vent-pc.md), joueur absent ou reconnecté non testé |
+| Autorité stable des Fléaux et de Ganon (BOSSLOCK) : un porteur pour le combat, migration sur indisponibilité, invité porteur sans figeage | C, A, E (Medoh) | idem, déconnexion volontaire non testée |
+| Dégâts d'un Fléau ou de Ganon gardés après le chargement d'une sauvegarde (BOSSKEEPHP) | C, A, E partiel | idem, exécuté au chargement après la victoire, pas encore pendant le combat |
 | Fin du jeu et sauvegarde étoilée (G5) : victoire collective, joueur éloigné ou absent | C | |
 
 ## Histoire principale (phase 5)

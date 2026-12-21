@@ -14,7 +14,7 @@ ENE = re.compile(r"\[coop\] enemy " + BOSS + r"\s+hash\s+\d+\s+life (-?\d+)/(\d+
 POS = re.compile(r"actor \w+ at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)")
 ARROW = os.environ.get("BLIGHT_ARROW", "BombArrow_A")
 POUCH = re.compile(r"\[coop\] pouch " + ARROW + r" (\d+)")
-BUSY = ("Throw_Ice_Bullet", "Chemical_Attack", "Demo", "Damage", "Dead", "Die")
+BUSY = ("Throw_Ice_Bullet", "Chemical_Attack", "Demo", "Damage", "Dead", "Die", "Warp_Disappear")
 
 def tail(n=400):
     with open(log, encoding="utf-8", errors="ignore") as f:
@@ -82,6 +82,14 @@ while time.time() - t0 < secs:
     if not fired:
         misfire += 1
         send(port, "release all"); send(port, "press b 4"); time.sleep(1.5)
+        if misfire >= 3:
+            # (bow broken? the game's own tutorial: hold ZR, hold right on the D-pad, pick with the stick)
+            print("ASSIST %d draws failed: bow quick menu (ZR + hold right + stick)" % misfire, flush=True)
+            send(port, "hold zr"); time.sleep(0.4)
+            send(port, "hold right"); time.sleep(0.9)
+            send(port, "stick l 1 0 12"); time.sleep(0.6)
+            send(port, "release right"); time.sleep(0.4)
+            send(port, "release zr"); time.sleep(0.8)
     else:
         misfire = 0
 print("end: shots %d hits %d life %s->%s" % (shots, hits, life0, boss()[0]), flush=True)
