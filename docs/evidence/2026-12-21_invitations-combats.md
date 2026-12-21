@@ -44,9 +44,15 @@ RTX 3070). Ni LAN, ni VPN, ni plusieurs PC. Pas encore de test à 3 joueurs ou p
 | s7-invite4 (Medoh) | absence de téléportation forcée | J2 à 99 m : « not starting … (invitation instead; 99 m) ». La demande de J2 est restée en attente derrière une bulle d'aide et a fini en « échec » sans être annulée (corrigé, voir s7-invite5) |
 | s7-invite5 (Medoh) | demande pendant une bulle d'aide | « join 1 taken back (still not started after 20 s) ». Défaut vu : `beast.inc` a démarré le combat chez J2 à distance et l'a placé dans l'arène (corrigé, voir s7-invite6) |
 | s7-invite8 (Medoh) | « Rejoindre » depuis la ligne du menu co-op (`coop menu press fight=1`) | ligne relevée dans le journal : « Contre l'Ombre de vent \| Rejoindre \| Commencé par Test0. PV 800 / 800. 1 au combat… ». Ensuite : saut de 95 m, « Arrivé », démarrage local du boss. Le rendu visuel de la ligne n'a pas été capturé |
+| s7-invite9 (Medoh) | 3 : J2 rejoint en phase 2, puis victoire | J1 seul descend le boss à 375/800 (pilote d'arc, scène de phase 2 partagée). J2, à 82 m, n'est pas aspiré. Ensuite `coop fight join 1` : saut de 81 m, « Arrivé », démarrage local du boss. J2 voit son intro, J1 ne la revoit pas. Chez J2 : PV 375/800 (« own 0, theirs 425 »), boss suivi sur celui de J1. J2 termine le combat seul au pilote (375 → 0, 7 touches sur 50 tirs) : coup final unique, scène de mort Demo712_0 / Die démarrée ensemble, combat retiré des deux listes (« ended ») |
 | s7-invite6 (Medoh) | absence de téléportation forcée et « Rejoindre plus tard » | J2 à 96 m reste libre (« our own boss start waits: no partner within 30 m »), la bannière expire. Ensuite `coop fight join 1` : saut de 86 m, « Arrivé », démarrage local du boss chez J2 seul (« not sent »). J1 ne revoit pas l'intro |
 
 ![J2 arrivé dans le combat (s7-invite6)](2026-12-21_invitation-arrivee-j2.png)
+
+J2 arrivé en phase 2 : son intro locale (s7-invite9), puis Medoh purifiée après son coup final :
+
+![Intro locale de J2 en phase 2](2026-12-21_invitation-phase2-intro-j2.png)
+![Victoire après un arrivant tardif](2026-12-21_invitation-phase2-victoire-j2.png)
 
 Bulle d'aide qui retenait la demande de J2 (s7-invite5) :
 
@@ -58,7 +64,10 @@ Les captures ne montrent pas l'interface co-op (ImGui). Les textes de bannière 
 
 - téléportation de J1 devant l'unité centrale et A pour démarrer le combat ;
 - A pour fermer les bulles d'aide ;
-- `coop fight join 1` envoyé par le port de contrôle à la place du bouton.
+- `coop fight join 1` envoyé par le port de contrôle à la place du bouton ;
+- s7-invite9 : `give Animal_Insect_F 15` (fées) pour J1 puis pour J2. Téléportation aux postes de tir J1 (0 ; 17,8 ; 4) et
+  J2 (10 ; 17,8 ; 10). Pilote `blight_bow.py` (`BLIGHT_BOSS=Enemy_SiteBoss_Bow`, `BLIGHT_ARROW=NormalArrow`, visée
+  relevée de 8 m), arrêté chez J1 à 375 PV pour laisser J2 rejoindre en phase 2.
 
 Dans s7-invite6 et s7-invite8, J1 n'était pas piloté pendant le combat et est mort (game over). Son boss a donc disparu de son monde et
 le combat est sorti de sa liste. Ce n'est pas un résultat d'invitation.
@@ -66,6 +75,6 @@ le combat est sorti de sa liste. Ce n'est pas un résultat d'invitation.
 ## Reste à faire
 
 - capture d'écran de la section « Combats en cours » ;
-- scénarios 3 (rejoindre en phase 2), 4 et 6 (partir et revenir, reconnexion), 8 à 10 (3 et 4 joueurs, deux combats en
+- scénarios 4 et 6 (partir et revenir, reconnexion), 8 à 10 (3 et 4 joueurs, deux combats en
   même temps), vérification qu'un ennemi ordinaire ne déclenche pas d'invitation en jeu ;
 - tests LAN, VPN et sur plusieurs PC : réservés à Dorian.
