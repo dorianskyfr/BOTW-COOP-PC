@@ -9,9 +9,11 @@ from ctl import send
 port, log, secs = int(sys.argv[1]), sys.argv[2], float(sys.argv[3])
 lift = float(sys.argv[4]) if len(sys.argv) > 4 else 8.0
 plat = tuple(map(float, sys.argv[5:8])) if len(sys.argv) > 7 else (13.35, 6.08, -28.35)
-ENE = re.compile(r"\[coop\] enemy Enemy_SiteBoss_Spear\s+hash\s+\d+\s+life (-?\d+)/(\d+).*?\bAS (\S+)")
+BOSS = os.environ.get("BLIGHT_BOSS", "Enemy_SiteBoss_Spear")
+ENE = re.compile(r"\[coop\] enemy " + BOSS + r"\s+hash\s+\d+\s+life (-?\d+)/(\d+).*?\bAS (\S+)")
 POS = re.compile(r"actor \w+ at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)")
-POUCH = re.compile(r"\[coop\] pouch BombArrow_A (\d+)")
+ARROW = os.environ.get("BLIGHT_ARROW", "BombArrow_A")
+POUCH = re.compile(r"\[coop\] pouch " + ARROW + r" (\d+)")
 BUSY = ("Throw_Ice_Bullet", "Chemical_Attack", "Demo", "Damage", "Dead", "Die")
 
 def tail(n=400):
@@ -24,13 +26,15 @@ def boss():
     lines = tail()
     for i in range(len(lines) - 1, -1, -1):
         m = ENE.search(lines[i])
+        if m and "not loaded" in lines[i]:
+            return None, None, None, None  # (unloaded actor: life 0 is not a kill)
         if m and i + 1 < len(lines):
             p = POS.search(lines[i + 1])
             return int(m[1]), int(m[2]), m[3], (tuple(map(float, p.groups())) if p else None)
     return None, None, None, None
 
 def arrows():
-    send(port, "coop pouch BombArrow"); time.sleep(0.3)
+    send(port, "coop pouch " + ARROW); time.sleep(0.3)
     for l in reversed(tail(60)):
         m = POUCH.search(l)
         if m: return int(m[1])
@@ -81,4 +85,6 @@ while time.time() - t0 < secs:
     else:
         misfire = 0
 print("end: shots %d hits %d life %s->%s" % (shots, hits, life0, boss()[0]), flush=True)
+
+
 

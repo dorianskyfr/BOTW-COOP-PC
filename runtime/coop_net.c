@@ -2439,12 +2439,17 @@ uint32_t coop_net_remote_damage(uint32_t hash) {
     return d > 1000000 ? 1000000 : (uint32_t)d;
 }
 // (#80 SAVELOADHP) we loaded a save: the damage the other players dealt until now no longer counts here
-int coop_net_damage_forget(void) {
+int coop_net_damage_forget(void) { return coop_net_damage_forget_but(NULL, 0); }
+// (BOSSKEEPHP) the same, but the enemies in keep[] (a Blight or Ganon fight shared by everyone) keep the others' damage
+int coop_net_damage_forget_but(const uint32_t *keep, int nkeep) {
     pthread_mutex_lock(&lock);
     int n = 0;
     for (int L = 0; L < COOP_MAX_PLAYERS; L++)
-        for (int k = 0; k < wl[L].n; k++)
-            if (wl[L].dmg_floor[k] != wl[L].en[k].damage) wl[L].dmg_floor[k] = wl[L].en[k].damage, n++;
+        for (int k = 0; k < wl[L].n; k++) {
+            bool kept = false;
+            for (int j = 0; j < nkeep && !kept; j++) kept = keep[j] == wl[L].en[k].hash;
+            if (!kept && wl[L].dmg_floor[k] != wl[L].en[k].damage) wl[L].dmg_floor[k] = wl[L].en[k].damage, n++;
+        }
     pthread_mutex_unlock(&lock);
     return n;
 }

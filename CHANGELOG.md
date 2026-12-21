@@ -9,6 +9,10 @@
 - Waterblight defeated on PC with 2 instances. One player's final blow counted for both. Each player took one heart
   container. Ruta was freed and Mipha's Grace was received without duplicates. Saves and reloads were checked. See
   [Waterblight](docs/evidence/2026-12-21_ombre-eau-pc.md).
+- Fixed: a Blight's or Ganon's life no longer differs between players after one of them loads a save during the
+  fight. The fight's damage is kept, as after a game over (BOSSKEEPHP).
+- Windblight on PC (not defeated): the fight starts and loses 800 → 400 when the host runs it. A Blight run by the
+  guest stayed frozen (open). See [Windblight](docs/evidence/2026-12-21_ombre-vent-pc.md).
 - Added assisted pilot tools in `tools/seamless/pilot/`: control client, Blight bow pilot and save flag reader.
 
 - Freed Ruta (3 players) and Medoh (2 players) on PC. The beasts' Blights were defeated on Switch. Players inside the

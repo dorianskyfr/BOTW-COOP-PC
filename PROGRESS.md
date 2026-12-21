@@ -9,6 +9,8 @@ L'Ombre d'eau est vaincue sur PC, à deux instances. J1 porte seul le coup final
 - J1 libère Ruta, J2 reçoit le pouvoir de Mipha et reste dans la Créature ;
 - la sauvegarde et le rechargement concordent, sans doublon.
 
+Ombre de vent (Medoh) : le combat démarre, l'hôte la descend de 800 à 400, la scène de phase 2 est partagée. Elle n'est pas vaincue. Deux défauts trouvés : PV divergents après le chargement d'une sauvegarde (corrigé, BOSSKEEPHP, C et A) et Fléau figé quand l'invité le fait tourner (ouvert). [Ombre de vent](docs/evidence/2026-12-21_ombre-vent-pc.md).
+
 Le blocage du sprint 5 venait du pilotage (Link à 1 cœur, sans cesse interrompu), pas de la synchronisation. Nouveaux outils dans `tools/seamless/pilot/`. [Preuve](docs/evidence/2026-12-21_ombre-eau-pc.md).
 
 ## 2026-12-21 — Sprint 5 : Ombre d'eau sur PC, combat partiel

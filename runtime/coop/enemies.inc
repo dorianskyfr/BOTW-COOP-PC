@@ -341,6 +341,12 @@ static bool enemy_load_hold(int gid, uint64_t now) {
     if (reload_guard()) return true;
     return !(eload.back_ns[gid] && now - eload.back_ns[gid] > LOADHOLD_SETTLE_NS);
 }
+// A Divine Beast Blight (Enemy_SiteBoss_*, not its parts) or Ganon (Enemy_Ganon, Enemy_GanonBeast)
+static bool shared_boss_name(const char *name) {
+    if (!strncmp(name, "Enemy_SiteBoss_", 15))
+        return !strstr(name, "_Attention") && !strstr(name, "_ChildDevice") && !strstr(name, "_R");
+    return !strncmp(name, "Enemy_Ganon", 11);
+}
 static void enemies_save_loaded(void) {
     static int kills_c = -1;
     if (hostsave_on() && env_on("SAVAGEWIND_COOP_LOADKILLS", &kills_c)) sk_clear("everyone loads the host's save");
@@ -355,9 +361,22 @@ static void enemies_save_loaded(void) {
     if (!env_on("SAVAGEWIND_COOP_SAVELOADHP", &on_c)) return;
     // The partner's totals are cut at coop_net (also for enemies not in our table yet: a copy we first meet after the
     // load must not take the old damage either), so what remote_damage returns starts again from 0 here.
-    int nr = coop_net_damage_forget(), n = 0;
+    // (BOSSKEEPHP, BOTW-COOP-PC 2026-12-21) Except a Divine Beast Blight or Ganon: only the loading player forgot,
+    // the partner still counted that player's old damage (Windblight on PC: 750 here, 350 there). A boss fight is
+    // shared by everyone, so a load keeps its damage like a game over does. SAVAGEWIND_COOP_BOSSKEEPHP=0: off.
+    static int bosskeep_c = -1;
+    uint32_t keep[16];
+    int nkeep = 0;
+    bool bosskeep = env_on("SAVAGEWIND_COOP_BOSSKEEPHP", &bosskeep_c);
+    for (int i = 0; bosskeep && i < enemy_count && nkeep < 16; i++)
+        if (shared_boss_name(enemies[i].name)) keep[nkeep++] = enemies[i].hash;
+    int nr = coop_net_damage_forget_but(keep, nkeep), n = 0;
     for (int i = 0; i < enemy_count; i++) {
         struct Enemy *e = &enemies[i];
+        if (bosskeep && shared_boss_name(e->name)) {
+            LOG("[coop] reload: %s %u keeps its damage (ours %u, a shared boss: BOSSKEEPHP)\n", e->name, e->hash, e->own);
+            continue;
+        }
         if (e->own != e->own_base) n++;
         e->own_base = e->own, e->remote_base = 0, e->applied_remote = 0, e->hitfx_remote = 0;
     }
