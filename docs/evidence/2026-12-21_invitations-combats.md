@@ -47,6 +47,12 @@ RTX 3070). Ni LAN, ni VPN, ni plusieurs PC. Pas encore de test à 3 joueurs ou p
 | s7-invite9 (Medoh) | 3 : J2 rejoint en phase 2, puis victoire | J1 seul descend le boss à 375/800 (pilote d'arc, scène de phase 2 partagée). J2, à 82 m, n'est pas aspiré. Ensuite `coop fight join 1` : saut de 81 m, « Arrivé », démarrage local du boss. J2 voit son intro, J1 ne la revoit pas. Chez J2 : PV 375/800 (« own 0, theirs 425 »), boss suivi sur celui de J1. J2 termine le combat seul au pilote (375 → 0, 7 touches sur 50 tirs) : coup final unique, scène de mort Demo712_0 / Die démarrée ensemble, combat retiré des deux listes (« ended ») |
 | s7-invite6 (Medoh) | absence de téléportation forcée et « Rejoindre plus tard » | J2 à 96 m reste libre (« our own boss start waits: no partner within 30 m »), la bannière expire. Ensuite `coop fight join 1` : saut de 86 m, « Arrivé », démarrage local du boss chez J2 seul (« not sent »). J1 ne revoit pas l'intro |
 
+**Ennemis ordinaires (relevé des journaux des runs s7-\*)** : 43 lignes d'invitation, toutes pour un Fléau
+(`Enemy_SiteBoss_Bow` 33, `Enemy_SiteBoss_Lsword` 10). Aucune pour les autres ennemis présents dans les mêmes runs :
+`Enemy_Guardian_Mini_Baby_Dark`, `Enemy_Guardian_Mini_Junior_Dark`, `Enemy_GanonGrudge*` et les pièces de boss `_R` et
+`_ChildDevice`. Ces ennemis étaient tous dans des Créatures divines. Aucun combat contre un ennemi du monde ouvert
+(Bokoblin, Lynel…) n'a été testé.
+
 ![J2 arrivé dans le combat (s7-invite6)](2026-12-21_invitation-arrivee-j2.png)
 
 J2 arrivé en phase 2 : son intro locale (s7-invite9), puis Medoh purifiée après son coup final :
