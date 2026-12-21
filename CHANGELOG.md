@@ -2,6 +2,14 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC), not released
 
+- New: invitations to scripted fights (Blights, Ganon, the Dark Beast). A non-blocking banner names who started which
+  fight. Holding Down, or `coop fight join N`, joins through "teleport to partner". `coop fights` lists the fights in
+  progress, and `coop fight ignore N` ignores one. Ordinary enemies never invite. A player more than 30 m away is no
+  longer pulled into the arena by the partner's fight-start scene or the Divine Beast boss catch-up. A join request still
+  waiting after 20 s (game paused, tutorial pop-up) is taken back. See
+  [invitations](docs/evidence/2026-12-21_invitations-combats.md).
+- The bow pilot changes pouch tabs with the right stick to re-equip a bow.
+
 - Fixed: a Blight or Ganon now keeps one player's game running it for the whole fight. Before, it could change hands
   with the players' distances and freeze in the new game. It moves only when that player is unavailable for 5 s or its
   copy is gone (BOSSLOCK; `SAVAGEWIND_COOP_BOSSLOCK=0` turns it off).

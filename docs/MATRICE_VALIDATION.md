@@ -55,6 +55,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Ombre de vent vaincue sur PC : PV partagés (450 + 350), coup final unique, mort chez les deux, réceptacle individuel, Annuler, libération, Rafale de Revali (×1 chacun, utilisée), sauvegarde, rechargement | E (2 instances) | [Ombre de vent](evidence/2026-12-21_ombre-vent-pc.md), joueur absent ou reconnecté non testé |
 | Autorité stable des Fléaux et de Ganon (BOSSLOCK) : un porteur pour le combat, migration sur indisponibilité, invité porteur sans figeage | C, A, E (Medoh) | idem, déconnexion volontaire non testée |
 | Dégâts d'un Fléau ou de Ganon gardés après le chargement d'une sauvegarde (BOSSKEEPHP) | C, A, E partiel | idem, exécuté au chargement après la victoire, pas encore pendant le combat |
+| Invitations aux combats scénarisés : bannière, Rejoindre (Bas ou `coop fight join`), liste `coop fights`, Ignorer, aucune aspiration à plus de 30 m, demande reprise après 20 s | C, A, E partiel (2 instances : scénarios 1, 5, 7 et « plus tard ») | [Invitations](evidence/2026-12-21_invitations-combats.md), menu co-op, phase 2, reconnexion, 3 à 4 joueurs et deux combats simultanés non testés |
 | Fin du jeu et sauvegarde étoilée (G5) : victoire collective, joueur éloigné ou absent | C | |
 
 ## Histoire principale (phase 5)

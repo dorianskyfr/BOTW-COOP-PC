@@ -344,6 +344,7 @@ static void sharedinv_note_applied(const char *name, int32_t delta);
 static void sharedinv_ev(const uint8_t *data, int len, int origin);
 static void rest_ev(const uint8_t *data, int len, int origin);  // (107, REST: rest.inc)
 static bool invite_in_fight_for(uint64_t ns);  // (Seamless: invite.inc, for story.inc LATEINTRO)
+static bool invite_on(void);                   // (invite.inc)
 static void korok_ev(const uint8_t *data, int len, int origin);  // (110, KOROKAPPEAR: korok.inc)
 static void bullet_ev(const uint8_t *data, int len, int origin);  // (113, BULLETTIME: bullet.inc)
 static void party_ev(const uint8_t *data, int len, int origin);  // (114, PARTYHUD: party.inc)

@@ -60,6 +60,14 @@ bool coop_tpbuddy_request(int pid) {
     tp_set_notice(TP_QUEUED);
     return true;
 }
+// (invite.inc) a request not picked up yet (the game paused: a tutorial pop-up, the menu) taken back, so it can not fire
+// long after the player stopped waiting for it. False: already picked up (or none).
+bool coop_tpbuddy_cancel(void) {
+    int one = 1;
+    if (!__atomic_compare_exchange_n(&tp_req_pending, &one, 0, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return false;
+    tp_set_notice(TP_IDLE);
+    return true;
+}
 
 // Which player to go to: `want` (>= 0) or the nearest valid one. *why: what stopped it when none is valid.
 static CoopState tp_other_rs;  // (set by tp_pick) the nearest fresh in-world player in ANOTHER area; tp_other_pid -1: none

@@ -87,9 +87,12 @@ while time.time() - t0 < secs:
             # reopens on its last tab and slot: once the Bows tab was left open there, "A, A" equips the bow under
             # the cursor ("Equiper" is the first choice); every other try moves the cursor left first, in case the
             # broken bow's slot is now empty. Set the Bows tab once by hand (see the evidence notes).
+            # The right stick changes the pouch's tab (clamped): 6 times left = Weapons, once right = Bows.
             left = misfire % 2 == 0
             print("ASSIST %d draws failed: pouch menu, Bows tab, %sA, A" % (misfire, "left, " if left else ""), flush=True)
             send(port, "release all"); send(port, "press plus 6"); time.sleep(1.8)
+            for _ in range(6): send(port, "stick r -1 0 6"); time.sleep(0.5)
+            send(port, "stick r 1 0 6"); time.sleep(0.6)
             if left: send(port, "press left 4"); time.sleep(0.5)
             send(port, "press a 4"); time.sleep(0.8)
             send(port, "press a 4"); time.sleep(0.8)

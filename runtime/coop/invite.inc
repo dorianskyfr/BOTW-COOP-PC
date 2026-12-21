@@ -29,7 +29,7 @@
 #define INV_OP_LIVE 1
 #define INV_OP_END 2
 #define INV_MAX 8
-#define INV_NEAR 120.0f
+#define INV_NEAR 55.0f  // (the arena: s7-invite3, a player at Medoh's entrance 100 m away counted as in the fight)
 #define INV_SEND_NS 2000000000ull
 #define INV_FRESH_NS 6000000000ull       // a participant not heard of for this long is gone
 #define INV_KEEP_NS 60000000000ull       // an ended or silent fight leaves the list after this
@@ -71,7 +71,7 @@ static struct {
     uint64_t say_until_ns;
     volatile int req_join, req_ignore;  // control thread -> game thread (index + 1)
     int wait_k;                         // the fight whose join teleport we wait for (-1: none)
-    uint64_t wait_until_ns;
+    uint64_t wait_until_ns, wait_queued_ns;
 } invs = {.shown = -1, .wait_k = -1};
 
 static bool invite_on(void) {
@@ -244,6 +244,7 @@ static void inv_join(int k, uint64_t now) {
     if (ok) {
         inv_say(now, "Vers %s contre %s...", who, title);
         invs.wait_k = k, invs.wait_until_ns = now + 160000000000ull;  // (tpbuddy.inc's far jump gives up at 150 s)
+        invs.wait_queued_ns = now + 20000000000ull;  // (not picked up by then: taken back)
     } else {
         inv_say(now, "Téléportation impossible pour l'instant (occupé ou en chargement) : réessayez");
         pthread_mutex_lock(&inv_lock);
@@ -255,6 +256,24 @@ static void inv_join(int k, uint64_t now) {
 static void inv_join_result(uint64_t now) {
     if (invs.wait_k < 0) return;
     int st = coop_tpbuddy_status(true);
+    if (st == TP_QUEUED) {  // (not picked up: our game is paused - a tutorial pop-up, the menu - or busy)
+        pthread_mutex_lock(&inv_lock);
+        bool over = invs.wait_k < INV_MAX && (!inv[invs.wait_k].used || inv[invs.wait_k].ended);
+        pthread_mutex_unlock(&inv_lock);
+        bool late = now >= invs.wait_queued_ns;
+        if ((late || over) && coop_tpbuddy_cancel()) {  // (no jump long after the player stopped waiting for it)
+            int k = invs.wait_k;
+            invs.wait_k = -1;
+            LOG("[coop] invite: join %d taken back (%s)\n", k + 1, over ? "the fight ended" : "still not started after 20 s");
+            if (over) inv_say(now, "Le combat est terminé : téléportation annulée");
+            else inv_say(now, "Téléportation annulée (%s) : réessayez avec « coop fight join %d » ou le menu",
+                         local_paused() ? "jeu en pause, fermez la fenêtre ouverte" : "occupé", k + 1);
+            pthread_mutex_lock(&inv_lock);
+            if (k >= 0 && k < INV_MAX) inv[k].join_ns = 0;
+            pthread_mutex_unlock(&inv_lock);
+            return;
+        }
+    }
     if (st == TP_QUEUED || st == TP_GOING) {
         if (now < invs.wait_until_ns) return;
         st = TP_FAILED;

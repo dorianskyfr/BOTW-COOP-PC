@@ -15,6 +15,7 @@ enum {
 bool coop_tpbuddy_enabled(void);                  // the feature is on (env + setting + a matching game version)
 bool coop_tpbuddy_can_request(void);              // enabled, co-op running, nothing queued or running
 bool coop_tpbuddy_request(int pid);               // pid -1: the nearest player (else that player id)
+bool coop_tpbuddy_cancel(void);                   // a request not picked up yet taken back (false: already started)
 int coop_tpbuddy_maptp_hover(void);              // the player id under the full map's cursor (-1: none; the pad poll hides A then)
 int coop_tpbuddy_status(bool recent_only);        // TP_*; recent_only: the finished ones expire after a few seconds
 float coop_tpbuddy_cover(void);                  // 0..1: how dark the screen is during a far jump (TPCOVER)

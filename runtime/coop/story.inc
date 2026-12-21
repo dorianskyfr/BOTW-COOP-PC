@@ -605,6 +605,13 @@ static void story_frame(Cpu *c) {
             env_on("SAVAGEWIND_COOP_LATEINTRO", &lateintro_c))
             why = "the boss fight is already under way here";
     }
+    {  // (Sprint 7, INVITE, s7-invite3) a scripted fight's opening or a beast's control unit (Demo044_0 /
+       // ClearRemains*, *PGanonAppear*) is not shared beyond INV_SCENE_M: those scenes move Link into the arena (J2 at
+       // Medoh's entrance, 99 m away, was pulled into the Windblight fight). A far player gets the invitation instead,
+       // and the victory's progress and rewards anyway.
+        if (!why && invite_on() && d > 30.0f && (!strncmp(e->entry, "ClearRemains", 12) || strstr(e->entry, "PGanonAppear")))
+            why = "a scripted fight's scene for the players there (invitation instead)";
+    }
     {  // (2026-11-13) our Link is dead (the game over scene Demo006_0): say no at once, or the other game would hold
        // its cutscene up to STORY_HOLD_NS for us (seen: 120 s at the Naboris boss death while the host was dead)
         char bf[48];

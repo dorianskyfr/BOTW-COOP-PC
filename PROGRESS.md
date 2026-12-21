@@ -2,6 +2,18 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-21 — Sprint 7 : invitations aux combats scénarisés
+Invitations (C, tests 32/32, E partiel à deux instances). Quand un joueur commence le combat contre un Fléau ou Ganon, les autres reçoivent une bannière non bloquante. Ils peuvent rejoindre (Bas maintenu ou `coop fight join`), rejoindre plus tard depuis `coop fights`, ou ignorer.
+
+Vérifié en jeu :
+- rejoindre à Rudania et à Medoh, aussi après la fin de la bannière ;
+- refus propre après la mort du boss ;
+- progression reçue sans avoir combattu ;
+- aucune aspiration dans l'arène à 96-99 m. Deux défauts trouvés et corrigés : la scène de début partagée et le démarrage local du boss dans `beast.inc` ;
+- une demande bloquée derrière une bulle d'aide est reprise après 20 s.
+
+Restent : section du menu co-op, phase 2, reconnexion, 3 et 4 joueurs, deux combats simultanés. [Preuve](docs/evidence/2026-12-21_invitations-combats.md).
+
 ## 2026-12-21 — Sprint 7 : autorité stable des boss, Ombre de vent vaincue sur PC
 Correction BOSSLOCK (C, tests 32/32, E sur Medoh). Un Fléau ou Ganon garde un seul porteur d'IA pendant tout le combat. Il ne change de main que si ce porteur devient indisponible (5 s), si la copie de l'hôte a disparu, ou si le porteur n'envoie plus de position. Le Fléau figé du sprint 6 venait des passages de main en plein combat.
 
