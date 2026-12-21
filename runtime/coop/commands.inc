@@ -79,6 +79,7 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
     }
     if (argc >= 3 && !strcmp(argv[1], "sharedinv")) { sharedinv_cmd(argc, argv, r); return; }
     if (argc >= 3 && !strcmp(argv[1], "rest")) { rest_cmd(argc, argv, r); return; }
+    if (argc >= 2 && (!strcmp(argv[1], "fights") || !strcmp(argv[1], "fight"))) { invite_cmd(argc, argv, r); return; }
     if (argc >= 3 && !strcmp(argv[1], "korok")) { korok_cmd(argc, argv, r); return; }
     if (argc >= 3 && !strcmp(argv[1], "mark")) { LOG("[coop] ==== mark %s\n", argv[2]); return; }  // (dev: a probe's step in the log)
     if (argc >= 3 && !strcmp(argv[1], "party")) { party_cmd(argc, argv, r); return; }

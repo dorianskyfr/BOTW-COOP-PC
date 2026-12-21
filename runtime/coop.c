@@ -712,6 +712,7 @@ static uint8_t elemarrow_publish(uint64_t pa);
 extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/downed.inc"  // (103, REVIVE) "When a player dies": Game Over / revive window / shared fate
 #include "coop/sharedinv.inc"  // (106, Issue #9) optional shared progression stats & shared inventory
+#include "coop/invite.inc"  // (Seamless, Sprint 7) invitations to scripted fights (before rest.inc: its banner)
 #include "coop/rest.inc"  // (107, REST) campfire / inn rest vote & shared clock advance
 #include "coop/korok.inc"  // (110, KOROKAPPEAR) a Korok found by one player appears for the close partners too
 #include "coop/lynel.inc"  // (111, #23 LYNELARENA) the Coliseum Lynel: the host's level in every game

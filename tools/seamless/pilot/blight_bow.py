@@ -83,13 +83,17 @@ while time.time() - t0 < secs:
         misfire += 1
         send(port, "release all"); send(port, "press b 4"); time.sleep(1.5)
         if misfire >= 3:
-            # (bow broken? the game's own tutorial: hold ZR, hold right on the D-pad, pick with the stick)
-            print("ASSIST %d draws failed: bow quick menu (ZR + hold right + stick)" % misfire, flush=True)
-            send(port, "hold zr"); time.sleep(0.4)
-            send(port, "hold right"); time.sleep(0.9)
-            send(port, "stick l 1 0 12"); time.sleep(0.6)
-            send(port, "release right"); time.sleep(0.4)
-            send(port, "release zr"); time.sleep(0.8)
+            # Bow broken (no bow equipped: ZR does nothing, the quick menu needs a drawn bow). The pouch menu
+            # reopens on its last tab and slot: once the Bows tab was left open there, "A, A" equips the bow under
+            # the cursor ("Equiper" is the first choice); every other try moves the cursor left first, in case the
+            # broken bow's slot is now empty. Set the Bows tab once by hand (see the evidence notes).
+            left = misfire % 2 == 0
+            print("ASSIST %d draws failed: pouch menu, Bows tab, %sA, A" % (misfire, "left, " if left else ""), flush=True)
+            send(port, "release all"); send(port, "press plus 6"); time.sleep(1.8)
+            if left: send(port, "press left 4"); time.sleep(0.5)
+            send(port, "press a 4"); time.sleep(0.8)
+            send(port, "press a 4"); time.sleep(0.8)
+            send(port, "press plus 6"); time.sleep(1.5)
     else:
         misfire = 0
 print("end: shots %d hits %d life %s->%s" % (shots, hits, life0, boss()[0]), flush=True)

@@ -596,6 +596,15 @@ static void story_frame(Cpu *c) {
     if (!why && e->area != here) why = "another area";
     if (!why && !story_shared(e->flow, e->entry)) why = "not shared here now";  // (2026-11-14: e.g. a memory found since)
     if (!why && d > story_range(e->flow, e->entry)) why = "too far";
+    {  // (Sprint 7, LATEINTRO, shared_boss_fighting) a late arrival's boss introduction is not replayed to a player
+       // already fighting that boss. SAVAGEWIND_COOP_LATEINTRO=0: off.
+        // (s7-invite1: at 800/800, 40 s into the fight, the joiner's intro still played again here: a fight also
+        // counts as under way once our Link has been in it for 10 s, invite.inc)
+        static int lateintro_c = -1;
+        if (!why && strstr(e->entry, "PGanonAppear") && (shared_boss_fighting() || invite_in_fight_for(10000000000ull)) &&
+            env_on("SAVAGEWIND_COOP_LATEINTRO", &lateintro_c))
+            why = "the boss fight is already under way here";
+    }
     {  // (2026-11-13) our Link is dead (the game over scene Demo006_0): say no at once, or the other game would hold
        // its cutscene up to STORY_HOLD_NS for us (seen: 120 s at the Naboris boss death while the host was dead)
         char bf[48];

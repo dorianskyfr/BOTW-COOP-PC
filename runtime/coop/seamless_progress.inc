@@ -200,6 +200,10 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
         st_receive(origin, data, len);
         return true;
     }
+    if (type == COOP_EV_SEAMLESS_INVITE) {  // (invite.inc: scripted fight invitations)
+        invite_ev(data, len, origin);
+        return true;
+    }
     if (type != COOP_EV_SEAMLESS_ENTRY && type != COOP_EV_SEAMLESS_ITEM && type != COOP_EV_SEAMLESS_HELLO) return false;
     if (!seamless_prog_on()) return true;
     if (type == COOP_EV_SEAMLESS_HELLO) {

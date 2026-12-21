@@ -286,6 +286,7 @@ static void rest_hud_publish(uint64_t now) {
         h.kind = 3;
         snprintf(h.text, sizeof h.text, "%s", rst.notice_text);
     }
+    if (!h.kind) invite_hud_fill(&h, now);  // (Seamless, invite.inc: a scripted fight's invitation, when no rest vote)
     pthread_mutex_lock(&rst_hud_lock);
     rst_hud_cur = h;
     pthread_mutex_unlock(&rst_hud_lock);
@@ -300,7 +301,9 @@ bool coop_rest_hud(CoopRestHud *out) {
     return true;
 }
 
+static bool rest_vote_open(void) { return rst.vote_active; }  // (invite.inc: the D-Pad Down hold is the vote's then)
 static void rest_frame(Cpu *c) {
+    invite_frame(c);  // (Seamless, invite.inc)
     uint64_t now = plat_now_ns();
     (void)rest_mode_effective();  // keep host's coop_rest_mode synced every frame
     if (!rest_on()) {

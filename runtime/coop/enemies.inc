@@ -350,6 +350,16 @@ static bool shared_boss_name(const char *name) {
         return !strstr(name, "_Attention") && !strstr(name, "_ChildDevice") && !strstr(name, "_R");
     return !strncmp(name, "Enemy_Ganon", 11);
 }
+// (Sprint 7, LATEINTRO) a Blight or Ganon already hurt here (its fight is under way): story.inc does not replay a late
+// arrival's boss introduction to this player. Run s7-rudania1: J2 reached the Fireblight's arena at 400/800 and its
+// own intro (Demo044_0 / PGanonAppearAgain) was played again to J1 in the middle of the fight.
+static const char *shared_boss_fighting(void) {
+    for (int i = 0; i < enemy_count; i++) {
+        const struct Enemy *e = &enemies[i];
+        if (e->actor && shared_boss_name(e->name) && e->base > 1 && e->last > 0 && e->last < e->base) return e->name;
+    }
+    return NULL;
+}
 static void enemies_save_loaded(void) {
     static int kills_c = -1;
     if (hostsave_on() && env_on("SAVAGEWIND_COOP_LOADKILLS", &kills_c)) sk_clear("everyone loads the host's save");
