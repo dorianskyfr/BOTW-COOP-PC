@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "seamless"))
 import gen_steps as gen
+import check_riju
 
 
 class Generator(unittest.TestCase):
@@ -26,6 +27,21 @@ class Generator(unittest.TestCase):
                 gen.main(["step", str(a), str(b), "--catalog", str(catalog), "--label", "Test",
                           "--trigger", "Quest", *options])
             return buf.getvalue()
+
+    def test_riju(self):
+        giver = (1, 0, 0, 0, 0, 0, 0, 1)
+        speaker = (0,) + giver[1:]
+        final = (1, 1, 1, 1, 1, 1, 1, 0)
+        check_riju.check(giver, speaker, final, final)
+        with self.assertRaises(ValueError):
+            check_riju.check(giver, giver, final, final)
+        for i in range(len(final)):
+            broken = list(final)
+            broken[i] ^= 1
+            with self.assertRaises(ValueError):
+                check_riju.check(giver, speaker, broken, final)
+            with self.assertRaises(ValueError):
+                check_riju.check(giver, speaker, final, broken)
 
     def test_scope(self):
         row = self.generate({"Quest": (0, 1), "Other": (1, 0), "IsGet_BombArrow_A": (0, 1),

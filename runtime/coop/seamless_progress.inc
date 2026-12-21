@@ -442,6 +442,20 @@ static int sj_on_flag(const char *flag, void *ctx) {
 // this check ran, so the step's other flags were never set again.) Nothing received is applied and no step of ours
 // is recorded until this check has run for the current load (sj_restored_placed).
 static uint64_t sj_restored_placed;
+static bool sj_loading;
+static uint64_t sj_settle_since;
+
+static void sj_load_started(void) {
+    // A same-area reload may retain last_local.placed_since_ns and the old
+    // GameData values during teardown. Invalidate before any profile can reopen.
+    sj_restored_placed = sj_settle_since = 0;
+    sj_loading = true;
+}
+
+RT_ON_RESET(seamless_progress_load_reset) {
+    sj_restored_placed = sj_settle_since = 0;
+    sj_loading = false;
+}
 // Story progress this save has that the journal lacks (a save from before the journal, or from BOTW-COOP-mod): a
 // Divine Beast freed. Recorded as ours, so a partner who joins later, or comes back, gets it (and its rewards).
 static void sj_seed_story(void) {
@@ -457,6 +471,16 @@ static bool sj_restore_checked(void) {
 }
 static void sj_restore_frame(uint64_t now) {
     uint64_t placed = last_local.placed_since_ns;
+    if (sj_loading) {
+        if (!placed || hsv.scene || hsv.gsm_st || hsv.ksm_st || reload_guard() || !local_in_world()) {
+            sj_settle_since = 0;
+            return;
+        }
+        if (!sj_settle_since) sj_settle_since = now;
+        if (now - sj_settle_since < 2000000000ull || !sj_calm()) return;
+        sj_loading = false;
+        LOG("[seamless] save load settled: checking journal against loaded flags\n");
+    }
     if (!placed || placed == sj_restored_placed || now - placed < 2000000000ull || !sj_calm()) return;
     sj_restored_placed = placed;
     // (G7) the playthrough of the save just placed: its profile and mode; another one opens its own journal

@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-21 — Riju à distance et ancienne sauvegarde
+
+[Essai à 1 692 m](docs/evidence/2026-12-21_riju-distance.md). J2 reçoit la progression de J1, rend le masque sans le posséder et J1 le perd. Correction du contrôle de journal après rechargement dans la même zone. Les huit indicateurs concordent après nouvelle sauvegarde.
+
 ## 2026-12-21 — Remise à Riju jouée sur PC
 
 J2 a parlé à Riju sans masque dans son inventaire. J1 a perdu son unique masque. Les deux sauvegardes automatiques concordent et aucun masque ne réapparaît après rechargement. Le contrôle G6 du catalogue reste en lecture seule. [Essai et limites](docs/evidence/2026-12-21_riju-catalogue.md).

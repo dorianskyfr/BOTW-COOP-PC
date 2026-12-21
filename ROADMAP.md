@@ -5,9 +5,13 @@ Objectif final : BOTW complet, DLC et mode Expert compris, jusqu'à 8 joueurs.
 
 L'état réel de chaque point se trouve dans [docs/MATRICE_VALIDATION.md](docs/MATRICE_VALIDATION.md). Ici figurent l'ordre et les priorités. Les « G » renvoient aux manques de [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
 
+## Riju à distance
+
+[Essai à 1 692 m réussi](docs/evidence/2026-12-21_riju-distance.md), y compris le retour à une ancienne sauvegarde. Restent l’ouverture du coffre en direct sur PC et la coupure de connexion pendant la remise.
+
 ## Remise à Riju
 
-La [remise sur PC](docs/evidence/2026-12-21_riju-catalogue.md) est démontrée à proximité. Refaire le trajet depuis le coffre avec séparation des joueurs puis déconnexion. Pour G6, vérifier les bonus des équipements avant toute mutation.
+La [remise sur PC](docs/evidence/2026-12-21_riju-catalogue.md) est démontrée à proximité. Pour G6, vérifier les bonus des équipements avant toute mutation.
 
 ## Point du 21 décembre
 

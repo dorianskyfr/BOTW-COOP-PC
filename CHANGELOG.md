@@ -7,6 +7,8 @@
 
 - Match unequipped pouch records against the local item catalog in read-only mode. Verified the Thunder Helm hand-in and both autosaves in a [two-process PC test](docs/evidence/2026-12-21_riju-catalogue.md).
 
+- Invalidate the previous journal check when reading a save in the same area. Verified the [remote Riju hand-in and rollback recovery](docs/evidence/2026-12-21_riju-distance.md).
+
 Built on Savage Wind Co-op 0.6.9.5. Levels: C compiled, A automated tests, E assisted in-game test (see
 `docs/MATRICE_VALIDATION.md`).
 

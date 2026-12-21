@@ -398,6 +398,7 @@ static void hs_stuck_watch(uint64_t gsm, uint64_t ksm, uint32_t st, uint32_t kb,
 }
 
 // Every co-op frame (coop.c rt_coop_game_frame, `active`).
+static void sj_load_started(void);  // Seamless: placement can survive a same-area reload
 static void hostsave_frame(Cpu *c) {
     sv_dev_frame(c);
     uint64_t gsm = LD64(SV_GSM_PTR), ksm = LD64(SV_KSM_PTR), now = plat_now_ns();
@@ -442,6 +443,7 @@ static void hostsave_frame(Cpu *c) {
     if (scene && !hsv.load_seen && st == 5) {
         hsv.load_seen = true;
         kslot = (int)LD32(gsm + HS_GSM_SLOT);
+        sj_load_started(); // Seamless G1-G5
         st_game_load(kslot); // Seamless G6
         uint32_t id = hs_slot_id(kslot);
         LOG("[coop] hostsave: this game loads slot %d (id %u)\n", kslot, id);

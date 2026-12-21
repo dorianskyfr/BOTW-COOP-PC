@@ -2,6 +2,10 @@
 
 Ce plan découle de `MIGRATION_AUDIT.md`. Les manques y sont numérotés G1 à G15.
 
+## Reprise après lecture
+
+Toute lecture observée par hostsave invalide le contrôle précédent, y compris si le joueur reste dans la même zone. [Régression et vérification](docs/evidence/2026-12-21_riju-distance.md).
+
 ## Validation du 21 décembre
 
 [Remise à Riju en jeu](docs/evidence/2026-12-21_riju-catalogue.md) et contrôle du catalogue local en lecture seule. Conserver la distinction entre la scène partagée à proximité et l’application à distance du journal.
