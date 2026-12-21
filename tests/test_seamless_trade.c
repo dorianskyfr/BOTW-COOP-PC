@@ -5,6 +5,7 @@
 
 #include "coop/seamless_trade_store.h"
 #include "coop/seamless_trade_wire.h"
+#include "coop/seamless_trade_catalog.h"
 
 static int fails;
 #define CHECK(x)                                                        \
@@ -379,7 +380,31 @@ static void wire(void) {
     CHECK(st_decode(&got, &b, &a, &w, sizeof w) == ST_SEND_ACK && st_same(&got, &t));
 }
 
+static void catalog(void) {
+    const char *names[] = {"Weapon_Sword_018", "Weapon_Bow_001", "FireArrow", "Weapon_Shield_001", "Item_Fruit_A"};
+    const int types[] = {0, 1, 2, 3, 7};
+    const int cats[] = {ITEMCAT_WEAPON, ITEMCAT_BOW, ITEMCAT_ARROW, ITEMCAT_SHIELD, ITEMCAT_MATERIAL};
+    for (int i = 0; i < 5; i++) {
+        StTrade t = mk(T1, ST_GIVER, names[i], types[i], 1, 1, 0);
+        GameItem it = {.actor = names[i], .cat = cats[i], .stack = st_stackable(types[i])};
+        CHECK(st_catalog_match(&t, &it));
+        CHECK(!st_catalog_match(&t, NULL));
+        it.stack = !it.stack;
+        CHECK(!st_catalog_match(&t, &it));
+        it.stack = !it.stack;
+        it.cat = ITEMCAT_ARMOR;
+        CHECK(!st_catalog_match(&t, &it));
+        it.cat = cats[i];
+        it.actor = "Item_Fruit_X";
+        CHECK(!st_catalog_match(&t, &it));
+        it.actor = names[i];
+        t.value = 0;
+        CHECK(!st_catalog_match(&t, &it));
+    }
+}
+
 int main(void) {
+    catalog();
     wire();
     storage();
     slots();

@@ -5,6 +5,8 @@
 - Protocol 243 adds directed G6 receipts for known transactions. Opt-in save tracking checks the closed slot and publishes a marker. New gifts remain disabled.
 - Retry unfinished partner endings on reload when the local game state is unambiguous. Reject unsafe collective step candidates. See [Sprint 3](docs/evidence/2026-12-21_sprint3.md).
 
+- Match unequipped pouch records against the local item catalog in read-only mode. Verified the Thunder Helm hand-in and both autosaves in a [two-process PC test](docs/evidence/2026-12-21_riju-catalogue.md).
+
 Built on Savage Wind Co-op 0.6.9.5. Levels: C compiled, A automated tests, E assisted in-game test (see
 `docs/MATRICE_VALIDATION.md`).
 

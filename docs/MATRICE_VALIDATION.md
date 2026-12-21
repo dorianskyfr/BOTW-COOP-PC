@@ -42,6 +42,8 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Rattrapage intérieur des quatre Créatures | E | [essais locaux](evidence/2026-12-21_sprint3.md), libérations non testées |
 | Entrée de la salle de Ganon | E | [BossRoom0](evidence/2026-12-21_sprint3.md), combat non terminé |
 | Décision de reprise de la fin après interruption | A | [prédicat G5](evidence/2026-12-21_sprint3.md) |
+| Remise du masque par J2 sans objet, retrait chez J1, autosauvegardes et rechargement | E | [Riju sur PC](evidence/2026-12-21_riju-catalogue.md), distance de 17 m |
+| Lecture du sac et identification des cinq familles G6 | E | [Catalogue local](evidence/2026-12-21_riju-catalogue.md), aucun transfert |
 | Don depuis le menu, transport et application aux inventaires en jeu (G6) | — | |
 | Réceptacle et pouvoir de Prodige (G4) pour un joueur éloigné ou arrivé plus tard | E (Rudania, 3 joueurs) | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
 | Fin du jeu et sauvegarde étoilée (G5) : victoire collective, joueur éloigné ou absent | C | |

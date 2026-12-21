@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-21 — Remise à Riju jouée sur PC
+
+J2 a parlé à Riju sans masque dans son inventaire. J1 a perdu son unique masque. Les deux sauvegardes automatiques concordent et aucun masque ne réapparaît après rechargement. Le contrôle G6 du catalogue reste en lecture seule. [Essai et limites](docs/evidence/2026-12-21_riju-catalogue.md).
+
 ## 2026-12-21 — Sprint 3, sauvegardes et rattrapage
 
 Le protocole 243 ajoute les reçus G6. Deux sauvegardes de Medoh ont produit des marqueurs vérifiés. Les dons restent désactivés. Essais locaux des quatre Créatures et de l’entrée de Ganon, sans victoire. [Mesures et limites](docs/evidence/2026-12-21_sprint3.md).

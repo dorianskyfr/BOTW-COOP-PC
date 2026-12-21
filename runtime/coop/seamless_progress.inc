@@ -500,10 +500,13 @@ static void sj_restore_frame(uint64_t now) {
 
 static void sr_frame(Cpu *c, uint64_t now);  // (seamless_rewards.inc)
 static void se_frame(uint64_t now);           // (seamless_ending.inc)
+#include "seamless_trade_pouch.inc"
+
 // Seamless G6: open only after G7 has identified the local profile and mode.
 static void st_profile_frame(void) {
     if (!st_enabled() || !sj_restore_checked() || !sj_uid_ok(splay.id) || !sj_uid_ok(sid.uid)) return;
     pthread_mutex_lock(&st_lock);
+    bool audit = false;
     StStore *s = &st_store;
     if (s->stream && (strcmp(s->log.owner.uid, sid.uid) || strcmp(s->log.owner.play, splay.id) ||
                       s->log.owner.mode != splay.mode)) st_stop(s);
@@ -520,10 +523,12 @@ static void st_profile_frame(void) {
         if (!st_acquire(s, journal, &owner, create)) st_stop(s);
         else st_resume_slot(s, st_loaded_slot, st_loaded_slot >= 0 && st_loaded_slot < HS_SLOTS
                                                   ? st_paths[st_loaded_slot] : NULL);
+        audit = !s->failed;
         LOG("[seamless] G6 profile: %s (%d entries)\n",
             s->failed ? "blocked" : s->frozen ? "awaiting first save" : "verified", s->log.ledger.n);
     }
     pthread_mutex_unlock(&st_lock);
+    if (audit) st_audit_pouch();
 }
 
 static void seamless_frame(Cpu *c) {
