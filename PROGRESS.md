@@ -2,6 +2,11 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-21 — Sprint 5 : Ombre d'eau sur PC, combat partiel
+Combat lancé sur PC à 2 instances. Ont été vérifiés : le boss passé de 800 à 337 PV, les dégâts conservés après les game over, J2 qui reçoit le boss à 337/800 et la scène de phase 2 partagée. La phase 2 n'est pas terminée : sous le pilotage automatique, J1 est interrompu sans arrêt et ne tire pas. Le Fléau n'est donc pas vaincu sur PC.
+
+Deux défauts corrigés (C, tests 32/32) : l'attente de 120 s sur une scène partagée quand le partenaire est occupé, et la sortie forcée de la Créature quand un partenaire la quitte. [Preuve et limites](docs/evidence/2026-12-21_ombre-eau-pc.md).
+
 ## 2026-12-21 — Sprint 4 : Ruta et Medoh libérées sur PC
 Les points Switch utilisés ont été joués sous Eden : leurs Fléaux y ont été vaincus. Sur PC, ont été joués :
 - les activations des unités centrales ;

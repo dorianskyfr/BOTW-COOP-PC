@@ -2757,6 +2757,12 @@ static void leave_follow(Cpu *c) {
     // A Divine Beast (2026-11-12): no elevator; Link goes to the spot where the beast is entered, next to its
     // entrance terminal, whose A asks to leave (the game's own leave scene, Demo005).
     if (!strncmp(area, "MainFieldDungeon/Remains", 24)) {
+        // (Seamless, 2026-12-21, test s5-ruta-fleau2) each player goes their own way: never pulled out of a Divine
+        // Beast because a partner left it (a Blight fight was cut short, the player put back at the entrance).
+        if (seamless_prog_on()) {
+            LOG("[coop] gate: the other player left %s; Seamless: we stay\n", leave_pending.l.name);
+            return;
+        }
         static const struct { const char *n; float p[3]; } entr[] = {
             {"Water", {48.0f, 6.3f, 3.0f}}, {"Fire", {0.0f, 16.8f, 69.5f}},
             {"Wind", {0.0f, 3.4f, -77.7f}}, {"Electric", {0.0f, 71.9f, 0.0f}},

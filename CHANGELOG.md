@@ -2,6 +2,13 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC), not released
 
+- Fixed: a shared cutscene no longer freezes the other player for 120 s when the partner is busy with another event.
+  The busy partner now answers after 5 s.
+- Fixed: in Seamless mode, a partner leaving a Divine Beast no longer pulls the others out, so a Blight fight is not
+  cut short.
+- The Waterblight fight was played on PC. Life sync, kept damage and the shared phase 2 cutscene were checked. The
+  Blight was not defeated. See [Waterblight](docs/evidence/2026-12-21_ombre-eau-pc.md).
+
 - Freed Ruta (3 players) and Medoh (2 players) on PC. The beasts' Blights were defeated on Switch. Players inside the
   beast and far away each received their own ability and heart container. Saves and reloads were checked.
 - Fixed: the "N Divine Beasts freed" quest steps (`Find_4Relic_*Clear`) are now kept per game. Before, a partner's step

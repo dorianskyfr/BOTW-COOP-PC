@@ -328,7 +328,7 @@ static float story_range(const char *flow, const char *entry) {
     return castle_story_range(flow, entry, beast_enter ? 400.0f : beast_boss ? 300.0f : STORY_RADIUS);
 }
 static uint64_t story_busy_until;  // (dev `coop storybusy <s>`, FAKE: we act as if an event (a talk) ran until then)
-static struct { EvStory e; bool pending, spot, ride; uint64_t at, idle_since; } story_in;  // the other player's event, to start here
+static struct { EvStory e; bool pending, spot, ride, busy_said; uint64_t at, idle_since; } story_in;  // the other player's event, to start here
 static struct { char flow[48], entry[48]; uint64_t at; } story_done[8];  // events that ran here (dedup)
 static struct { char flow[48], entry[48]; uint64_t at; } story_mine;  // the event we started for them (not sent back)
 static void story_ack(const char *flow, const char *entry, bool started);
@@ -344,7 +344,8 @@ static void story_ev(const uint8_t *data, int len) {
         story_ack(e.flow, e.entry, false);
         return;
     }
-    story_in.e = e, story_in.pending = true, story_in.spot = story_in.ride = false, story_in.at = plat_now_ns(), story_in.idle_since = 0;
+    story_in.e = e, story_in.pending = true, story_in.spot = story_in.ride = story_in.busy_said = false;
+    story_in.at = plat_now_ns(), story_in.idle_since = 0;
     LOG("[coop] story: the other player's cutscene %s / %s\n", e.flow, e.entry);
 }
 static struct { CoopStoryReq q; uint64_t at; } story_req_in;  // (STORYSPOT) the other game's latest scene start matrix
@@ -607,6 +608,14 @@ static void story_frame(Cpu *c) {
         story_ack(e->flow, e->entry, false);
         LOG("[coop] story: not starting %s / %s here (%s; %.0f m)\n", e->flow, e->entry, why, d);
         return;
+    }
+    // (Seamless, 2026-12-21, test s5-ruta-fleau) busy here with another event (a tutorial hint waiting for A): say so
+    // after a few seconds, or the other game stays frozen on its cutscene's first frame for STORY_HOLD_NS (120 s).
+    // We may still start it late here once free, as before the wait existed.
+    if (!story_in.busy_said && in_guest(ev) && now - story_in.at > 5000000000ull) {
+        story_in.busy_said = true;
+        story_ack(e->flow, e->entry, false);
+        LOG("[coop] story: %s / %s: busy with another event here, told the other player not to wait\n", e->flow, e->entry);
     }
     if (now - story_in.at > STORY_WAIT_NS) {
         story_in.pending = false;

@@ -49,6 +49,8 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Réceptacle et pouvoir de Prodige (G4) pour un joueur éloigné ou arrivé plus tard | E (Rudania, Ruta, Medoh) | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md), [Ruta et Medoh](evidence/2026-12-21_ruta-medoh-liberations.md) |
 | Libération collective jouée sur PC (unité centrale, scènes, joueur dans la Créature, joueur éloigné, sauvegarde, rechargement) | E (Ruta à 3, Medoh à 2) | [Ruta et Medoh](evidence/2026-12-21_ruta-medoh-liberations.md), Fléaux vaincus sur Switch |
 | Rang des Créatures libérées propre à chaque partie (`Find_4Relic_*Clear`) | E | idem |
+| Ombre d'eau sur PC : PV partagés, dégâts conservés, scène de phase 2 partagée | E partiel | [Ombre d'eau](evidence/2026-12-21_ombre-eau-pc.md), Fléau non vaincu (phase 2 non terminée) |
+| Scène partagée non bloquante quand le partenaire est occupé, maintien dans la Créature (Seamless) | C, A | idem |
 | Fin du jeu et sauvegarde étoilée (G5) : victoire collective, joueur éloigné ou absent | C | |
 
 ## Histoire principale (phase 5)
