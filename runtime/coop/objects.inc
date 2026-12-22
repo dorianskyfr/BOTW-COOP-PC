@@ -163,6 +163,7 @@ static struct Obj {
     // hinged objects (2026-11-16, HINGE)
     bool hinged;            // a seesaw / hinged door / fence / gear: obj_is_hinged
     bool shrine_hazard;     // (2026-11-30, SHRINE_CALM) continuous shrine hazard/mechanism: no passive physics claims
+    float home[3];          // (BEASTOBJ) where our game had it when it was first seen
     uint8_t claim_frames;   // consecutive looks a claim condition held (hinged objects need OBJ_HINGE_FRAMES)
     uint64_t post_release_until_ns;  // (2026-11-30, SHRINE_CALM) after free_until_ns ends: releaser stays owner while rolling
     uint64_t ice_until_ns;  // (2026-12-01, ICECHEST) a chest at a Cryonis block: no passive claims / gentle following until then
@@ -232,16 +233,20 @@ static bool cratefix_on(void) {
 static bool obj_is_crate(const char *n) {
     return !strncmp(n, "Kibako", 6) || !strncmp(n, "DgnObj_KibakoDungeon", 20) || !strncmp(n, "Obj_BreakBox", 12);
 }
-// The rigid body / actor currently held by our local Magnesis rune, or 0.
+// The actor currently held by our local Magnesis rune, or 0. (2026-12-22, read live in Vah Naboris: +0x318 is the actor's
+// Magnesis component, with the actor at its +8. Compared as such with bodies and actors it never matched, and an object
+// held by Magnesis could be taken over by the other game.)
 static uint64_t obj_magnesis_held(void) {
     if (!magbeam_on()) return 0;
     uint64_t mgr = LD64(mb_site.mgr);
     if (!in_guest(mgr) || !in_guest(mgr + 0x331) || !LD8(mgr + 0x331)) return 0;
-    return LD64(mgr + 0x318);
+    uint64_t part = LD64(mgr + 0x318), actor = in_guest(part) ? LD64(part + 8) : 0;
+    return in_guest(actor) ? actor : part;
 }
 static bool obj_is_ball(const char *n) {
     return !strncmp(n, "AncientBall", 11) || !strncmp(n, "StoneBall", 9) || !strncmp(n, "IronBall", 8) ||
            !strncmp(n, "ElectricBall", 12) || !strncmp(n, "DgnObj_AncientBall_", 19) || !strncmp(n, "DgnObj_StoneBall", 16) ||
+           !strncmp(n, "DgnObj_ElectricBallGenerator", 28) ||  // (Vah Naboris: the orb itself, not its cradle)
            !strncmp(n, "DgnObj_IronBall", 15) || !strncmp(n, "DgnObj_SpikeBall", 16);
 }
 static bool waterpuz_on(void);  // (water.inc: SwitchWaterWheel / DgnObj_SwitchCapstan handled with angular velocity)
@@ -305,7 +310,25 @@ static uint64_t stasis_target(Cpu *c);   // (runes.inc: the actor our Stasis hol
 static bool stasis_fake_holds(uint32_t hash, uint64_t now);  // (runes.inc: `coop stasisfake`)
 static bool stasis_on(void);
 static void stasis_fx(Cpu *c, uint64_t actor, bool start);
-static bool obj_or_brk_name(const char *n) { return obj_name(n) || (brk_on() && brk_only_name(n)); }
+// (BEASTOBJ, 2026-12-22, Vah Naboris with two players: an electric orb carried off with Magnesis stayed in its cradle in
+// the other game) Objects were shared in the shrines and in the open only, never inside a Divine Beast
+// ("MainFieldDungeon/Remains*"). There, only what a player carries or pushes is shared: the beast's own lifts, drums,
+// wheels, propellers and gates are moved by each game (beast.inc shares the beast's orientation), and must not change
+// hands. Chests and breakables stay out as before. SAVAGEWIND_COOP_BEASTOBJ=0: off.
+static bool obj_in_beast;  // (set by objects_frame)
+static bool beastobj_on(void) {
+    static int on = -1;
+    if (on < 0) on = look_on("SAVAGEWIND_COOP_BEASTOBJ");
+    return on;
+}
+static bool beast_obj_name(const char *n) {
+    return !strncmp(n, "DgnObj_ElectricBallGenerator", 28) || !strncmp(n, "DgnObj_AncientBall_", 19) ||
+           !strncmp(n, "DgnObj_BoxIron", 14) || !strcmp(n, "IronBall") || !strcmp(n, "Barrel");
+}
+static bool obj_or_brk_name(const char *n) {
+    if (obj_in_beast) return beast_obj_name(n);
+    return obj_name(n) || (brk_on() && brk_only_name(n));
+}
 static void obj_found(Cpu *c, uint64_t a, const char *name, void *ctx) {
     struct ObjFind *f = ctx;
     if (brk_only_name(name)) { brk_found(c, a, name, f); return; }
@@ -329,6 +352,7 @@ static void obj_found(Cpu *c, uint64_t a, const char *name, void *ctx) {
     o->shrine_hazard = obj_is_shrine_hazard(name);
     memcpy(o->rest, (void *)(uintptr_t)(o->body + 0x1a0), 12);
     memcpy(o->last, o->rest, 12);
+    memcpy(o->home, o->rest, 12);
     o->found_ns = o->last_ns = f->now;
 }
 static void quat_mtx(const float q[4], const float p[3], float m[12]) {
@@ -987,7 +1011,8 @@ static void objects_frame(Cpu *c) {
     float me[3] = {0, 0, 0};
     if (local_in_world()) memcpy(me, (const void *)(uintptr_t)(player_info_ptr() + 0x88), 12);
     struct ObjNear nr;  // (59: every world player near us; two players: the partner)
-    obj_near_players(&nr, here, !strncmp(area, "CDungeon", 8), overworld, me);
+    obj_in_beast = beastobj_on() && !strncmp(area, "MainFieldDungeon/Remains", 24);
+    obj_near_players(&nr, here, obj_in_beast || !strncmp(area, "CDungeon", 8), overworld, me);
     bool together = nr.n > 0 && local_in_world();
     if (here != obj_area || !local_in_world()) {  // (a load: the actors are gone)
         if (obj_n) LOG("[coop] objects: %d forgotten (area change or load)\n", obj_n);
@@ -1395,6 +1420,13 @@ static void objects_frame(Cpu *c) {
                 o->owner = 0, o->have_put = false, o->changed_ns = now;
                 memcpy(o->rest, pos, 12);
                 LOG("[coop] objects: %s %u let go by the other player\n", o->name, o->hash);
+                // (BEASTOBJ, 2026-12-22: the player who had moved the orb died and loaded a save; nobody sent it any more
+                // and that player's game had it back in its cradle, 45 m from ours.) What was carried off stays where it
+                // is: the player who is still here goes on sending it, and the one who comes back follows.
+                if (obj_in_beast && dist3(pos, o->home) > 1.0f) {
+                    o->owner = 1, o->gen = (uint16_t)(o->gen + 1), o->moved_ns = now;
+                    LOG("[coop] objects: %s %u kept where it is: ours (claim %u)\n", o->name, o->hash, o->gen);
+                }
             } else if (CLAIM_OK(o->have_put && settled && calm && moving_claim_ok && dist3(pos, o->put) > claim_m, false)) {  // our player moved it
                 o->owner = 1, o->gen = (uint16_t)(ro.gen + 1), o->have_put = false, o->moved_ns = o->changed_ns = now;
                 LOG("[coop] objects: %s %u taken over here (moved %.2f m off; claim %u)\n", o->name, o->hash,
