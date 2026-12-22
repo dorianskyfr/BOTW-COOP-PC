@@ -2,6 +2,9 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-22 — Sprint 9 : Vah Naboris, cinq terminaux et combat du boss en cours
+Niveau E assisté, à deux instances, tests 33/33 : [relevé](docs/evidence/2026-12-22_naboris-boss-en-cours.md). Les orbes électriques sont partagées, les cinq terminaux sont actifs chez les deux joueurs et l'Ombre de foudre est descendue de 1200 à 352 PV. **Naboris n'est pas terminée** : ni victoire, ni réceptacles, ni libération.
+
 ## 2026-12-22 — Sprint 9 : paquet de bêta privée 0.9.0-beta.2
 Lanceur (80/80), archive portable, installateur et mod signés, construits localement. Rien n'est publié. Installation, limites et niveau de validation : [guide de la bêta](docs/BETA_PRIVEE.md).
 
