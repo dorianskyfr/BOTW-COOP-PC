@@ -1822,6 +1822,7 @@ static void draw_coop_row(int id, bool &need_setup) {
 enum { CT_PLAY, CT_SPLIT, CT_PLAYER, CT_RULES, CT_MARKS, CT_VOICE, CT_COUNT };  // (the user's order)
 static const char *const k_coop_tabs[CT_COUNT] = {"Play", "Split screen", "Player", "Rules", "Markers", "Voice"};
 static int g_coop_tab;
+static int g_trade_scroll;  // (Seamless G6 test) frames left to scroll the page to the gift rows
 static bool g_hud_more;  // (Player tab: the HUD's parts shown)
 static bool coop_tab_on(int t) { return t >= 0 && t < CT_COUNT && (t != CT_SPLIT || split_menu_available()); }
 // Draws the tab bar at the top of the page; true when ZL / ZR (or Z / C) changed the tab this frame.
@@ -1942,6 +1943,7 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
                 if (g_ntrades && g_trades[g_trade].count > 1) draw_coop_row(R_TR_COUNT, need_setup);
                 if (trade_players() > 1) draw_coop_row(R_TR_TO, need_setup);
                 draw_coop_row(R_TR_GIVE, need_setup);
+                if (g_trade_scroll > 0) g_trade_scroll--, ImGui::SetScrollHereY(1.0f);
                 if (coop_trade_waiting() > 0) draw_coop_row(R_TR_BACK, need_setup);
             }
             if (coop_tpbuddy_enabled()) {
@@ -2102,6 +2104,23 @@ extern "C" int coop_menu_dev_press(const char *which) {
         fprintf(stderr, "[coop] menu: fight row %s: %s | %s | %s%s\n", which + 6, coop_menu_title(id), coop_menu_label(id, 0),
                 coop_menu_desc(id), coop_menu_off(id, 0) ? " (off)" : "");
         return coop_menu_press(id);
+    }
+    // (Seamless G6 test) the gift rows as a player uses them: "trade" says and shows them, "trade=item:<n>",
+    // "trade=count:<n>", "trade=to:<n>" pick a choice, "trade=give" / "trade=back" press the buttons
+    if (!strncmp(which, "trade", 5)) {
+        const char *a = which[5] == '=' ? which + 6 : "";
+        int r = COOP_PRESS_REDRAW;
+        g_coop_tab = CT_PLAY, g_trade_scroll = 30;
+        if (!strncmp(a, "item:", 5)) coop_menu_set(R_TR_ITEM, atoi(a + 5));
+        else if (!strncmp(a, "count:", 6)) coop_menu_set(R_TR_COUNT, atoi(a + 6) - 1);
+        else if (!strncmp(a, "to:", 3)) coop_menu_set(R_TR_TO, atoi(a + 3));
+        else if (!strcmp(a, "give")) r = coop_menu_off(R_TR_GIVE, 0) ? COOP_PRESS_NONE : coop_menu_press(R_TR_GIVE);
+        else if (!strcmp(a, "back")) r = coop_menu_press(R_TR_BACK);
+        for (int id = R_TR_ITEM; id <= R_TR_BACK; id++)
+            if (coop_menu_shown(id))
+                fprintf(stderr, "[coop] menu: gift row %d: %s | %s%s\n", id - R_TR_ITEM, coop_menu_label(id, coop_menu_get(id)),
+                        coop_menu_desc(id) ? coop_menu_desc(id) : "", coop_menu_off(id, 0) ? " (off)" : "");
+        return r;
     }
     if (!strncmp(which, "look=", 5)) {  // (LOOKAPPLY test) pick "Your look" <n>, as the choice row does
         coop_menu_set(R_LOOK_L, atoi(which + 5));

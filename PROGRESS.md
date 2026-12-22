@@ -2,6 +2,11 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-22 — Sprint 9 : sauvegardes figées corrigées, dons d'objets
+Niveau E assisté, à deux instances, tests 33/33. Un défaut grave de Savage Wind est corrigé : quand l'hôte sauvegardait pour tous, l'invité réécrivait ensuite toujours la même vieille partie, même depuis le menu pause. Essai avec et sans correctif : [relevé](docs/evidence/2026-12-22_sauvegardes-figees.md).
+
+Les dons d'objets (G6) marchent depuis le menu co-op, dans les deux sens, avec solidité et bonus, et survivent aux coupures. Ils restent désactivés par défaut à cause d'une limite connue : [relevé](docs/evidence/2026-12-22_g6-dons.md).
+
 ## 2026-12-22 — Sprint 9 : Ganon, la Bête et l'épilogue sur PC
 Niveau E assisté, à deux instances. Les deux joueurs ont battu Ganon ensemble, puis la Bête du Fléau, et vu la fin, le générique et leur sauvegarde étoilée. Un joueur mort, en retard ou absent reçoit sa victoire. Cinq défauts trouvés et corrigés, dont une arène vide au rechargement de la partie étoilée. Restent : joueur éloigné mais connecté au dernier coup, Fléaux du château, baisse initiale des PV de Ganon, trois joueurs et plus. Voir [le relevé](docs/evidence/2026-12-22_ganon-epilogue-pc.md).
 

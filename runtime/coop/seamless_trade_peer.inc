@@ -4,7 +4,17 @@
 _Static_assert(sizeof(StWire) <= COOP_EVENT_DATA, "G6 must fit one reliable event");
 
 static bool sj_restore_checked(void);
-static struct { StTrade t; int pid; bool on; } st_in;  // an offer to put in our pouch
+#define ST_IN_MAX 8
+static struct { StTrade t; int pid; } st_in[ST_IN_MAX];  // offers to put in our pouch, oldest first (more: offered again)
+static int st_in_n;
+static int st_in_find(const char *tid) {
+    int i = 0;
+    while (i < st_in_n && strcmp(st_in[i].t.tid, tid)) i++;
+    return i;
+}
+static void st_in_drop(int i) {
+    if (i < st_in_n) memmove(st_in + i, st_in + i + 1, (size_t)(--st_in_n - i) * sizeof *st_in);
+}
 static struct { char tid[ST_ID_LEN]; } st_ret[16];     // gifts the other side will never take: back in our pouch
 static int st_ret_n;
 
@@ -40,9 +50,10 @@ static void st_receive(int origin, const uint8_t *data, int len) {
         int op = st_decode(&t, &peer, &l->owner, data, len);
         int k = op ? st_find(&l->ledger, t.tid) : -1;
         if ((op == ST_SEND_OFFER || op == ST_SEND_CANCEL) && st_bound(&t, &l->owner)) {
-            if (op == ST_SEND_CANCEL && st_in.on && !strcmp(st_in.t.tid, t.tid)) st_in.on = false;
+            if (op == ST_SEND_CANCEL) st_in_drop(st_in_find(t.tid));
             int result = st_offer(l, peer.uid, &t, op == ST_SEND_CANCEL, false, time(NULL));
-            if (result == ST_WAIT && op == ST_SEND_OFFER && k < 0 && !st_in.on) st_in.t = t, st_in.pid = origin, st_in.on = true;
+            if (result == ST_WAIT && op == ST_SEND_OFFER && k < 0 && st_in_n < ST_IN_MAX && st_in_find(t.tid) == st_in_n)
+                st_in[st_in_n].t = t, st_in[st_in_n++].pid = origin;
             if ((result == ST_ACK || result == ST_NACK) && (k = st_find(&l->ledger, t.tid)) >= 0)
                 send = st_encode(&reply, &l->owner, &peer, &l->ledger.t[k],
                                  result == ST_ACK ? ST_SEND_ACK : ST_SEND_NACK);

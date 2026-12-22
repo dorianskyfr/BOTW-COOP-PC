@@ -22,8 +22,9 @@ static struct {
     char status[160];
 } st_ui;                          // (st_ui_lock) shared with the menu
 static pthread_mutex_t st_ui_lock = PTHREAD_MUTEX_INITIALIZER;
+static int st_dump;               // `coop trade`: write the list to the log at the next scan
 static bool st_cancel;            // ask for every gift still on its way back
-static uint64_t st_next_offer, st_next_scan, st_next_owed, st_next_room, st_next_back;
+static uint64_t st_next_offer, st_next_scan, st_next_owed, st_next_back;
 
 static void st_say(uint64_t now, const char *fmt, ...) {
     char s[160];
@@ -32,7 +33,9 @@ static void st_say(uint64_t now, const char *fmt, ...) {
     vsnprintf(s, sizeof s, fmt, ap);
     va_end(ap);
     pthread_mutex_lock(&st_ui_lock);
-    bool same = !strcmp(s, st_ui.status);
+    static uint64_t last;
+    bool same = !strcmp(s, st_ui.status) && now - last < 30000000000ull;
+    if (!same) last = now;
     snprintf(st_ui.status, sizeof st_ui.status, "%s", s);
     pthread_mutex_unlock(&st_ui_lock);
     if (same) return;
@@ -63,6 +66,11 @@ static int st_scan(uint64_t mgr, CoopTradeItem *out, int max) {
         if (!st_read(node - (int32_t)LD32(head + 0x14), &t, &eq) || eq || !st_catalog_match(&t, items_by_actor(t.item))) continue;
         out[n] = (CoopTradeItem){.type = t.type, .count = t.count, .value = t.value, .mod = t.mod, .modval = t.modval};
         strcpy(out[n++].item, t.item);
+        if (st_dump) {
+            uint64_t item = node - (int32_t)LD32(head + 0x14);
+            LOG("[seamless] G6 item %d. %s x%d value %d bonus %x/%u (%x %x %x %x)\n", n, t.item, t.count, t.value, t.mod, t.modval,
+                LD32(item + 0x80), LD32(item + 0x84), LD32(item + 0x88), LD32(item + 0x8c));
+        }
     }
     return n;
 }
@@ -236,22 +244,22 @@ static void st_give_frame(Cpu *c, uint64_t now) {
                 st_record(s, &t, ST_CANCELLED, time(NULL));
             }
         // 3. An offer to us.
-        if (st_in.on && now >= st_next_room) {
-            StTrade t = st_in.t;
+        if (st_in_n) {
+            StTrade t = st_in[0].t;
+            int from = st_in[0].pid;
             t.role = ST_RECEIVER;
-            st_in.on = false;
+            st_in_drop(0);
             char who[COOP_NAME_LEN] = "";
-            coop_net_player_name(st_in.pid, who, sizeof who);
+            coop_net_player_name(from, who, sizeof who);
             if (st_find(&l->ledger, t.tid) >= 0) {
                 // (answered meanwhile)
-            } else if (!st_put(c, &t)) {
-                st_next_room = now + ST_ROOM_NS;
+            } else if (!st_put(c, &t)) {  // (it is offered again in 3 s; the others are not held up)
                 st_say(now, "Pas de place pour le don de %s : %s.", who, st_label(t.item));
             } else if (st_record(s, &t, ST_DELIVERED, time(NULL)) != 1) {
                 LOG("[seamless] G6: ledger write failed, item given back: %s\n", st_take(c, &t, true) ? "yes" : "NO");
             } else {
                 LOG("[seamless] G6: received %s x%d value %d bonus %x/%u from player %d, trade %s\n", t.item, t.count, t.value,
-                    t.mod, t.modval, st_in.pid, t.tid);
+                    t.mod, t.modval, from, t.tid);
                 st_say(now, "Reçu de %s : %s.", who, st_label(t.item));
                 int k = st_find(&l->ledger, t.tid);
                 st_send(l, &l->ledger.t[k], ST_SEND_ACK);
@@ -297,6 +305,7 @@ static void st_give_frame(Cpu *c, uint64_t now) {
         if (world) dish_call(c, A_DISH_LOCK, mgr + 0x28, 0);
         st_ui.n = world ? st_scan(mgr, st_ui.list, COOP_TRADE_ROWS) : 0;
         if (world) dish_call(c, A_DISH_UNLOCK, mgr + 0x28, 0);
+        if (st_dump) LOG("[seamless] G6 items: %d\n", st_ui.n), st_dump = 0;
         st_ui.peers = peers, st_ui.waiting = waiting;
         pthread_mutex_unlock(&st_ui_lock);
     }
@@ -366,6 +375,7 @@ static void st_trade_cmd(int argc, char **argv, ControlReply *r) {
         control_field_str(r, "state", blocked ? "this save is accepted as it is" : "nothing is blocked");
         return;
     }
+    st_dump = 1;
     for (int i = 0; i < n; i++)
         if (argc < 3 || strstr(list[i].item, argv[2]))
             control_text(r, "%d. %s x%d value %d bonus %x/%u", i + 1, list[i].item, list[i].count, list[i].value, list[i].mod, list[i].modval);

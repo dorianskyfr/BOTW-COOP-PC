@@ -310,6 +310,7 @@ static void hs_guest_frame(Cpu *c, uint64_t gsm, uint64_t ksm, uint64_t now) {
                 bool ok = (c->x[0] & 1) != 0;
                 *c = saved;
                 if (ok) {
+                    st_game_begin();  // (Seamless G6: hostsave_frame opens the receipt only for a save it sees start)
                     LOG("[coop] hostsave: our %s started for the host's id %u\n", hs_kind_name(hsv.req_kind), hsv.req_id);
                     hsv.kind = hsv.req_kind, hsv.cur_id = hsv.req_id, hsv.kind_ns = now, hsv.wrote = false;
                     hsv.saving = true, hsv.saving_ns = now, hsv.req_kind = 0;
@@ -397,6 +398,30 @@ static void hs_stuck_watch(uint64_t gsm, uint64_t ksm, uint32_t st, uint32_t kb,
     kernel_dump_threads_try();
 }
 
+// (SAVETHAW, 2026-12-22) The game writes a save from a copy of its flags (GameDataMgr +0xc00). While it writes, bit
+// 0x100000 of GameDataMgr +0xc18 keeps that copy still, and only the end of the LAST file job (0x7000d4a664) drops the
+// bit. For a manual save that job is the slot's picture, which the pause menu took when it opened. A save asked by code
+// (a guest's save for the host's, `coop sv save`) has no picture: 0x70011522bc refuses the empty job, the bit stays up,
+// and from then on EVERY save, the pause menu's too, writes the old copy again under a new date. So once the save
+// manager and its file worker have both been idle for a moment, drop the bit as the game would have.
+// SAVAGEWIND_COOP_SAVETHAW=0 turns it off.
+#define HS_GDT_STATE 0xc18
+#define HS_GDT_ASKED 0x2u         // a save is asked: the copy is about to be written
+#define HS_GDT_FROZEN 0x100000u   // the copy is kept still for the save being written
+static void hs_thaw(uint32_t st, uint32_t kb, uint64_t now) {
+    static int on = -1;
+    static uint64_t since;
+    uint64_t gdt = LD64(A_GDT_MGR);
+    if (!in_guest(gdt)) { since = 0; return; }
+    uint32_t v = LD32(gdt + HS_GDT_STATE);
+    if (st || kb || !(v & HS_GDT_FROZEN) || (v & HS_GDT_ASKED)) { since = 0; return; }
+    if (!since) { since = now; return; }
+    if (now - since < 100000000ull || !env_on("SAVAGEWIND_COOP_SAVETHAW", &on)) return;
+    since = 0;  // (another thread also changes this word: looked at again on the next frames)
+    __atomic_fetch_and((uint32_t *)(uintptr_t)(gdt + HS_GDT_STATE), ~HS_GDT_FROZEN, __ATOMIC_SEQ_CST);
+    LOG("[coop] savethaw: the last save left the game's flag copy frozen (no picture to write): released\n");
+}
+
 // Every co-op frame (coop.c rt_coop_game_frame, `active`).
 static void sj_load_started(void);  // Seamless: placement can survive a same-area reload
 static void hostsave_frame(Cpu *c) {
@@ -408,6 +433,7 @@ static void hostsave_frame(Cpu *c) {
     if (!hsv.have) hsv.have = true, hsv.gsm_st = st, hsv.ksm_st = kb, hsv.scene = scene;
     bool host = coop_net_is_host();
     hs_stuck_watch(gsm, ksm, st, kb, scene, now);
+    hs_thaw(st, kb, now);
 
     // a save starts (manual: GSM 0 -> 1; autosave: 0 -> 8)
     if (st != hsv.gsm_st && hsv.gsm_st == 0 && (st == 1 || st == 8) && !hsv.kind) {

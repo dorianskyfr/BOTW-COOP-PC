@@ -405,7 +405,12 @@ static void sj_steps_watch(Cpu *c, uint64_t now) {
 }
 
 // ---- catch-up: the whole journal to each player whose session is new to us (a join, a reconnect)
-static struct { uint64_t sess; int cursor; int item; } sj_out[COOP_MAX_PLAYERS];
+static struct { uint64_t sess; int cursor; int item; bool hello; } sj_out[COOP_MAX_PLAYERS];
+// Our playthrough and mode changed: tell every player, each until their queue took it (s9-naboris: the queue was full
+// right after a load, the host's playthrough stayed unknown to the guest for the whole session).
+static void sj_hello_all(void) {
+    for (int p = 0; p < COOP_MAX_PLAYERS; p++) sj_out[p].hello = true;
+}
 static void sj_catchup_restart(void) {  // (another journal opened: each player gets this one from the start)
     for (int p = 0; p < COOP_MAX_PLAYERS; p++) sj_out[p].cursor = 0, sj_out[p].item = -1;
 }
@@ -422,6 +427,7 @@ static void sj_catchup_frame(uint64_t now) {
             sj_out[p].sess = s, sj_out[p].cursor = 0, sj_out[p].item = -1;
             LOG("[seamless] player %d (new session): our journal of %d entries goes to them\n", p, sj.n);
         }
+        if (sj_out[p].hello && sid_hello_to(p)) sj_out[p].hello = false;
         int sent = 0;
         while (sj_out[p].cursor < sj.n && sent < 24) {
             SjEntry *e = &sj.e[sj_out[p].cursor];
@@ -500,7 +506,7 @@ static void sj_restore_frame(uint64_t now) {
     // (G7) the playthrough of the save just placed: its profile and mode; another one opens its own journal
     if (splay_select()) {
         sj_journal_open();
-        sid_hello_to(-1);  // (our playthrough and mode, to everyone)
+        sj_hello_all();  // (our playthrough and mode, to everyone)
     }
     int have = 0, known = 0;
     if (sj.n && !sj_same_playthrough(&sj, sj_on_flag, NULL, &have, &known)) {
@@ -520,7 +526,7 @@ static void sj_restore_frame(uint64_t now) {
         splay_select();
         memset(&sj, 0, sizeof sj);
         sj_catchup_restart();
-        sid_hello_to(-1);
+        sj_hello_all();
         sj_seed_story();
         return;
     }
@@ -564,7 +570,7 @@ static void st_profile_frame(void) {
         else st_resume_slot(s, st_loaded_slot, st_loaded_slot >= 0 && st_loaded_slot < HS_SLOTS
                                                   ? st_paths[st_loaded_slot] : NULL);
         st_accept = false;
-        st_in.on = false, st_ret_n = 0;
+        st_in_n = st_ret_n = 0;
         audit = !s->failed;
         LOG("[seamless] G6 profile: %s (%d entries)\n",
             s->failed ? "blocked" : s->frozen ? "awaiting first save" : "verified", s->log.ledger.n);

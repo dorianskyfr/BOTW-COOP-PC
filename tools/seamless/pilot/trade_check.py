@@ -1,16 +1,24 @@
 """trade_check.py RUN_DIR: gifts between the two local players (gap G6), through the mod's own `coop trade` commands.
 Both games must be in the world, with SAVAGEWIND_COOP_SEAMLESS_TRADE=1 and one save made. Test tools used: `give` (items
 to hand over). Prints PASS / FAIL per scenario; every count is read back from the game's pouch."""
-import json, os, re, sys, time
+import os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ctl import send
 run, base = sys.argv[1], int(os.environ.get("CONTROL_BASE", "47780"))
 bad = 0
 
 def rows(i, name=""):
-    r = send(base + i, "coop trade %s" % name if name else "coop trade")
+    path = os.path.join(run, "p%d" % i, "savagewind.log")
+    at = os.path.getsize(path)
+    send(base + i, "coop trade")
+    text, end = "", time.time() + 4
+    while "G6 items:" not in text and time.time() < end:
+        time.sleep(0.1)
+        with open(path, "rb") as f:
+            f.seek(at); text = f.read().decode("utf8", "replace")
     out = []
-    for m in re.finditer(r"(\d+)\. (\w+) x(\d+) value (-?\d+) bonus ([0-9a-f]+)/(\d+)", r if isinstance(r, str) else json.dumps(r)):
+    for m in re.finditer(r"item (\d+)\. (\w+) x(\d+) value (-?\d+) bonus ([0-9a-f]+)/(\d+)", text):
+        if name not in m[2]: continue
         out.append(dict(n=int(m[1]), item=m[2], count=int(m[3]), value=int(m[4]), mod=m[5], modval=int(m[6])))
     return out
 def total(i, name): return sum(r["count"] for r in rows(i, name) if r["item"] == name)

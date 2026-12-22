@@ -46,7 +46,8 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Remise du masque par J2 sans objet, retrait chez J1, autosauvegardes et rechargement | E | [Riju sur PC](evidence/2026-12-21_riju-catalogue.md), distance de 17 m |
 | Lecture du sac et identification des cinq familles G6 | E | [Catalogue local](evidence/2026-12-21_riju-catalogue.md), aucun transfert |
 | Riju à 1 692 m, rechargement antérieur et nouvelle sauvegarde | E | [huit indicateurs et inventaires](evidence/2026-12-21_riju-distance.md) |
-| Don depuis le menu, transport et application aux inventaires en jeu (G6) | — | |
+| Don depuis le menu, transport et application aux inventaires en jeu (G6), désactivé par défaut | E (2 joueurs) | [dons](evidence/2026-12-22_g6-dons.md) |
+| Sauvegardes successives justes, y compris quand l'hôte sauvegarde pour tous | E (2 joueurs, avec et sans correctif) | [sauvegardes figées](evidence/2026-12-22_sauvegardes-figees.md) |
 | Réceptacle et pouvoir de Prodige (G4) pour un joueur éloigné ou arrivé plus tard | E (Rudania, Ruta, Medoh) | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md), [Ruta et Medoh](evidence/2026-12-21_ruta-medoh-liberations.md) |
 | Libération collective jouée sur PC (unité centrale, scènes, joueur dans la Créature, joueur éloigné, sauvegarde, rechargement) | E (Ruta à 3, Medoh à 2) | [Ruta et Medoh](evidence/2026-12-21_ruta-medoh-liberations.md), Fléaux vaincus sur Switch |
 | Rang des Créatures libérées propre à chaque partie (`Find_4Relic_*Clear`) | E | idem |

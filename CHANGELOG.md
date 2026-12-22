@@ -2,6 +2,11 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC), not released
 
+- Fixed: after a save made by code (a guest's save when the host saves for everyone), every later save of that game, from
+  the pause menu too, wrote the same old content under a new date (SAVETHAW; `SAVAGEWIND_COOP_SAVETHAW=0` turns it off).
+  See [the report](docs/evidence/2026-12-22_sauvegardes-figees.md).
+- Experimental, off by default: give weapons, bows, shields, arrows and materials to a player from the co-op menu
+  (`SAVAGEWIND_COOP_SEAMLESS_TRADE=1`). See [what was tested](docs/evidence/2026-12-22_g6-dons.md).
 - Ganon and the ending for everyone: a player who died, came late or was away gets the victory, the ending, the credits and
   the starred save. A player whose save is already starred is not pulled into a partner's ending.
 - Fixed: loading the starred save without leaving the game led to an empty sanctum. Ganon and the Dark Beast start again.
