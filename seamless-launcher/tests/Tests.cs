@@ -52,6 +52,7 @@ static class Tests
     {
         var order = new[] { "0.9.0-beta.1", "0.9.0-beta.2", "0.9.0-beta.10", "0.9.0", "0.9.1", "0.10.0", "1.0.0-rc.1", "1.0.0" };
         Check("versions dans l'ordre", Enumerable.Range(0, order.Length - 1).All(i => SemVer.Parse(order[i]).CompareTo(SemVer.Parse(order[i + 1])) < 0));
+        Check("version plus récente annoncée", Engine.IsNewer("0.9.0-beta.2", "0.9.0-beta.1") && !Engine.IsNewer("0.9.0-beta.1", "0.9.0-beta.1") && !Engine.IsNewer("0.9.0-beta.1", "0.9.0") && !Engine.IsNewer("0.9.0", "") && !Engine.IsNewer("", "0.9.0"));
         Check("versions illisibles refusées", new[] { "", "1.0", "1.0.0.0", "a.b.c", "1.0.0-", "1.0.0-a b", "-1.0.0" }.All(v => SemVer.Parse(v) == null));
         var o = Json.Parse("{\"a\":[1,2.5,true,null],\"b\":{\"c\":\"\\u00e9\\n\\\"\"}}") as Dictionary<string, object>;
         Check("json", o.Arr("a").Count == 4 && o.Obj("b").Str("c") == "é\n\"");

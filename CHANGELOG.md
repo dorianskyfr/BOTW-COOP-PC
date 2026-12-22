@@ -7,6 +7,7 @@
   See [the report](docs/evidence/2026-12-22_sauvegardes-figees.md).
 - Experimental, off by default: give weapons, bows, shields, arrows and materials to a player from the co-op menu
   (`SAVAGEWIND_COOP_SEAMLESS_TRADE=1`). See [what was tested](docs/evidence/2026-12-22_g6-dons.md).
+- Launcher 0.9.0-beta.2: it now announces the newer mod version that came in its own folder.
 - Ganon and the ending for everyone: a player who died, came late or was away gets the victory, the ending, the credits and
   the starred save. A player whose save is already starred is not pulled into a partner's ending.
 - Fixed: loading the starred save without leaving the game led to an empty sanctum. Ganon and the Dark Beast start again.

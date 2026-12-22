@@ -2,6 +2,11 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-22 — Sprint 9 : paquet de bêta privée 0.9.0-beta.2
+Lanceur (80/80), archive portable, installateur et mod signés, construits localement. Rien n'est publié. Installation, limites et niveau de validation : [guide de la bêta](docs/BETA_PRIVEE.md).
+
+Naboris : la solution du cou est trouvée. Tourner le tambour central d'un demi-tour alimente le tambour avant puis le cou ; les deux joueurs voient la même orientation. Les deux rouleaux restent à aligner.
+
 ## 2026-12-22 — Sprint 9 : sauvegardes figées corrigées, dons d'objets
 Niveau E assisté, à deux instances, tests 33/33. Un défaut grave de Savage Wind est corrigé : quand l'hôte sauvegardait pour tous, l'invité réécrivait ensuite toujours la même vieille partie, même depuis le menu pause. Essai avec et sans correctif : [relevé](docs/evidence/2026-12-22_sauvegardes-figees.md).
 

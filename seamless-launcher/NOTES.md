@@ -6,6 +6,8 @@ Nouveau
 - L'hôte choisit le nombre maximum de joueurs (2 à 8).
 - Lune de sang commune et voix de Zelda pour tous les joueurs, chacun dans sa langue.
 - Invitations aux combats de boss, sans téléportation forcée.
+- Ganon, la Bête du Fléau, la fin et le générique pour tous les joueurs, même en retard ou absents.
+- Corrigé : quand l'hôte sauvegardait pour tous, les sauvegardes suivantes d'un invité gardaient une ancienne partie.
 
 À savoir
 - Tous les joueurs doivent avoir la même version.

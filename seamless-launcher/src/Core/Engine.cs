@@ -28,14 +28,20 @@ public sealed class Engine
 
     public string Installed => Game == null ? "" : Installer.InstalledVersion(Game);
 
-    public bool UpdateAvailable
+    /// <summary>La version la plus récente à portée : publiée, ou livrée dans le dossier du lanceur. Vide si aucune.</summary>
+    public string Newest
     {
         get
         {
-            var have = SemVer.Parse(Installed);
-            return Latest != null && have != null && SemVer.Parse(Latest.Version).CompareTo(have) > 0;
+            string best = Latest?.Version ?? "", here = "";
+            try { here = VersionStore.Bundled()?.Info.Version ?? ""; } catch (Exception e) when (e is IOException || e is FormatException || e is UserError) { }
+            return here != "" && (best == "" || SemVer.Parse(here).CompareTo(SemVer.Parse(best)) > 0) ? here : best;
         }
     }
+
+    public bool UpdateAvailable => IsNewer(Newest, Installed);
+    public static bool IsNewer(string candidate, string installed)
+        => candidate != "" && SemVer.Parse(installed) is { } have && SemVer.Parse(candidate).CompareTo(have) > 0;
 
     public async Task CheckAsync(CancellationToken stop)
     {

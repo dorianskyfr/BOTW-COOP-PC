@@ -87,6 +87,15 @@ abstract class Painted : Control
     }
 }
 
+/// <summary>Un lecteur d'écran peut actionner nos boutons dessinés.</summary>
+sealed class PressAccess : Control.ControlAccessibleObject
+{
+    readonly Control _c; readonly Action _press;
+    public PressAccess(Control c, Action press) : base(c) { _c = c; _press = press; }
+    public override string DefaultAction => "Appuyer";
+    public override void DoDefaultAction() { if (_c.IsHandleCreated) _c.BeginInvoke(_press); }
+}
+
 /// <summary>Bouton plat arrondi : principal (or), secondaire, discret ou danger.</summary>
 sealed class FlatButton : Painted
 {
@@ -113,6 +122,7 @@ sealed class FlatButton : Painted
         base.OnKeyDown(e);
     }
     public void Press() { if (Enabled) OnClick(EventArgs.Empty); }
+    protected override AccessibleObject CreateAccessibilityInstance() => new PressAccess(this, Press);
 
     protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { _hover = _down = false; Invalidate(); base.OnMouseLeave(e); }
@@ -413,6 +423,7 @@ sealed class Toggle : Painted
     }
 
     protected override void OnClick(EventArgs e) { On = !On; base.OnClick(e); }
+    protected override AccessibleObject CreateAccessibilityInstance() => new PressAccess(this, () => { if (Enabled) On = !On; });
     protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }

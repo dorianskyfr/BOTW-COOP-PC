@@ -456,7 +456,7 @@ public sealed class MainForm : Form
         (_status.Dot, _status.Text) = running ? (Theme.Sheikah, "Partie en cours")
             : problem != null ? (Theme.Danger, problem.Split('.', ':')[0])
             : installed == "" ? (Theme.Warn, "Mod non installé : « Jouer » l'installe")
-            : update ? (Theme.Warn, $"Version {_e.Latest.Version} disponible") : (Theme.Ok, "Prêt à jouer");
+            : update ? (Theme.Warn, $"Version {_e.Newest} disponible") : (Theme.Ok, "Prêt à jouer");
         _versions.Text = $"Version installée : {(installed == "" ? "aucune" : installed)}\n"
             + $"Dernière version publiée ({(s.Channel == "stable" ? "canal stable" : "canal expérimental")}) : {(_e.Latest == null ? "aucune connue" : _e.Latest.Version)}\n"
             + (problem != null && problem.IndexOfAny(new[] { '.', ':' }) is var cut && cut > 0 && cut < problem.Length - 1 ? problem : "");
@@ -466,7 +466,7 @@ public sealed class MainForm : Form
             Role.Join => s.JoinAddress == "" ? "Vous rejoignez un ami : indiquez son code de session (page Multijoueur)." : "Vous rejoignez la partie d'un ami.",
             _ => "Hors session : le jeu démarre sans réseau.",
         };
-        _update.Text = update ? "Mettre à jour vers " + _e.Latest.Version : installed == "" && problem == null ? "Installer le mod" : "Rechercher une mise à jour";
+        _update.Text = update ? "Mettre à jour vers " + _e.Newest : installed == "" && problem == null ? "Installer le mod" : "Rechercher une mise à jour";
         _play.Enabled = !_busy && !running; _update.Enabled = !_busy && !running; _repair.Enabled = !_busy && !running && installed != "";
         _play.Text = running ? "PARTIE EN COURS" : "JOUER";
         _rollback.Enabled = !_busy && _e.CanRollback;
@@ -552,6 +552,8 @@ public sealed class MainForm : Form
             if (!ConsentInstall()) return;
             await _e.InstallAsync(Progress, _work.Token);
         }
+        else if (_e.UpdateAvailable && Ask($"La version {_e.Newest} est disponible ; vous avez la {_e.Installed}. L'installer avant de jouer ?\n\nVos sauvegardes sont copiées puis gardées. Tous les joueurs doivent avoir la même version."))
+            await _e.InstallAsync(Progress, _work.Token);
         SessionInfo session = null;
         if (_e.Settings.Role == Role.Join)
         {
@@ -594,9 +596,7 @@ public sealed class MainForm : Form
         Progress(5, "Recherche d'une mise à jour");
         try { await _e.CheckAsync(_work.Token); }
         catch (UserError e) { offline = e.Message; }
-        var bundled = VersionStore.Bundled();
-        bool newer = bundled != null && SemVer.Parse(_e.Installed) is { } have && SemVer.Parse(bundled.Value.Info.Version).CompareTo(have) > 0;
-        if (_e.Installed != "" && !_e.UpdateAvailable && !newer)
+        if (_e.Installed != "" && !_e.UpdateAvailable)
         {
             if (offline != null) throw new UserError(offline);
             _line.Text = _e.Latest == null ? "Aucune version publiée sur ce canal pour l'instant." : "Vous avez déjà la dernière version.";

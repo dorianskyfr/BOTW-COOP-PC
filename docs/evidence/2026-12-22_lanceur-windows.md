@@ -21,10 +21,22 @@ Savage Wind 1.9.0. Actions lancées par `--cli`, qui appelle le même moteur que
 | Installateur silencieux, puis désinstallation | raccourci et entrée Windows créés puis retirés ; fichier du joueur gardé |
 | Lanceur ouvert, au repos | 57 Mo de mémoire, 0 s de processeur en 10 s |
 
+## Version 0.9.0-beta.2, par les boutons de la fenêtre
+Copie portable neuve, `PATH` réduit à Windows, vrai Savage Wind d'essai. Les boutons ont reçu la touche Espace, envoyée à leur fenêtre.
+
+| Essai | Résultat |
+|---|---|
+| Tests automatiques | 80/80 |
+| beta.1 installée, lanceur beta.2 ouvert | « Version 0.9.0-beta.2 disponible » |
+| Mettre à jour, puis Réparer | réussis, profil copié avant chacun |
+| JOUER, puis fermeture du jeu | jeu ouvert (4,6 Go), lanceur réduit, « jeu fermé (code 0) » |
+
+Défaut corrigé : le lanceur n'annonçait pas la version plus récente livrée dans son propre dossier ; un joueur gardait l'ancien mod. Les lecteurs d'écran peuvent aussi actionner les boutons.
+
 ## Limites
 - Essai de l'invité : le lanceur a été lancé avant l'hôte, car il refuse un second jeu sur le même PC. L'hôte venait de
   `run_multi.ps1`.
 - L'invité et l'hôte étaient dans les menus, pas dans une partie commune.
-- Clics de souris sur les boutons, Windows 10, PC sans outils de développement, SmartScreen, ouverture UPnP, règle de
+- Clics de souris, Windows 10, PC sans outils de développement, SmartScreen, ouverture UPnP, règle de
   pare-feu, LAN, VPN et internet : non essayés.
 - Mise à jour depuis GitHub : non essayée, aucune version n'est publiée.
