@@ -2854,6 +2854,34 @@ static void take_wire(unsigned char *wire, int n, struct sockaddr_in from) {
     } else if (n > 0 && !sim_hold(wire, m, &from)) handle_datagram(wire, m, from);
 }
 
+// (Seamless) The launcher's "Test the connection": a 32-byte question {"SWPQ", 8 random bytes, zeros} gets a 32-byte
+// answer {"SWPR", the same 8 bytes, protocol, players, limit, join code needed 0/1, zeros} from a host. The answer is
+// never larger than the question (no amplification), at most 20 a second, and says nothing about who is playing.
+#define COOP_PROBE_SIZE 32
+static bool room_code_set(void);
+static int room_max(void);
+static bool probe_answer(const unsigned char *wire, int n, const struct sockaddr_in *from) {
+    if (n != COOP_PROBE_SIZE || memcmp(wire, "SWPQ", 4)) return false;
+    for (int i = 12; i < COOP_PROBE_SIZE; i++)
+        if (wire[i]) return false;
+    if (!host_mode) return true;
+    static uint64_t window_ns;
+    static int answered;
+    uint64_t now = plat_now_ns();
+    if (now - window_ns > 1000000000ull) window_ns = now, answered = 0;
+    if (answered >= 20) return true;
+    answered++;
+    unsigned char out[COOP_PROBE_SIZE] = "SWPR";
+    memcpy(out + 4, wire + 4, 8);
+    int players = 1;
+    pthread_mutex_lock(&lock);
+    for (int g = 1; g < COOP_MAX_PLAYERS; g++) players += conn_recent(g, now);
+    pthread_mutex_unlock(&lock);
+    out[12] = COOP_VERSION, out[13] = (unsigned char)players, out[14] = (unsigned char)room_max();
+    out[15] = room_code_set();
+    sendto(sock, (const char *)out, sizeof out, 0, (const struct sockaddr *)from, sizeof *from);
+    return true;
+}
 static void *net_thread(void *arg) {
     (void)arg;
     uint32_t seq = 0;
@@ -2875,7 +2903,7 @@ static void *net_thread(void *arg) {
             struct sockaddr_in from;
             socklen_t fl = sizeof from;
             int n = (int)recvfrom(sock, (char *)wire, sizeof wire, 0, (struct sockaddr *)&from, &fl);
-            take_wire(wire, n, from);
+            if (!probe_answer(wire, n, &from)) take_wire(wire, n, from);
         }
         if (steam_on) {
             coop_steam_poll();
@@ -3064,6 +3092,13 @@ static int world_link_from(const struct sockaddr_in *from, uint64_t session, uin
 // host: a valid state packet from `from`: the guest's id (a new guest gets the lowest free one; -1: no room or a
 // retired session). The first guest is the partner; another becomes the partner only after the partner was silent
 // for 5 s (the old partner keeps its id: back, it is an extra guest).
+// (Seamless) SAVAGEWIND_COOP_MAX_PLAYERS=2..8: the host's own limit, itself included (the launcher sets it). Read at
+// each admission of a new player: players already in the room keep their place.
+static int room_max(void) {
+    const char *e = getenv("SAVAGEWIND_COOP_MAX_PLAYERS");
+    int n = e ? atoi(e) : 0;
+    return n >= 2 && n <= COOP_MAX_PLAYERS ? n : COOP_MAX_PLAYERS;
+}
 static int host_admit(const struct sockaddr_in *from, const CoopPacket *p, uint64_t now) {
     uint64_t session = p->session;
     for (int g = 1; g < COOP_MAX_PLAYERS; g++)  // (an extra guest silent for long: its id is free again)
@@ -3084,13 +3119,13 @@ static int host_admit(const struct sockaddr_in *from, const CoopPacket *p, uint6
         break;
     }
     if (pid < 0) {
-        for (int g = 1; g < COOP_MAX_PLAYERS && pid < 0; g++)
+        for (int g = 1; g < room_max() && pid < 0; g++)
             if (!conn[g].used) pid = g;
         if (pid < 0) {
             static uint64_t said_ns;
             if (!said_ns || now - said_ns > 10000000000ull)
                 said_ns = now, LOG("[coop] %s:%d wants to join: already %d players, no room\n", ip_masked(&from->sin_addr, (char[INET_ADDRSTRLEN]){0}),
-                                   ntohs(from->sin_port), COOP_MAX_PLAYERS);
+                                   ntohs(from->sin_port), room_max());
             return -1;
         }
         conn[pid].used = true, conn[pid].addr = *from, conn[pid].session = session, conn[pid].last_ns = now;
@@ -4201,6 +4236,7 @@ bool coop_net_env_config(CoopNetConfig *c) {
 static bool env_driven;
 static CoopNetConfig last_cfg;  // (2026-12-01, LOOKAPPLY) the running session as started: bound port, room code
 static char room_code[sizeof ((CoopNetConfig *)0)->code];
+static bool room_code_set(void) { return room_code[0] != 0; }
 static int local_join_port;
 static bool split_room;
 const char *coop_net_room_code(void) {

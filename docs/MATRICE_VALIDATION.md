@@ -32,6 +32,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 ## Ajouts Seamless (phase 4 et suivantes)
 | Fonction | Niveau | Preuve |
 |---|---|---|
+| Lanceur Windows : installation, lancement, mise à jour locale, réparation, retour en arrière | A, E (un PC) | [lanceur](evidence/2026-12-22_lanceur-windows.md) |
 | Identité persistante (G7) : identifiant durable, roster, reconnexion dans un autre emplacement | E | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
 | Identifiant de partie par profil, journaux Normal / Expert | E (Normal), C (Expert) | idem |
 | Étapes collectives de quêtes (G1–G3) : journal, rattrapage, reconnexion, rechargement, objet remis | E | [casque du Tonnerre](evidence/2026-12-20_seamless-progression-casque.md) |

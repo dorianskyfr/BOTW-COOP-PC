@@ -29,6 +29,9 @@ static const wchar_t setup_text[] =
     L"Setting up co-op from your game files (a few minutes, more with mods)...";
 static const wchar_t ini_name[] = L"savagewind.ini";
 static Path test_log;
+/* (Seamless) -Prepare: build the overlay and the co-op data folder like a normal start, without any window or update
+   check and without starting the game. Messages go to local\prepare.log; the BOTW Seamless Coop launcher reads them. */
+static BOOL prepare_only;
 /* Only the current unpublished copy is ever removed on failure. */
 static Path staging;
 
@@ -1394,7 +1397,7 @@ static void prepare_overlay(HINSTANCE inst, const wchar_t *coop, const wchar_t *
             }
         }
         if (*test_log) message(setup_text, MB_ICONINFORMATION);
-        HWND window = setup_window(inst);
+        HWND window = prepare_only ? NULL : setup_window(inst);  /* (-Prepare: the caller shows the progress) */
         HANDLE out = child_log(log);
         HANDLE child = start_child(run_exe, command, coop, out, out);
         /* (the setup's programs in one job: stopping the setup from its window stops all of them) */
@@ -2794,6 +2797,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE previous, PWSTR command, int show)
             if (++i == argc || !valid_profile(argv[i]))
                 fail(L"Profile must be play or play-NAME (letters, digits, underscores and hyphens only).");
             profile = argv[i];
+        } else if (!_wcsicmp(argv[i], L"-Prepare")) {
+            Path dir;
+            join(dir, coop, L"local");
+            make_dir(dir);
+            join(test_log, dir, L"prepare.log");
+            no_link(test_log, attributes(test_log));
+            DeleteFileW(test_log);
+            prepare_only = TRUE;
         } else if (!_wcsicmp(argv[i], L"-FreshSave")) {
             fresh = TRUE;
         } else if (!_wcsicmp(argv[i], L"-Exclusive")) {
@@ -2823,7 +2834,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE previous, PWSTR command, int show)
              L"and make sure Savage Wind itself works first");
 
     cleanup_updater_leftovers(coop, self_exe);
-    check_for_update(inst, coop, game, self_exe, current_ver, mutex);
+    if (!prepare_only) check_for_update(inst, coop, game, self_exe, current_ver, mutex);
 
     const wchar_t *dlls = choose_program(coop, game, exe, library);
     require_file(library);
@@ -2842,6 +2853,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE previous, PWSTR command, int show)
     prepare_overlay(inst, coop, game, data, incoming_overlay, romfs, overlay);
     migrate(coop, game);
     prepare_data(game, data, save, ini, fresh, exclusive);
+    if (prepare_only) {
+        message(L"ready", MB_ICONINFORMATION);
+        ReleaseMutex(mutex);
+        CloseHandle(mutex);
+        return 0;
+    }
     game_environment(dlls, game, data, save, ini, library, overlay);
     int code = run_game(exe, extracted, data);
     ReleaseMutex(mutex);

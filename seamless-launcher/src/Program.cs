@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace SeamlessLauncher;
+
+public static class Program
+{
+    public static string Version => Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
+    static Mutex _single;
+
+    public static void ReleaseSingleInstance()
+    {
+        if (_single == null) return;
+        _single.ReleaseMutex();
+        _single.Dispose();
+        _single = null;
+    }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        string Opt(string name) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+        if (args.Length == 2 && args[0] == "--write-icon") { Logo.WriteIcon(args[1]); return 0; }
+        if (args.Length == 2 && args[0] == "--uninstall-from") return Uninstall.Finish(args[1]);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        if (args.Contains("--uninstall")) return Uninstall.Ask();
+        if (Opt("--cli") is { } command) return Cli(command, Opt("--feed"), args);
+
+        bool test = Opt("--selftest") != null;
+        if (!test)
+        {
+            _single = new Mutex(true, @"Local\BOTW-Seamless-Coop-Launcher", out var first);
+            if (!first)
+            {
+                MessageBox.Show("Le lanceur est déjà ouvert.", AppPaths.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return 1;
+            }
+        }
+        Application.ThreadException += (_, e) => Crash(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash(e.ExceptionObject as Exception);
+        SelfUpdate.Clean(AppPaths.Exe);
+        LauncherSettings settings;
+        try { settings = LauncherSettings.Load(); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            MessageBox.Show("Le lanceur ne peut pas écrire ses réglages dans :\n" + (AppPaths.Portable ? AppPaths.ExeDir : "AppData") + "\n\n" + e.Message, AppPaths.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+        Log.Write("lanceur " + Version + " ouvert");
+        var form = new MainForm(new Engine(settings) { TestFeed = Opt("--feed") });
+        if (test) return SelfTest(form, Opt("--selftest"));
+        form.Shown += async (_, _) => await form.StartupAsync();
+        Application.Run(form);
+        ReleaseSingleInstance();
+        return 0;
+    }
+
+    static void Crash(Exception e)
+    {
+        Log.Write("ERREUR " + e);
+        MessageBox.Show("Le lanceur a rencontré une erreur :\n\n" + e?.Message + "\n\nLe détail est dans launcher.log.", AppPaths.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
+
+    /// <summary>Ouvre la vraie fenêtre, passe chaque page et en enregistre l'image : preuve que l'exécutable s'affiche.</summary>
+    static int SelfTest(MainForm form, string dir)
+    {
+        Directory.CreateDirectory(dir);
+        int code = 1;
+        form.Shown += async (_, _) =>
+        {
+            foreach (var p in form.PageNames.ToList())
+            {
+                form.ShowPage(p);
+                await Task.Delay(400);
+                using var b = new Bitmap(form.Width, form.Height);
+                using (var g = Graphics.FromImage(b))
+                {
+                    var dc = g.GetHdc();
+                    PrintWindow(form.Handle, dc, 2);  // (PW_RENDERFULLCONTENT : ce que l'écran montre vraiment)
+                    g.ReleaseHdc(dc);
+                }
+                b.Save(Path.Combine(dir, p.Replace("è", "e") + ".png"), ImageFormat.Png);
+            }
+            code = 0;
+            form.Close();
+        };
+        Application.Run(form);
+        return code;
+    }
+
+    /// <summary>
+    /// Mêmes actions que la fenêtre, sans fenêtre, pour les essais : --cli status|check|install|verify|repair|rollback|
+    /// prepare|play|test|diagnose|backup|report [--feed http://127.0.0.1:port]. Résultat sur la sortie standard.
+    /// </summary>
+    static int Cli(string command, string feed, string[] args)
+    {
+        var o = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+        try
+        {
+            var e = new Engine(LauncherSettings.Load()) { TestFeed = feed };
+            int last = -10;
+            void P(int p, string t) { if (p >= last + 10 || p == 100 || p < last) { last = p; o.WriteLine($"  {p,3} % {t}"); } }
+            var none = CancellationToken.None;
+            Task.Run(async () =>
+            {
+                switch (command)
+                {
+                    case "status":
+                        o.WriteLine($"lanceur {Version} portable={AppPaths.Portable}");
+                        o.WriteLine("jeu : " + (e.Game == null ? "dossier non indiqué" : e.Game.Problem() ?? "prêt"));
+                        o.WriteLine("mod : " + (e.Installed == "" ? "absent" : e.Installed) + ", précédente : " + (e.CanRollback ? e.Settings.PreviousVersion : "aucune"));
+                        break;
+                    case "find": foreach (var d in GameInstall.Find(none)) o.WriteLine(d); break;
+                    case "check": await e.CheckAsync(none); o.WriteLine(e.Latest == null ? "aucune version publiée" : $"publiée {e.Latest.Version}, mise à jour : {e.UpdateAvailable}"); break;
+                    case "install": if (feed != null) await e.CheckAsync(none); await e.InstallAsync(P, none); o.WriteLine($"installé {e.Installed}, lanceur remplacé : {e.LauncherReplaced}"); break;
+                    case "verify": var bad = await e.VerifyAsync(P, none); o.WriteLine(bad.Count == 0 ? "fichiers corrects" : "à réparer : " + string.Join(", ", bad)); if (bad.Count > 0) throw new UserError("fichiers à réparer"); break;
+                    case "repair": await e.RepairAsync(P, none); o.WriteLine("réparé " + e.Installed); break;
+                    case "rollback": await e.RollbackAsync(P, none); o.WriteLine("version " + e.Installed); break;
+                    case "prepare": await GameRunner.PrepareAsync(e.NeedGame(), P, none); o.WriteLine("prêt"); break;
+                    case "play":
+                        SessionInfo s = null;
+                        if (e.Settings.Role == Role.Join)
+                        {
+                            var (found, probe) = await e.FindHostAsync(none);
+                            o.WriteLine(probe.Answered ? $"hôte : {probe.Players}/{probe.Max}, protocole {probe.Protocol}, {probe.Ms} ms" : "hôte : pas de réponse");
+                            if (e.WhyNotJoin(probe) is { } why) throw new UserError(why);
+                            s = found;
+                        }
+                        using (var p = await e.PlayAsync(s, P, none)) o.WriteLine("jeu lancé, pid " + p.Id);
+                        break;
+                    case "test": var (_, r) = await e.FindHostAsync(none); o.WriteLine(r.Answered ? $"réponse {r.Ms} ms, {r.Players}/{r.Max}, protocole {r.Protocol}, mot de passe {r.NeedsPassword} ; {e.WhyNotJoin(r) ?? "rejoignable"}" : "pas de réponse"); break;
+                    case "diagnose": foreach (var (l, t) in await Net.DiagnoseAsync(e.Game?.GameExe, e.Settings.Port, none)) o.WriteLine($"{l,-5} {t}"); break;
+                    case "backup": o.WriteLine(Backups.Create(e.NeedGame(), "manuelle") ?? "rien à sauvegarder"); break;
+                    case "restore": Backups.Restore(e.NeedGame(), args[Array.IndexOf(args, "--file") + 1]); o.WriteLine("restauré"); break;
+                    case "uninstall": Installer.Uninstall(e.NeedGame()); o.WriteLine("mod retiré"); break;
+                    case "report": o.WriteLine(BugReport.Create(e.Game, e.Settings)); break;
+                    default: throw new UserError("commande inconnue : " + command);
+                }
+            }).GetAwaiter().GetResult();
+            return 0;
+        }
+        catch (Exception e) { o.WriteLine((e is UserError ? "REFUS : " : "ERREUR : " + e.GetType().Name + " ") + e.Message); return 2; }
+    }
+}
+
+/// <summary>Désinstallation depuis « Applications installées » de Windows. Les sauvegardes et le mod restent, sauf demande.</summary>
+static class Uninstall
+{
+    public const string RegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\BOTW-Seamless-Coop";
+
+    public static int Ask()
+    {
+        if (MessageBox.Show("Désinstaller le lanceur BOTW Seamless Coop ?\n\nLe mod et vos sauvegardes co-op, dans le dossier de Savage Wind, sont gardés. Pour retirer aussi le mod, utilisez d'abord « Retirer le mod » dans Maintenance.", AppPaths.AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return 1;
+        // Un programme ne peut pas s'effacer lui-même : une copie temporaire finit le travail.
+        var copy = Path.Combine(Path.GetTempPath(), "BOTW-Seamless-Coop-uninstall.exe");
+        File.Copy(AppPaths.Exe, copy, true);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(copy, $"--uninstall-from \"{AppPaths.ExeDir}\"") { UseShellExecute = false });
+        return 0;
+    }
+
+    public static int Finish(string dir)
+    {
+        // Seulement un dossier posé par notre installateur, et seulement les fichiers qu'il y a mis.
+        var list = Path.Combine(dir, "installed-files.txt");
+        if (!File.Exists(list)) return 1;
+        Thread.Sleep(1500);
+        foreach (var rel in File.ReadAllLines(list, Files.Utf8))
+        {
+            if (rel.Trim() == "") continue;
+            try { File.Delete(Installer.SafeJoin(dir, rel)); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is UserError) { }
+        }
+        try
+        {
+            File.Delete(list);
+            foreach (var d in Directory.GetDirectories(dir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Concat(new[] { dir }))
+                if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        foreach (var f in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs })
+            try { File.Delete(Path.Combine(Environment.GetFolderPath(f), AppPaths.AppName + ".lnk")); } catch (IOException) { }
+        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(RegistryKey, false);
+        return 0;
+    }
+}

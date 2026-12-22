@@ -1,0 +1,37 @@
+BOTW SEAMLESS COOP - BÊTA PRIVÉE POUR WINDOWS 10 ET 11 (64 bits)
+
+IL VOUS FAUT
+- Savage Wind installé et déjà lancé une fois avec votre propre copie de Breath of the Wild (version 1.9.0).
+  Ce mod ne contient aucun fichier du jeu.
+- Environ 1 Go libre à côté de Savage Wind.
+
+COMMENCER
+1. Ouvrez BOTW-Seamless-Coop.exe. Il cherche Savage Wind ; sinon, indiquez son dossier dans « Paramètres ».
+2. « Jouer » installe le mod dans un dossier à part. Le premier lancement prépare le mod à partir de votre jeu :
+   comptez plusieurs minutes, une seule fois.
+
+HÉBERGER
+Page « Multijoueur », « J'héberge », puis « Copier le code de session ». Envoyez ce code à vos amis seulement : il
+contient votre adresse et le mot de passe. Lancez la partie.
+
+REJOINDRE
+« Je rejoins un ami », collez le code, « Tester », puis « Jouer ».
+
+PAR INTERNET
+La box de l'hôte doit laisser entrer le port UDP choisi (47000 au départ). Le jeu le demande lui-même par UPnP, mais
+toutes les box ne l'acceptent pas, et certains opérateurs partagent une adresse entre plusieurs clients (CGNAT) : dans
+ce cas, utilisez un VPN comme Tailscale ou ZeroTier. « Diagnostic réseau » vous le dit.
+
+METTRE À JOUR, RÉPARER, REVENIR EN ARRIÈRE
+« Rechercher une mise à jour » (Accueil), « Réparer l'installation » et « Revenir à la version précédente »
+(Maintenance). Vos sauvegardes co-op ne sont jamais remplacées ; une copie est faite avant chaque mise à jour.
+Tous les joueurs doivent avoir la même version.
+
+WINDOWS AFFICHE « WINDOWS A PROTÉGÉ VOTRE ORDINATEUR »
+Le programme n'a pas de certificat payant : SmartScreen le signale tant qu'il est peu répandu. Vérifiez d'abord que la
+somme SHA-256 du fichier est celle de SHA256SUMS.txt, puis « Informations complémentaires », « Exécuter quand même ».
+Ne désactivez pas votre antivirus.
+
+SAUVEGARDES
+Elles sont dans <Savage Wind>\BOTW-Seamless-Coop\play\save. La première partie part d'une copie de votre sauvegarde
+solo, qui reste intacte.

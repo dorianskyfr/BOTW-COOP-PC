@@ -1321,6 +1321,20 @@ static int multi_main(void) {
         seen = r.your_id==2 && r.role==COOP_ROLE_PARTNER; } assert(seen); }
     { int seen=0; for (int i=0;i<200 && !seen;i++) { if (!recv_kind(ga,&r,sizeof r,COOP_MAGIC,from_host)) break;
         seen = r.your_id==1 && r.role==0; } assert(seen); }
+    // (Seamless) the launcher's connection test: same size back, our bytes echoed, protocol / players / limit / no code
+    { SOCKET ge=loop_socket(); unsigned char q[32]="SWPQ12345678", z[64]; DWORD ms=1000;
+      setsockopt(ge,SOL_SOCKET,SO_RCVTIMEO,(char *)&ms,sizeof ms);
+      (sendto)(ge,(char *)q,32,0,(struct sockaddr *)&target,sizeof target);
+      int n=recv(ge,(char *)z,sizeof z,0);
+      assert(n==32 && !memcmp(z,"SWPR12345678",12) && z[12]==COOP_VERSION && z[13]==4 && z[14]==COOP_MAX_PLAYERS && !z[15]);
+      q[20]=1; (sendto)(ge,(char *)q,32,0,(struct sockaddr *)&target,sizeof target); ms=300;
+      setsockopt(ge,SOL_SOCKET,SO_RCVTIMEO,(char *)&ms,sizeof ms);
+      assert(recv(ge,(char *)z,sizeof z,0)<0); closesocket(ge); }
+    // (Seamless) the host's own limit, itself included: 4 players are here, a fifth waits outside; at 5 it comes in
+    { SOCKET gd=loop_socket(); CoopPacket d=c; d.session=204; d.seq=1;
+      _putenv("SAVAGEWIND_COOP_MAX_PLAYERS=4"); deliver(gd,&target,&d,0); assert(!(coop_net_players(2.0)&(1u<<4)));
+      _putenv("SAVAGEWIND_COOP_MAX_PLAYERS=5"); d.seq=2; deliver(gd,&target,&d,0); assert(coop_net_players(2.0)&(1u<<4));
+      _putenv("SAVAGEWIND_COOP_MAX_PLAYERS="); closesocket(gd); }
     printf("PASS multi: ids, partner role, relay of state and tree with the sender's id, views, world data from the "
            "partner only, id validation, third guest, partner hand-over\n");
     closesocket(ga); closesocket(gb); closesocket(gc);

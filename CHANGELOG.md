@@ -2,6 +2,10 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC), not released
 
+- New: Windows launcher (`BOTW-Seamless-Coop.exe`): install, signed updates, repair, rollback, profile backups, session
+  code, connection test and network check. See [the guide](docs/LANCEUR.md).
+- New: `SAVAGEWIND_COOP_MAX_PLAYERS` (2 to 8, host included), and the host answers a small "are you there" question.
+- New: `Savage Wind Co-op.exe -Prepare` prepares the mod's files and exits.
 - New: when Zelda speaks to one player at a Divine Beast, every player hears her where they stand, in their own language.
   Only an id is sent. A busy player hears it later, once.
 - Blood moon: a guest who was away during it gets it once on coming back; it no longer starts in the frame a talk ends,

@@ -21,6 +21,8 @@ Les essais de rattrapage à l’intérieur des Créatures et l’entrée conjoin
 
 Invitations aux combats, Lunes de sang communes et voix de Zelda à distance : niveau E en local ([invitations](docs/evidence/2026-12-21_invitations-combats.md), [Lunes et voix](docs/evidence/2026-12-22_lune-de-sang-et-voix-de-zelda.md)). Restent en P0 : deuxième phase de Rudania, Naboris et l'Ombre de foudre, Ganon et la fin (G5), échanges (G6), chargement d'une sauvegarde en plein combat.
 
+Lanceur Windows : niveau E sur un PC ([relevé](docs/evidence/2026-12-22_lanceur-windows.md)). Restent un second PC, Windows 10, le LAN et internet.
+
 ## P0 — Avant Noël
 | # | Chantier | État au 20/12 |
 |---|---|---|

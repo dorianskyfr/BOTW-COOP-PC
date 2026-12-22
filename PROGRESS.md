@@ -2,6 +2,9 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-22 — Sprint 9 : lanceur Windows
+Niveau C et A (79/79 pour le lanceur, 33/33 pour le mod), E sur un PC. Le lanceur installe, prépare, lance, met à jour, répare et revient en arrière sur un vrai Savage Wind. Un invité lancé par lui s'est connecté à un hôte local. Côté mod : l'hôte limite le nombre de joueurs (`SAVAGEWIND_COOP_MAX_PLAYERS`) et répond à une question « es-tu là ? » avant toute connexion. Rien n'est publié. Voir [le relevé](docs/evidence/2026-12-22_lanceur-windows.md) et [le guide](docs/LANCEUR.md).
+
 ## 2026-12-22 — Sprint 8 : Lunes de sang communes et voix de Zelda
 Niveau C, tests 33/33, E à deux et trois instances locales. Quand Zelda parle à un joueur devant une créature divine, les autres l'entendent où qu'ils soient, dans leur langue et sans être déplacés (6,7 km vérifiés, son enregistré et comparé). La Lune de sang de l'hôte est vécue une fois par chacun, même après une conversation, un sanctuaire ou une déconnexion. Trois défauts corrigés : scène bloquée à la fin d'un dialogue, Lune perdue par un joueur absent, retour forcé à côté du partenaire après une mort lointaine (6,2 km, hôte figé). Ennemis et coffres après la Lune : pas encore contrôlés. Voir [le relevé](docs/evidence/2026-12-22_lune-de-sang-et-voix-de-zelda.md).
 

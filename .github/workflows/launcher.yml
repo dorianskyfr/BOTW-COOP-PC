@@ -1,0 +1,25 @@
+# Builds the Windows launcher and runs its tests. The result is unsigned and is never published: the release key stays
+# with the maintainer (docs/LANCEUR.md).
+name: Launcher
+
+on:
+  push:
+    paths: ["seamless-launcher/**", ".github/workflows/launcher.yml"]
+  pull_request:
+    paths: ["seamless-launcher/**", ".github/workflows/launcher.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File seamless-launcher\build.ps1 -Test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BOTW-Seamless-Coop-unsigned
+          path: build/launcher-dist/BOTW-Seamless-Coop.exe
