@@ -10,6 +10,10 @@ Toute lecture observée par hostsave invalide le contrôle précédent, y compri
 
 [Remise à Riju en jeu](docs/evidence/2026-12-21_riju-catalogue.md) et contrôle du catalogue local en lecture seule. Conserver la distinction entre la scène partagée à proximité et l’application à distance du journal.
 
+## Sprints 7 et 8
+
+Les combats scénarisés passent par des invitations (événement 204) et les voix de Zelda par un identifiant (événement 205), sans changement de protocole (243). Principe retenu : on transmet une décision ou un identifiant, jamais un son, un texte ou une position imposée ; chaque jeu joue ses propres scènes.
+
 ## Sprint 3 du 21 décembre
 
 G6 utilise le protocole 243 et un registre à écrivain unique par profil. L’intégration reste optionnelle. Tant que les mutations natives et leur reprise après interruption restent à démontrer, seuls les reçus déjà connus sont traités. G5 distingue une fin reçue d’une fin jouée. Les essais suivants doivent couvrir une déconnexion pendant la victoire et le rechargement étoilé. [Preuves](docs/evidence/2026-12-21_sprint3.md).

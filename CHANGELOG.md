@@ -2,6 +2,12 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC), not released
 
+- New: when Zelda speaks to one player at a Divine Beast, every player hears her where they stand, in their own language.
+  Only an id is sent. A busy player hears it later, once.
+- Blood moon: a guest who was away during it gets it once on coming back; it no longer starts in the frame a talk ends,
+  where the scene could stay stuck.
+- Fixed: a player who died far from the partner was moved next to them, and the game could freeze. Now only when the
+  death was within 150 m. See [blood moons and Zelda's voice](docs/evidence/2026-12-22_lune-de-sang-et-voix-de-zelda.md).
 - New: invitations to scripted fights (Blights, Ganon, the Dark Beast). A non-blocking banner names who started which
   fight. Holding Down, or `coop fight join N`, joins through "teleport to partner". `coop fights` lists the fights in
   progress (also the co-op menu's "Fights in progress" rows, with a Join button), and `coop fight ignore N` ignores one. Ordinary enemies never invite. A player more than 30 m away is no

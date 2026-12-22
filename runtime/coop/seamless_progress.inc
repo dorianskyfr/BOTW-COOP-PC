@@ -192,6 +192,7 @@ static int sj_pend_add(uint8_t kind, const char *flag, int origin, bool catchup,
 
 #include "seamless_trade_peer.inc"
 
+static void zelda_ev(const uint8_t *data, int len, int origin);  // (zelda.inc)
 // The network side (gate.inc world_event_from): true when the event was ours.
 static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin) {
     (void)c;
@@ -202,6 +203,10 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     }
     if (type == COOP_EV_SEAMLESS_INVITE) {  // (invite.inc: scripted fight invitations)
         invite_ev(data, len, origin);
+        return true;
+    }
+    if (type == 205) {  // (COOP_EV_SEAMLESS_ZELDA, zelda.inc: Zelda's calls)
+        zelda_ev(data, len, origin);
         return true;
     }
     if (type != COOP_EV_SEAMLESS_ENTRY && type != COOP_EV_SEAMLESS_ITEM && type != COOP_EV_SEAMLESS_HELLO) return false;

@@ -17,6 +17,10 @@ La [remise sur PC](docs/evidence/2026-12-21_riju-catalogue.md) est démontrée �
 
 Les essais de rattrapage à l’intérieur des Créatures et l’entrée conjointe dans la salle de Ganon sont documentés dans [le relevé du sprint 3](docs/evidence/2026-12-21_sprint3.md). Restent les combats, les libérations en direct, les quatre pouvoirs et la fin étoilée. Pour G6, lier durablement le profil distant avant le premier débit et vérifier le catalogue et les opérations natives sur copies.
 
+## Point du 22 décembre
+
+Invitations aux combats, Lunes de sang communes et voix de Zelda à distance : niveau E en local ([invitations](docs/evidence/2026-12-21_invitations-combats.md), [Lunes et voix](docs/evidence/2026-12-22_lune-de-sang-et-voix-de-zelda.md)). Restent en P0 : deuxième phase de Rudania, Naboris et l'Ombre de foudre, Ganon et la fin (G5), échanges (G6), chargement d'une sauvegarde en plein combat.
+
 ## P0 — Avant Noël
 | # | Chantier | État au 20/12 |
 |---|---|---|

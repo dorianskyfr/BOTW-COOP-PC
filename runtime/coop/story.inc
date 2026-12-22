@@ -275,11 +275,13 @@ static bool king_talk_personal(const char *flow) {
     if (!env_on("SAVAGEWIND_COOP_KINGTALK", &on)) return false;
     return !strncmp(flow, "Npc_King_Vagrant", 16) || !strcmp(flow, "Npc_King_Common");
 }
+static bool zeldacall_flow(const char *flow);  // (zelda.inc)
 static bool story_shared(const char *flow, const char *entry) {
     // (2026-12-02, protocol 111, GitHub #22) the host's Options > Co-op "Shared cutscenes" off: every cutscene is each
     // player's own (as with SAVAGEWIND_COOP_STORY=0, but chosen by the host for everyone). -1 (not heard yet): on.
     if (coop_net_on() && coop_net_shared_story() == 0) return false;
     if (king_talk_personal(flow)) return false;
+    if (zeldacall_flow(flow)) return false;  // (Seamless, ZELDACALL: zelda.inc gives it to every player, where they are)
     // (2026-12-05, found by test_share.sh) The game's tutorials (entry Guide_*, e.g. Demo049_0 / Guide_ShortCutSword
     // when a shared weapon is the player's first) are each player's own: shared, the game that got the item stopped
     // and waited for the partner (no frame, commands timed out). SAVAGEWIND_COOP_GUIDEOWN=0: shared as before.

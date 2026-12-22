@@ -23,7 +23,7 @@ if ($LASTEXITCODE) { "FAIL build test_coop_net"; $fail++ } else {
     }
 }
 $targeted = "guardian", "downed", "downed_die", "multi", "beast", "yiga_reload", "shrine_korok", "share_idempotency",
-            "orbcatch"
+            "orbcatch", "zelda"
 foreach ($t in $targeted) {
     & clang -O1 -Wall -Wno-unused-function -Iruntime "tests/test_coop_$t.c" -o "build/tests/test_coop_$t.exe" 2>$null
     if ($LASTEXITCODE) { "FAIL build test_coop_$t"; $fail++; continue }

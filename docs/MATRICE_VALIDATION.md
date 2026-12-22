@@ -55,6 +55,9 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Ombre de vent vaincue sur PC : PV partagés (450 + 350), coup final unique, mort chez les deux, réceptacle individuel, Annuler, libération, Rafale de Revali (×1 chacun, utilisée), sauvegarde, rechargement | E (2 instances) | [Ombre de vent](evidence/2026-12-21_ombre-vent-pc.md), joueur absent ou reconnecté non testé |
 | Autorité stable des Fléaux et de Ganon (BOSSLOCK) : un porteur pour le combat, migration sur indisponibilité, invité porteur sans figeage | C, A, E (Medoh) | idem, déconnexion volontaire non testée |
 | Dégâts d'un Fléau ou de Ganon gardés après le chargement d'une sauvegarde (BOSSKEEPHP) | C, A, E partiel | idem, exécuté au chargement après la victoire, pas encore pendant le combat |
+| Lune de sang commune : décision de l'hôte, scène native et voix chez chacun, report (dialogue, sanctuaire), rattrapage après une absence | C, A, E (2 et 3 instances) ; ennemis, coffres et minuit naturel non contrôlés | [relevé](evidence/2026-12-22_lune-de-sang-et-voix-de-zelda.md) |
+| Voix de Zelda entendue par tous, à toute distance (ZELDACALL) | C, A, E (première créature divine, 2 instances) ; quatre créatures : C, A | idem |
+| Pas de téléportation après une mort loin du partenaire (REVIVENEAR) | C, E (2 instances) | idem |
 | Invitations aux combats scénarisés : bannière, Rejoindre (Bas, `coop fight join` ou menu co-op « Combats en cours »), liste `coop fights`, Ignorer, aucune aspiration à plus de 30 m, demande reprise après 20 s | C, A, E partiel (2 instances : scénarios 1, 3 avec victoire de l'arrivant, 5, 7, « plus tard » et ligne du menu) | [Invitations](evidence/2026-12-21_invitations-combats.md), rendu visuel du menu non capturé, reconnexion, 3 à 4 joueurs et deux combats simultanés non testés |
 | Fin du jeu et sauvegarde étoilée (G5) : victoire collective, joueur éloigné ou absent | C | |
 

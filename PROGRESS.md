@@ -2,6 +2,9 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-22 — Sprint 8 : Lunes de sang communes et voix de Zelda
+Niveau C, tests 33/33, E à deux et trois instances locales. Quand Zelda parle à un joueur devant une créature divine, les autres l'entendent où qu'ils soient, dans leur langue et sans être déplacés (6,7 km vérifiés, son enregistré et comparé). La Lune de sang de l'hôte est vécue une fois par chacun, même après une conversation, un sanctuaire ou une déconnexion. Trois défauts corrigés : scène bloquée à la fin d'un dialogue, Lune perdue par un joueur absent, retour forcé à côté du partenaire après une mort lointaine (6,2 km, hôte figé). Ennemis et coffres après la Lune : pas encore contrôlés. Voir [le relevé](docs/evidence/2026-12-22_lune-de-sang-et-voix-de-zelda.md).
+
 ## 2026-12-21 — Sprint 7 : invitations aux combats scénarisés
 Invitations (C, tests 32/32, E partiel à deux instances). Quand un joueur commence le combat contre un Fléau ou Ganon, les autres reçoivent une bannière non bloquante. Ils peuvent rejoindre (Bas maintenu ou `coop fight join`), rejoindre plus tard depuis `coop fights`, ou ignorer.
 

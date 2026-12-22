@@ -9,6 +9,7 @@
 #define WORLD_WEATHER_BLEND 0x7d5
 #define WORLD_WEATHER_DEMO 0x7d6
 
+#include "../coop_zelda.h"  // zc_moon_missed
 static int weather_on_c = -1;
 static uint8_t weather_published, weather_followed, weather_source;
 static int bloodmoon_on_c = -1;
@@ -18,8 +19,19 @@ static struct {
     uint64_t session, requested_ns, prohibit_tm;
     uint32_t prohibit_handle;
     uint16_t serial, pending;
-    bool active;
+    bool active, checked;
 } bloodmoon;
+// (Seamless, Sprint 8, MOONBACK) A guest whose game was closed during a blood moon took the host's count as it was on
+// coming back: no scene, and the enemies killed before stayed dead there only. The last moon lived is kept with the save
+// (<save>/seamless/<mode>/moon.txt: the host's session and count; zelda.inc): behind in the same host session, one scene
+// is owed, however many were missed. The host started again: a new count, nothing owed. SAVAGEWIND_COOP_MOONBACK=0: off.
+static bool moon_note_ready(void);
+static bool moon_note_read(uint64_t *session, uint16_t *serial);
+static void moon_note_write(uint64_t session, uint16_t serial);
+static bool moonback_on(void) {
+    static int on = -1;
+    return env_on("SAVAGEWIND_COOP_MOONBACK", &on);
+}
 
 static uint64_t coop_world_mgr(void) {
     uint64_t wm = g_site.world_mgr ? LD64(g_site.world_mgr) : 0;
@@ -423,6 +435,7 @@ static void coop_weather_frame(Cpu *c) {
 #define MOON_REQUEST 0x14a
 #define MOON_DAY_CACHED 0x152
 #define MOON_SCHEDULE_THRESHOLD 2520.0f
+#define MOON_FREE_NS 2000000000ull
 
 static uint64_t bloodmoon_time_mgr(void) {
     uint64_t wm = coop_world_mgr();
@@ -521,6 +534,7 @@ static void bloodmoon_frame(Cpu *c) {
             --bloodmoon.pending;
             bloodmoon_enemy_generation(bloodmoon.serial);
             LOG("[coop] blood moon: guest cutscene started (%u waiting)\n", bloodmoon.pending);
+            if (moonback_on() && !bloodmoon.pending) moon_note_write(bloodmoon.session, bloodmoon.serial);
         }
         bloodmoon.requested_ns = 0;
     }
@@ -537,7 +551,20 @@ static void bloodmoon_frame(Cpu *c) {
                 bloodmoon.serial = state.bloodmoon;
                 bloodmoon.pending = 0;
                 bloodmoon.requested_ns = 0;
+                bloodmoon.checked = false;
                 bloodmoon_enemy_generation(state.bloodmoon);
+            }
+            if (!bloodmoon.checked && on && moonback_on() && local_in_world() && moon_note_ready()) {
+                bloodmoon.checked = true;
+                uint64_t was_session = 0;
+                uint16_t was = 0;
+                bool have = moon_note_read(&was_session, &was);
+                if (have && zc_moon_missed(was_session, was, session, bloodmoon.serial) && !bloodmoon.pending) {
+                    bloodmoon.pending = 1;
+                    LOG("[coop] blood moon: missed while we were away (%u -> %u): ours is owed\n", was, bloodmoon.serial);
+                } else if (!bloodmoon.pending) {
+                    moon_note_write(session, bloodmoon.serial);
+                }
             }
             uint16_t delta = state.bloodmoon - bloodmoon.serial;
             if (delta && delta < 0x8000) {
@@ -564,9 +591,20 @@ static void bloodmoon_frame(Cpu *c) {
 
     bool dev = host && __atomic_load_n(&bloodmoon_dev, __ATOMIC_ACQUIRE);
     if (!(dev || (!host && on && bloodmoon.pending))) return;
-    if (!local_in_world() || !weather_overworld() || framepace_loading_ui() || event_running()) {
+    // (Seamless, Sprint 8, MOONFREE, test s8-moon1) not in the frame a talk ends either: asked right then, the guest's
+    // Demo011_0 started and never went on (no movie, Link held). Free for MOON_FREE_NS first, and not during a scripted
+    // fight. The world's reset is this same scene, so it is only later, never twice. SAVAGEWIND_COOP_MOONFREE=0: off.
+    static int moonfree_c = -1;
+    static uint64_t busy_ns;
+    uint64_t t = plat_now_ns();
+    bool busy = !local_in_world() || !weather_overworld() || framepace_loading_ui() || event_running();
+    if (env_on("SAVAGEWIND_COOP_MOONFREE", &moonfree_c)) {
+        busy = busy || local_paused() || shared_boss_fighting() || invite_in_fight_for(0);
+        if (busy) busy_ns = t;
+        else busy = t - busy_ns < MOON_FREE_NS;
+    }
+    if (busy) {
         static uint64_t diag_ns;
-        uint64_t t = plat_now_ns();
         if (t - diag_ns > 3000000000ull) {
             diag_ns = t;
             LOG("[coop] blood moon: waiting (world %d overworld %d loading %d event %d)\n", local_in_world(),

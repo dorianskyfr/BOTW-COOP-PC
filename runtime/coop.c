@@ -727,6 +727,7 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/seamless_progress.inc"  // (BOTW Seamless Coop) collective progression journal: catch-up, steps, reload
 #include "coop/seamless_rewards.inc"  // (BOTW Seamless Coop G4) each player's own Divine Beast rewards
 #include "coop/seamless_ending.inc"  // (BOTW Seamless Coop G5) one victory ends the game for everyone
+#include "coop/zelda.inc"  // (BOTW Seamless Coop, ZELDACALL) Zelda's calls heard by every player
 
 // Start of every game frame, on the game's main thread (runtime/hle/framepace.c rt_vfr_update).
 void rt_coop_game_frame(void) {
@@ -868,6 +869,7 @@ void rt_coop_game_frame(void) {
         revive_frame(gc, plat_now_ns());
         sk_frame(gc);  // (SESSIONKILLS, gate.inc: enemy kills after a reload / for a late joiner)
         tpbuddy_frame(gc);
+        zelda_frame(gc);  // (ZELDACALL)
         leave_watch();
         leave_follow(gc);
         setflag_frame(gc);

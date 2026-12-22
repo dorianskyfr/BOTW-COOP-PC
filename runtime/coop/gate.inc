@@ -2943,6 +2943,7 @@ static bool revive_pick_safe_spot(Cpu *c, const float ref[3], float yaw_deg, flo
 
 // The death rule's second half (see revive_died): once back in the world after a death, restore rolled-back session
 // world flags (RELOADSYNC) and put Link at the host-chosen respawn spot (0 partner, 1 death location, 2 last save).
+#define REVIVE_NEAR_M 150.0f  // (REVIVENEAR) died this close to the partner: together
 static float last_safe_pos[3];
 static uint32_t last_safe_area;
 static bool last_safe_valid;
@@ -3043,6 +3044,18 @@ static void revive_frame(Cpu *c, uint64_t now) {
     if (d <= REVIVE_MIN_M) {
         LOG("[coop] revive: the other player is %.0f m away; staying here\n", d);
         return;
+    }
+    // (Seamless, Sprint 8, REVIVENEAR, test s8-zelda1: a host who died in the desert came back 6.2 km away, next to a
+    // guest in Hateno) No forced teleport: back next to the partner only when we died near them (the fight goes on).
+    // Else we stay at the save point; "teleport to partner" is the player's own choice. SAVAGEWIND_COOP_REVIVENEAR=0: off.
+    static int near_c = -1;
+    if (env_on("SAVAGEWIND_COOP_REVIVENEAR", &near_c)) {
+        float px = rs.pos[0] - last_safe_pos[0], py = rs.pos[1] - last_safe_pos[1], pz = rs.pos[2] - last_safe_pos[2];
+        float dd = last_safe_valid && last_safe_area == here ? sqrtf(px * px + py * py + pz * pz) : d;
+        if (dd > REVIVE_NEAR_M) {
+            LOG("[coop] revive: we died %.0f m from the other player: staying at the save point\n", dd);
+            return;
+        }
     }
     float to[3];
     bool safe_used = revive_safe_on();

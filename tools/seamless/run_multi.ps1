@@ -5,6 +5,9 @@
 #                         entry keeps the profile's save)
 #   -Warp ""              no warp
 #   -Keys                 the scripted input (SAVAGEWIND_INPUT)
+#   -Langs "fr;en"        instance i's text language (its voices follow it); an empty entry keeps the profile's
+#   -Only I               starts instance I alone, on its existing folder, and returns: a player who comes back
+#   -Audio                each instance records its sound to its folder (audio.wav)
 #   -Exe                  the program (default: this repository's build\coop-dist\Co-op\savagewind.exe, else the installed co-op one)
 #   -Keep                 an instance folder that exists is reused as it is (save, journal)
 #   -RestartAt S -RestartWho I [-RestartAfter D]  instance I is stopped at S seconds and started again D seconds later
@@ -13,6 +16,7 @@ param([string]$Name = "duo1", [int]$Count = 2, [int]$Seconds = 300, [string]$War
       [string]$Code = "seamless-local-test", [string]$ShotAt = "3000,6000,9000", [int]$StaggerSec = 0,
       [string]$Saves = "", [string]$Exe = "", [switch]$Keep, [string]$Keys = "900:A:8,1400:A:8,1900:A:8",
       [int]$RestartAt = 0, [int]$RestartWho = 1, [int]$RestartAfter = 20,
+      [string]$Langs = "", [switch]$Audio, [int]$Only = -1,
       [ValidateRange(0,65528)][int]$ControlBase = 0)
 $ErrorActionPreference = "Stop"
 $sw   = $(if ($env:SEAMLESS_SW_DIR) { $env:SEAMLESS_SW_DIR } else { Join-Path $PSScriptRoot "..\..\..\sw071\Savage Wind" })
@@ -36,10 +40,16 @@ function Start-Instance([int]$i, [bool]$reuse) {
         }
         foreach ($d in "colour-luts", "cache") { if (Test-Path "$coop\play\$d") { Copy-Item "$coop\play\$d" "$run" -Recurse -Force } }
         Copy-Item "$coop\play\*.ttf" $run -Force
+        $lang = @($Langs.Split(";"))[$i]
+        if ($lang) {
+            (Get-Content "$run\savagewind.ini") -replace "^text_language\s*=.*", "text_language = $lang" |
+                Set-Content "$run\savagewind.ini" -Encoding ascii
+        }
     }
     if (Test-Path "$run\savagewind.log") {
         Move-Item "$run\savagewind.log" "$run\savagewind.$((Get-Date).ToString('HHmmss')).log" -Force
     }
+    $env:SAVAGEWIND_AUDIO_WAV        = $(if ($Audio) { "$run\audio.wav" } else { $null })
     $env:SAVAGEWIND_DATA_ROOT        = $run
     $env:SAVAGEWIND_DEFAULT_SAVE_DIR = "$run\save"
     $env:SAVAGEWIND_SAVE_DIR         = "$run\save"
@@ -63,6 +73,7 @@ function Start-Instance([int]$i, [bool]$reuse) {
         -RedirectStandardError "$run\savagewind.log" -RedirectStandardOutput "$run\stdout.log"
 }
 
+if ($Only -ge 0) { Start-Instance $Only (Test-Path "$root\p$Only\save"); return }
 $procs = @{}
 for ($i = 0; $i -lt $Count; $i++) {
     $procs[$i] = Start-Instance $i ($Keep -and (Test-Path "$root\p$i\save"))
