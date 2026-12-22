@@ -68,7 +68,10 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Plateau du Prélude, 4 runes, paravoile | — |
 | Cocorico, Impa, Elimith, souvenirs | — |
 | Sanctuaires, tours | — |
-| Ruta, Medoh, Rudania, Naboris | — |
+| Ruta : combat | E assisté ([relevé](evidence/2026-12-21_ombre-eau-pc.md)) |
+| Medoh : combat, libération, Rage de Revali | E assisté ([relevé](evidence/2026-12-21_ombre-vent-pc.md)) |
+| Rudania : combat, libération, Bouclier de Daruk utilisé, relance | E assisté ([relevé](evidence/2026-12-22_ombre-feu-pc.md)) |
+| Naboris | — |
 | Pouvoirs des Prodiges | — |
 | Château, Ganon, Bête du Fléau | — |
 | Épilogue, générique, sauvegardes étoilées | — |

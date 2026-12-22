@@ -1,4 +1,4 @@
-﻿"""ruta2.py PORT LOG SECONDS [lift] [plat x y z]
+"""ruta2.py PORT LOG SECONDS [lift] [plat x y z]
 Phase-2 Waterblight pilot (assisted, documented): stays on a platform, aims at the boss's live
 actor position, fires only when the boss is not mid-attack, verifies each arrow left the pouch,
 recovers (B, wait) when the draw does not happen. Never writes life, flags or rewards."""

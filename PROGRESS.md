@@ -2,6 +2,9 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-22 — Sprint 9 : Rudania terminée sur PC
+Niveau E assisté, à deux instances. L'Ombre de feu est vaincue avec la mécanique normale (bombe avalée, bouclier brisé, flèches). Chaque joueur a son réceptacle, sa scène de Daruk et son Bouclier, gardés après relance et réellement utilisés. Chacun est mort une fois en phase 2 et a retrouvé le boss avec ses PV entamés. Défaut trouvé : l'état du bouclier de feu n'est pas repris par le joueur qui recharge en phase 2. Voir [le relevé](docs/evidence/2026-12-22_ombre-feu-pc.md).
+
 ## 2026-12-22 — Sprint 9 : lanceur Windows
 Niveau C et A (79/79 pour le lanceur, 33/33 pour le mod), E sur un PC. Le lanceur installe, prépare, lance, met à jour, répare et revient en arrière sur un vrai Savage Wind. Un invité lancé par lui s'est connecté à un hôte local. Côté mod : l'hôte limite le nombre de joueurs (`SAVAGEWIND_COOP_MAX_PLAYERS`) et répond à une question « es-tu là ? » avant toute connexion. Rien n'est publié. Voir [le relevé](docs/evidence/2026-12-22_lanceur-windows.md) et [le guide](docs/LANCEUR.md).
 
