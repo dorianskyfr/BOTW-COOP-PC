@@ -15,11 +15,21 @@ typedef struct {
     int mode;
 } StOwner;
 
+// Changes the loaded save still lacks (+1: an item to add, -1: an item to take away). The game thread applies them when
+// the pouch may change; what is left when the game saves is written in that save's marker.
+#define ST_OWED_MAX 64
+typedef struct {
+    char tid[ST_ID_LEN];
+    int8_t d;
+} StOwed;
+
 typedef struct {
     StOwner owner;
     StLedger ledger;
     FILE *file;
     long end;
+    StOwed owed[ST_OWED_MAX];
+    int n_owed;
 } StLog;
 
 static bool st_sync(FILE *file) {
@@ -49,7 +59,7 @@ static bool st_open(StLog *log, FILE *file, const StOwner *owner, bool create, l
     }
     if (fseek(file, 0, SEEK_SET) || !fgets(line, sizeof line, file) || strcmp(line, header)) return false;
     log->owner = *owner;
-    log->ledger.n = 0;
+    log->ledger.n = log->n_owed = 0;
     bool found = !saved;
     for (;;) {
         log->end = ftell(file);

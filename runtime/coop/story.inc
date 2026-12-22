@@ -12,6 +12,7 @@
 // parameter list at meta+0x148, add a string / a bool by name (each returns a bool).
 #define A_EVT_PARAM_STR 0x70011134d0ull   // (x0 list, x1 SafeString *value, x2 SafeString *name)
 #define A_EVT_PARAM_BOOL 0x70011138f8ull  // (x0 list, x1 const u8 *value, x2 SafeString *name)
+static bool seamless_ending_not_ours(const char *entry);  // (seamless_ending.inc)
 static struct { bool on; float m[12]; } evt_req;  // (STORYSPOT) when on, the request's matrix (row-major 3x4)
 static uint64_t evt_mem;  // guest scratch: metadata 0x200, request 0x60, two names 0x80 each; arguments from +0x400
 static bool event_start_args(Cpu *c, uint64_t actor, const char *flow, const char *entry, const char *sname,
@@ -595,15 +596,19 @@ static void story_frame(Cpu *c) {
         if (story_done[i].at && now - story_done[i].at < STORY_DEDUP_NS && !strcmp(story_done[i].flow, e->flow) &&
             !strcmp(story_done[i].entry, e->entry))
             why = "it ran here already";
+    if (!why && seamless_ending_not_ours(e->entry)) why = "it ran here already";  // (seamless_ending.inc)
     if (!why && e->area != here) why = "another area";
     if (!why && !story_shared(e->flow, e->entry)) why = "not shared here now";  // (2026-11-14: e.g. a memory found since)
     if (!why && d > story_range(e->flow, e->entry)) why = "too far";
+    // (Sprint 9, s9-ganon2) Ganon's entrance counts too: a player who died and came back replayed it to the one fighting,
+    // and it pulled players in from anywhere in the castle
+    bool boss_intro = strstr(e->entry, "PGanonAppear") || !strcmp(e->entry, "BossRoom0");
     {  // (Sprint 7, LATEINTRO, shared_boss_fighting) a late arrival's boss introduction is not replayed to a player
        // already fighting that boss. SAVAGEWIND_COOP_LATEINTRO=0: off.
         // (s7-invite1: at 800/800, 40 s into the fight, the joiner's intro still played again here: a fight also
         // counts as under way once our Link has been in it for 10 s, invite.inc)
         static int lateintro_c = -1;
-        if (!why && strstr(e->entry, "PGanonAppear") && (shared_boss_fighting() || invite_in_fight_for(10000000000ull)) &&
+        if (!why && boss_intro && (shared_boss_fighting() || invite_in_fight_for(10000000000ull)) &&
             env_on("SAVAGEWIND_COOP_LATEINTRO", &lateintro_c))
             why = "the boss fight is already under way here";
     }
@@ -611,7 +616,7 @@ static void story_frame(Cpu *c) {
        // ClearRemains*, *PGanonAppear*) is not shared beyond INV_SCENE_M: those scenes move Link into the arena (J2 at
        // Medoh's entrance, 99 m away, was pulled into the Windblight fight). A far player gets the invitation instead,
        // and the victory's progress and rewards anyway.
-        if (!why && invite_on() && d > 30.0f && (!strncmp(e->entry, "ClearRemains", 12) || strstr(e->entry, "PGanonAppear")))
+        if (!why && invite_on() && d > 30.0f && (!strncmp(e->entry, "ClearRemains", 12) || boss_intro))
             why = "a scripted fight's scene for the players there (invitation instead)";
     }
     {  // (2026-11-13) our Link is dead (the game over scene Demo006_0): say no at once, or the other game would hold

@@ -294,19 +294,23 @@ static bool sj_apply_step(Cpu *c, int s, int origin, bool *waiting) {
     return true;
 }
 
-static bool sj_calm(void) {
-    return local_in_world() && !local_paused() && !event_running() && !coop_save_busy() && !reload_guard() &&
-           gdt_get_bool("SaveProhibition") != 1;
+static bool sj_free(void) {
+    return local_in_world() && !local_paused() && !event_running() && !coop_save_busy() && !reload_guard();
 }
+static bool sj_calm(void) { return sj_free() && gdt_get_bool("SaveProhibition") != 1; }
 
 static bool sj_restore_checked(void);
 static void sj_pending_frame(Cpu *c, uint64_t now) {
-    if (!sj_pend_n || !sj_calm() || !sj_restore_checked()) return;
+    if (!sj_pend_n || !sj_free() || !sj_restore_checked()) return;
+    // (s9-ganon3: Ganon's sanctum forbids saving from its entrance on. A player who came back there after the victory
+    // waited for ever; the victory alone does not wait for that)
+    bool nosave = gdt_get_bool("SaveProhibition") == 1;
     int done = 0;
     for (int i = 0; i < sj_pend_n && done < 4;) {
         struct SjPending *p = &sj_pend[i];
         bool remove = true;
         if (now - p->at_ns < 1000000000ull) break;  // (its items may still be on their way; the later ones wait too)
+        if (nosave && !seamless_ending_entry(p->e.flag)) { i++; continue; }
         if (!p->restore && !sid_trusted(p->origin)) {  // (G7: the other mode, or a duplicated id)
             LOG("[seamless] %s from player %d dropped: that player's progress is not taken here (mode / id)\n",
                 p->e.flag, p->origin);
@@ -535,6 +539,7 @@ static void sj_restore_frame(uint64_t now) {
 static void sr_frame(Cpu *c, uint64_t now);  // (seamless_rewards.inc)
 static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_trade_pouch.inc"
+#include "seamless_trade_give.inc"
 
 // Seamless G6: open only after G7 has identified the local profile and mode.
 static void st_profile_frame(void) {
@@ -555,8 +560,11 @@ static void st_profile_frame(void) {
         struct stat sb;
         bool create = stat(journal, &sb) && errno == ENOENT;
         if (!st_acquire(s, journal, &owner, create)) st_stop(s);
+        else if (st_accept) st_trust(s);
         else st_resume_slot(s, st_loaded_slot, st_loaded_slot >= 0 && st_loaded_slot < HS_SLOTS
                                                   ? st_paths[st_loaded_slot] : NULL);
+        st_accept = false;
+        st_in.on = false, st_ret_n = 0;
         audit = !s->failed;
         LOG("[seamless] G6 profile: %s (%d entries)\n",
             s->failed ? "blocked" : s->frozen ? "awaiting first save" : "verified", s->log.ledger.n);
@@ -570,6 +578,7 @@ static void seamless_frame(Cpu *c) {
     uint64_t now = plat_now_ns();
     sj_restore_frame(now);
     st_profile_frame();
+    st_give_frame(c, now);
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
     sj_catchup_frame(now);

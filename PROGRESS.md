@@ -2,6 +2,9 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-22 — Sprint 9 : Ganon, la Bête et l'épilogue sur PC
+Niveau E assisté, à deux instances. Les deux joueurs ont battu Ganon ensemble, puis la Bête du Fléau, et vu la fin, le générique et leur sauvegarde étoilée. Un joueur mort, en retard ou absent reçoit sa victoire. Cinq défauts trouvés et corrigés, dont une arène vide au rechargement de la partie étoilée. Restent : joueur éloigné mais connecté au dernier coup, Fléaux du château, baisse initiale des PV de Ganon, trois joueurs et plus. Voir [le relevé](docs/evidence/2026-12-22_ganon-epilogue-pc.md).
+
 ## 2026-12-22 — Sprint 9 : Rudania terminée sur PC
 Niveau E assisté, à deux instances. L'Ombre de feu est vaincue avec la mécanique normale (bombe avalée, bouclier brisé, flèches). Chaque joueur a son réceptacle, sa scène de Daruk et son Bouclier, gardés après relance et réellement utilisés. Chacun est mort une fois en phase 2 et a retrouvé le boss avec ses PV entamés. Défaut trouvé : l'état du bouclier de feu n'est pas repris par le joueur qui recharge en phase 2. Voir [le relevé](docs/evidence/2026-12-22_ombre-feu-pc.md).
 

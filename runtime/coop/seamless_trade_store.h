@@ -101,7 +101,8 @@ static bool st_publish(StStore *s, int slot, const char *path, const uint8_t exp
         return st_stop(s);
     }
     FILE *out = fopen(tmp, "w+b");
-    bool ok = out && st_mark(&s->log, save, out) && !fseek(out, -64, SEEK_END) &&
+    char line[24];
+    bool ok = out && st_mark(&s->log, save, out) && !fseek(out, 0, SEEK_SET) && fgets(line, sizeof line, out) &&
               fread(actual, 1, 32, out) == 32 && !memcmp(actual, expected, 32);
     if (out && fclose(out)) ok = false;
     if (fclose(save)) ok = false;
@@ -132,8 +133,15 @@ static bool st_check_slot(StStore *s, int slot, const char *path) {
     int8_t *delta = calloc(ST_MAX, 1);
     StOwner owner = s->log.owner;
     bool ok = save && in && delta && st_restore(&s->log, s->stream, &owner, save, in, &scratch, delta);
-    // A nonempty plan requires a verified native pouch operation, never infer success.
-    for (int i = 0; ok && i < s->log.ledger.n; i++) ok = !delta[i];
+    // The save predates (or outlives) some trades: the game thread applies what it lacks (seamless_trade_give.inc).
+    s->log.n_owed = 0;
+    for (int i = 0; ok && i < s->log.ledger.n; i++) {
+        if (!delta[i]) continue;
+        ok = s->log.n_owed < ST_OWED_MAX;
+        if (!ok) break;
+        StOwed *o = &s->log.owed[s->log.n_owed++];
+        strcpy(o->tid, s->log.ledger.t[i].tid), o->d = delta[i];
+    }
     free(delta);
     st_free(&scratch);
     if (save) fclose(save);
@@ -155,6 +163,15 @@ static bool st_resume_slot(StStore *s, int slot, const char *path) {
         if (stat(marker, &sb) && errno == ENOENT) return true;
     }
     return path && slot >= 0 && slot < 8 ? st_check_slot(s, slot, path) : st_stop(s);
+}
+
+// The player's own decision (`coop trade accept`): this save has no receipt (made without the mod, or copied) and is taken
+// as it is. Trades start again from here; nothing is added or removed.
+static bool st_trust(StStore *s) {
+    if (!s->log.file || !s->frozen || s->epoch) return st_stop(s);
+    s->log.n_owed = 0;
+    s->frozen = false;
+    return true;
 }
 
 static int st_record(StStore *s, const StTrade *t, int to, int64_t now) {

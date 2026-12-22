@@ -31,6 +31,7 @@
 #define INV_OP_END 2
 #define INV_MAX 8
 #define INV_NEAR 55.0f  // (the arena: s7-invite3, a player at Medoh's entrance 100 m away counted as in the fight)
+#define INV_NEAR_BEAST 400.0f
 #define INV_SEND_NS 2000000000ull
 #define INV_FRESH_NS 6000000000ull       // a participant not heard of for this long is gone
 #define INV_KEEP_NS 60000000000ull       // an ended or silent fight leaves the list after this
@@ -103,6 +104,8 @@ static const char *inv_die_flag(const char *n) {
     if (!strncmp(n, "Enemy_SiteBoss_Sword", 20)) return "Die_PGanonElectric";
     return NULL;
 }
+// How far from the boss a player still fights it: the Dark Beast is shot from across its field (s9-ganon: hits from 130 m)
+static float inv_near(const char *n) { return !strncmp(n, "Enemy_GanonBeast", 16) ? INV_NEAR_BEAST : INV_NEAR; }
 static bool inv_name_ok(const char *n, size_t cap) {
     size_t i = 0;
     for (; i < cap && n[i]; i++)
@@ -349,7 +352,9 @@ static void invite_frame(Cpu *c) {
         // Blight already dead in this game is no fight)
         const char *die = inv_die_flag(e->name);
         if (life == 1 || (life > 0 && die && gdt_get_bool(die) == 1)) continue;
-        InvFight *f = inv_slot(e->hash, life > 0);
+        // (a boss set up but far away makes no entry: one without news was dropped and made again every frame)
+        bool near = life > 0 && actor_dist(e->actor, me, p) <= inv_near(e->name);
+        InvFight *f = inv_slot(e->hash, near);
         if (!f) continue;
         if (life <= 0) {
             if (!f->ended && f->base > 1) {
@@ -359,7 +364,7 @@ static void invite_frame(Cpu *c) {
             }
             continue;
         }
-        if (f->ended || actor_dist(e->actor, me, p) > INV_NEAR) continue;
+        if (f->ended || !near) continue;
         if (!f->start_ns) {
             f->start_ns = now;
             snprintf(f->name, sizeof f->name, "%s", e->name);

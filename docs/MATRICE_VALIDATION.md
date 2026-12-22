@@ -41,7 +41,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Marqueur G6 après sauvegarde manuelle | E | [Medoh, deux profils](evidence/2026-12-21_sprint3.md) |
 | Encodage et filtrage des messages G6 | A | [tests du format](evidence/2026-12-21_sprint3.md), aucun don réel |
 | Rattrapage intérieur des quatre Créatures | E | [essais locaux](evidence/2026-12-21_sprint3.md), libérations non testées |
-| Entrée de la salle de Ganon | E | [BossRoom0](evidence/2026-12-21_sprint3.md), combat non terminé |
+| Entrée de la salle de Ganon | E | [BossRoom0](evidence/2026-12-21_sprint3.md), [Ganon et épilogue](evidence/2026-12-22_ganon-epilogue-pc.md) |
 | Décision de reprise de la fin après interruption | A | [prédicat G5](evidence/2026-12-21_sprint3.md) |
 | Remise du masque par J2 sans objet, retrait chez J1, autosauvegardes et rechargement | E | [Riju sur PC](evidence/2026-12-21_riju-catalogue.md), distance de 17 m |
 | Lecture du sac et identification des cinq familles G6 | E | [Catalogue local](evidence/2026-12-21_riju-catalogue.md), aucun transfert |
@@ -55,12 +55,12 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Réponse « occupé » après 5 s lors d'une scène partagée | C, A | idem |
 | Ombre de vent vaincue sur PC : PV partagés (450 + 350), coup final unique, mort chez les deux, réceptacle individuel, Annuler, libération, Rafale de Revali (×1 chacun, utilisée), sauvegarde, rechargement | E (2 instances) | [Ombre de vent](evidence/2026-12-21_ombre-vent-pc.md), joueur absent ou reconnecté non testé |
 | Autorité stable des Fléaux et de Ganon (BOSSLOCK) : un porteur pour le combat, migration sur indisponibilité, invité porteur sans figeage | C, A, E (Medoh) | idem, déconnexion volontaire non testée |
-| Dégâts d'un Fléau ou de Ganon gardés après le chargement d'une sauvegarde (BOSSKEEPHP) | C, A, E partiel | idem, exécuté au chargement après la victoire, pas encore pendant le combat |
+| Dégâts d'un Fléau ou de Ganon gardés après le chargement d'une sauvegarde (BOSSKEEPHP) | C, A, E | [Ganon et épilogue](evidence/2026-12-22_ganon-epilogue-pc.md) : mort et reprise en plein combat, vie gardée. Remise à neuf après la victoire |
 | Lune de sang commune : décision de l'hôte, scène native et voix chez chacun, report (dialogue, sanctuaire), rattrapage après une absence | C, A, E (2 et 3 instances) ; ennemis, coffres et minuit naturel non contrôlés | [relevé](evidence/2026-12-22_lune-de-sang-et-voix-de-zelda.md) |
 | Voix de Zelda entendue par tous, à toute distance (ZELDACALL) | C, A, E (première créature divine, 2 instances) ; quatre créatures : C, A | idem |
 | Pas de téléportation après une mort loin du partenaire (REVIVENEAR) | C, E (2 instances) | idem |
 | Invitations aux combats scénarisés : bannière, Rejoindre (Bas, `coop fight join` ou menu co-op « Combats en cours »), liste `coop fights`, Ignorer, aucune aspiration à plus de 30 m, demande reprise après 20 s | C, A, E partiel (2 instances : scénarios 1, 3 avec victoire de l'arrivant, 5, 7, « plus tard » et ligne du menu) | [Invitations](evidence/2026-12-21_invitations-combats.md), rendu visuel du menu non capturé, reconnexion, 3 à 4 joueurs et deux combats simultanés non testés |
-| Fin du jeu et sauvegarde étoilée (G5) : victoire collective, joueur éloigné ou absent | C | |
+| Fin du jeu et sauvegarde étoilée (G5) : victoire collective, joueur mort, en retard ou absent | C, A, E assisté (2 instances) | [Ganon et épilogue](evidence/2026-12-22_ganon-epilogue-pc.md). Joueur éloigné et connecté au dernier coup : pas essayé |
 
 ## Histoire principale (phase 5)
 | Étape | Niveau |
@@ -73,5 +73,5 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Rudania : combat, libération, Bouclier de Daruk utilisé, relance | E assisté ([relevé](evidence/2026-12-22_ombre-feu-pc.md)) |
 | Naboris | — |
 | Pouvoirs des Prodiges | — |
-| Château, Ganon, Bête du Fléau | — |
-| Épilogue, générique, sauvegardes étoilées | — |
+| Château, Ganon, Bête du Fléau | Ganon et Bête : E assisté. Fléaux du château et baisse initiale des PV : — |
+| Épilogue, générique, sauvegardes étoilées | E assisté (2 instances) |

@@ -19,7 +19,9 @@ Les essais de rattrapage à l’intérieur des Créatures et l’entrée conjoin
 
 ## Point du 22 décembre
 
-Invitations aux combats, Lunes de sang communes et voix de Zelda à distance : niveau E en local ([invitations](docs/evidence/2026-12-21_invitations-combats.md), [Lunes et voix](docs/evidence/2026-12-22_lune-de-sang-et-voix-de-zelda.md)). Restent en P0 : deuxième phase de Rudania, Naboris et l'Ombre de foudre, Ganon et la fin (G5), échanges (G6), chargement d'une sauvegarde en plein combat.
+Invitations aux combats, Lunes de sang communes et voix de Zelda à distance : niveau E en local ([invitations](docs/evidence/2026-12-21_invitations-combats.md), [Lunes et voix](docs/evidence/2026-12-22_lune-de-sang-et-voix-de-zelda.md)). Restent en P0 : Naboris et l'Ombre de foudre, échanges (G6).
+
+Ganon et la fin (G5) : niveau E assisté à deux ([relevé](docs/evidence/2026-12-22_ganon-epilogue-pc.md)). Restent le joueur éloigné et connecté au dernier coup, les Fléaux du château et la baisse initiale des PV.
 
 Rudania : combat, libération et Bouclier de Daruk au niveau E ([relevé](docs/evidence/2026-12-22_ombre-feu-pc.md)). Reste le bouclier de feu après un rechargement en phase 2.
 
@@ -31,7 +33,7 @@ Lanceur Windows : niveau E sur un PC ([relevé](docs/evidence/2026-12-22_lanceur
 | 1 | Base Savage Wind validée en local (avatars, combat, PV, ennemis, objets, runes, heure, météo, réanimation, reconnexion, écran partagé, réseau) | Connexion 2 et 3 instances : niveau E. Le reste est à faire. |
 | 2 | Progression collective (G1–G3) : journal, rattrapage, étapes, objets de quête | Livré. Niveau E sur l'exemple du casque |
 | 3 | Chaînes d'étapes pour toute l'histoire : Plateau, Cocorico, Elimith, 4 créatures, château | 3 chaînes ; générateur `gen_steps.py` prêt. Les libérations et les retours aux villages passent déjà par FARQUEST et G4 |
-| 4 | Victoire collective et fin du jeu (G4, G5) : réceptacles, pouvoirs de Prodige, GameClear, générique, sauvegardes étoilées | G4 : niveau E (Rudania, 3 joueurs). G5 : compilé |
+| 4 | Victoire collective et fin du jeu (G4, G5) : réceptacles, pouvoirs de Prodige, GameClear, générique, sauvegardes étoilées | G4 : niveau E (Rudania, 3 joueurs). G5 : niveau E assisté, 2 joueurs |
 | 5 | Identité persistante (G7) et échanges durables (G6) | G7 : niveau E. G6 : registre et reprise au niveau A. Intégration du menu, des inventaires et du transport à faire |
 
 ## P1

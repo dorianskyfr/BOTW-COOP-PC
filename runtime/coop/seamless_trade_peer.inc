@@ -1,21 +1,34 @@
-// Seamless G6. Only service existing receipts. No new grants until the native
-// pouch adapter and a durable peer playthrough binding are both available.
+// Seamless G6, network side. Answers what the ledger already knows; an item to add or to take back waits for
+// seamless_trade_give.inc, which owns the pouch.
 #include "seamless_trade_wire.h"
 _Static_assert(sizeof(StWire) <= COOP_EVENT_DATA, "G6 must fit one reliable event");
 
 static bool sj_restore_checked(void);
-static void st_receive(int origin, const uint8_t *data, int len) {
-    if (!st_enabled() || !seamless_prog_on() || !sj_restore_checked() || len != sizeof(StWire) ||
-        origin < 0 || origin >= COOP_MAX_PLAYERS || origin == coop_net_my_id()) return;
+static struct { StTrade t; int pid; bool on; } st_in;  // an offer to put in our pouch
+static struct { char tid[ST_ID_LEN]; } st_ret[16];     // gifts the other side will never take: back in our pouch
+static int st_ret_n;
+
+// Player `origin`'s durable identity, only while their session is current and unique.
+static bool st_peer_owner(int origin, StOwner *out) {
+    if (origin < 0 || origin >= COOP_MAX_PLAYERS || origin == coop_net_my_id()) return false;
     const SjPeer *p = &sid_peer[origin];
     if (!p->session || p->session != coop_net_player_session(origin) || p->dup ||
-        p->mode < 0 || p->mode != splay.mode || !sj_uid_ok(p->play) || !sj_uid_ok(p->uid)) return;
+        p->mode < 0 || p->mode != splay.mode || !sj_uid_ok(p->play) || !sj_uid_ok(p->uid)) return false;
     for (int i = 0; i < COOP_MAX_PLAYERS; ++i)
         if (i != origin && i != coop_net_my_id() && sid_peer[i].session &&
-            sid_peer[i].session == coop_net_player_session(i) && !strcmp(sid_peer[i].uid, p->uid)) return;
-    StOwner peer = {.mode = p->mode};
-    strcpy(peer.uid, p->uid);
-    strcpy(peer.play, p->play);
+            sid_peer[i].session == coop_net_player_session(i) && !strcmp(sid_peer[i].uid, p->uid)) return false;
+    *out = (StOwner){.mode = p->mode};
+    strcpy(out->uid, p->uid);
+    strcpy(out->play, p->play);
+    return true;
+}
+// A gift belongs to one playthrough of the receiver: the end of its id is the start of that playthrough's id.
+static bool st_bound(const StTrade *t, const StOwner *to) { return !strncmp(t->tid + 24, to->play, 8); }
+
+static void st_receive(int origin, const uint8_t *data, int len) {
+    StOwner peer;
+    if (!st_enabled() || !seamless_prog_on() || !sj_restore_checked() || len != sizeof(StWire) ||
+        !st_peer_owner(origin, &peer)) return;
     StWire reply;
     bool send = false;
     pthread_mutex_lock(&st_lock);
@@ -26,11 +39,17 @@ static void st_receive(int origin, const uint8_t *data, int len) {
         StTrade t;
         int op = st_decode(&t, &peer, &l->owner, data, len);
         int k = op ? st_find(&l->ledger, t.tid) : -1;
-        if (k >= 0 && (op == ST_SEND_OFFER || op == ST_SEND_CANCEL)) {
+        if ((op == ST_SEND_OFFER || op == ST_SEND_CANCEL) && st_bound(&t, &l->owner)) {
+            if (op == ST_SEND_CANCEL && st_in.on && !strcmp(st_in.t.tid, t.tid)) st_in.on = false;
             int result = st_offer(l, peer.uid, &t, op == ST_SEND_CANCEL, false, time(NULL));
-            if (result == ST_ACK || result == ST_NACK)
+            if (result == ST_WAIT && op == ST_SEND_OFFER && k < 0 && !st_in.on) st_in.t = t, st_in.pid = origin, st_in.on = true;
+            if ((result == ST_ACK || result == ST_NACK) && (k = st_find(&l->ledger, t.tid)) >= 0)
                 send = st_encode(&reply, &l->owner, &peer, &l->ledger.t[k],
                                  result == ST_ACK ? ST_SEND_ACK : ST_SEND_NACK);
+        } else if (k >= 0 && t.state == ST_CANCELLED && st_answer(l, peer.uid, &t, false) == ST_WAIT) {
+            int i = 0;
+            while (i < st_ret_n && strcmp(st_ret[i].tid, t.tid)) i++;
+            if (i == st_ret_n && st_ret_n < 16) strcpy(st_ret[st_ret_n++].tid, t.tid);
         } else if (k >= 0 && st_answer(l, peer.uid, &t, false) == ST_CONFIRM) {
             StTrade local = l->ledger.t[k];
             if (st_record(s, &local, ST_DELIVERED, time(NULL)) == -2)

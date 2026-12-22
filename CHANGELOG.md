@@ -2,6 +2,10 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC), not released
 
+- Ganon and the ending for everyone: a player who died, came late or was away gets the victory, the ending, the credits and
+  the starred save. A player whose save is already starred is not pulled into a partner's ending.
+- Fixed: loading the starred save without leaving the game led to an empty sanctum. Ganon and the Dark Beast start again.
+- Fixed: Ganon's entrance was played again in mid-fight when a partner restarted; the Dark Beast's invitation flickered.
 - New: Windows launcher (`BOTW-Seamless-Coop.exe`): install, signed updates, repair, rollback, profile backups, session
   code, connection test and network check. See [the guide](docs/LANCEUR.md).
 - New: `SAVAGEWIND_COOP_MAX_PLAYERS` (2 to 8, host included), and the host answers a small "are you there" question.

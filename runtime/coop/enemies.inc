@@ -360,6 +360,20 @@ static const char *shared_boss_fighting(void) {
     }
     return NULL;
 }
+// (BOTW-COOP-PC, s9-ganon) The Dark Beast beaten: the credits load the starred save, before Ganon. The two fights start
+// again there; with their damage kept, Ganon came in at 1 life and died in his own entry scene.
+static bool ganon_beaten(void) {
+    for (int i = 0; i < enemy_count; i++) {
+        const struct Enemy *e = &enemies[i];
+        if (e->base <= 1 || strcmp(e->name, "Enemy_GanonBeast")) continue;
+        uint32_t r = coop_net_remote_damage(e->hash);
+        return (int64_t)(e->own - e->own_base) + (r >= e->remote_base ? r - e->remote_base : r) >= (int64_t)e->base;
+    }
+    return false;
+}
+static bool boss_keeps(const char *name, bool beaten) {
+    return shared_boss_name(name) && !(beaten && !strncmp(name, "Enemy_Ganon", 11));
+}
 static void enemies_save_loaded(void) {
     static int kills_c = -1;
     if (hostsave_on() && env_on("SAVAGEWIND_COOP_LOADKILLS", &kills_c)) sk_clear("everyone loads the host's save");
@@ -381,12 +395,14 @@ static void enemies_save_loaded(void) {
     uint32_t keep[16];
     int nkeep = 0;
     bool bosskeep = env_on("SAVAGEWIND_COOP_BOSSKEEPHP", &bosskeep_c);
+    bool beaten = ganon_beaten();
+    if (beaten) LOG("[coop] reload: the Dark Beast was beaten: Ganon and the Beast start again\n");
     for (int i = 0; bosskeep && i < enemy_count && nkeep < 16; i++)
-        if (shared_boss_name(enemies[i].name)) keep[nkeep++] = enemies[i].hash;
+        if (boss_keeps(enemies[i].name, beaten)) keep[nkeep++] = enemies[i].hash;
     int nr = coop_net_damage_forget_but(keep, nkeep), n = 0;
     for (int i = 0; i < enemy_count; i++) {
         struct Enemy *e = &enemies[i];
-        if (bosskeep && shared_boss_name(e->name)) {
+        if (bosskeep && boss_keeps(e->name, beaten)) {
             LOG("[coop] reload: %s %u keeps its damage (ours %u, a shared boss: BOSSKEEPHP)\n", e->name, e->hash, e->own);
             continue;
         }

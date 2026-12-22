@@ -77,6 +77,10 @@ static void enemy_death_share(Cpu *c, struct Enemy *e) {
     static uint32_t sent[64];
     static int sent_next;
     if (!fardeath_on() || !e->hash || !coop_net_on() || strstr(e->name, "Stal") || strncmp(e->name, "Enemy_", 6)) return;
+    // (BOTW-COOP-PC, s9-ganon3) Ganon, the Dark Beast and the castle's Blights die by their scenes and story flags, shared
+    // by castle.inc. As ordinary kills of the session they were set dead again in the starred save, and for a player who
+    // came back later: both stood in an empty sanctum for good.
+    if (shared_boss_name(e->name)) return;
     char area[96];
     uint32_t here = local_area(area, sizeof area);
     if (strcmp(area, "MainField")) return;

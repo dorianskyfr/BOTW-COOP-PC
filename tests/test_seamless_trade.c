@@ -334,11 +334,27 @@ static void storage(void) {
     snprintf(t.tid, sizeof t.tid, "%032x", 1);
     CHECK(st_record(&s, &t, ST_INTENT, 601) == 0);
     CHECK(st_record(&s, &t, ST_ESCROW, 602) == 1);
-    CHECK(!st_check_slot(&s, 2, path) && s.failed); // unapplied debit
-    CHECK(st_record(&s, &t, ST_DELIVERED, 603) == -2);
+    // This save predates the debit: it is owed, and stays owed through a save made before it is applied.
+    CHECK(st_check_slot(&s, 2, path) && s.log.n_owed == 1 && s.log.owed[0].d == -1 && !strcmp(s.log.owed[0].tid, t.tid));
+    CHECK(st_begin_save(&s, 5) && st_closed(&s, 5, 2, true) && st_publish(&s, 2, path, digest));
     st_shutdown(&s);
     CHECK(st_acquire(&s, journal, &owner, false));
-    CHECK(!st_begin_save(&s, 5) && s.failed); // unresolved restore cannot be overwritten
+    CHECK(st_check_slot(&s, 2, path) && s.log.n_owed == 1 && s.log.owed[0].d == -1);
+    // Applied, then the gift is refused and comes back: the same old save is owed nothing any more once saved.
+    s.log.n_owed = 0;
+    CHECK(st_begin_save(&s, 6) && st_closed(&s, 6, 2, true) && st_publish(&s, 2, path, digest));
+    CHECK(st_check_slot(&s, 2, path) && s.log.n_owed == 0);
+    CHECK(st_record(&s, &t, ST_REVERTED, 603) == 1);
+    CHECK(st_check_slot(&s, 2, path) && s.log.n_owed == 1 && s.log.owed[0].d == 1);
+    st_shutdown(&s);
+    // A save without a receipt blocks trades until the player accepts it as it is.
+    CHECK(st_acquire(&s, journal, &owner, false) && !st_check_slot(&s, 3, path) && s.failed);
+    CHECK(st_record(&s, &t, ST_DELIVERED, 604) == -2);
+    st_shutdown(&s);
+    CHECK(st_acquire(&s, journal, &owner, false) && st_trust(&s) && !s.frozen);
+    st_shutdown(&s);
+    CHECK(st_acquire(&s, journal, &owner, false));
+    CHECK(!st_begin_save(&s, 7) && s.failed); // unresolved restore cannot be overwritten
     st_shutdown(&s);
     CHECK(remove(journal) == 0);
     CHECK(!st_acquire(&s, journal, &owner, true) && s.failed);

@@ -41,6 +41,7 @@ extern "C" {
 #include "../coop_dish.h"
 #include "../coop_tpbuddy.h"
 #include "../coop_invite.h"
+#include "../coop_trade.h"
 #include "../coop_voice.h"
 #include "../input_bind.h"
 #include "../game_place.h"
@@ -69,6 +70,7 @@ enum {
     R_TP_GO,
     // (Seamless, Sprint 7) "Fights in progress": one Join row per scripted fight running (coop_invite.h)
     R_FIGHT0, R_FIGHT_LAST = R_FIGHT0 + COOP_FIGHT_ROWS - 1,
+    R_TR_ITEM, R_TR_COUNT, R_TR_TO, R_TR_GIVE, R_TR_BACK,
     // (HUDCOOP, GitHub #10) the game's HUD size rows, also on the Your player page (one row for setup and lobby)
     R_HUD_SIZE, R_HUD_HEARTS, R_HUD_STAMINA, R_HUD_MINIMAP, R_HUD_DPAD, R_HUD_SENSORS, R_HUD_PROMPTS,
     // (coop-steam, GitHub #29) Online page: Connection (Direct / Steam) and, with Steam, the Steam host to join
@@ -302,6 +304,11 @@ const CoopMenuRow k_rows[] = {
     {R_SUB_DISH, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Give a dish", "Hand a cooked dish to your partner."},
     {R_TP_GO, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Teleport to partner",
      "Takes you next to the nearest co-op partner. Close the pause menu to go. Also: on the map, put the cursor on a partner and press A."},
+    {R_TR_ITEM, COOP_PAGE_LOBBY, COOP_ROW_CHOICE, "Item to give", ""},
+    {R_TR_COUNT, COOP_PAGE_LOBBY, COOP_ROW_CHOICE, "How many", ""},
+    {R_TR_TO, COOP_PAGE_LOBBY, COOP_ROW_CHOICE, "To", ""},
+    {R_TR_GIVE, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Give an item", "It leaves your pouch for good. Close the menu to hand it over."},
+    {R_TR_BACK, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Gifts on their way", "Nobody has them yet. Taking them back works while the other player is connected."},
     {R_FIGHT0 + 0, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
     {R_FIGHT0 + 1, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
     {R_FIGHT0 + 2, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
@@ -524,6 +531,8 @@ CoopLobbyEntry g_lobby[COOP_MAX_PLAYERS];
 int g_nlobby;
 CoopDish g_dishes[COOP_DISH_MAX];
 int g_ndishes, g_dish;
+CoopTradeItem g_trades[COOP_TRADE_ROWS];  // (Seamless G6)
+int g_ntrades, g_trade, g_trade_count = 1, g_trade_to = -1;
 std::vector<SpProfile> g_saves;
 int g_selected_save;
 char g_active_save[SP_NAME_MAX + 1];
@@ -598,6 +607,30 @@ bool ask(const char *title, const char *initial, int max_len, char *out, int cap
 }  // namespace
 
 // (Seamless, Sprint 7) "Fights in progress": the list read again at most every 250 ms (rows ask several times a frame)
+static bool trade_row(int id) { return id >= R_TR_ITEM && id <= R_TR_BACK; }
+static bool trade_equal(const CoopTradeItem &a, const CoopTradeItem &b) {
+    return !strcmp(a.item, b.item) && a.type == b.type && a.value == b.value && a.mod == b.mod && a.modval == b.modval;
+}
+// The k-th player something can be given to (-1: none).
+static int trade_player(int k) {
+    for (int p = 0; p < COOP_MAX_PLAYERS; p++)
+        if (coop_trade_can_give(p) && k-- == 0) return p;
+    return -1;
+}
+static int trade_players() {
+    int n = 0;
+    while (trade_player(n) >= 0) n++;
+    return n;
+}
+static void trade_update() {
+    CoopTradeItem keep = g_ntrades ? g_trades[g_trade] : CoopTradeItem{};
+    g_ntrades = coop_trade_enabled() ? coop_trade_list(g_trades, COOP_TRADE_ROWS) : 0;
+    int k = 0;
+    while (k < g_ntrades && !trade_equal(g_trades[k], keep)) k++;
+    if (k < g_ntrades) g_trade = k;
+    else g_trade = 0, g_trade_count = 1;
+    if (g_ntrades && g_trade_count > g_trades[g_trade].count) g_trade_count = g_trades[g_trade].count;
+}
 static bool fight_row(int id) { return id >= R_FIGHT0 && id <= R_FIGHT_LAST; }
 static const CoopFightInfo *fight_at(int id) {
     static CoopFightInfo list[COOP_FIGHT_ROWS];
@@ -673,6 +706,7 @@ extern "C" bool coop_menu_shown(int id) {
     if (id == R_SUB_SPLIT || id == R_SUB_SPLIT_L) return split_menu_available();
     if (id == R_SUB_DISH) return coop_dish_enabled() && g_ndishes > 0;  // (listed when the lobby opened)
     if (id == R_TP_GO) return coop_menu_lobby() && coop_tpbuddy_enabled();
+    if (trade_row(id)) return coop_menu_lobby() && coop_trade_enabled() && (id != R_TR_BACK || coop_trade_waiting() > 0);
     if (fight_row(id)) return coop_menu_lobby() && fight_at(id);
     if (id >= R_SUB_ONLINE) return true;
     if (setup_variant(id) && coop_menu_lobby()) return false;
@@ -746,6 +780,9 @@ extern "C" int coop_menu_count(int id) {
     if (split_audio_row(id)) return SPLIT_AUDIO_COUNT;
     if (split_device_row(id)) return device_count();
     if (id == R_DISH_PICK) return g_ndishes > 0 ? g_ndishes : 1;
+    if (id == R_TR_ITEM) return g_ntrades > 0 ? g_ntrades : 1;
+    if (id == R_TR_COUNT) return g_ntrades > 0 ? g_trades[g_trade].count : 1;
+    if (id == R_TR_TO) { int n = trade_players(); return n > 0 ? n : 1; }
     if (id == R_SAVE && !g_saves.empty()) return (int)g_saves.size();
     if (id == R_TINT || id == R_TINT_L) return COOP_TINT_COUNT;
     if (id == R_NAMES || id == R_NAMES_L || id == R_PARTY || id == R_PARTY_L || id == R_UPNP || tpbuddy_row(id) || liveworld_row(id) || lwhits_row(id) || hostsave_row(id)) return 2;
@@ -783,6 +820,13 @@ extern "C" int coop_menu_get(int id) {
     if (split_audio_row(id)) return g_settings.split_audio >= 0 && g_settings.split_audio < SPLIT_AUDIO_COUNT ? g_settings.split_audio : 0;
     if (split_device_row(id)) return device_index() >= 0 ? device_index() : device_count() - 1;
     if (id == R_DISH_PICK) return g_dish;
+    if (id == R_TR_ITEM) return g_trade;
+    if (id == R_TR_COUNT) return g_trade_count - 1;
+    if (id == R_TR_TO) {
+        for (int k = 0, p; (p = trade_player(k)) >= 0; k++)
+            if (p == g_trade_to) return k;
+        return 0;
+    }
     if (id == R_SAVE) return g_selected_save;
     if (id == R_MODE) return g_settings.coop_mode >= 0 && g_settings.coop_mode <= 2 ? g_settings.coop_mode : 0;
     if (id == R_NAMES || id == R_NAMES_L) return g_settings.coop_names ? 1 : 0;
@@ -885,6 +929,9 @@ extern "C" void coop_menu_set(int id, int v) {
     if ((split_audio_row(id) && v >= 0 && v < SPLIT_AUDIO_COUNT) || (split_device_row(id) && v >= 0 && v < g_ndevices))
         split_audio_publish();
     if (id == R_DISH_PICK && v >= 0 && v < g_ndishes) g_dish = v;
+    if (id == R_TR_ITEM && v >= 0 && v < g_ntrades) g_trade = v, g_trade_count = 1;
+    if (id == R_TR_COUNT && g_ntrades && v >= 0 && v < g_trades[g_trade].count) g_trade_count = v + 1;
+    if (id == R_TR_TO) g_trade_to = trade_player(v);
     if (id == R_SAVE && v >= 0 && v < (int)g_saves.size()) {
         g_selected_save = v;
         g_save_error.clear();
@@ -951,6 +998,9 @@ extern "C" bool coop_menu_off(int id, int) {
     if (split_audio_row(id)) return coop_split_pending();
     if (split_device_row(id)) return coop_split_pending() || g_settings.split_audio != SPLIT_AUDIO_DEVICE || !g_ndevices;
     if (id == R_DISH_GIVE) return !g_ndishes || !coop_dish_can_give();
+    if (id == R_TR_COUNT) return !g_ntrades || g_trades[g_trade].count < 2;
+    if (id == R_TR_ITEM) return !g_ntrades;
+    if (id == R_TR_TO || id == R_TR_GIVE) return !g_ntrades || trade_player(0) < 0;
     if (id == R_TP_GO) return !coop_tpbuddy_can_request();
     if (fight_row(id)) {
         const CoopFightInfo *f = fight_at(id);
@@ -1048,6 +1098,31 @@ extern "C" const char *coop_menu_label(int id, int v) {
     case R_SUB_PLAYER: case R_SUB_MARKS: case R_SUB_VOICE: case R_SUB_PLAYER_L: case R_SUB_MARKS_L: case R_SUB_VOICE_L:
         return tr("Open");
     case R_DISH_GIVE: return tr("Give");
+    case R_TR_GIVE: return tr("Give");
+    case R_TR_BACK: return tr("Take back");
+    case R_TR_ITEM: {
+        static char t[128];
+        if (v < 0 || v >= g_ntrades) return tr("(none)");
+        const CoopTradeItem &it = g_trades[v];
+        const GameItem *gi = items_by_actor(it.item);
+        const char *name = gi && gi->name ? gi->name : it.item;
+        if (it.count > 1) snprintf(t, sizeof t, "%s x%d", name, it.count);
+        else if (it.mod) snprintf(t, sizeof t, "%s +", name);
+        else snprintf(t, sizeof t, "%s", name);
+        return t;
+    }
+    case R_TR_COUNT: {
+        static char t[16];
+        snprintf(t, sizeof t, "%d", v + 1);
+        return t;
+    }
+    case R_TR_TO: {
+        static char t[COOP_NAME_LEN];
+        int p = trade_player(v);
+        if (p < 0) return tr("(none)");
+        if (!coop_net_player_name(p, t, sizeof t)) snprintf(t, sizeof t, "%d", p + 1);
+        return t;
+    }
     case R_TP_GO: return tr("Go");
     case R_SAVE: return v >= 0 && v < (int)g_saves.size() ? save_label(g_saves[v].name) : "";
     case R_USE_SAVE: return tr("Use");
@@ -1268,6 +1343,12 @@ extern "C" const char *coop_menu_desc(int id) {
         o = t;
         return o.c_str();
     }
+    if (id == R_TR_GIVE && *coop_trade_status()) return coop_trade_status();
+    if (id == R_TR_ITEM && g_ntrades && g_trades[g_trade].count == 1 && g_trades[g_trade].type != 7 && g_trades[g_trade].type != 2) {
+        static char d[64];
+        snprintf(d, sizeof d, tr("Durability left: %d"), (g_trades[g_trade].value + 99) / 100);
+        return d;
+    }
     if (id == R_DISH_PICK && g_ndishes) {
         const CoopDish &dish = g_dishes[g_dish];
         snprintf(t, sizeof t, tr("%g hearts · %d:%02d · Effect strength %g"),
@@ -1379,6 +1460,12 @@ extern "C" int coop_menu_press(int id) {
     case R_DISH_GIVE:
         if (g_ndishes) coop_dish_request(&g_dishes[g_dish]);
         return COOP_PRESS_REDRAW;
+    case R_TR_GIVE: {
+        int p = trade_player(coop_menu_get(R_TR_TO));
+        if (g_ntrades && p >= 0) coop_trade_request(p, &g_trades[g_trade], g_trade_count);
+        return COOP_PRESS_REDRAW;
+    }
+    case R_TR_BACK: coop_trade_cancel_all(); return COOP_PRESS_REDRAW;
     case R_TP_GO:
         if (!coop_menu_off(id, 0)) coop_tpbuddy_request(-1);
         return COOP_PRESS_REDRAW;
@@ -1795,12 +1882,14 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
             lobby_update();
             g_ndishes = coop_dish_list(g_dishes);
             g_dish = 0;
+            trade_update();
             g_next_redraw = std::chrono::steady_clock::now() + std::chrono::seconds(1);
             did_setup = true;
             need_setup = false;
         } else if (coop_menu_tick()) {
             g_ndishes = coop_dish_list(g_dishes);
             if (g_dish >= g_ndishes) g_dish = 0;
+            trade_update();
         }
     } else if (need_setup) {
         if (in_game) coop_menu_setup(64);
@@ -1846,6 +1935,14 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
                 opt_section("Give a dish");
                 draw_coop_row(R_DISH_PICK, need_setup);
                 draw_coop_row(R_DISH_GIVE, need_setup);
+            }
+            if (coop_trade_enabled()) {
+                opt_section("Give an item (experimental)");
+                draw_coop_row(R_TR_ITEM, need_setup);
+                if (g_ntrades && g_trades[g_trade].count > 1) draw_coop_row(R_TR_COUNT, need_setup);
+                if (trade_players() > 1) draw_coop_row(R_TR_TO, need_setup);
+                draw_coop_row(R_TR_GIVE, need_setup);
+                if (coop_trade_waiting() > 0) draw_coop_row(R_TR_BACK, need_setup);
             }
             if (coop_tpbuddy_enabled()) {
                 opt_section("Teleport to partner");
