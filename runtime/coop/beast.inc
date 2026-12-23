@@ -592,6 +592,34 @@ static void beast_join_frame(Cpu *c) {
         ok ? "started" : "refused (will retry)");
 }
 
+// (Seamless, BEASTSCENE, 2026-12-23, s9-naboris5) Each player answers the control unit's question on their own. J1 chose
+// "cancel", J2 "activate": the beast was freed for both and J1 got the Champion's ability, but never the Champion's
+// scene, and no way to ask for it (the unit no longer answers). Alone, nobody ever stands in a freed beast: the scene
+// itself takes the player out. So a player who does, with the boss dead in their world too (cancelled, or loaded a save
+// made in the beast), is asked the question again, once per visit. The player may still say no.
+// SAVAGEWIND_COOP_BEASTSCENE=0: off.
+static void beast_scene_frame(Cpu *c, bool calm) {
+    static int on_c = -1;
+    static uint64_t since;  // (3 s of calm first: a load has just ended, or our own scene is about to take us out)
+    static bool asked;
+    int b = beast_here();
+    if (b < 0 || !local_in_world()) { since = 0; if (b < 0) asked = false; return; }
+    if (asked || !env_on("SAVAGEWIND_COOP_BEASTSCENE", &on_c)) return;
+    char clear[48], die[48], entry[48];
+    snprintf(clear, sizeof clear, "Clear_Remains%s", beast_tab[b].name);
+    snprintf(die, sizeof die, "Die_PGanon%s", beast_tab[b].name);
+    uint64_t now = plat_now_ns();
+    if (!calm || local_paused() || spawn_hold() || gdt_get_bool(clear) != 1 || gdt_get_bool(die) != 1) { since = 0; return; }
+    if (!since) since = now;
+    if (now - since < 3000000000ull) return;
+    snprintf(entry, sizeof entry, "ClearRemains%s", beast_tab[b].name);
+    beast_join.quiet_until = now + 90000000000ull;  // (ours alone: not sent back to the partner)
+    since = 0;
+    if (!event_start(c, LD64(player_info_ptr() + 0x60), "Demo044_0", entry)) { beast_join.quiet_until = 0; return; }  // (again in 3 s)
+    asked = true;
+    LOG("[coop] beast: %s was freed by the partner: the control unit asks us again, for the Champion's scene\n", beast_tab[b].name);
+}
+
 static void beast_frame(Cpu *c) {
     s32_dev_frame(c);
     beast_catchup_frame();
@@ -604,6 +632,7 @@ static void beast_frame(Cpu *c) {
     if (now < next_ns) return;
     next_ns = now + (beast_join.pending ? 250000000ull : 500000000ull);
     int b = beast_here();
+    if (beast_on()) beast_scene_frame(c, !event_running() && !coop_save_busy());
     if (b < 0 || !beast_on() || !local_in_world() || event_running() || coop_save_busy()) { wrong_since = 0; return; }
     int on = 0;
     char flag[96];

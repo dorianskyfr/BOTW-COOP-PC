@@ -2,6 +2,11 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-23 — Sprint 10 : Vah Naboris libérée à deux, sprint en pause
+Niveau E assisté, à deux instances : [relevé](docs/evidence/2026-12-23_naboris-liberee.md). L'Ombre de foudre est vaincue par des coups, sans PV ni drapeau forcé. Chacun a son réceptacle de cœur et la Colère d'Urbosa, utilisée en jeu, et le rechargement conserve tout. Deux défauts sont corrigés : le boss figé à deux (AFTERIMAGE) et la scène d'Urbosa manquée par le joueur qui annule à l'unité principale (BEASTSCENE).
+
+Reste, dans l'ordre : l'assaut extérieur avec Riju sur PC, les variantes de Ganon (0 à 3 créatures), les bugs bloquants, une nouvelle partie à deux, puis la bêta 3. Rien n'est publié.
+
 ## 2026-12-22 — Sprint 9 : Vah Naboris, cinq terminaux et combat du boss en cours
 Niveau E assisté, à deux instances, tests 33/33 : [relevé](docs/evidence/2026-12-22_naboris-boss-en-cours.md). Les orbes électriques sont partagées, les cinq terminaux sont actifs chez les deux joueurs et l'Ombre de foudre est descendue de 1200 à 352 PV. **Naboris n'est pas terminée** : ni victoire, ni réceptacles, ni libération.
 

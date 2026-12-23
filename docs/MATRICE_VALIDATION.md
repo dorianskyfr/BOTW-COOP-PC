@@ -72,7 +72,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Ruta : combat | E assisté ([relevé](evidence/2026-12-21_ombre-eau-pc.md)) |
 | Medoh : combat, libération, Rage de Revali | E assisté ([relevé](evidence/2026-12-21_ombre-vent-pc.md)) |
 | Rudania : combat, libération, Bouclier de Daruk utilisé, relance | E assisté ([relevé](evidence/2026-12-22_ombre-feu-pc.md)) |
-| Naboris | — |
+| Naboris : combat, libération, Colère d’Urbosa utilisée, relance (assaut avec Riju non joué sur PC) | E assisté ([relevé](evidence/2026-12-23_naboris-liberee.md)) |
 | Pouvoirs des Prodiges | — |
 | Château, Ganon, Bête du Fléau | Ganon et Bête : E assisté. Fléaux du château et baisse initiale des PV : — |
 | Épilogue, générique, sauvegardes étoilées | E assisté (2 instances) |

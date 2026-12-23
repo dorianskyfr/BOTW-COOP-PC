@@ -3,7 +3,7 @@
 own lightning strikes the pillar. Nothing is moved, hurt or flagged by a command."""
 import math, os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import thunderblight as tb
+import thunderblight as tb, mem
 from thunderblight import me, quick, send, port, secs, LOG, OPEN
 from PIL import Image
 import numpy as np
@@ -21,10 +21,11 @@ def picture():
             if os.path.getmtime(f) != old: return np.asarray(Image.open(f).convert("RGB").resize((1280, 720))).astype(int)
         except Exception: pass
 def aimed():
-    """(True, 0, 0) with a pillar under the crosshair (yellow), else (False, dx, dy) to the nearest pink one, or Nones."""
+    """(True, 0, 0) with a pillar under the crosshair (yellow), else (False, dx, dy) to the nearest pink one, or Nones; None with the rune off."""
     a = picture()
     if a is None: return False, None, None
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    if ((r > 60) & (r > 1.6 * g) & (r > 1.6 * b))[200:560].mean() < .15: return None   # (the world is not red: the rune is off)
     if ((r > 170) & (g > 150) & (b < 110))[330:391, 610:671].mean() > .06: return True, 0, 0
     m = ((r > 170) & (g < 110) & (b > 100) & (b - g > 60)).astype(float)
     k = 15; c = np.pad(m, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
@@ -43,7 +44,11 @@ def turn(dx, dy):
     if max(map(abs, w)) < 5: n = max(2, round(max(map(abs, w)) / .3))
     f = [math.copysign(min(1, math.sqrt(abs(v) / n / 1.14)), v) if abs(v) > .4 else 0 for v in w]
     stick(f[0], f[1], n); time.sleep(n / 60 + .1)
-t0 = time.time()
+t0 = time.time(); idle = {}; q = None
+mem.attach(port); ME = int(me()["player_info"], 16)
+size = os.path.getsize(LOG); send(port, "coop actors SiteBoss"); time.sleep(.4)
+with open(LOG, encoding="utf-8", errors="ignore") as f:
+    f.seek(size); BOSS = int(re.search(r"actor Enemy_SiteBoss_Sword\s.*\((\w+)\)", f.read())[1], 16)
 def say(*a): print("%.1f" % (time.time() - t0), *a, flush=True)
 while time.time() - t0 < secs:
     q = quick()
@@ -51,33 +56,61 @@ while time.time() - t0 < secs:
     if q[1] in ("Wait", "Chemical_Attack_End") or q[1].startswith("Run"):
         h = tb.hearts()
         if h is not None and h < tb.low: say("hearts", h, "eats"); tb.eat(min(4, (15 - h) // 3)); continue
-    if q[1] != "Chemical_Attack": time.sleep(.05); continue
-    started = time.time(); m = me(); send(port, "look %.1f 0" % (polar(q[2], m)[0])); time.sleep(1.6); send(port, "press l 4"); time.sleep(.5)
-    ok = False
-    while time.time() - started < 11:
-        ok, dx, dy = aimed()
+    if q[1] != "Chemical_Attack": idle = piles(); time.sleep(.05); continue
+    # (the pillars fall in the first 1.7 s, the nearest first, then the lightning takes them in the same order: run from the
+    #  first ones towards the far end of the drum, the last to land in reach is ours)
+    m = me(); send(port, "look %.1f 5" % (0 if m["z"] < -14 else 180)); send(port, "stick l 0 1 100"); send(port, "hold b")
+    started = time.time(); ok = False; prev = {k: mem.pos(int(k, 16)) for k in idle}; pick = None; landed = []
+    while time.time() - started < 1.95:
+        time.sleep(.04)
+        for k in idle:
+            v = mem.pos(int(k, 16))
+            if v and k not in landed and math.dist(v, idle[k]) > 1 and math.dist(v, prev[k]) < .02: landed.append(k)
+            prev[k] = v or prev[k]
+    send(port, 'release all'); m = me()
+    for k in landed:
+        if 4 < polar(prev[k], m)[2] < 20: pick = k, prev[k]
+    if not pick: say("no pillar in reach, %d landed" % len(landed)); time.sleep(.5); continue
+    v = pick[1]; m = me(); yaw_, pi, d = polar((v[0], v[1] + 1.2, v[2]), m)
+    send(port, "look %.1f %.1f" % (yaw_, pi)); time.sleep(.1); send(port, "press l 4"); time.sleep(.4)
+    while time.time() - started < 6:
+        r = aimed()
+        if r is None: send(port, "press l 4"); time.sleep(.4); continue   # (a blow switched the rune off)
+        ok, dx, dy = r
         if ok: break
-        say("aim", dx, dy)
-        if dx is None: stick(1, 0, 40); time.sleep(.8); continue   # (45 degrees further)
-        turn(dx, -dy)
-    if not ok: say("no pillar aimed"); send(port, "press b 4"); time.sleep(.5); continue
-    p = piles(); send(port, "press a 4"); time.sleep(.5); stick(0, .8, 15); time.sleep(.6); c = piles()
-    moved = {k: math.dist(v, p[k]) for k, v in c.items() if k in p and math.dist(v, p[k]) > .4}
-    say("taken", moved)
-    if not moved: send(port, "press b 4"); time.sleep(.5); continue
-    k = min(moved, key=lambda k: polar(c[k], me())[2]); end = time.time() + 25; last = None; told = 0
+        if dx is not None: turn(dx, -dy); continue
+        turn(0, 90 if int(time.time() * 2) % 2 else -90)
+    say("pillar %.1f m away" % d, "aimed" if ok else "missed", "after %.1f s" % (time.time() - started))
+    if not ok: send(port, "press b 4"); time.sleep(.4); continue
+    send(port, "press a 4"); A = None; end = time.time() + .9
+    while time.time() < end and not A: time.sleep(.03); A = mem.held()
+    say("taken" if A else "not taken")
+    if not A: send(port, "press b 4"); time.sleep(.4); continue
+    before = mem.pos(A); end = time.time() + 22; told = asked = 0; still = time.time()
     while time.time() < end:
-        c, q, m = piles().get(k), quick(), me()
-        if not c: say("pillar gone"); break
-        if not q: continue
-        if q[1] != last or time.time() - told > 1:
-            say("  boss", q[0], q[1], tuple(round(v) for v in q[2]), "pillar", tuple(round(v, 1) for v in c), "off", round(math.dist(c, q[2]), 1)); last = q[1]; told = time.time()
-        if q[1].startswith(OPEN): say("STUNNED", q); break
-        (a, b, e), (a2, b2, e2) = polar(c, m), polar((q[2][0], q[2][1] + 1, q[2][2]), m)
-        eye = (m["x"], m["y"] + 1.6, m["z"]); da, db, de = wrap(a2 - a), b2 - b, math.dist(q[2], eye) - math.dist(c, eye)
-        stick(-max(-1, min(1, da / 25)) if abs(da) > 2 else 0, max(-1, min(1, db / 15)) if abs(db) > 2 else 0, 8)
-        if abs(de) > .7: send(port, "press %s 8" % ("up" if de > 0 else "down"))
+        c, z, i = mem.pos(A), mem.pos(BOSS), mem.rd(ME + 0x88, "<3f")
+        if not c or not z or not i or mem.held() != A: say("  pillar let go or gone", c and tuple(round(v, 1) for v in c)); break
+        m = {"x": i[0], "y": i[1], "z": i[2]}
+        if math.dist(c, before) > .25: before, still = c, time.time()
+        off = math.dist(c, z)
+        if time.time() - still > 1.6 and off > 7: say("  it does not move any more, off %.1f" % off); break
+        if time.time() - told > 1.5:
+            say("  pillar", tuple(round(v, 1) for v in c), "boss", tuple(round(v) for v in z), "off", round(off, 1)); told = time.time()
+        if off < 8 and time.time() - asked > .4:
+            q = quick(); asked = time.time()
+            if q and q[1].startswith(OPEN): say("STUNNED", q); break
+        (a, b, e), (a2, b2, e2) = polar(c, m), polar((z[0], z[1] + 1, z[2]), m)
+        eye = (m["x"], m["y"] + 1.6, m["z"]); da, db, de = wrap(a2 - a), b2 - b, math.dist(z, eye) - math.dist(c, eye)
+        x = 0 if abs(da) < 2 else -math.copysign(min(1, max(.35, math.sqrt(min(abs(da), 40) / 40))), da)
+        y = 0 if abs(db) < 2 else math.copysign(min(1, max(.35, math.sqrt(min(abs(db), 40) / 40))), db)
+        stick(x, y, 7)
+        if abs(de) > .7: send(port, "press %s 7" % ("up" if de > 0 else "down"))
+        time.sleep(.09)
+    send(port, "press b 4"); end = time.time() + 1.5
+    while time.time() < end:
+        q = quick()
+        if q and q[1].startswith(OPEN): break
         time.sleep(.05)
-    send(port, "press b 4"); time.sleep(.5)
+    say("boss", q)
     if q and q[1].startswith(OPEN): break
 say("life", (quick() or [None])[0])

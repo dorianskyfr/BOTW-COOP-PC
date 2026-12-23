@@ -18,7 +18,9 @@ def quick():
         with open(LOG, encoding="utf-8", errors="ignore") as f: f.seek(size); ls = f.read().splitlines()
         for i, l in enumerate(ls[:-1]):
             m, p = ENE.search(l), POS.search(ls[i + 1])
-            if m and p and "not loaded" not in l: return int(m[1]), m[3], tuple(map(float, p.groups()))
+            if m and p and "not loaded" not in l:
+                global follows; follows = ", following" in l
+                return int(m[1]), m[3], tuple(map(float, p.groups()))
         time.sleep(0.02)
     return None
 def hearts():
@@ -35,9 +37,13 @@ def eat(n):
     send(port, "release all"); send(port, "press plus 6"); time.sleep(1.3)
     for _ in range(n): send(port, "press a 4"); time.sleep(.6); send(port, "press a 4"); time.sleep(.9)
     for _ in range(3): send(port, "press b 4"); time.sleep(.5)   # (a question left open first, then the pouch)
-OPEN = ("Rebound", "Stagger", "Damage", "SmallDamage", "BigDamage", "Down", "Faint", "Piyo", "Shock")
+OPEN = ("Rebound", "Stagger", "Damage", "SmallDamage", "BigDamage", "Down", "Faint", "Piyo", "Shock", "Miss")
+HOLD = os.environ.get("BLIGHT_HOLD", "auto")   # 1: never strikes; auto: only while its copy follows the friend's (the owner's blows raise its shield)
+follows = False
+PARRY = bool(os.environ.get("BLIGHT_PARRY"))   # (A as the attack starts: a perfect guard stuns it)
+DODGE = bool(os.environ.get("BLIGHT_DODGE"))   # (jump back instead of blocking: a missed attack leaves it open for 2 s)
 def main():
-    t0, blows, hits, seen, life0, looked, held = time.time(), 0, 0, None, None, 0, False
+    t0, blows, hits, seen, life0, looked, held, hop = time.time(), 0, 0, None, None, 0, False, 0
     while time.time() - t0 < secs:
         q = quick()
         if not q: time.sleep(.5); continue
@@ -50,9 +56,28 @@ def main():
             h = hearts(); looked = time.time()
             if h and h < low and not act.startswith(OPEN):
                 n = min(4, (13 - h + 2) // 3); print("%.1f hearts %d: eats %d" % (time.time() - t0, h, n), flush=True); eat(n); held = False; continue
+        if (HOLD == '1' or HOLD == 'auto' and not follows) and act.startswith(('Rebound', 'Guard')): time.sleep(.05); continue   # (a friend strikes; our blows would raise its shield)
+        if PARRY and held and act.startswith(("Attack", "WhirlSlash", "ShieldBash")) and time.time() - hop > .8:
+            m = me(); d = math.hypot(p[0] - m["x"], p[2] - m["z"])
+            if d < 6:
+                send(port, "press a 3"); hop = time.time(); print("%.1f parry, %s %.1f m away" % (hop - t0, act, d), flush=True); continue
+        if DODGE and act.startswith(("Attack", "WhirlSlash", "ShieldBash")):
+            m = me(); d = math.hypot(p[0] - m["x"], p[2] - m["z"])
+            if d < 9 and time.time() - hop > 1.2:
+                if not held: send(port, "hold zl"); held = True
+                send(port, "stick l 0 -1 12"); time.sleep(.03); send(port, "press x 4"); hop = time.time()
+                print("%.1f hop, %s %.1f m away" % (hop - t0, act, d), flush=True)
+            continue
         if act.startswith(OPEN):   # (the window is 0.7 s: strike first, locked on by ZL, look afterwards)
-            for k in range(4 if act.startswith("Rebound") else 8):
-                send(port, "stick l 0 1 5"); send(port, "press y 3"); blows += 1; time.sleep(.13)
+            for k in range(5 if act.startswith("Rebound") else 9):
+                m = me(); d = math.hypot(p[0] - m["x"], p[2] - m["z"])
+                if k == 0: print("%.1f open %s, %.1f m away%s" % (time.time() - t0, act, d, "" if follows else ", ours"), flush=True)
+                if d > 3.2: send(port, "stick l 0 1 %d" % min(14, int((d - 2) * 7))); time.sleep(min(.22, (d - 2) * .11))
+                else: send(port, "stick l 0 1 4")
+                send(port, "press y 3"); blows += 1; time.sleep(.12)
+                n = quick()
+                if n: p = n[2]
+                if n and not n[1].startswith(OPEN): break
             continue
         m = me()
         if m["z"] < -11 or m["z"] > 10:   # (out of its arena, the boss goes home and waits)

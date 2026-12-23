@@ -2,6 +2,10 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC), not released
 
+- Fixed: Thunderblight Ganon froze for both players in co-op: its own after-images were shared and removed as if they were
+  enemies (AFTERIMAGE; `SAVAGEWIND_COOP_AFTERIMAGE=0` turns it off).
+- Fixed: a player still inside a Divine Beast that the partner has freed is asked the control unit's question again, and so can
+  see the Champion's scene (BEASTSCENE; `SAVAGEWIND_COOP_BEASTSCENE=0` turns it off).
 - Fixed: after a save made by code (a guest's save when the host saves for everyone), every later save of that game, from
   the pause menu too, wrote the same old content under a new date (SAVETHAW; `SAVAGEWIND_COOP_SAVETHAW=0` turns it off).
   See [the report](docs/evidence/2026-12-22_sauvegardes-figees.md).

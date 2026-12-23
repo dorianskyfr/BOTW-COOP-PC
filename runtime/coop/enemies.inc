@@ -506,8 +506,16 @@ static uint32_t rt_new_id(void) {
         spawn_counter = ((uint32_t)time(NULL) * 2654435761u ^ (uint32_t)plat_now_ns()) & 0x03ffff00u;
     return 0x80000000u | coop_net_id_tag() | (++spawn_counter & 0x03ffffffu);
 }
+// (AFTERIMAGE, 2026-12-23, Naboris by two) Thunderblight's after-images are run-time actors its own AI makes for a dash
+// and waits for. Shared as run-time enemies, each game's were swapped for frozen copies of the other's (SPAWNDEDUP) and,
+// after the boss changed hands, it stood in Run_Loop for good at 624/1200 in both games. They stay each game's own.
+// SAVAGEWIND_COOP_AFTERIMAGE=0: shared as before.
+static bool afterimage_own(const char *name) {
+    static int c = -1;
+    return strstr(name, "_AfterImage") != NULL && env_on("SAVAGEWIND_COOP_AFTERIMAGE", &c);
+}
 static void spawned_seen(uint64_t a, const char *name, int32_t life) {
-    if (!spawned_on()) return;
+    if (!spawned_on() || afterimage_own(name)) return;
     if (!strncmp(name, "Animal_", 7) && !(spawnanimals_on() && animal_name(name))) return;  // (each game's own)
     for (int i = 0; i < enemy_count; i++)
         if (enemies[i].actor == a) return;  // (known: one of ours, or a copy we made)
