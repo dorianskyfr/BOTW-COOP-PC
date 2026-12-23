@@ -40,7 +40,22 @@ public sealed class GameFilesSet : IDisposable
     public readonly List<GamePack> Packs = new();
     public readonly List<string> Ignored = new();
     public GamePack this[PackKind k] => Packs.FirstOrDefault(p => p.Kind == k);
-    public void Dispose() { foreach (var p in Packs) p.Dispose(); }
+    // Plusieurs contenus peuvent encore lire le même fichier après le remplacement d'un doublon.
+    readonly List<FileSource> _files = new();
+    public void Dispose() { foreach (var file in _files) file.Dispose(); }
+
+    internal void Add(GamePack pack)
+    {
+        var same = this[pack.Kind];
+        if (same != null)
+        {
+            bool supported = pack.Kind == PackKind.Update && pack.Version == GamePack.Supported;
+            if (pack.Kind == PackKind.Update && same.Version == GamePack.Supported) return;
+            if (!supported && same.Version >= pack.Version) return;
+            Packs.Remove(same);
+        }
+        Packs.Add(pack);
+    }
 
     static readonly string[] Extensions = { ".nsp", ".xci", ".nsz", ".xcz" };
 
@@ -64,15 +79,22 @@ public sealed class GameFilesSet : IDisposable
     public static GameFilesSet Open(IEnumerable<string> files, ConsoleKeys keys)
     {
         var o = new GameFilesSet();
-        foreach (var f in files)
+        foreach (var f in files.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            GamePack p;
-            try { p = GamePack.Open(f, keys); }
-            catch (UserError e) { o.Ignored.Add(e.Message); continue; }
-            var same = o[p.Kind];
-            if (same != null && same.Version >= p.Version) { p.Dispose(); continue; }
-            if (same != null) { o.Packs.Remove(same); same.Dispose(); }
-            o.Packs.Add(p);
+            try
+            {
+                if (Path.GetExtension(f).ToLowerInvariant() is ".nsz" or ".xcz")
+                    throw new UserError($"« {Path.GetFileName(f)} » est compressé. Décompressez-le en NSP d'abord.");
+                var file = new FileSource(f);
+                try { GamePack.ReadAll(f, file, keys, o); }
+                finally
+                {
+                    if (o.Packs.Any(p => p.FilePath == f)) o._files.Add(file);
+                    else file.Dispose();
+                }
+            }
+            catch (UserError e) { o.Ignored.Add(e.Message); }
+            catch (Exception e) { o.Ignored.Add($"« {Path.GetFileName(f)} » est illisible : {e.Message}"); }
         }
         return o;
     }
@@ -91,7 +113,7 @@ public sealed class GameFilesSet : IDisposable
 
     public string Warning() => (this[PackKind.Dlc1] == null) == (this[PackKind.Dlc2] == null) ? null : "Un seul des deux DLC est fourni : le jeu n'active leur contenu que si les deux sont présents.";
 
-    public long Bytes => Packs.Sum(p => p.Size);
+    public long Bytes => Packs.GroupBy(p => p.FilePath, StringComparer.OrdinalIgnoreCase).Sum(g => g.First().ContainerSize);
 
     /// <summary>
     /// Écrit exefs, romfs (base et mise à jour réunies), aoc1 et aoc2. Reprend là où une installation s'est arrêtée : un

@@ -28,6 +28,71 @@ static class Tests
         catch (Exception e) { Check(name + " (" + e.GetType().Name + " " + e.Message + ")", false); }
     }
 
+    // Archives miniatures entièrement synthétiques, sans données de jeu.
+    static void Bundles()
+    {
+        Directory.CreateDirectory(_root);
+        var keys = ConsoleKeys.Parse(new[] { "header_key=" + new string('0', 64), "key_area_key_application_00=" + new string('0', 32) });
+        byte[] Archive(params (string Name, byte[] Data)[] entries)
+        {
+            using var stream = new MemoryStream();
+            using var w = new BinaryWriter(stream);
+            w.Write(Encoding.ASCII.GetBytes("PFS0"));
+            w.Write(entries.Length); w.Write(entries.Sum(e => e.Name.Length + 1)); w.Write(0);
+            long offset = 0; int name = 0;
+            foreach (var e in entries)
+            {
+                w.Write(offset); w.Write((long)e.Data.Length); w.Write(name); w.Write(0);
+                offset += e.Data.Length; name += e.Name.Length + 1;
+            }
+            foreach (var e in entries) { w.Write(Encoding.ASCII.GetBytes(e.Name)); w.Write((byte)0); }
+            foreach (var e in entries) w.Write(e.Data);
+            return stream.ToArray();
+        }
+        string Bundle(string file, params int[] ids)
+        {
+            var entries = new List<(string, byte[])>();
+            foreach (int id in ids)
+            {
+                var m = new byte[0x58];
+                BitConverter.GetBytes(GamePack.Botw + (ulong)id).CopyTo(m, 0);
+                if (id == 0x800) BitConverter.GetBytes(GamePack.Supported).CopyTo(m, 8);
+                m[0x10] = 1; m[0x56] = (byte)(id >= 0x1000 ? 2 : 1);
+                BitConverter.GetBytes(id).CopyTo(m, 0x40);
+                string name = Files.Hex(m.Skip(0x40).Take(16).ToArray());
+                var data = Archive(("test.cnmt", m));
+                var h = new byte[0xC00];
+                Encoding.ASCII.GetBytes("NCA3").CopyTo(h, 0x200);
+                h[0x240] = 6; h[0x244] = 7; h[0x402] = 1; h[0x404] = 1;
+                h[0x429] = 2; h[0x438] = 32; h[0x440] = 32;
+                BitConverter.GetBytes((long)data.Length).CopyTo(h, 0x448);
+                using var sha = SHA256.Create();
+                var body = new byte[512];
+                sha.ComputeHash(data).CopyTo(body, 0); data.CopyTo(body, 32);
+                entries.Add((name + ".cnmt.nca", Nca.Xts(h, keys["header_key"], true).Concat(body).ToArray()));
+                h[0x402] = 0; h[0x404] = (byte)(id == 0x800 ? 4 : 1);
+                entries.Add((name + ".nca", Nca.Xts(h, keys["header_key"], true).Concat(body).ToArray()));
+            }
+            string path = Path.Combine(_root, file + ".nsp");
+            File.WriteAllBytes(path, Archive(entries.ToArray()));
+            return path;
+        }
+        string full = Bundle("tout", 0x1002, 0x800, 0, 0x1001);
+        using (var set = GameFilesSet.Open(new[] { full }, keys))
+        {
+            Check("NSP groupé, quatre contenus", set.Packs.Count == 4 && set.Problem() == null && set.Ignored.Count == 0);
+            Check("NSP compté une seule fois", set.Bytes == new FileInfo(full).Length);
+        }
+        string game = Bundle("jeu", 0), patch = Bundle("maj", 0x800);
+        using (var set = GameFilesSet.Open(new[] { game, patch }, keys))
+            Check("NSP séparés", set.Packs.Count == 2 && set.Problem() == null);
+        using (var set = GameFilesSet.Open(new[] { game, full, patch }, keys))
+            Check("NSP mixtes sans doublon", set.Packs.Count == 4 && set.Problem() == null && set[PackKind.Dlc2].Main != null);
+        using (var set = GameFilesSet.Open(new[] { Bundle("partiel", 0x1001, 0) }, keys))
+            Check("NSP sans mise à jour refusé", set.Packs.Count == 2 && set.Problem() != null);
+        File.Delete(full);
+    }
+
     static int Main(string[] args)
     {
         _root = Path.Combine(Path.GetTempPath(), "seamless essais é à " + Guid.NewGuid().ToString("N").Substring(0, 8));  // (espaces et accents exprès)
@@ -39,6 +104,7 @@ static class Tests
             if (only is "" or "coeur")
             {
                 Basics();
+                Bundles();
                 Settings();
                 Codes();
                 Install();

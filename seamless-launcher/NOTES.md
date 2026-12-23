@@ -1,16 +1,7 @@
-Bêta privée 4 : les dialogues importants se vivent ensemble.
+Bêta 4.1 — Installation depuis un seul NSP
 
-Nouveau
-- Dialogues importants (vieil homme, Impa, chefs des peuples, Arbre Mojo…) : rien ne commence avant que chaque joueur connecté ait dit oui. Un message discret s'affiche. Bas maintenu : rejoindre, et si vous êtes loin, une deuxième fois pour vous téléporter. Bas deux fois : plus tard. Le menu co-op le propose aussi.
-- Personne n'est téléporté ni forcé. Si votre partenaire part, vous êtes prévenu et vous pouvez continuer seul.
-- Lanceur : pages séparées pour héberger, rejoindre et le salon. Les règles se choisissent pour chaque aventure : « Seamless », « Survie coopérative » ou vos propres réglages.
-- Corrigé : avec les dégâts entre joueurs activés, les armes à deux mains et les bras de squelette ne touchaient pas l'autre joueur.
-- Dégâts entre joueurs désactivés et deux joueurs par défaut.
+Dans « Installer le jeu », déposez un NSP qui regroupe le jeu de base, la mise à jour 1.9.0 et, si vous les avez, les deux DLC. Le lanceur affiche chaque élément reconnu et compte le fichier une seule fois pour estimer l’espace nécessaire.
 
-À savoir
-- Tous les joueurs doivent avoir la même version : mettez à jour chez chacun.
-- Une fois le dialogue commencé, chacun lit et répond à son rythme.
-- Les marchands, auberges et discussions ordinaires restent individuels.
-- « Survie coopérative » est prévue pour deux joueurs.
-- Pas encore partagés : arbres en feu, échanges d'objets entre joueurs. Synchronisation des DLC expérimentale.
-- Essais faits avec deux copies du jeu sur un seul PC. Le jeu entre deux maisons reste à valider.
+Les fichiers séparés restent acceptés. Chaque joueur fournit sa copie et son propre fichier prod.keys si le lanceur ne le détecte pas.
+
+Le mod reste celui de la bêta 4. La détection a été testée sur des archives synthétiques. L’installation complète depuis un NSP regroupé réel reste à confirmer.

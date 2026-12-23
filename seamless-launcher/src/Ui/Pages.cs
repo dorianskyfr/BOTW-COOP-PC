@@ -637,7 +637,7 @@ public sealed partial class MainForm
         var page = NewPage(Setup, "À partir de votre propre copie du jeu. Tout se fait sur ce PC ; vos fichiers d'origine ne sont ni modifiés, ni supprimés, ni envoyés.");
         var left = NewCard(page, 24, 72, 500, 560);
         Caption(left, "1.  MES FICHIERS DU JEU (NSP OU XCI)", 22, 16, 440);
-        Put(left, _drop, 20, 38, 460, 74, "Glissez ici le jeu, la mise à jour 1.9.0 et les DLC\nou cliquez pour choisir les fichiers");
+        Put(left, _drop, 20, 38, 460, 74, "Glissez un NSP complet ou des fichiers séparés\nJeu + mise à jour 1.9.0 + DLC facultatifs");
         Button(left, "Choisir un dossier…", 20, 118, 170, PickFolderAsync, 32);
         Button(left, "Tout retirer", 198, 118, 120, () => { _sources = new string[0]; _filesOk = false; _packList.Fill(new Row[0]); _checkNote.Text = ""; RefreshSetup(); }, 32);
         Put(left, _packList, 14, 156, 472, 158);
@@ -730,7 +730,7 @@ public sealed partial class MainForm
         try
         {
             using var set = await Task.Run(() => GameFilesSet.Open(files, ConsoleKeys.Load(_seenKeys)));
-            _packList.Fill(set.Packs.Select(p => new Row { Key = p.FilePath, Title = p.Label, Right = Files.Size(p.Size), Dot = Theme.Ok }).Concat(set.Ignored.Select(i => new Row { Key = i, Title = i, Dot = Theme.Muted })));
+            _packList.Fill(set.Packs.Select(p => new Row { Key = p.FilePath + "|" + p.Kind, Title = p.Label, Right = Files.Size(p.Size), Dot = Theme.Ok }).Concat(set.Ignored.Select(i => new Row { Key = i, Title = i, Dot = Theme.Muted })));
             var why = set.Problem();
             _gameBytes = set.Bytes;
             _filesOk = why == null;

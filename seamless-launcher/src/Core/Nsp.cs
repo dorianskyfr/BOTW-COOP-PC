@@ -464,39 +464,42 @@ public sealed class Nca
 public enum PackKind { Base, Update, Dlc1, Dlc2 }
 
 /// <summary>Un NSP ou XCI du joueur, reconnu par son contenu, jamais par son nom de fichier.</summary>
-public sealed class GamePack : IDisposable
+public sealed class GamePack
 {
     public const ulong Botw = 0x01007EF00011E000;
     public string FilePath; public ulong TitleId; public uint Version; public PackKind Kind; public long Size;
     public Nca Main;
-    FileSource _file;
-    public void Dispose() => _file?.Dispose();
+    internal long ContainerSize;
 
     public string Label => Kind switch { PackKind.Base => "Jeu de base", PackKind.Update => "Mise à jour " + VersionName, PackKind.Dlc1 => "DLC 1, Les épreuves légendaires", _ => "DLC 2, L'ode aux Prodiges" };
     /// <summary>Les mises à jour du jeu portent un numéro × 65536 ; 17 correspond à la 1.9.0 (seule version essayée).</summary>
     public string VersionName => Version == Supported ? "1.9.0" : "n° " + (Version >> 16);
     public const uint Supported = 17 << 16;
 
-    public static GamePack Open(string path, ConsoleKeys keys)
+    internal static void ReadAll(string path, Source file, ConsoleKeys keys, GameFilesSet set)
     {
-        var ext = Path.GetExtension(path).ToLowerInvariant();
-        if (ext is ".nsz" or ".xcz") throw new UserError($"« {Path.GetFileName(path)} » est compressé. Décompressez-le en NSP d'abord.");
-        var p = new GamePack { FilePath = path };
-        try
+        var all = Containers.Open(file);
+        var tickets = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var t in all.Where(e => e.Name.EndsWith(".tik", StringComparison.OrdinalIgnoreCase) && e.Data.Length >= 0x2C0))
         {
-            p._file = new FileSource(path);
-            p.Size = p._file.Length;
-            var all = Containers.Open(p._file);
-            var tickets = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-            foreach (var t in all.Where(e => e.Name.EndsWith(".tik", StringComparison.OrdinalIgnoreCase) && e.Data.Length >= 0x2C0))
-            {
-                var b = t.Data.Bytes(0, 0x2C0);
-                if (b[0x281] == 0) tickets[Files.Hex(b.Skip(0x2A0).Take(16).ToArray())] = b.Skip(0x180).Take(16).ToArray();  // (clé commune ; une clé personnalisée ne s'ouvre que sur la console)
-            }
-            byte[] Key(string id) => tickets.TryGetValue(id, out var v) ? v : null;
-            var metaEntry = all.FirstOrDefault(e => e.Name.EndsWith(".cnmt.nca", StringComparison.OrdinalIgnoreCase)) ?? throw new UserError($"« {Path.GetFileName(path)} » n'est pas une copie complète d'un jeu Switch.");
+            var b = t.Data.Bytes(0, 0x2C0);
+            if (b[0x281] == 0) tickets[Files.Hex(b.Skip(0x2A0).Take(16).ToArray())] = b.Skip(0x180).Take(16).ToArray();  // (clé commune ; une clé personnalisée ne s'ouvre que sur la console)
+        }
+        byte[] Key(string id) => tickets.TryGetValue(id, out var v) ? v : null;
+        var metas = all.Where(e => e.Name.EndsWith(".cnmt.nca", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (metas.Count == 0) throw new UserError($"« {Path.GetFileName(path)} » n'est pas une copie complète d'un jeu Switch.");
+        foreach (var meta in metas)
+        {
+            try { set.Add(ReadPack(meta)); }
+            catch (UserError e) { set.Ignored.Add(e.Message); }
+        }
+
+        GamePack ReadPack(Entry metaEntry)
+        {
+            var p = new GamePack { FilePath = path, ContainerSize = file.Length };
             var cnmtFile = new Nca(metaEntry.Name, metaEntry.Data, keys, Key).Inside().FirstOrDefault(e => e.Name.EndsWith(".cnmt", StringComparison.Ordinal)) ?? throw new UserError("Description du jeu illisible.");
             var m = cnmtFile.Data.Bytes(0, (int)Math.Min(cnmtFile.Data.Length, 1 << 20));
+            if (m.Length < 0x20) throw new UserError("Description du jeu incomplète.");
             p.TitleId = BitConverter.ToUInt64(m, 0);
             p.Version = BitConverter.ToUInt32(m, 8);
             p.Kind = p.TitleId switch
@@ -505,19 +508,19 @@ public sealed class GamePack : IDisposable
                 _ => throw new UserError($"« {Path.GetFileName(path)} » est un autre jeu : il est ignoré."),
             };
             int at = 0x20 + BitConverter.ToUInt16(m, 0xE), n = BitConverter.ToUInt16(m, 0x10);
+            if (at + n * 0x38 > m.Length) throw new UserError("Liste de contenus incomplète.");
             int want = p.Kind is PackKind.Base or PackKind.Update ? 1 : 2;  // (1 programme, 2 données)
-            for (int i = 0; i < n && at + 0x38 <= m.Length; i++, at += 0x38)
+            for (int i = 0; i < n; i++, at += 0x38)
             {
                 int type = m[at + 0x36];
                 var id = Files.Hex(m.Skip(at + 0x20).Take(16).ToArray());
                 if (type != want) continue;
-                var e = all.FirstOrDefault(x => x.Name.StartsWith(id + ".", StringComparison.OrdinalIgnoreCase)) ?? throw new UserError($"« {Path.GetFileName(path)} » est incomplet : il manque une partie du jeu.");
+                var e = all.FirstOrDefault(x => x.Name.Equals(id + ".nca", StringComparison.OrdinalIgnoreCase)) ?? throw new UserError($"« {Path.GetFileName(path)} » est incomplet : il manque une partie du jeu.");
+                p.Size = metas.Count == 1 ? file.Length : e.Data.Length;
                 p.Main = new Nca(e.Name, e.Data, keys, Key);
             }
             if (p.Main == null) throw new UserError($"« {Path.GetFileName(path)} » est incomplet : le programme du jeu manque.");
             return p;
         }
-        catch (Exception e) when (!(e is UserError)) { p.Dispose(); throw new UserError($"« {Path.GetFileName(path)} » est illisible : {e.Message}", e); }
-        catch { p.Dispose(); throw; }
     }
 }
