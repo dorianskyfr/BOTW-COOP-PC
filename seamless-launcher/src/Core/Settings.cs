@@ -179,7 +179,7 @@ public sealed class GameOption
         "fullscreen" => "0", "fullscreen_mode" => "borderless", "window_size" => "default", "frame_rate" => "60", "vsync" => "fast",
         "render_scale" => "100", "upscaler" => "off", "upscaler_quality" => "quality", "shadow_resolution" => "console", "perf_overlay" => "off",
         "text_language" => "auto", "voice_language" => "text", "coop_shared_story" => "1", "coop_host_saves" => "0",
-        "coop_player_damage" => "1", "coop_upnp" => "1", _ => "0",
+        "coop_player_damage" => "0", "coop_upnp" => "1", _ => "0",
     };
 }
 

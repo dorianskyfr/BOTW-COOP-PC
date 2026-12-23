@@ -102,7 +102,7 @@ public sealed partial class MainForm
         var want = select ?? (_pick.SelectedIndex >= 0 && _pick.SelectedItem is string && _picked != null ? _picked : _e.Settings.LastAdventure);
         _pick.Items.Clear();
         foreach (var a in _choices) _pick.Items.Add(a.Name);
-        if (_choices.Count == 0) { _pickInfo.Text = "Aucune aventure ici : « Nouvelle » en crée une, ou importez une partie existante (page Mes aventures)."; _picked = null; _max.SelectedIndex = 2; return; }
+        if (_choices.Count == 0) { _pickInfo.Text = "Aucune aventure ici : « Nouvelle » en crée une, ou importez une partie existante (page Mes aventures)."; _picked = null; _max.SelectedIndex = 0; return; }
         _pick.SelectedIndex = Math.Max(0, _choices.FindIndex(a => a.Id == want));
     }
     string _picked;

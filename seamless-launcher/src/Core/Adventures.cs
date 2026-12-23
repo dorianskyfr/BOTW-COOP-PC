@@ -29,7 +29,7 @@ public sealed class Adventure
     public byte[] Token = Crypto.Random(16);
     public DateTime Created = DateTime.UtcNow, Played;
     public long Seconds;
-    public int MaxPlayers = 4;
+    public int MaxPlayers = 2;
     public bool Closed;                    // aucun nouveau joueur ; les joueurs connus reviennent
     public readonly Dictionary<string, PlayerProfile> Players = new();
     readonly object _gate = new();

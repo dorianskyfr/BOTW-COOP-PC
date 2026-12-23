@@ -450,6 +450,7 @@ static void guest_call(Cpu *c, uint64_t fn) {
 static bool korok_share_hold_real(Cpu *c, const EvWorld *w) { (void)c, (void)w; return false; }
 static bool korok_hold_item_real(const EvItem *it) { (void)it; return false; }
 
+static bool hostsave_prohib_ours(void) { return false; }  // (Seamless: hostsave.inc is not part of this test)
 #include "../runtime/coop/gate.inc"
 // (BOTW Seamless Coop) the journal hooks gate.inc calls: off here, the upstream behaviour is what this test checks
 // (tests/test_seamless_progress.c tests the journal).
