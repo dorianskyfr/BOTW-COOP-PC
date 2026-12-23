@@ -1,0 +1,49 @@
+[Unit]
+Description=BOTW Seamless Coop rendezvous server
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/opt/seamless-rendezvous/current
+# Settings: docs/RENDEZVOUS.md. The file is optional.
+EnvironmentFile=-/opt/seamless-rendezvous/settings.env
+Restart=always
+RestartSec=3
+
+# A user of its own, made and removed by systemd; nothing to write anywhere.
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+# It must never disturb the other services of the machine.
+MemoryMax=64M
+CPUQuota=25%
+TasksMax=16
+Nice=5
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=60
+
+[Install]
+WantedBy=multi-user.target

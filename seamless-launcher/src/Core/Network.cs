@@ -21,6 +21,8 @@ public sealed class SessionInfo
     public string HostName = "";
     public int Port = 47000;
     public string Password = "";
+    /// <summary>Code court : la partie publique, connue du serveur de rendez-vous, et le secret, qu'il ne reçoit jamais.</summary>
+    public string Lookup = "", Secret = "";
 }
 
 /// <summary>

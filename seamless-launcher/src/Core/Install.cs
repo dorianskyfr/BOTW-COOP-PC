@@ -66,8 +66,10 @@ public sealed class GameInstall
         return null;
     }
 
+    public static bool IgnoreRunning;  // (essais automatiques, sur de faux jeux)
     public static bool GameRunning()
     {
+        if (IgnoreRunning) return false;
         var all = Process.GetProcessesByName("savagewind");
         foreach (var p in all) p.Dispose();
         return all.Length > 0;
@@ -175,7 +177,7 @@ public static class Installer
     }
 
     /// <summary>L'archive a un seul dossier racine « Co-op ». Aucun chemin ne peut en sortir.</summary>
-    static void Extract(string zip, string to, Action<int> progress, CancellationToken stop)
+    internal static void Extract(string zip, string to, Action<int> progress, CancellationToken stop)
     {
         Directory.CreateDirectory(to);
         using var a = OpenZip(zip);

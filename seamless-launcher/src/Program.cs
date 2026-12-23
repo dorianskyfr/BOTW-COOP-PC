@@ -114,6 +114,7 @@ public static class Program
             int last = -10;
             void P(int p, string t) { if (p >= last + 10 || p == 100 || p < last) { last = p; o.WriteLine($"  {p,3} % {t}"); } }
             var none = CancellationToken.None;
+            string Arg(string n) { int i = Array.IndexOf(args, n); return i >= 0 && i + 1 < args.Length ? args[i + 1] : throw new UserError("il manque " + n); }
             Task.Run(async () =>
             {
                 switch (command)
@@ -122,6 +123,20 @@ public static class Program
                         o.WriteLine($"lanceur {Version} portable={AppPaths.Portable}");
                         o.WriteLine("jeu : " + (e.Game == null ? "dossier non indiqué" : e.Game.Problem() ?? "prêt"));
                         o.WriteLine("mod : " + (e.Installed == "" ? "absent" : e.Installed) + ", précédente : " + (e.CanRollback ? e.Settings.PreviousVersion : "aucune"));
+                        break;
+                    case "setup":
+                        var setup = new GameSetup(e, Arg("--to")) { Sources = new[] { Arg("--files") }, Keys = Arg("--keys") };
+                        await setup.RunAsync(P, none);
+                        o.WriteLine(setup.Warning() ?? "aucun défaut");
+                        break;
+                    case "packs":
+                        using (var set = GameFilesSet.Open(GameFilesSet.Candidates(new[] { Arg("--files") }), ConsoleKeys.Load(Arg("--keys"))))
+                        {
+                            foreach (var x in set.Packs) o.WriteLine($"{x.Label} ({x.TitleId:x16}, {Files.Size(x.Size)})");
+                            foreach (var x in set.Ignored) o.WriteLine("ignoré : " + x);
+                            o.WriteLine(set.Problem() ?? "complet");
+                            if (args.Contains("--to")) { set.Extract(Arg("--to"), P, 0, 100, none); o.WriteLine("extrait"); }
+                        }
                         break;
                     case "find": foreach (var d in GameInstall.Find(none)) o.WriteLine(d); break;
                     case "check": await e.CheckAsync(none); o.WriteLine(e.Latest == null ? "aucune version publiée" : $"publiée {e.Latest.Version}, mise à jour : {e.UpdateAvailable}"); break;

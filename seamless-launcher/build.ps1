@@ -6,7 +6,7 @@
 #   powershell -File seamless-launcher\build.ps1 -Package        everything (after Co-op\build_coop.sh)
 #   ... -KeyFile <private key>                                   signs release.json (new-release-key.ps1)
 #   ... -Test                                                    also builds and runs the launcher's tests
-param([switch]$Package, [switch]$Test, [string]$KeyFile = '', [string]$Version = '', [string]$Out = '', [string]$ModDir = '')
+param([switch]$Package, [switch]$Test, [string[]]$TestGroups = @('coeur', 'aventures', 'reseau'), [string]$KeyFile = '', [string]$Version = '', [string]$Out = '', [string]$ModDir = '')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $here = $PSScriptRoot
@@ -51,7 +51,7 @@ $info = Join-Path $obj 'Version.cs'
 "@)
 $icon = Join-Path $here 'icon.ico'
 function Invoke-Csc([string]$Target, [string]$Exe, [string[]]$Sources, [string[]]$Extra) {
-    $a = @('/nologo', "/target:$Target", '/platform:x64', '/langversion:12', '/optimize+', '/deterministic+', '/debug-', '/nostdlib+', '/nowarn:1701,1702',
+    $a = @('/nologo', "/target:$Target", '/platform:x64', '/langversion:12', '/optimize+', '/deterministic+', '/debug-', '/unsafe+', '/nostdlib+', '/nowarn:1701,1702',
         '/nullable:disable', '/utf8output', '/warnaserror+', "/pathmap:$repo=.", "/win32manifest:$here\app.manifest", "/out:$Exe")
     if (Test-Path $icon) { $a += "/win32icon:$icon" }
     foreach ($r in 'mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms', 'System.Net.Http', 'System.IO.Compression',
@@ -69,9 +69,14 @@ Invoke-Csc 'winexe' $exe ($core + $ui + (Join-Path $here 'src\Program.cs')) @()
 
 if ($Test) {
     $t = Join-Path $obj 'launcher-tests.exe'
-    Invoke-Csc 'exe' $t ($core + $ui + (Join-Path $here 'src\Program.cs') + (Join-Path $here 'tests\Tests.cs')) @('/main:SeamlessLauncher.Tests')
-    & $t
-    if ($LASTEXITCODE) { throw 'launcher tests failed' }
+    Invoke-Csc 'exe' $t ($core + $ui + (Join-Path $here 'src\Program.cs') + (Get-ChildItem (Join-Path $here 'tests') -Filter *.cs | Sort-Object Name).FullName) @('/main:SeamlessLauncher.Tests')
+    $runs = foreach ($g in $TestGroups) {
+        $o = Join-Path $obj "tests-$g.txt"
+        [pscustomobject]@{ Out = $o; P = Start-Process $t $g -NoNewWindow -PassThru -RedirectStandardOutput $o -RedirectStandardError "$o.err" }
+    }
+    $bad = 0
+    foreach ($r in $runs) { $null = $r.P.Handle; $r.P.WaitForExit(); [IO.File]::ReadAllText($r.Out); [IO.File]::ReadAllText("$($r.Out).err"); if ($r.P.ExitCode) { $bad++ } }
+    if ($bad) { throw 'launcher tests failed' }
 }
 if (!$Package) { return }
 

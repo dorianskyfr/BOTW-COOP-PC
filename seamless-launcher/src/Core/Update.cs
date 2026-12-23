@@ -155,55 +155,74 @@ public sealed class Updater : IDisposable
         catch (OperationCanceledException) when (!stop.IsCancellationRequested) { throw new UserError("Le serveur des mises à jour ne répond pas."); }
     }
 
-    /// <summary>Télécharge dans un fichier temporaire ; il ne prend son nom qu'une fois sa taille et son SHA-256 vérifiés.</summary>
-    public async Task<string> DownloadAsync(ReleaseInfo rel, ReleaseAsset asset, string dir, Action<int, string> progress, CancellationToken stop)
+    public Task<string> DownloadAsync(ReleaseInfo rel, ReleaseAsset asset, string dir, Action<int, string> progress, CancellationToken stop) => DownloadAsync(rel.BaseUrl, asset, dir, progress, stop);
+
+    /// <summary>
+    /// Télécharge dans un fichier temporaire ; il ne prend son nom qu'une fois sa taille et son SHA-256 vérifiés.
+    /// Après une coupure, reprend là où il s'était arrêté si le serveur le permet.
+    /// </summary>
+    public async Task<string> DownloadAsync(string baseUrl, ReleaseAsset asset, string dir, Action<int, string> progress, CancellationToken stop)
     {
         Directory.CreateDirectory(dir);
-        string path = Path.Combine(dir, asset.Name), part = path + ".part";
+        string path = Path.Combine(dir, asset.Name), part = path + "." + asset.Sha256.Substring(0, 8) + ".part";
         if (File.Exists(path) && new FileInfo(path).Length == asset.Size && Files.Sha256(path) == asset.Sha256) return path;
         try
         {
-            using (var sha = SHA256.Create())
+            for (int attempt = 1; ; attempt++)
             {
-                using (var r = await _http.GetAsync(rel.BaseUrl + Uri.EscapeDataString(asset.Name), HttpCompletionOption.ResponseHeadersRead, stop).ConfigureAwait(false))
+                try { await PartAsync(baseUrl + Uri.EscapeDataString(asset.Name), asset, part, progress, stop).ConfigureAwait(false); break; }
+                catch (Exception e) when ((e is HttpRequestException || e is IOException || e is TimeoutException) && attempt < 4)
                 {
-                    if (!r.IsSuccessStatusCode) throw new UserError($"Téléchargement refusé ({(int)r.StatusCode}).");
-                    using var s = await r.Content.ReadAsStreamAsync().ConfigureAwait(false);
-                    using var f = new FileStream(part, FileMode.Create, FileAccess.Write);
-                    var buf = new byte[1 << 17];
-                    long done = 0;
-                    int last = -1;
-                    for (;;)
-                    {
-                        var read = s.ReadAsync(buf, 0, buf.Length, stop);
-                        if (await Task.WhenAny(read, Task.Delay(30000, stop)).ConfigureAwait(false) != read)
-                        {
-                            stop.ThrowIfCancellationRequested();
-                            throw new UserError("Le téléchargement est bloqué depuis 30 secondes. Réessayez.");
-                        }
-                        int n = await read.ConfigureAwait(false);
-                        if (n == 0) break;
-                        done += n;
-                        if (done > asset.Size) throw new UserError("Le fichier reçu est plus grand qu'annoncé : il est refusé.");
-                        sha.TransformBlock(buf, 0, n, null, 0);
-                        f.Write(buf, 0, n);
-                        int pct = (int)(done * 100 / asset.Size);
-                        if (pct != last) progress(last = pct, $"Téléchargement : {Files.Size(done)} sur {Files.Size(asset.Size)}");
-                    }
-                    if (done != asset.Size) throw new UserError("Le téléchargement a été coupé. Réessayez.");
+                    Log.Write("téléchargement coupé, reprise : " + e.GetBaseException().Message);
+                    await Task.Delay(1000 * attempt, stop).ConfigureAwait(false);
                 }
-                sha.TransformFinalBlock(new byte[0], 0, 0);
-                if (Files.Hex(sha.Hash) != asset.Sha256) throw new UserError("Le fichier reçu est abîmé ou modifié (SHA-256 différent) : il est refusé.");
+            }
+            if (Files.Sha256(part) != asset.Sha256)
+            {
+                File.Delete(part);
+                throw new UserError("Le fichier reçu est abîmé ou modifié (SHA-256 différent) : il est refusé.");
             }
             File.Delete(path);
             File.Move(part, path);
             return path;
         }
-        catch (Exception e) when (e is HttpRequestException || e is IOException && !(e is FileNotFoundException))
+        catch (Exception e) when (e is HttpRequestException || e is IOException || e is TimeoutException)
         {
-            throw new UserError("Téléchargement interrompu : " + e.GetBaseException().Message, e);
+            throw new UserError("Téléchargement coupé : " + e.GetBaseException().Message + "\n\nCe qui est déjà reçu est gardé : réessayez pour continuer.", e);
         }
-        finally { if (File.Exists(part)) try { File.Delete(part); } catch (IOException) { } }
+    }
+
+    async Task PartAsync(string url, ReleaseAsset asset, string part, Action<int, string> progress, CancellationToken stop)
+    {
+        long done = File.Exists(part) ? new FileInfo(part).Length : 0;
+        if (done == asset.Size) return;
+        if (done > asset.Size) done = 0;
+        using var ask = new HttpRequestMessage(HttpMethod.Get, url);
+        if (done > 0) ask.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(done, null);
+        using var r = await _http.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead, stop).ConfigureAwait(false);
+        if (!r.IsSuccessStatusCode) throw new UserError($"Téléchargement refusé ({(int)r.StatusCode}).");
+        if (r.StatusCode != HttpStatusCode.PartialContent || r.Content.Headers.ContentRange?.From != done) done = 0;
+        using var s = await r.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        using var f = new FileStream(part, done > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write);
+        var buf = new byte[1 << 17];
+        var meter = new Meter(progress, "Téléchargement", asset.Size, 0, 100);
+        if (done > 0) meter.Add(done, true);
+        while (done < asset.Size)
+        {
+            var read = s.ReadAsync(buf, 0, buf.Length, stop);
+            if (await Task.WhenAny(read, Task.Delay(30000, stop)).ConfigureAwait(false) != read)
+            {
+                stop.ThrowIfCancellationRequested();
+                throw new TimeoutException("aucune donnée depuis 30 secondes");
+            }
+            int n = await read.ConfigureAwait(false);
+            if (n == 0) throw new IOException("connexion fermée avant la fin");
+            done += n;
+            if (done > asset.Size) { f.SetLength(0); throw new UserError("Le fichier reçu est plus grand qu'annoncé : il est refusé."); }
+            f.Write(buf, 0, n);
+            meter.Add(n);
+        }
+        if (await s.ReadAsync(buf, 0, 1, stop).ConfigureAwait(false) > 0) { f.SetLength(0); throw new UserError("Le fichier reçu est plus grand qu'annoncé : il est refusé."); }
     }
 }
 

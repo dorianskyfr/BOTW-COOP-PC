@@ -28,20 +28,27 @@ static class Tests
         catch (Exception e) { Check(name + " (" + e.GetType().Name + " " + e.Message + ")", false); }
     }
 
-    static int Main()
+    static int Main(string[] args)
     {
         _root = Path.Combine(Path.GetTempPath(), "seamless essais é à " + Guid.NewGuid().ToString("N").Substring(0, 8));  // (espaces et accents exprès)
         AppPaths.Data = Path.Combine(_root, "données");
         try
         {
-            Basics();
-            Settings();
-            Codes();
-            Install();
-            Saves();
-            Update().GetAwaiter().GetResult();
-            Probe().GetAwaiter().GetResult();
-            Env();
+            GameInstall.IgnoreRunning = true;
+            string only = args.Length > 0 ? args[0] : "";   // (groupes indépendants, lancés en même temps par build.ps1)
+            if (only is "" or "coeur")
+            {
+                Basics();
+                Settings();
+                Codes();
+                Install();
+                Saves();
+                Update().GetAwaiter().GetResult();
+                Probe().GetAwaiter().GetResult();
+                Env();
+            }
+            if (only is "" or "aventures") AdventureTests.Run(Check).GetAwaiter().GetResult();
+            if (only is "" or "reseau") NetTests.Run(Check).GetAwaiter().GetResult();
         }
         finally { try { Files.DeleteTree(_root); } catch (IOException) { } }
         Console.WriteLine($"lanceur : {_pass} réussis, {_fail} échoués");
