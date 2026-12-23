@@ -22,13 +22,13 @@ Le lanceur télécharge le moteur Savage Wind 0.7.1-beta.1 chez son auteur. N'ut
 Ouvrez « Mon profil » et remplissez « PSEUDO » (23 lettres au plus). Choisissez aussi la langue du jeu.
 
 ## Héberger
-1. Page « Jouer », partie « J'héberge ».
+1. Page « Héberger une aventure ».
 2. Choisissez une aventure, ou cliquez « Nouvelle… ».
 3. Cliquez « OUVRIR LA PARTIE », puis « Copier le code ».
 4. Envoyez le code à vos amis, puis cliquez « LANCER LE JEU ».
 
 ## Rejoindre
-1. Page « Jouer », partie « Je rejoins un ami ».
+1. Page « Rejoindre un ami ».
 2. Collez le code (bouton « Coller »). Ajoutez le mot de passe s'il y en a un.
 3. Cliquez « REJOINDRE ».
 4. Cliquez « LANCER LE JEU » quand le bouton le propose. L'hôte lance son jeu en premier.
