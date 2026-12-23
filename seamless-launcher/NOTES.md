@@ -1,17 +1,16 @@
-Bêta privée 3 : jouer à plusieurs, du début à la fin, avec un seul fichier à télécharger.
+Bêta privée 4 : les dialogues importants se vivent ensemble.
 
 Nouveau
-- Installation complète depuis vos propres fichiers de jeu (NSP ou XCI) et votre prod.keys. Plus besoin d'installer Savage Wind avant.
-- Aventures chez l'hôte : son PC garde le monde et les personnages de tous. Un ami rejoint avec un code, sans sauvegarde à lui.
-- Connexion par code court, directe quand c'est possible, sinon par un relais chiffré.
-- Reconnexion automatique après une coupure ou un plantage, chez l'hôte comme chez l'invité.
-- Le lanceur se met à jour lui-même, au même endroit, et revient à l'ancienne version si la nouvelle ne s'ouvre pas.
-- Corrigé : une récompense de quête obtenue loin de l'invité, comme la paravoile, pouvait ne pas lui arriver.
+- Dialogues importants (vieil homme, Impa, chefs des peuples, Arbre Mojo…) : rien ne commence avant que chaque joueur connecté ait dit oui. Un message discret s'affiche. Bas maintenu : rejoindre, et si vous êtes loin, une deuxième fois pour vous téléporter. Bas deux fois : plus tard. Le menu co-op le propose aussi.
+- Personne n'est téléporté ni forcé. Si votre partenaire part, vous êtes prévenu et vous pouvez continuer seul.
+- Lanceur : pages séparées pour héberger, rejoindre et le salon. Les règles se choisissent pour chaque aventure : « Seamless », « Survie coopérative » ou vos propres réglages.
+- Corrigé : avec les dégâts entre joueurs activés, les armes à deux mains et les bras de squelette ne touchaient pas l'autre joueur.
+- Dégâts entre joueurs désactivés et deux joueurs par défaut.
 
 À savoir
-- Tous les joueurs doivent avoir la même version du mod.
-- Première installation : 15 à 40 minutes, une seule fois.
-- Gardez le lanceur ouvert pendant la partie.
-- Nouvelle aventure : l'histoire commence toute seule chez les deux joueurs. Avancez ensemble.
-- Pas encore partagés : arbres en feu, échanges d'objets entre joueurs. DLC installés, mais leur synchronisation reste expérimentale.
+- Tous les joueurs doivent avoir la même version : mettez à jour chez chacun.
+- Une fois le dialogue commencé, chacun lit et répond à son rythme.
+- Les marchands, auberges et discussions ordinaires restent individuels.
+- « Survie coopérative » est prévue pour deux joueurs.
+- Pas encore partagés : arbres en feu, échanges d'objets entre joueurs. Synchronisation des DLC expérimentale.
 - Essais faits avec deux copies du jeu sur un seul PC. Le jeu entre deux maisons reste à valider.

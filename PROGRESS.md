@@ -2,6 +2,11 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-23 — 0.9.0-beta.4 : dialogues importants à plusieurs, règles par aventure
+Niveau E assisté, à deux instances, tests du mod 35/35 : [relevé](docs/evidence/2026-12-23_dialogues-et-regles.md). Un dialogue important attend l'accord de chaque joueur connecté, sans téléportation forcée. Le lanceur a des pages séparées et des règles par aventure, chacune essayée activée et désactivée. Défaut corrigé : les armes à deux mains ne touchaient jamais l'autre joueur.
+
+Reste du cahier 1.0 : réponses pilotées par l'initiateur, registre des récompenses, page des nouveautés, anglais, choix du mode Expert, plus de deux joueurs, essai entre deux maisons.
+
 ## 2026-12-23 — Sprint 10 : Vah Naboris libérée à deux, sprint en pause
 Niveau E assisté, à deux instances : [relevé](docs/evidence/2026-12-23_naboris-liberee.md). L'Ombre de foudre est vaincue par des coups, sans PV ni drapeau forcé. Chacun a son réceptacle de cœur et la Colère d'Urbosa, utilisée en jeu, et le rechargement conserve tout. Deux défauts sont corrigés : le boss figé à deux (AFTERIMAGE) et la scène d'Urbosa manquée par le joueur qui annule à l'unité principale (BEASTSCENE).
 

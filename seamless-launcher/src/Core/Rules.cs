@@ -60,6 +60,7 @@ public sealed class Rules
     {
         ("Histoire", "Commune : une étape franchie compte pour tous, même loin ou absent."),
         ("Cinématiques", Scenes ? "Jouées ensemble quand vous êtes proches." : "Chacun les siennes."),
+        ("Dialogues importants", Scenes ? "Ils attendent l'accord de tous avant de commencer." : "Chacun les siens, sans attendre."),
         ("Ennemis", "Les mêmes pour tous, avec une vie commune."),
         ("Coffres", SharedLoot ? "Communs, un seul contenu : il va à celui qui ouvre." : "Communs : à côté, chacun reçoit le contenu. Plus loin, le coffre vous attend."),
         ("Butin", SharedLoot ? "Un seul exemplaire, au premier qui le ramasse. Prévu pour deux joueurs." : "Chacun le sien."),

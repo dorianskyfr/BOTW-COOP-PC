@@ -1,4 +1,4 @@
-# Bêta privée 0.9.0-beta.3
+# Bêta privée 0.9.0-beta.4
 
 ## Installer et jouer
 Un seul fichier à télécharger : `BOTW-Seamless-Coop.exe`. Le [guide de démarrage](GUIDE_DEMARRAGE.md) tient sur une page.
@@ -23,6 +23,8 @@ Tout a été joué **sur un seul PC, avec deux copies du jeu, en grande partie a
 | Début d'une aventure neuve : réveil, tablette, sortie du sanctuaire | joué à deux |
 | Ruta, Medoh, Rudania, Naboris : Fléau, libération, récompenses pour chacun | joué à deux |
 | Ganon, Bête du Fléau, fin, générique, sauvegarde étoilée | joué à deux |
+| Dialogues importants attendus par tous : vieil homme, Impa, Dorefah, Kaï, Riju (début) | joué à deux ([relevé](evidence/2026-12-23_dialogues-et-regles.md)) |
+| Règles de l'aventure, activées et désactivées | joué à deux |
 | Lune de sang commune, voix de Zelda à distance, invitations aux combats | joué à deux |
 
 ## Limites connues
@@ -32,6 +34,7 @@ Tout a été joué **sur un seul PC, avec deux copies du jeu, en grande partie a
 - Un invité qui arrive dans une aventure avancée reçoit l'histoire, les cœurs et les pouvoirs, mais ni tenue, ni armes, ni Épée de Légende.
 - L'armure et les cheveux de l'autre joueur sont cachés pendant le combat contre le Fléau d'une créature divine. Sans cette protection, le jeu plante.
 - Un arbre qui brûle ne brûle que chez celui qui l'a allumé. Le feu d'herbe est partagé au départ, sa propagation est calculée sur chaque PC.
+- Dialogue important : une fois commencé, chacun lit et répond à son rythme. Buldo et l'Arbre Mojo n'ont pas été essayés.
 - Pendant un mini-jeu chronométré, terminer la même quête chez l'autre joueur peut laisser le chronomètre affiché.
 - Échanges d'objets entre joueurs : désactivés ([pourquoi](evidence/2026-12-22_g6-dons.md)).
 - DLC installés, mais leur synchronisation est expérimentale. Mode Expert à plusieurs peu essayé.

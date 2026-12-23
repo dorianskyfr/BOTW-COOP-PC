@@ -164,8 +164,9 @@ public sealed partial class MainForm : Form
         foreach (var kv in _pages)
         {
             var tab = kv.Value.Tab;
-            tab.Visible = kv.Key != Lobby || _e.Session != null;
-            if (!tab.Visible) continue;
+            bool shown = kv.Key != Lobby || _e.Session != null;   // (Visible se lit « faux » tant que la fenêtre n'est pas ouverte)
+            tab.Visible = shown;
+            if (!shown) continue;
             tab.SetBounds(S(12), S(y), S(Side - 24), S(38));
             y += 42;
         }

@@ -67,7 +67,8 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Étape | Niveau |
 |---|---|
 | Plateau du Prélude, 4 runes, paravoile | — |
-| Cocorico, Impa, Elimith, souvenirs | — |
+| Cocorico : Impa | E assisté ([relevé](evidence/2026-12-23_dialogues-et-regles.md)) |
+| Elimith, souvenirs | — |
 | Sanctuaires, tours | — |
 | Ruta : combat | E assisté ([relevé](evidence/2026-12-21_ombre-eau-pc.md)) |
 | Medoh : combat, libération, Rage de Revali | E assisté ([relevé](evidence/2026-12-21_ombre-vent-pc.md)) |
@@ -76,3 +77,12 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Pouvoirs des Prodiges | — |
 | Château, Ganon, Bête du Fléau | Ganon et Bête : E assisté. Fléaux du château et baisse initiale des PV : — |
 | Épilogue, générique, sauvegardes étoilées | E assisté (2 instances) |
+
+## Dialogues et règles (0.9.0-beta.4)
+| Fonction | Niveau | Preuve |
+|---|---|---|
+| Accord de tous avant un dialogue important | E assisté, 2 instances | [relevé](evidence/2026-12-23_dialogues-et-regles.md) |
+| Scène automatique retenue (Dorefah) | E assisté, 2 instances | idem |
+| Déconnexion pendant l'attente | E assisté, 2 instances | idem |
+| Règles du lanceur activées et désactivées | E assisté, 2 instances | idem |
+| Dialogues à trois joueurs et plus | A | `test_coop_talk` |

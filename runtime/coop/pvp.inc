@@ -252,8 +252,13 @@ static void hitwatch_frame(uint64_t pa) {
 static void pvp_melee(Cpu *c, uint64_t pa, const CoopState *rs, uint64_t now, bool trace) {
     const CoopGear *g = &rs->gear[COOP_GEAR_WEAPON];
     // (the Korok Leaf blows wind instead: pvp_wind)
-    if (!pvp_on() || !pvp_attack_anim(rs->anim) || !g->name[0] || g->bone != COOP_BONE_WEAPON_R ||
-        !strcmp(g->name, "Weapon_Lsword_056")) {
+    // (Seamless, 2026-12-23) During an attack the weapon is in the hand, whatever bone its place is sent on: two-handed
+    // ones come on the forearm (HOLDARM), a skeleton's arm hangs away from the hand and comes on the back. Neither ever
+    // touched anyone while only Weapon_R counted.
+    bool held = g->bone > COOP_BONE_NONE && g->bone < COOP_BONE_COUNT;
+    if (trace && (!pvp_on() || !held || !g->name[0]) && pvp_attack_anim(rs->anim))
+        LOG("[coop] pvptrace: no blade: on %d, weapon \"%s\", bone %d, anim %d\n", pvp_on(), g->name, g->bone, rs->anim);
+    if (!pvp_on() || !pvp_attack_anim(rs->anim) || !g->name[0] || !held || !strcmp(g->name, "Weapon_Lsword_056")) {
         pvp.have_prev = false;
         return;
     }
@@ -265,7 +270,10 @@ static void pvp_melee(Cpu *c, uint64_t pa, const CoopState *rs, uint64_t now, bo
     float apos[3] = {am[3], am[7], am[11]};
     if (dist3(apos, me) > 5.0f && !trace) { pvp.have_prev = false; return; }
     float b[12], m[12];
-    if (!bone_matrix(c, avatar.actor, "Weapon_R", b)) return;
+    if (!bone_matrix(c, avatar.actor, coop_bone_name[g->bone], b)) {
+        if (trace) LOG("[coop] pvptrace: the avatar has no hand bone\n");
+        return;
+    }
     // (the bone is from the last model update, before this frame's move of the avatar: carried along, gear_frame)
     float inv[12], delta[12], bn[12];
     if (avatar.have_prev && mtx_inv(avatar.mtx_prev, inv)) {

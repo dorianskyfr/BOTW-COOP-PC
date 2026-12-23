@@ -2,6 +2,17 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### 0.9.0-beta.4 (pre-release, 2026-12-23)
+
+- New: story conversations wait for everyone (TALKSYNC). When a player speaks to an important character, nothing starts until
+  every connected player has agreed: hold D-Pad Down (or the co-op menu) to join, twice quickly for later. Nobody is moved
+  without asking. Scenes that start by walking in (the Zora king) are held the same way. Merchants, inns and ordinary talk
+  stay individual. Off with the shared cutscenes, or `SAVAGEWIND_COOP_TALKSYNC=0`. Once started, each player reads and
+  answers at their own pace. See [what was tested](docs/evidence/2026-12-23_dialogues-et-regles.md).
+- Launcher: separate host, join and lobby pages; co-op modes and rules kept with each adventure.
+- Fixed: with player damage on, two-handed weapons and skeleton arms never hit the other player.
+- No damage between friends and two players by default.
+
 ### 0.9.0-beta.3 (pre-release, 2026-12-23)
 
 - Launcher: full installation from the player's own NSP / XCI files and prod.keys. It downloads the Savage Wind engine from its

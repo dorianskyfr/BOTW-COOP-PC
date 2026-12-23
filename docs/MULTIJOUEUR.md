@@ -26,7 +26,14 @@ Pendant l'attente, le bouton du jeu affiche « ATTENTE DE L'HÔTE ».
 La page « Multijoueur » propose « Diagnostic réseau » et « Autoriser le lanceur (pare-feu) ». Si rien ne marche, essayez un VPN comme Tailscale ou ZeroTier.
 
 ## Règles
-Elles se règlent page « Multijoueur ». Celles de l'hôte s'appliquent à tous. Les échanges d'objets entre joueurs sont désactivés. Le DLC à plusieurs est expérimental. Le chat vocal du jeu n'est pas testé.
+Elles se choisissent quand vous hébergez et restent avec l'aventure. Celles de l'hôte s'appliquent à tous. Les échanges d'objets entre joueurs sont désactivés. Le DLC à plusieurs est expérimental. Le chat vocal du jeu n'est pas testé.
+
+## Dialogues importants
+Quand un joueur parle à un personnage important, rien ne commence avant l'accord de tous les joueurs connectés. Un message s'affiche :
+- Bas maintenu : rejoindre. Si vous êtes loin, maintenez une deuxième fois pour vous téléporter, ou venez à pied.
+- Bas deux fois : plus tard. Rien n'a commencé et votre ami est prévenu.
+
+Le menu co-op propose la même chose. Les marchands, auberges et discussions ordinaires restent individuels.
 
 ## Première visite d'un invité
 L'hôte crée son personnage à partir de son aventure (histoire, sanctuaires, cœurs, runes), sans ses objets. L'invité n'a ni Épée de Légende ni armure.

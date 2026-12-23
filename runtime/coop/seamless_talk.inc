@@ -65,8 +65,8 @@ static const char *tk_person(int row) {  // (after "parler")
         {"Npc_Zora003", "au roi Dorefah"}, {"Water_Relic", "au roi Dorefah"}, {"Npc_Zora004", "à Meryth"}, {"Npc_ZoraB001", "à Sidon"},
         {"Npc_oasis003", "à Riju"}, {"Npc_oasis025", "à Cherisah"}, {"Npc_SmallOasis006", "à Benjamin"},
         {"Npc_SmallOasis008", "à Vivian"}, {"Npc_Goron006", "à Buldo"}, {"Npc_Goron020", "à Yunobo"},
-        {"Npc_Goron030", "à Forjann"}, {"Npc_HighMountain004", "à Kanéli"}, {"Npc_HighMountain005", "à Dézelle"},
-        {"Npc_ValleyVillage010", "à Teba"}, {"Musician", "à Asarim"}, {"DekuTree", "au Vénérable Arbre Mojo"},
+        {"Npc_Goron030", "à Forjann"}, {"Npc_HighMountain004", "à Kaï"}, {"Npc_HighMountain005", "à Dézelle"},
+        {"Npc_ValleyVillage010", "à Teba"}, {"Musician", "à Asarim"}, {"DekuTree", "à l'Arbre Mojo"},
         {"NPC_artist_009", "au peintre"}};
     for (size_t i = 0; i < sizeof who / sizeof *who; i++)
         if (strstr(tk_tab[row].flow, who[i][0]) || strstr(tk_tab[row].entry, who[i][0])) return who[i][1];

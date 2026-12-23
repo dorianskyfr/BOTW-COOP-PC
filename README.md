@@ -2,7 +2,7 @@
 
 **Zelda: Breath of the Wild en coopération seamless, en natif sur PC, jusqu'à 8 joueurs.** Toute l'aventure se joue à plusieurs dans un même monde : les quêtes avancent pour toute l'équipe, une victoire compte pour tous, et un joueur qui arrive en retard ou se reconnecte récupère ce qu'il a manqué.
 
-> ⚠️ **Projet en développement, aucune version publiée.** Ce qui est annoncé ci-dessous est marqué avec son niveau de validation réel. Le détail se trouve dans [docs/MATRICE_VALIDATION.md](docs/MATRICE_VALIDATION.md). Rien n'est « fini » tant que ce n'est pas validé en jeu.
+> ⚠️ **Projet en développement.** Une [version d'essai](https://github.com/dorianskyfr/BOTW-COOP-PC/releases) est disponible, sans version stable pour l'instant. Ce qui est annoncé ci-dessous est marqué avec son niveau de validation réel. Le détail se trouve dans [docs/MATRICE_VALIDATION.md](docs/MATRICE_VALIDATION.md). Rien n'est « fini » tant que ce n'est pas validé en jeu.
 
 C'est la suite PC de mon projet Switch [BOTW-COOP-mod](https://github.com/dorianskyfr/BOTW-COOP-mod). Le moteur est [Savage Wind Co-op](https://github.com/Jaumjvrs/SavageWind-Coop), le coop de la recompilation statique [Savage Wind](https://github.com/Revivedx/SavageWindRecomp). Le jeu tourne nativement, sans émulateur.
 
@@ -28,13 +28,13 @@ L'ordre de travail est dans [ROADMAP.md](ROADMAP.md) et le journal de bord dans 
 Mesuré sur un Ryzen 5 5600X, une RTX 3070 et 32 Go de RAM : 60 FPS dans le monde ; environ 6,5 Go de RAM par instance ([mesures](docs/evidence/2026-12-20_phase2-3-lancement-et-instances-locales.md)).
 
 ## Compiler et essayer
-Il n'y a pas encore de version prête à installer. Depuis le code source :
+Pour jouer, téléchargez `BOTW-Seamless-Coop.exe` dans la [dernière version d'essai](https://github.com/dorianskyfr/BOTW-COOP-PC/releases) et suivez le [guide de démarrage](docs/GUIDE_DEMARRAGE.md). Pour compiler depuis le code source :
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Co-op\build_coop.ps1 -Setup   # outils (MSYS2, Python) puis compilation
 ```
 
-Le dossier obtenu, `build/coop-dist/Co-op`, se place dans le dossier de Savage Wind. On lance ensuite `Co-op\Savage Wind Co-op.exe`. Tous les joueurs d'une partie doivent avoir la même version : le protocole Seamless (241) refuse les versions upstream de Savage Wind Co-op.
+Le dossier obtenu, `build/coop-dist/Co-op`, se place dans le dossier de Savage Wind. On lance ensuite `Co-op\Savage Wind Co-op.exe`. Tous les joueurs d'une partie doivent avoir la même version : le protocole Seamless (243) refuse les versions upstream de Savage Wind Co-op.
 
 Pour les tests :
 - `tools/seamless/run_tests.ps1` lance tous les tests automatiques.
