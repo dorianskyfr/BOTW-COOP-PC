@@ -10,6 +10,7 @@
 // "Shared cutscenes" setting.
 #include "../coop_talk.h"
 #include "../coop_talk_menu.h"
+#include "../coop_detour.h"
 #define COOP_EV_SEAMLESS_TALK 206
 #define TK_NEAR 12.0f                  // metres from the person to count as being there
 #define TK_BTN_A (1ull << 0)
@@ -18,6 +19,7 @@
 #define TK_HOLD_NS 800000000ull
 #define TK_TAP_NS 450000000ull
 #define TK_SHOW_NS 25000000000ull      // the banner of an invitation, then it stays pending in silence
+#define TK_GO_NS 10000000000ull        // a start the game refuses is tried again this long
 #define TK_PASS_NS 15000000000ull      // after the start: the game's own call of it passes
 static const TkRow tk_tab[] = {
 #include "seamless_talk_table.inc"
@@ -37,7 +39,8 @@ static struct {
     uint64_t actor;
     int go;                      // row + 1 to start here
     float go_pos[3];
-    uint64_t go_ns;
+    uint64_t go_ns, go_try;
+    uint64_t quiet_until;        // an automatic scene postponed: not asked again before
     int pass_row;                // row + 1 the game may start itself until pass_until
     uint64_t pass_until;
     uint32_t lived[TK_ROWS];     // situation in which each conversation was last lived here (0: never)
@@ -53,11 +56,13 @@ static bool talksync_on(void) {
     static int on = -1;
     return env_on("SAVAGEWIND_COOP_TALKSYNC", &on);
 }
+// Started by walking in, not by speaking: the game asks again every frame while the player stays there.
+static bool tk_auto(int row) { return !strstr(tk_tab[row].entry, "Talk"); }
 static int tk_flag(const char *name, void *ctx) { (void)ctx; return gdt_get_bool(name); }
 static const char *tk_person(int row) {  // (after "parler")
     static const char *const who[][2] = {
         {"Npc_King_", "au vieil homme"}, {"Npc_Kakariko001", "à Impa"}, {"AncientDoctor", "à Pru'ha"},
-        {"Npc_Zora003", "au roi Dorefah"}, {"Npc_Zora004", "à Meryth"}, {"Npc_ZoraB001", "à Sidon"},
+        {"Npc_Zora003", "au roi Dorefah"}, {"Water_Relic", "au roi Dorefah"}, {"Npc_Zora004", "à Meryth"}, {"Npc_ZoraB001", "à Sidon"},
         {"Npc_oasis003", "à Riju"}, {"Npc_oasis025", "à Cherisah"}, {"Npc_SmallOasis006", "à Benjamin"},
         {"Npc_SmallOasis008", "à Vivian"}, {"Npc_Goron006", "à Buldo"}, {"Npc_Goron020", "à Yunobo"},
         {"Npc_Goron030", "à Forjann"}, {"Npc_HighMountain004", "à Kanéli"}, {"Npc_HighMountain005", "à Dézelle"},
@@ -79,29 +84,36 @@ static void tk_say(uint64_t now, const char *fmt, ...) {
     LOG("[coop] talk: \"%s\"\n", tk.say);
 }
 // ---- the game's call
-// The two names of a request's metadata are its first pointers into itself (event_start_args, story.inc: the names
-// are copied there): flow, then entry.
+// A request's metadata keeps two fixed strings {vtable, text, size, buffer}: the flow at +0x28, the entry at +0x80
+// (seen 2026-12-23 on a person's conversation, an "approach" event and a cutscene).
 static bool tk_names(uint64_t meta, char flow[64], char entry[64]) {
-    if (!in_guest(meta)) return false;
-    int n = 0;
-    for (uint32_t o = 8; o < 0x140 && n < 2; o += 8) {
-        uint64_t p = LD64(meta + o);
-        if (p <= meta || p >= meta + 0x148) continue;
-        if (!text_at(p, n ? entry : flow, 64)) return false;
-        n++;
-    }
-    return n == 2;
+    return in_guest(meta) && text_at(LD64(meta + 0x30), flow, 64) && text_at(LD64(meta + 0x88), entry, 64);
 }
 static bool tk_catch(uint64_t req) {
     char flow[64] = "", entry[64] = "";
-    if (!in_guest(req) || !tk_names(LD64(req + 0x38), flow, entry)) return false;
     static int trace = -1;
     if (trace < 0) trace = getenv("SAVAGEWIND_COOP_TALKTRACE") != NULL;
+    uint64_t meta = in_guest(req) ? LD64(req + 0x38) : 0;
+    if (!tk_names(meta, flow, entry)) {
+        if (trace) {
+            LOG("[coop] talk: event call with other names (request %llx, metadata %llx)\n", (unsigned long long)req, (unsigned long long)meta);
+            for (uint32_t o = 0; in_guest(meta) && o < 0x100; o += 8) {
+                char t[64];
+                if (text_at(LD64(meta + o), t, sizeof t)) LOG("[coop] talk:   +0x%x -> \"%s\"\n", o, t);
+            }
+        }
+        return false;
+    }
     uint64_t now = plat_now_ns();
     if (input_buttons_now() & TK_BTN_A) tk.a_ns = now;
     int row = tk_find(tk_tab, TK_ROWS, flow, entry);
-    if (trace) LOG("[coop] talk: event call %s / %s (row %d, A %.1f s ago)\n", flow, entry, row, (now - tk.a_ns) / 1e9);
-    if (row < 0 || !coop_net_on() || coop_net_shared_story() == 0 || now - tk.a_ns > TK_PRESS_NS) return false;
+    static char last[64];  // (an automatic event refused comes back every frame: once is enough)
+    if (trace && strcmp(last, entry)) {
+        snprintf(last, sizeof last, "%s", entry);
+        LOG("[coop] talk: event call %s / %s (row %d, A %.1f s ago)\n", flow, entry, row, (now - tk.a_ns) / 1e9);
+    }
+    if (row < 0 || !coop_net_on() || coop_net_shared_story() == 0) return false;
+    if (!tk_auto(row) && now - tk.a_ns > TK_PRESS_NS) return false;
     if (!(coop_net_world_players(5.0) & ~(1u << (inv_me() & 7)))) return false;  // (nobody else is connected)
     uint32_t mark;
     const char *why = tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark);
@@ -111,6 +123,14 @@ static bool tk_catch(uint64_t req) {
         return false;
     }
     pthread_mutex_lock(&tk_lock);
+    if (tk_auto(row)) {
+        bool asked = now < tk.quiet_until;  // (refused a moment ago: held in silence, asked again later)
+        for (int p = 0; p < TK_PLAYERS; p++) asked |= tks[p].used && tks[p].talk == row;
+        if (asked) {
+            pthread_mutex_unlock(&tk_lock);
+            return true;
+        }
+    }
     bool fresh = tk.caught != row + 1;
     tk.caught = row + 1, tk.caught_actor = LD64(req + 0x48);
     pthread_mutex_unlock(&tk_lock);
@@ -126,8 +146,9 @@ static void tk_call_hook(Cpu *c) {
 }
 static void talk_hooks_init(void) {
     if (!talksync_on()) return;
-    if ((tk_call_orig = dispatch_lookup(A_EVT_CALL))) hle_override(A_EVT_CALL, tk_call_hook, "seamless event call");
-    LOG("[coop] talk: %d rows, hook %s\n", TK_ROWS, tk_call_orig ? "on" : "not found");
+    // (the game calls it directly: hle_override would never be asked)
+    if (!tk_call_orig) tk_call_orig = (GuestFn)coop_detour((void *)dispatch_lookup(A_EVT_CALL), (void *)tk_call_hook);
+    LOG("[coop] talk: %d rows, hook %s\n", TK_ROWS, tk_call_orig ? "on" : "not possible with this game code: off");
 }
 // ---- messages
 static uint32_t tk_table(void) {
@@ -158,7 +179,18 @@ static void talk_ev(const uint8_t *data, int len, int origin) {
     char who[COOP_NAME_LEN] = "";
     tk_name(origin, who, sizeof who);
     pthread_mutex_lock(&tk_lock);
-    if (w.op == TK_OP_ASK) {
+    TkSession *mine = &tks[me & 7];
+    if (w.op == TK_OP_ASK && mine->used && origin != me && tk_same(&tk_tab[mine->talk], &tk_tab[w.talk])) {
+        // both spoke to the same person at once: one invitation, the lower player number's; the other's is a yes to it
+        if (origin > me) {
+            pthread_mutex_unlock(&tk_lock);
+            return;
+        }
+        mine->used = false;
+        tk_heard(s, origin, &w, me, now);
+        if (s->used) s->state[me] = TK_READY;
+        LOG("[coop] talk: %s asks for the same one: joined\n", who);
+    } else if (w.op == TK_OP_ASK) {
         if (tk_heard(s, origin, &w, me, now))
             LOG("[coop] talk: %s asks for %s / %s (id %u rev %u)\n", who, tk_tab[w.talk].flow, tk_tab[w.talk].entry, w.id, w.rev);
     } else if (w.op == TK_OP_ANSWER && w.initiator == me) {
@@ -166,7 +198,8 @@ static void talk_ev(const uint8_t *data, int len, int origin) {
         if (tk_answer(s, origin, &w, now) && (was != w.state || wb != w.busy)) {
             LOG("[coop] talk: %s answers %d, busy %d\n", who, w.state, w.busy);
             if (w.state == TK_LATER) {
-                tk_say(now, "%s préfère plus tard. Rien n'a commencé : reparlez-lui quand vous voulez.", who);
+                tk_say(now, "%s préfère plus tard. Rien n'a commencé : redemandez quand vous voulez.", who);
+                tk.quiet_until = now + 60000000000ull;
                 tk_send(TK_OP_CANCEL, s, me);
                 s->used = false;
             } else if (was != w.state) {
@@ -176,6 +209,7 @@ static void talk_ev(const uint8_t *data, int len, int origin) {
     } else if (w.op == TK_OP_GO && tk_go(s, origin, &w, me)) {
         tk.go = s->talk + 1, tk.go_ns = now, memcpy(tk.go_pos, s->pos, sizeof tk.go_pos);
         s->used = false;
+        if (mine->used && tk_same(&tk_tab[mine->talk], &tk_tab[w.talk])) mine->used = false;
     } else if (w.op == TK_OP_CANCEL && (origin == w.initiator || origin == 0) && s->used && s->id == w.id) {
         bool said = s->state[me] == TK_LATER;
         s->used = false;
@@ -222,13 +256,19 @@ static void tk_actor_name(int row, char out[64]) {
     if (cut) *cut = 0;
     if ((cut = strstr(out, "_IsPlayed"))) *cut = 0;
 }
-static void tk_start_here(Cpu *c, int row, const float pos[3], uint64_t now) {
+// Starts it here; false: not possible yet (the person ends a greeting, a scene closes), to try again.
+static bool tk_start_here(Cpu *c, int row, const float pos[3], uint64_t now, bool last) {
     uint32_t mark;
     const char *why = tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark);
     const char *flow = tk_tab[row].flow, *entry = tk_tab[row].entry;
     if (!why) {
         tk_say(now, "Vous avez déjà vécu ce dialogue : il se joue chez votre partenaire.");
-        return;
+        return true;
+    }
+    if (tk_auto(row)) {  // (the game starts it itself for each player who is there; the shared scenes bring the others)
+        tk.pass_row = row + 1, tk.pass_until = now + 60000000000ull;
+        LOG("[coop] talk: %s / %s: everyone is ready, the game may start it\n", flow, entry);
+        return true;
     }
     char name[64];
     tk_actor_name(row, name);
@@ -239,11 +279,13 @@ static void tk_start_here(Cpu *c, int row, const float pos[3], uint64_t now) {
         ok = event_start(c, a, flow, entry);
         tk.pass = false;
     }
-    LOG("[coop] talk: start %s / %s with %s %llx: %s\n", flow, entry, name, (unsigned long long)a,
-        ok ? "started" : a ? "refused by the game" : "nobody here");
+    if (!ok && !last) return false;
+    LOG("[coop] talk: start %s / %s with %s %llx: %s (%.1f s after everyone was ready)\n", flow, entry, name,
+        (unsigned long long)a, ok ? "started" : a ? "refused by the game" : "nobody here", (now - tk.go_ns) / 1e9);
     tk.pass_row = row + 1, tk.pass_until = now + TK_PASS_NS;
     if (ok) tk.lived[row] = mark;
     else tk_say(now, "Tout le monde est prêt : parlez %s (A).", tk_person(row));
+    return true;
 }
 static void talk_frame(Cpu *c) {
     if (!talksync_on()) return;
@@ -269,7 +311,8 @@ static void talk_frame(Cpu *c) {
             float pos[3];
             char an[96];
             if (tks[me].used) tk_send(TK_OP_CANCEL, &tks[me], me);
-            if (in_guest(actor)) actor_dist(actor, (float[3]){0}, pos);
+            // (an automatic scene has no person to stand by: the place is where our player walked in)
+            if (!tk_auto(row) && in_guest(actor)) actor_dist(actor, (float[3]){0}, pos);
             else memcpy(pos, (const void *)(uintptr_t)(player_info_ptr() + 0x88), sizeof pos);
             uint32_t id = (uint32_t)(now / 1000000ull) << 6 | (tk.n++ & 7) << 3 | (uint32_t)me;
             tk_open(&tks[me], me, id, row, local_area(an, sizeof an), pos, others, now);
@@ -305,14 +348,14 @@ static void talk_frame(Cpu *c) {
         }
         if (tk_may_start(s, me, now)) {
             tk_send(TK_OP_GO, s, me);
-            start = s->talk + 1, memcpy(start_pos, s->pos, sizeof start_pos);
+            tk.go = s->talk + 1, tk.go_ns = now, memcpy(tk.go_pos, s->pos, sizeof tk.go_pos);
             s->used = false;
             continue;
         }
         if (beat) tk_send(TK_OP_ASK, s, me);
     }
-    if (!start && tk.go && (!in_guest(ev) || now - tk.go_ns > 5000000000ull))
-        start = tk.go, memcpy(start_pos, tk.go_pos, sizeof start_pos), tk.go = 0;
+    if (tk.go && now - tk.go_try >= 250000000ull && (!in_guest(ev) || now - tk.go_ns > TK_GO_NS))
+        start = tk.go, memcpy(start_pos, tk.go_pos, sizeof start_pos), tk.go_try = now;
     // the invitation on the banner: theirs without an answer first, then the one we said yes to, then ours
     TkSession *s = NULL;
     for (int p = 0; p < TK_PLAYERS; p++)
@@ -348,15 +391,17 @@ static void talk_frame(Cpu *c) {
             tk_send(TK_OP_CANCEL, s, me);
             s->used = false;
             tk_say(now, "Dialogue important annulé. Rien n'a commencé.");
+            tk.quiet_until = now + 60000000000ull;
         } else {
             s->state[me] = TK_LATER;
             tk_send(TK_OP_ANSWER, s, me);
             tk_say(now, "Plus tard : rien n'a commencé, votre partenaire est prévenu.");
+            tk.quiet_until = now + 60000000000ull;
         }
     }
     pthread_mutex_unlock(&tk_lock);
     if (tp >= 0 && !coop_tpbuddy_request(tp)) tk_say(now, "Téléportation impossible pour l'instant : rejoignez-le à pied.");
-    if (start) tk_start_here(c, start - 1, start_pos, now);
+    if (start && tk_start_here(c, start - 1, start_pos, now, now - tk.go_ns > TK_GO_NS)) tk.go = 0;
 }
 // ---- the banner (rest.inc rest_hud_publish: after a rest vote, before the fights' invitations)
 static bool talk_hud_fill(CoopRestHud *h, uint64_t now) {
