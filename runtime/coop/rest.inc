@@ -258,6 +258,7 @@ static void rest_ev(const uint8_t *data, int len, int origin) {
     }
 }
 
+static bool talk_hud_fill(CoopRestHud *h, uint64_t now);  // (Seamless, seamless_talk.inc)
 static void rest_hud_publish(uint64_t now) {
     CoopRestHud h = {0};
     if (rst.vote_active && now < rst.vote_end_ns) {
@@ -286,6 +287,7 @@ static void rest_hud_publish(uint64_t now) {
         h.kind = 3;
         snprintf(h.text, sizeof h.text, "%s", rst.notice_text);
     }
+    if (!h.kind) talk_hud_fill(&h, now);  // (Seamless, seamless_talk.inc: an important conversation asked)
     if (!h.kind) invite_hud_fill(&h, now);  // (Seamless, invite.inc: a scripted fight's invitation, when no rest vote)
     pthread_mutex_lock(&rst_hud_lock);
     rst_hud_cur = h;

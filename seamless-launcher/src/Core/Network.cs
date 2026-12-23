@@ -340,7 +340,7 @@ public static class Net
             });
         bool vpn = local.Any(a => a.Vpn);
         var (found, ext) = await UpnpAsync(stop).ConfigureAwait(false);
-        if (!found) o.Add(("warn", $"Aucune box UPnP trouvée. Pour jouer par internet, redirigez vous-même le port UDP {port} vers ce PC, ou utilisez un VPN (Tailscale, ZeroTier)."));
+        if (!found) o.Add(("warn", $"Votre box n'ouvre pas de port toute seule (UPnP). Ce n'est pas un problème avec un code court : la liaison passe par le serveur de rendez-vous, directe ou relayée. Un code long demanderait d'ouvrir le port UDP {port}."));
         else if (ext == null) o.Add(("warn", "La box répond en UPnP mais ne donne pas son adresse publique."));
         else if (IsCgnat(ext) || IsPrivate(ext)) o.Add(("bad", "Votre opérateur partage votre adresse publique (CGNAT) ou une deuxième box est en place : on ne peut pas vous rejoindre directement par internet. Utilisez un VPN, ou laissez un autre joueur héberger."));
         else o.Add(("good", "La box répond en UPnP et a une adresse publique : le jeu lui demandera d'ouvrir le port. Seul l'essai d'un ami depuis chez lui le confirme."));

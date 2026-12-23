@@ -1,0 +1,156 @@
+// BOTW Seamless Coop: important conversations started together (the rules, without the game: tests/test_coop_talk.c).
+// A player talks to someone whose conversation would advance the main story: nothing starts. Every connected player is
+// asked; it starts when each one said yes, is free and is there. No countdown starts it, nobody is moved, no answer is
+// given in a player's name. One invitation per initiator; its id and revision make an old answer worthless.
+#ifndef COOP_TALK_H
+#define COOP_TALK_H
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+#define TK_VER 1
+#define TK_PLAYERS 8
+#define TK_BEAT_NS 1000000000ull    // an invitation and the answers are said again this often
+#define TK_LOST_NS 8000000000ull    // no word from the initiator for this long: its invitation is over
+#define TK_FRESH_NS 4000000000ull   // an answer older than this does not count for the start
+
+enum { TK_OP_ASK = 1, TK_OP_ANSWER, TK_OP_GO, TK_OP_CANCEL };
+enum { TK_ASKED, TK_READY, TK_LATER };
+enum { TK_FREE, TK_FAR, TK_MENU, TK_SCENE, TK_LOADING, TK_FIGHT, TK_DOWN, TK_BUSY_COUNT };
+
+typedef struct TkRow { const char *flow, *entry, *flag, *when; } TkRow;
+
+typedef struct TkWire {
+    uint8_t ver, op, initiator, state, busy, pad[3];
+    uint32_t id, rev, table, area, members;
+    uint16_t talk, pad2;
+    float pos[3];
+} TkWire;
+_Static_assert(sizeof(TkWire) == 44, "talk packet");
+
+typedef struct TkSession {
+    bool used, gone_said;
+    int initiator;
+    uint32_t id, rev, area, members;
+    uint16_t talk;
+    float pos[3];
+    uint8_t state[TK_PLAYERS], busy[TK_PLAYERS];
+    uint64_t heard[TK_PLAYERS], made_ns;
+} TkSession;
+
+// ---- is a conversation important now?
+typedef int (*TkFlag)(const char *name, void *ctx);  // 1 on, 0 off, -1 unknown
+static inline bool tk_conditions(const char *when, TkFlag flag, void *ctx) {
+    while (*when) {
+        char n[64];
+        size_t k = 0;
+        bool want = *when++ == '+';
+        while (*when && *when != ' ' && k < sizeof n - 1) n[k++] = *when++;
+        n[k] = 0;
+        while (*when == ' ') when++;
+        int v = flag(n, ctx);
+        if (v >= 0 && (v == 1) != want) return false;
+    }
+    return true;
+}
+// The rows of one conversation are consecutive (the table is sorted): the first one, or -1.
+static inline int tk_find(const TkRow *t, int n, const char *flow, const char *entry) {
+    for (int i = 0; i < n; i++)
+        if (!strcmp(t[i].flow, flow) && !strcmp(t[i].entry, entry)) return i;
+    return -1;
+}
+static inline bool tk_same(const TkRow *a, const TkRow *b) { return !strcmp(a->flow, b->flow) && !strcmp(a->entry, b->entry); }
+// The story flag it can set now (NULL: it changes nothing). *mark: the state of all its flags, to know the situation again.
+static inline const char *tk_important(const TkRow *t, int n, int first, TkFlag flag, void *ctx, uint32_t *mark) {
+    const char *hit = NULL;
+    uint32_t h = 2166136261u;
+    for (int i = first; i >= 0 && i < n && tk_same(&t[i], &t[first]); i++) {
+        int v = flag(t[i].flag, ctx);
+        bool now = v == 0 && tk_conditions(t[i].when, flag, ctx);
+        h = (h ^ (uint32_t)(v * 2 + 2 + now)) * 16777619u;
+        if (now && !hit) hit = t[i].flag;
+    }
+    if (mark) *mark = h;
+    return hit;
+}
+static inline uint32_t tk_table_mark(const TkRow *t, int n) {
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < n; i++) {
+        const char *s[4] = {t[i].flow, t[i].entry, t[i].flag, t[i].when};
+        for (int k = 0; k < 4; k++)
+            for (const char *p = s[k]; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+    }
+    return h;
+}
+
+// ---- the invitation, at the initiator
+static inline void tk_open(TkSession *s, int me, uint32_t id, int talk, uint32_t area, const float pos[3],
+                           uint32_t members, uint64_t now) {
+    memset(s, 0, sizeof *s);
+    s->used = true, s->initiator = me, s->id = id, s->rev = 1, s->talk = (uint16_t)talk, s->area = area;
+    memcpy(s->pos, pos, sizeof s->pos);
+    s->members = members | 1u << me, s->made_ns = now, s->state[me] = TK_READY;
+}
+// Who is connected now. True: somebody left, so every answer is asked again, the initiator's too.
+static inline bool tk_members(TkSession *s, uint32_t members) {
+    members |= 1u << s->initiator;
+    uint32_t left = s->members & ~members, came = members & ~s->members;
+    s->members = members;
+    for (int p = 0; p < TK_PLAYERS; p++)
+        if ((left | came) >> p & 1) s->state[p] = TK_ASKED, s->busy[p] = 0, s->heard[p] = 0;
+    if (!left) return false;
+    s->rev++;
+    memset(s->state, TK_ASKED, sizeof s->state);
+    return true;
+}
+static inline bool tk_alone(const TkSession *s) { return s->members == 1u << s->initiator; }
+// An answer; false: not for this invitation as it stands.
+static inline bool tk_answer(TkSession *s, int from, const TkWire *w, uint64_t now) {
+    if (!s->used || from < 0 || from >= TK_PLAYERS || from == s->initiator || !(s->members >> from & 1) ||
+        w->id != s->id || w->rev != s->rev || w->state > TK_LATER || w->busy >= TK_BUSY_COUNT) return false;
+    s->state[from] = w->state, s->busy[from] = w->busy, s->heard[from] = now;
+    return true;
+}
+static inline int tk_ready_count(const TkSession *s, int *of) {
+    int n = 0, all = 0;
+    for (int p = 0; p < TK_PLAYERS; p++)
+        if (s->members >> p & 1) all++, n += s->state[p] == TK_READY;
+    if (of) *of = all;
+    return n;
+}
+// Everyone said yes, is free and near, and said so lately (me: this game's own player, whose state is always fresh).
+static inline bool tk_may_start(const TkSession *s, int me, uint64_t now) {
+    if (!s->used || tk_alone(s)) return false;
+    for (int p = 0; p < TK_PLAYERS; p++) {
+        if (!(s->members >> p & 1)) continue;
+        if (s->state[p] != TK_READY || s->busy[p] != TK_FREE) return false;
+        if (p != me && (!s->heard[p] || now - s->heard[p] > TK_FRESH_NS)) return false;
+    }
+    return true;
+}
+
+// ---- at the others
+// An invitation heard (first time or again). True: a new one, or one whose answers are asked again.
+static inline bool tk_heard(TkSession *s, int from, const TkWire *w, int me, uint64_t now) {
+    if (w->initiator != from || from == me || !(w->members >> me & 1)) return false;
+    bool fresh = !s->used || s->id != w->id || s->rev != w->rev;
+    if (s->used && s->id == w->id && w->rev < s->rev) return false;  // (an older packet, late)
+    if (fresh) {
+        memset(s, 0, sizeof *s);
+        s->used = true, s->initiator = from, s->id = w->id, s->rev = w->rev, s->made_ns = now;
+    }
+    s->talk = w->talk, s->area = w->area, s->members = w->members;
+    memcpy(s->pos, w->pos, sizeof s->pos);
+    for (int p = 0; p < TK_PLAYERS; p++)  // (state: bit per player who said yes, in the initiator's eyes)
+        if (p != me) s->state[p] = w->state >> p & 1 ? TK_READY : TK_ASKED;
+    s->heard[from] = now;
+    return fresh;
+}
+static inline bool tk_lost(const TkSession *s, uint64_t now) {
+    return s->used && now - s->heard[s->initiator] > TK_LOST_NS;
+}
+// The start: only for the invitation this player said yes to.
+static inline bool tk_go(const TkSession *s, int from, const TkWire *w, int me) {
+    return s->used && from == s->initiator && w->id == s->id && w->rev == s->rev && s->state[me] == TK_READY;
+}
+#endif

@@ -41,6 +41,7 @@ extern "C" {
 #include "../coop_dish.h"
 #include "../coop_tpbuddy.h"
 #include "../coop_invite.h"
+#include "../coop_talk_menu.h"
 #include "../coop_trade.h"
 #include "../coop_voice.h"
 #include "../input_bind.h"
@@ -70,6 +71,7 @@ enum {
     R_TP_GO,
     // (Seamless, Sprint 7) "Fights in progress": one Join row per scripted fight running (coop_invite.h)
     R_FIGHT0, R_FIGHT_LAST = R_FIGHT0 + COOP_FIGHT_ROWS - 1,
+    R_TALK_YES, R_TALK_NO,  // (Seamless) an important conversation waiting for everyone (coop_talk_menu.h)
     R_TR_ITEM, R_TR_COUNT, R_TR_TO, R_TR_GIVE, R_TR_BACK,
     // (HUDCOOP, GitHub #10) the game's HUD size rows, also on the Your player page (one row for setup and lobby)
     R_HUD_SIZE, R_HUD_HEARTS, R_HUD_STAMINA, R_HUD_MINIMAP, R_HUD_DPAD, R_HUD_SENSORS, R_HUD_PROMPTS,
@@ -309,6 +311,8 @@ const CoopMenuRow k_rows[] = {
     {R_TR_TO, COOP_PAGE_LOBBY, COOP_ROW_CHOICE, "To", ""},
     {R_TR_GIVE, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Give an item", "It leaves your pouch for good. Close the menu to hand it over."},
     {R_TR_BACK, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Gifts on their way", "Nobody has them yet. Taking them back works while the other player is connected."},
+    {R_TALK_YES, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Dialogue important", ""},
+    {R_TALK_NO, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Dialogue important", ""},
     {R_FIGHT0 + 0, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
     {R_FIGHT0 + 1, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
     {R_FIGHT0 + 2, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
@@ -631,6 +635,7 @@ static void trade_update() {
     else g_trade = 0, g_trade_count = 1;
     if (g_ntrades && g_trade_count > g_trades[g_trade].count) g_trade_count = g_trades[g_trade].count;
 }
+static bool talk_row(int id) { return id == R_TALK_YES || id == R_TALK_NO; }
 static bool fight_row(int id) { return id >= R_FIGHT0 && id <= R_FIGHT_LAST; }
 static const CoopFightInfo *fight_at(int id) {
     static CoopFightInfo list[COOP_FIGHT_ROWS];
@@ -708,6 +713,7 @@ extern "C" bool coop_menu_shown(int id) {
     if (id == R_TP_GO) return coop_menu_lobby() && coop_tpbuddy_enabled();
     if (trade_row(id)) return coop_menu_lobby() && coop_trade_enabled() && (id != R_TR_BACK || coop_trade_waiting() > 0);
     if (fight_row(id)) return coop_menu_lobby() && fight_at(id);
+    if (talk_row(id)) return coop_menu_lobby() && coop_talk_pending(nullptr);
     if (id >= R_SUB_ONLINE) return true;
     if (setup_variant(id) && coop_menu_lobby()) return false;
     if (lobby_variant(id) && !coop_menu_lobby()) return false;
@@ -1002,6 +1008,10 @@ extern "C" bool coop_menu_off(int id, int) {
     if (id == R_TR_ITEM) return !g_ntrades;
     if (id == R_TR_TO || id == R_TR_GIVE) return !g_ntrades || trade_player(0) < 0;
     if (id == R_TP_GO) return !coop_tpbuddy_can_request();
+    if (id == R_TALK_YES) {
+        CoopTalkInfo t;
+        return !coop_talk_pending(&t) || t.ready;
+    }
     if (fight_row(id)) {
         const CoopFightInfo *f = fight_at(id);
         return !f || f->here || !coop_tpbuddy_can_request();
@@ -1049,6 +1059,11 @@ extern "C" bool coop_menu_off(int id, int) {
 
 extern "C" const char *coop_menu_label(int id, int v) {
     std::string &o = buf();
+    if (talk_row(id)) {
+        CoopTalkInfo t = {};
+        coop_talk_pending(&t);
+        return id == R_TALK_NO ? (t.mine ? "Annuler" : "Pas maintenant") : t.ready ? "Prêt" : "Rejoindre";
+    }
     if (fight_row(id)) {
         const CoopFightInfo *f = fight_at(id);
         return f && f->here ? tr("In it") : tr("Join");
@@ -1277,6 +1292,10 @@ extern "C" const char *coop_menu_title(int id) {
         const char *title = tr("Save profile");
         return strcmp(title, "Save profile") ? title : "Save";
     }
+    if (talk_row(id)) {
+        CoopTalkInfo t = {};
+        return id == R_TALK_YES && coop_talk_pending(&t) ? (buf() = t.title).c_str() : "Dialogue important";
+    }
     if (fight_row(id)) {
         const CoopFightInfo *f = fight_at(id);
         if (!f) return "-";
@@ -1358,6 +1377,10 @@ extern "C" const char *coop_menu_desc(int id) {
     }
     if (id == R_TP_GO) {
         if (const char *notice = coop_menu_tp_notice(true)) return notice;
+    }
+    if (talk_row(id)) {
+        CoopTalkInfo t = {};
+        return coop_talk_pending(&t) ? (buf() = t.state).c_str() : "";
     }
     if (fight_row(id)) {
         const CoopFightInfo *f = fight_at(id);
@@ -1470,6 +1493,10 @@ extern "C" int coop_menu_press(int id) {
         if (!coop_menu_off(id, 0)) coop_tpbuddy_request(-1);
         return COOP_PRESS_REDRAW;
     default:
+        if (talk_row(id)) {
+            if (!coop_menu_off(id, 0)) coop_talk_answer(id == R_TALK_YES);
+            return COOP_PRESS_REDRAW;
+        }
         if (fight_row(id)) {
             const CoopFightInfo *f = fight_at(id);
             if (f && !coop_menu_off(id, 0)) coop_invite_join(f->slot);
@@ -1949,6 +1976,11 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
             if (coop_tpbuddy_enabled()) {
                 opt_section("Teleport to partner");
                 draw_coop_row(R_TP_GO, need_setup);
+            }
+            if (coop_talk_pending(nullptr)) {
+                opt_section("Dialogue important");
+                draw_coop_row(R_TALK_YES, need_setup);
+                draw_coop_row(R_TALK_NO, need_setup);
             }
             if (fight_at(R_FIGHT0)) {
                 opt_section("Fights in progress");

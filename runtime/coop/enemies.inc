@@ -1488,6 +1488,7 @@ static void yigarep_hooks_init(void) {
         yigarep_break ? " ((dev) break armed)" : "");
 }
 
+static void talk_hooks_init(void);
 // Before the game runs (runtime/main.c): overrides are only seen by calls not yet cached. Co-op only.
 void coop_hooks_init(void) {
     static const HostFn wraps[THAW_JOBS] = {thaw_job0, thaw_job1, thaw_job2, thaw_job3, thaw_job4, thaw_job5};
@@ -1502,6 +1503,7 @@ void coop_hooks_init(void) {
     elemarrow_hooks_init();
     treelink_hooks_init();
     yigarep_hooks_init();
+    talk_hooks_init();  // (Seamless, seamless_talk.inc)
     if (hpgauge_on()) {  // (HPGAUGE)
         if ((enemy_maxlife_orig = dispatch_lookup(A_ENEMY_MAXLIFE)))
             hle_override(A_ENEMY_MAXLIFE, enemy_maxlife_hook, "coop enemy max life (health bar)");
