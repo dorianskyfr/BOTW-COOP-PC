@@ -126,6 +126,8 @@ static class AdventureTests
         WriteSave(a.World, 1, Fake(500, HostPouch), _clock);
         string p = new('a', 32);
         var (me, fresh) = a.Join(p, "Ami", p);
+        Check("première venue : profil sans personnage tant que son lanceur n'a rien dit", fresh && me.Rev == 0);
+        a.Commit(p, NewGuest.From(a.World), 0, "", null);
         Check("premier personnage créé depuis le monde", fresh && me.Rev == 1 && Rupees(a.PlayerSave(p)) == 0);
         Check("nouvelle version acceptée", a.Commit(p, One(10), 1, "s", null) == 2 && a.Commit(p, One(20), 2, "s", null) == 3);
         Check("version périmée refusée", Refused(() => a.Commit(p, One(5), 1, "s", null)).Contains("périmée") && Rupees(a.PlayerSave(p)) == 20);

@@ -44,6 +44,8 @@ public sealed class Adventure
     public string PlayerSave(string id) => Path.Combine(PlayerDir(id), "save");
 
     public static string Root => Path.Combine(AppPaths.Data, "Adventures");
+    /// <summary>L'aventure ouverte en ce moment : la liste ne répare jamais ses fichiers, ils sont en cours d'écriture.</summary>
+    public static volatile string LiveId = "";
 
     // ---- Liste, création ----
 
@@ -92,7 +94,7 @@ public sealed class Adventure
             var x = new PlayerProfile { Id = p.Str("id"), Name = p.Str("name"), ModUid = p.Str("mod_uid"), Session = p.Str("session"), Hash = p.Str("hash"), Rev = p.Num("rev"), First = Time(p.Str("first")), Last = Time(p.Str("last")), Blocked = p.Flag("blocked") };
             if (Regex.IsMatch(x.Id, "^[0-9a-f]{32}$")) a.Players[x.Id] = x;
         }
-        foreach (var p in a.Players.Values) a.Recover(p);
+        if (a.Id != LiveId) foreach (var p in a.Players.Values) a.Recover(p);
         return a;
     }
 
@@ -136,7 +138,6 @@ public sealed class Adventure
             if (fresh) Players[id] = p = new PlayerProfile { Id = id, First = DateTime.UtcNow };
             p.Name = name; p.ModUid = uid; p.Last = DateTime.UtcNow;
             Save();
-            if (p.Rev == 0 && NewGuest.From(World) is { } start) Commit(id, start, 0, "", null);
             return (p, fresh);
         }
     }
@@ -168,7 +169,8 @@ public sealed class Adventure
             Note("prepare", id, rev, hash);
             Files.DeleteTree(old);
             if (Directory.Exists(live)) Directory.Move(live, old);
-            Directory.Move(fresh, live);
+            try { Directory.Move(fresh, live); }
+            catch { if (!Directory.Exists(live) && Directory.Exists(old)) Directory.Move(old, live); throw; }
             p.Rev = rev; p.Hash = hash; p.Session = session; p.Last = DateTime.UtcNow;
             Save();
             Note("ok", id, rev, hash);
@@ -434,6 +436,7 @@ public static class SessionCodes
 {
     const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     public static string NewSecret() => new(Crypto.Random(10).Select(x => Alphabet[x & 31]).ToArray());
+    public static string ForGame(string secret) => new(Crypto.Sha(Encoding.UTF8.GetBytes("BOTW Seamless jeu\n" + secret)).Take(8).Select(x => Alphabet[x & 31]).ToArray());
     public static string Short(string lookup, string secret) => $"{lookup}-{secret.Substring(0, 5)}-{secret.Substring(5)}";
 
     /// <summary>null si ce n'est pas un code court. Accepte minuscules, espaces et tirets.</summary>

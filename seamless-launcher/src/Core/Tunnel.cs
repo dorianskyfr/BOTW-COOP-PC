@@ -211,7 +211,7 @@ public sealed class Link
     {
         if (Closed) return;
         if (tell) { var r = Encoding.UTF8.GetBytes(reason.Length > 200 ? reason.Substring(0, 200) : reason); for (int i = 0; i < 3; i++) Seal(5, r, 0, r.Length); }
-        Closed = true; CloseReason = reason;
+        CloseReason = reason; Closed = true;
         Inbox.CompleteAdding();
         _e.Gone(this);
     }

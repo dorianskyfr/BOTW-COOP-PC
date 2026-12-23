@@ -30,7 +30,7 @@ public sealed class ReleaseAsset
 /// <summary>release.json : ce qu'une version contient. Sa signature prouve qu'elle vient bien du projet.</summary>
 public sealed class ReleaseInfo
 {
-    public string Version = "", Channel = "", Published = "", Notes = "", CoopVersion = "";
+    public string Version = "", Channel = "", Published = "", Notes = "", CoopVersion = "", Rendezvous = "";
     public int Protocol;
     public List<string> GameLib = new();
     public ReleaseAsset Mod, Launcher;
@@ -49,6 +49,8 @@ public sealed class ReleaseInfo
             Mod = ReleaseAsset.From(o.Obj("mod")) ?? throw new FormatException("manifeste sans mod"),
             Launcher = ReleaseAsset.From(o.Obj("launcher")), RawJson = json,
         };
+        var at = o.Str("rendezvous");
+        if (System.Text.RegularExpressions.Regex.IsMatch(at, @"^[A-Za-z0-9.-]{3,120}:[0-9]{2,5}$")) r.Rendezvous = at;
         if (SemVer.Parse(r.Version) == null) throw new FormatException("manifeste : version illisible");
         return r;
     }
@@ -111,7 +113,7 @@ public sealed class Updater : IDisposable
         {
             var v = SemVer.Parse(r.Str("tag_name"));
             if (v == null || r.Flag("draft")) continue;
-            if (channel != "experimental" && (r.Flag("prerelease") || v.Pre != "")) continue;
+            if (!InChannel(channel, v, r.Flag("prerelease"))) continue;
             candidates.Add((v, r));
         }
         foreach (var (v, r) in candidates.OrderByDescending(c => c.V))
@@ -130,6 +132,10 @@ public sealed class Updater : IDisposable
         }
         return null;
     }
+
+    /// <summary>Stable : versions finales. Bêta : aussi « -beta » et « -rc ». Développement : tout.</summary>
+    public static bool InChannel(string channel, SemVer v, bool prerelease) => channel == "dev" || !prerelease && v.Pre == ""
+        || channel == "beta" && (v.Pre == "" || v.Pre.StartsWith("beta", StringComparison.Ordinal) || v.Pre.StartsWith("rc", StringComparison.Ordinal));
 
     async Task<string> TextAsync(string url, int max, CancellationToken stop)
     {
@@ -259,28 +265,4 @@ public static class VersionStore
 
     /// <summary>Le paquet livré à côté du lanceur (dossier « mod » de l'archive portable ou de l'installateur).</summary>
     public static (ReleaseInfo Info, string Zip)? Bundled() => Load(Path.Combine(AppPaths.ExeDir, "mod"));
-}
-
-/// <summary>Remplacement du lanceur par lui-même : Windows permet de renommer un programme en cours.</summary>
-public static class SelfUpdate
-{
-    public static void Apply(string fresh, string exe)
-    {
-        var old = exe + ".old";
-        if (File.Exists(old)) File.Delete(old);
-        File.Move(exe, old);
-        try { File.Copy(fresh, exe); }
-        catch (Exception)
-        {
-            if (File.Exists(exe)) File.Delete(exe);
-            File.Move(old, exe);
-            throw;
-        }
-        Log.Write("lanceur remplacé ; actif au prochain démarrage");
-    }
-
-    public static void Clean(string exe)
-    {
-        try { File.Delete(exe + ".old"); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
-    }
 }

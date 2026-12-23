@@ -297,14 +297,14 @@ static bool sj_apply_step(Cpu *c, int s, int origin, bool *waiting) {
 static bool sj_free(void) {
     return local_in_world() && !local_paused() && !event_running() && !coop_save_busy() && !reload_guard();
 }
-static bool sj_calm(void) { return sj_free() && gdt_get_bool("SaveProhibition") != 1; }
+static bool sj_calm(void) { return sj_free() && !save_forbidden_by_game(); }
 
 static bool sj_restore_checked(void);
 static void sj_pending_frame(Cpu *c, uint64_t now) {
     if (!sj_pend_n || !sj_free() || !sj_restore_checked()) return;
     // (s9-ganon3: Ganon's sanctum forbids saving from its entrance on. A player who came back there after the victory
     // waited for ever; the victory alone does not wait for that)
-    bool nosave = gdt_get_bool("SaveProhibition") == 1;
+    bool nosave = save_forbidden_by_game();
     int done = 0;
     for (int i = 0; i < sj_pend_n && done < 4;) {
         struct SjPending *p = &sj_pend[i];

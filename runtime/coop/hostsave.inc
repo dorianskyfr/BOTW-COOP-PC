@@ -240,6 +240,7 @@ static int hs_pick_slot(uint64_t gsm, uint32_t id, const char **why) {
     return best;
 }
 
+static bool hostsave_prohib_ours(void) { return hsv.we_set && hostsave_guest(); }  // (Seamless: gate.inc)
 static void hs_guest_frame(Cpu *c, uint64_t gsm, uint64_t ksm, uint64_t now) {
     bool on = hostsave_guest();
     // SaveProhibition: ours while the option is on (a load puts the save's value back: set again)
@@ -275,8 +276,9 @@ static void hs_guest_frame(Cpu *c, uint64_t gsm, uint64_t ksm, uint64_t now) {
 
     // the host's save / load to do here
     if (hsv.req_kind && !hsv.saving) {
-        if (now - hsv.req_ns > HS_WAIT_NS) {
-            LOG("[coop] hostsave: gave up the host's %s (id %u): no good moment in 60 s (%s)\n", hs_kind_name(hsv.req_kind),
+        // (Seamless: a save is worth waiting for, a guest can be in a long scene; a late load is not)
+        if (now - hsv.req_ns > (hsv.req_kind == COOP_HOSTSAVE_LOAD ? HS_WAIT_NS : 5 * HS_WAIT_NS)) {
+            LOG("[coop] hostsave: gave up the host's %s (id %u): no good moment (%s)\n", hs_kind_name(hsv.req_kind),
                 hsv.req_id, hs_busy(gsm, ksm));
             hsv.req_kind = 0;
         } else if (now >= hsv.retry_ns) {

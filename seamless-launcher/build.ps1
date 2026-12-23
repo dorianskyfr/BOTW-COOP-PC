@@ -5,8 +5,9 @@
 #   powershell -File seamless-launcher\build.ps1                 the launcher alone
 #   powershell -File seamless-launcher\build.ps1 -Package        everything (after Co-op\build_coop.sh)
 #   ... -KeyFile <private key>                                   signs release.json (new-release-key.ps1)
+#   ... -Rendezvous host:port                                 the rendezvous server announced in the signed manifest
 #   ... -Test                                                    also builds and runs the launcher's tests
-param([switch]$Package, [switch]$Test, [string[]]$TestGroups = @('coeur', 'aventures', 'reseau'), [string]$KeyFile = '', [string]$Version = '', [string]$Out = '', [string]$ModDir = '')
+param([switch]$Package, [switch]$Test, [string[]]$TestGroups = @('coeur', 'aventures', 'reseau'), [string]$KeyFile = '', [string]$Rendezvous = '', [string]$TestPublicKey = '', [string]$Break = '', [string]$Version = '', [string]$Out = '', [string]$ModDir = '')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $here = $PSScriptRoot
@@ -51,6 +52,7 @@ $info = Join-Path $obj 'Version.cs'
 "@)
 $icon = Join-Path $here 'icon.ico'
 function Invoke-Csc([string]$Target, [string]$Exe, [string[]]$Sources, [string[]]$Extra) {
+    if ($Break) { $Extra += "/define:$Break" }   # (tests\update-e2e.ps1: a launcher that does not open)
     $a = @('/nologo', "/target:$Target", '/platform:x64', '/langversion:12', '/optimize+', '/deterministic+', '/debug-', '/unsafe+', '/nostdlib+', '/nowarn:1701,1702',
         '/nullable:disable', '/utf8output', '/warnaserror+', "/pathmap:$repo=.", "/win32manifest:$here\app.manifest", "/out:$Exe")
     if (Test-Path $icon) { $a += "/win32icon:$icon" }
@@ -62,6 +64,12 @@ function Invoke-Csc([string]$Target, [string]$Exe, [string[]]$Sources, [string[]
     if ($LASTEXITCODE) { throw "compiling $([IO.Path]::GetFileName($Exe)) failed" }
 }
 $core = (Get-ChildItem (Join-Path $here 'src\Core') -Filter *.cs | Sort-Object Name).FullName
+if ($TestPublicKey) {   # (tests\update-e2e.ps1: launchers that trust a throw-away key; never for a release)
+    if ($KeyFile) { throw '-TestPublicKey and -KeyFile exclude each other' }
+    $testKey = Join-Path $obj 'ReleaseKey.cs'
+    [IO.File]::WriteAllText($testKey, "namespace SeamlessLauncher { static class ReleaseKey { public const string Public = `"$TestPublicKey`"; } }")
+    $core = @($core | Where-Object { $_ -notlike '*\ReleaseKey.cs' }) + $testKey
+}
 $ui = (Get-ChildItem (Join-Path $here 'src\Ui') -Filter *.cs | Sort-Object Name).FullName
 $exe = Join-Path $Out 'BOTW-Seamless-Coop.exe'
 Invoke-Csc 'winexe' $exe ($core + $ui + (Join-Path $here 'src\Program.cs')) @()
@@ -106,8 +114,8 @@ New-Zip $modZip @(Get-ChildItem $ModDir -Recurse -File | Where-Object { $_.FullN
 function Get-Asset([string]$File) { [ordered]@{ name = [IO.Path]::GetFileName($File); size = (Get-Item $File).Length; sha256 = (Get-FileHash $File).Hash.ToLowerInvariant() } }
 $ids = @('gamelib.id', 'gamelib-compat.id' | ForEach-Object { [IO.File]::ReadAllText((Join-Path $ModDir $_)).Trim() })
 $release = [ordered]@{
-    schema = 1; version = $Version; channel = $(if ($Version -match '-') { 'experimental' } else { 'stable' })
-    published = (Get-Date -Format 'yyyy-MM-dd'); protocol = [int]$coop.protocol; coop_version = $coop.version; gamelib = $ids
+    schema = 1; version = $Version; channel = $(if ($Version -match '-dev') { 'dev' } elseif ($Version -match '-') { 'beta' } else { 'stable' })
+    published = (Get-Date -Format 'yyyy-MM-dd'); protocol = [int]$coop.protocol; coop_version = $coop.version; gamelib = $ids; rendezvous = $Rendezvous
     notes = [IO.File]::ReadAllText((Join-Path $here 'NOTES.md')).Trim(); mod = Get-Asset $modZip; launcher = Get-Asset $exe
 }
 $json = Join-Path $Out 'release.json'
@@ -140,7 +148,7 @@ $payload = Join-Path $obj 'payload.zip'
 New-Zip $payload $files
 $marker = Join-Path $obj 'portable.txt'
 [IO.File]::WriteAllText($marker, "Mode portable : le lanceur garde ses donnees dans le dossier « data » a cote de lui. Supprimez ce fichier pour utiliser AppData.`r`n", [Text.UTF8Encoding]::new($false))
-$portable = Join-Path $Out "BOTW-Seamless-Coop-$Version-portable.zip"
+$portable = Join-Path $Out "BOTW-Seamless-Coop-Portable.zip"
 New-Zip $portable (@($files | ForEach-Object { , @($_[0], "BOTW-Seamless-Coop/$($_[1])") }) + , @($marker, 'BOTW-Seamless-Coop/portable.txt'))
 $setup = Join-Path $Out 'BOTW-Seamless-Coop-Setup.exe'
 Invoke-Csc 'winexe' $setup @((Join-Path $here 'src\Setup\SetupProgram.cs'), (Join-Path $here 'src\Ui\Ui.cs'), (Join-Path $here 'src\Ui\Logo.cs')) @("/resource:$payload,payload.zip", '/nowarn:0649')

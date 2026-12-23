@@ -1,16 +1,17 @@
-Première bêta PC privée.
+Bêta privée 3 : jouer à plusieurs, du début à la fin, avec un seul fichier à télécharger.
 
 Nouveau
-- Lanceur Windows : installation, mise à jour, réparation, retour en arrière et sauvegarde du profil.
-- Héberger ou rejoindre avec un code de session, tester la connexion, diagnostic réseau.
-- L'hôte choisit le nombre maximum de joueurs (2 à 8).
-- Lune de sang commune et voix de Zelda pour tous les joueurs, chacun dans sa langue.
-- Invitations aux combats de boss, sans téléportation forcée.
-- Ganon, la Bête du Fléau, la fin et le générique pour tous les joueurs, même en retard ou absents.
-- Corrigé : quand l'hôte sauvegardait pour tous, les sauvegardes suivantes d'un invité gardaient une ancienne partie.
+- Installation complète depuis vos propres fichiers de jeu (NSP ou XCI) et votre prod.keys. Plus besoin d'installer Savage Wind avant.
+- Aventures chez l'hôte : son PC garde le monde et les personnages de tous. Un ami rejoint avec un code, sans sauvegarde à lui.
+- Connexion par code court, directe quand c'est possible, sinon par un relais chiffré.
+- Reconnexion automatique après une coupure ou un plantage, chez l'hôte comme chez l'invité.
+- Le lanceur se met à jour lui-même, au même endroit, et revient à l'ancienne version si la nouvelle ne s'ouvre pas.
+- Corrigé : une récompense de quête obtenue loin de l'invité, comme la paravoile, pouvait ne pas lui arriver.
 
 À savoir
-- Tous les joueurs doivent avoir la même version.
-- Le premier lancement prépare le mod à partir de votre jeu : comptez plusieurs minutes.
-- Échanges d'objets entre joueurs : désactivés, encore en développement.
-- Essais faits avec plusieurs copies du jeu sur un seul PC ; le jeu entre plusieurs maisons reste à valider.
+- Tous les joueurs doivent avoir la même version du mod.
+- Première installation : 15 à 40 minutes, une seule fois.
+- Gardez le lanceur ouvert pendant la partie.
+- Nouvelle aventure : l'hôte ET l'invité choisissent « Nouvelle partie ».
+- Pas encore partagés : arbres en feu, échanges d'objets entre joueurs. DLC installés, mais leur synchronisation reste expérimentale.
+- Essais faits avec deux copies du jeu sur un seul PC. Le jeu entre deux maisons reste à valider.

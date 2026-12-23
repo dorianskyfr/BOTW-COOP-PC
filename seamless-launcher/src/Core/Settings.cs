@@ -23,12 +23,15 @@ public sealed class LauncherSettings
     public bool FightInvites = true;
     public bool BloodMoon = true;
     public bool StoryVoices = true;
-    public string Channel = "stable";
+    public string Channel = "beta";              // stable, beta ou dev
+    public string Rendezvous = "";               // adresse vue dans le dernier manifeste signé
+    public string LastAdventure = "", LastCode = "";
+    public string Postponed = "", Refused = "";  // versions remises à plus tard, ou qui n'ont pas démarré ici
     public bool CheckUpdates = true;
-    public bool MinimizeOnPlay = true;
+    public bool MinimizeOnPlay = true, AutoLaunch = true;
     public bool KeepHistory;
     public string InstalledVersion = "";
-    public string PreviousVersion = "";
+    public string PreviousVersion = "", InstalledModSha = "";
 
     /// <summary>Réglages du jeu choisis avant que son fichier n'existe.</summary>
     public readonly Dictionary<string, string> PendingGame = new();
@@ -51,12 +54,18 @@ public sealed class LauncherSettings
         s.FightInvites = B("fight_invites", true);
         s.BloodMoon = B("blood_moon", true);
         s.StoryVoices = B("story_voices", true);
-        s.Channel = T("channel", "stable") == "experimental" ? "experimental" : "stable";
+        // (« channel » était l'ancien réglage : « stable » y était écrit d'office, sans choix du joueur)
+        s.Channel = T("update_channel", "beta") switch { "stable" => "stable", "dev" => "dev", _ => "beta" };
+        s.Rendezvous = T("rendezvous", "");
+        s.LastAdventure = T("last_adventure", ""); s.LastCode = Unprotect(T("last_code", ""));
+        s.Postponed = T("postponed", ""); s.Refused = T("refused", "");
         s.CheckUpdates = B("check_updates", true);
         s.MinimizeOnPlay = B("minimize_on_play", true);
         s.KeepHistory = B("keep_history", false);
+        s.AutoLaunch = B("auto_launch", true);
         s.InstalledVersion = T("installed_version", "");
         s.PreviousVersion = T("previous_version", "");
+        s.InstalledModSha = T("installed_mod", "");
         foreach (var kv in ini.All().Where(k => k.Key.StartsWith("game.", StringComparison.Ordinal)))
             s.PendingGame[kv.Key.Substring(5)] = kv.Value;
         return s;
@@ -77,12 +86,18 @@ public sealed class LauncherSettings
         B("fight_invites", FightInvites);
         B("blood_moon", BloodMoon);
         B("story_voices", StoryVoices);
-        ini["channel"] = Channel;
+        ini["channel"] = null;
+        ini["update_channel"] = Channel;
+        ini["rendezvous"] = OneLine(Rendezvous);
+        ini["last_adventure"] = LastAdventure; ini["last_code"] = Protect(OneLine(LastCode));
+        ini["postponed"] = Postponed; ini["refused"] = Refused;
         B("check_updates", CheckUpdates);
         B("minimize_on_play", MinimizeOnPlay);
         B("keep_history", KeepHistory);
+        B("auto_launch", AutoLaunch);
         ini["installed_version"] = InstalledVersion;
         ini["previous_version"] = PreviousVersion;
+        ini["installed_mod"] = InstalledModSha;
         foreach (var k in ini.All().Select(p => p.Key).Where(k => k.StartsWith("game.", StringComparison.Ordinal)).ToList()) ini[k] = null;
         foreach (var kv in PendingGame) ini["game." + kv.Key] = kv.Value;
         ini.Save(AppPaths.SettingsFile);

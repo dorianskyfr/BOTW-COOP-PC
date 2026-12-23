@@ -106,6 +106,29 @@ public static class GameRunner
         return env;
     }
 
+    /// <summary>
+    /// Une partie du lanceur : la sauvegarde est celle de l'aventure et le jeu ne parle qu'à ce PC ; la liaison chiffrée fait le reste.
+    /// L'hôte enregistre pour tout le monde : le monde et les personnages restent du même instant.
+    /// </summary>
+    public static Dictionary<string, string> SessionEnvironment(GameInstall game, LauncherSettings s, Rules rules, string saveDir, bool host, int port, string code, int max)
+    {
+        var solo = new LauncherSettings { Role = Role.Solo, Nickname = s.Nickname, SharedLoot = rules.SharedLoot, FightInvites = rules.FightInvites, BloodMoon = rules.BloodMoon, StoryVoices = rules.StoryVoices };
+        var env = BuildEnvironment(game, solo, null);
+        Directory.CreateDirectory(saveDir);
+        env["SAVAGEWIND_SAVE_DIR"] = saveDir;
+        env["SAVAGEWIND_COOP_UPNP"] = "0";
+        env["SAVAGEWIND_COOP_CODE"] = code;
+        if (host)
+        {
+            env["SAVAGEWIND_COOP_PORT"] = port.ToString();
+            env["SAVAGEWIND_COOP_BIND"] = "127.0.0.1";
+            env["SAVAGEWIND_COOP_MAX_PLAYERS"] = max.ToString();
+            env["SAVAGEWIND_COOP_HOSTSAVE"] = "1";
+        }
+        else env["SAVAGEWIND_COOP_PEER"] = "127.0.0.1:" + port;
+        return env;
+    }
+
     /// <summary>Lance le jeu, détaché : il continue si le lanceur est fermé, et son journal s'écrit sans passer par nous.</summary>
     public static Process Start(GameInstall game, Dictionary<string, string> env)
     {
@@ -129,7 +152,9 @@ public static class GameRunner
             if (!CreateProcess(game.GameExe, cmd, IntPtr.Zero, IntPtr.Zero, true, 0x08000000 | 0x400, envPtr, game.PlayDir, ref si, out var pi))
                 throw new UserError("Windows n'a pas pu démarrer le jeu : " + new Win32Exception(Marshal.GetLastWin32Error()).Message);
             CloseHandle(pi.Thread);
-            try { return Process.GetProcessById(pi.Pid); }
+            // (la poignée est prise tout de suite : sans elle, le code de sortie d'un jeu planté serait perdu)
+            try { var p = Process.GetProcessById(pi.Pid); _ = p.Handle; return p; }
+            catch (InvalidOperationException) { throw new UserError("Le jeu s'est fermé tout de suite. Son journal : " + log); }
             catch (ArgumentException) { throw new UserError("Le jeu s'est fermé tout de suite. Son journal : " + log); }
             finally { CloseHandle(pi.Process); }
         }

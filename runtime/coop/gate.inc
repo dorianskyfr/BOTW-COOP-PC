@@ -2517,9 +2517,13 @@ static void towerterm_frame(Cpu *c, uint64_t now) {
 #define QUESTBUSY_MAX 8
 #define QUESTBUSY_MAX_NS 600000000000ull
 static struct { char flag[64]; uint64_t at_ns, calm_ns; } questbusy[QUESTBUSY_MAX];
+// (Seamless: with "Host saves for everyone" SaveProhibition is 1 on a guest all the time, set by hostsave.inc. That is no
+// timed challenge: every far quest step was held for 10 min and its reward dropped, the paraglider's among them.)
+static bool hostsave_prohib_ours(void);  // hostsave.inc
+static bool save_forbidden_by_game(void) { return gdt_get_bool("SaveProhibition") == 1 && !hostsave_prohib_ours(); }
 static bool questbusy_hold(const char *flag) {
     static int on = -1;
-    if (!env_on("SAVAGEWIND_COOP_QUESTBUSY", &on) || gdt_get_bool(flag) != 0 || gdt_get_bool("SaveProhibition") != 1)
+    if (!env_on("SAVAGEWIND_COOP_QUESTBUSY", &on) || gdt_get_bool(flag) != 0 || !save_forbidden_by_game())
         return false;
     int free_i = -1;
     for (int i = 0; i < QUESTBUSY_MAX; i++) {
@@ -2542,7 +2546,7 @@ static void questbusy_frame(Cpu *c, uint64_t now) {
             flag[0] = 0;
             continue;
         }
-        bool busy = gdt_get_bool("SaveProhibition") == 1 || !local_in_world() || local_paused() || event_running();
+        bool busy = save_forbidden_by_game() || !local_in_world() || local_paused() || event_running();
         bool late = now - questbusy[i].at_ns > QUESTBUSY_MAX_NS;
         if (busy && !late) { questbusy[i].calm_ns = 0; continue; }
         if (!questbusy[i].calm_ns) { questbusy[i].calm_ns = now; continue; }

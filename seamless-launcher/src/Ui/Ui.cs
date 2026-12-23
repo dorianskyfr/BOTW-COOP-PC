@@ -99,9 +99,8 @@ sealed class PressAccess : Control.ControlAccessibleObject
 /// <summary>Bouton plat arrondi : principal (or), secondaire, discret ou danger.</summary>
 sealed class FlatButton : Painted
 {
-    public enum Kinds { Primary, Secondary, Ghost, DangerGhost, Segment }
+    public enum Kinds { Primary, Secondary, Ghost, DangerGhost }
     public Kinds Kind = Kinds.Secondary;
-    public bool Selected;
     public float Radius = 8;
     bool _hover, _down;
 
@@ -143,11 +142,6 @@ sealed class FlatButton : Painted
                 fill = _hover ? Theme.AccentHover : Theme.Accent;
                 text = Theme.AccentText;
                 break;
-            case Kinds.Segment:
-                fill = Selected ? Theme.Surface2 : (_hover ? Color.FromArgb(26, 32, 41) : Theme.Surface);
-                text = Selected ? Theme.Text : Theme.Muted;
-                border = Selected ? Theme.Sheikah : Theme.Border;
-                break;
             case Kinds.Ghost:
                 fill = _hover ? Theme.Surface2 : Color.Empty;
                 text = _hover ? Theme.Text : Theme.Muted;
@@ -178,7 +172,7 @@ sealed class FlatButton : Painted
         }
         if (border != Color.Empty)
         {
-            using var pen = new Pen(Enabled ? border : Color.FromArgb(90, border), Kind == Kinds.Segment && Selected ? 1.6f : 1f);
+            using var pen = new Pen(Enabled ? border : Color.FromArgb(90, border), 1f);
             g.DrawPath(pen, path);
         }
         if (Focused && ShowFocusCues)

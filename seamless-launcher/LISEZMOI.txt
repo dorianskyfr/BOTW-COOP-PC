@@ -1,37 +1,33 @@
 BOTW SEAMLESS COOP - BÊTA PRIVÉE POUR WINDOWS 10 ET 11 (64 bits)
 
 IL VOUS FAUT
-- Savage Wind installé et déjà lancé une fois avec votre propre copie de Breath of the Wild (version 1.9.0).
-  Ce mod ne contient aucun fichier du jeu.
-- Environ 1 Go libre à côté de Savage Wind.
+- Votre propre copie de Breath of the Wild en NSP ou XCI : le jeu, la mise à jour 1.9.0 et, si vous les avez, les DLC.
+- Le fichier prod.keys de votre propre console.
+- Une carte graphique Vulkan et de la place sur le disque (le lanceur affiche combien).
+Le lanceur ne contient et ne télécharge aucun fichier du jeu, aucune clé et aucun firmware.
 
-COMMENCER
-1. Ouvrez BOTW-Seamless-Coop.exe. Il cherche Savage Wind ; sinon, indiquez son dossier dans « Paramètres ».
-2. « Jouer » installe le mod dans un dossier à part. Le premier lancement prépare le mod à partir de votre jeu :
-   comptez plusieurs minutes, une seule fois.
+INSTALLER
+1. Ouvrez BOTW-Seamless-Coop.exe, puis cliquez « INSTALLER LE JEU ».
+2. Glissez vos fichiers, indiquez votre prod.keys, choisissez le dossier, puis « INSTALLER ».
+3. Comptez 15 à 40 minutes, une seule fois. En cas d'arrêt, relancez et cliquez « REPRENDRE ».
 
 HÉBERGER
-Page « Multijoueur », « J'héberge », puis « Copier le code de session ». Envoyez ce code à vos amis seulement : il
-contient votre adresse et le mot de passe. Lancez la partie.
+Page « Jouer », « J'héberge » : choisissez ou créez une aventure, « OUVRIR LA PARTIE », « Copier le code ». Envoyez ce code
+à vos amis seulement, puis « LANCER LE JEU ».
 
 REJOINDRE
-« Je rejoins un ami », collez le code, « Tester », puis « Jouer ».
+Page « Jouer », « Je rejoins un ami » : collez le code, « REJOINDRE », puis lancez le jeu après celui de l'hôte.
+Votre personnage vient de chez l'hôte. Pour une aventure toute neuve, chacun choisit « Nouvelle partie ».
 
-PAR INTERNET
-La box de l'hôte doit laisser entrer le port UDP choisi (47000 au départ). Le jeu le demande lui-même par UPnP, mais
-toutes les box ne l'acceptent pas, et certains opérateurs partagent une adresse entre plusieurs clients (CGNAT) : dans
-ce cas, utilisez un VPN comme Tailscale ou ZeroTier. « Diagnostic réseau » vous le dit.
+PENDANT LA PARTIE
+Gardez le lanceur ouvert chez les deux joueurs : c'est lui qui relie les deux jeux et qui range les sauvegardes.
+C'est l'hôte qui sauvegarde ; le personnage de chacun est enregistré au même moment.
 
-METTRE À JOUR, RÉPARER, REVENIR EN ARRIÈRE
-« Rechercher une mise à jour » (Accueil), « Réparer l'installation » et « Revenir à la version précédente »
-(Maintenance). Vos sauvegardes co-op ne sont jamais remplacées ; une copie est faite avant chaque mise à jour.
-Tous les joueurs doivent avoir la même version.
+METTRE À JOUR
+Le lanceur le propose tout seul (page « Mises à jour »). Il se remplace au même endroit. Aventures et réglages ne sont
+jamais touchés. N'utilisez pas « SW Update.exe » de Savage Wind : une autre version du moteur ne marche pas avec le mod.
 
 WINDOWS AFFICHE « WINDOWS A PROTÉGÉ VOTRE ORDINATEUR »
 Le programme n'a pas de certificat payant : SmartScreen le signale tant qu'il est peu répandu. Vérifiez d'abord que la
 somme SHA-256 du fichier est celle de SHA256SUMS.txt, puis « Informations complémentaires », « Exécuter quand même ».
 Ne désactivez pas votre antivirus.
-
-SAUVEGARDES
-Elles sont dans <Savage Wind>\BOTW-Seamless-Coop\play\save. La première partie part d'une copie de votre sauvegarde
-solo, qui reste intacte.

@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace SeamlessLauncher;
 
 /// <summary>Les actions du lanceur, sans interface : la fenêtre et les commandes d'essai passent toutes par ici.</summary>
-public sealed class Engine
+public sealed partial class Engine
 {
     public readonly LauncherSettings Settings;
     public string TestFeed;                      // (--feed, essais)
@@ -39,7 +39,11 @@ public sealed class Engine
         }
     }
 
-    public bool UpdateAvailable => IsNewer(Newest, Installed);
+    /// <summary>Le mod à installer est plus récent. Une version dont seul le lanceur a changé ne compte pas.</summary>
+    public bool UpdateAvailable => IsNewer(Newest, Installed) && !(Newest == Latest?.Version && Settings.InstalledModSha != "" && Latest.Mod.Sha256 == Settings.InstalledModSha);
+
+    /// <summary>Le lanceur publié est plus récent, différent de celui-ci, et n'a pas déjà échoué sur ce PC.</summary>
+    public bool LauncherUpdate => Latest?.Launcher != null && Latest.BaseUrl != "" && IsNewer(Latest.Version, Program.Version) && Latest.Version != Settings.Refused && Latest.Launcher.Sha256 != Files.Sha256(AppPaths.Exe);
     public static bool IsNewer(string candidate, string installed)
         => candidate != "" && SemVer.Parse(installed) is { } have && SemVer.Parse(candidate).CompareTo(have) > 0;
 
@@ -47,6 +51,7 @@ public sealed class Engine
     {
         using var u = new Updater(TestFeed);
         Latest = await u.LatestAsync(Settings.Channel, stop).ConfigureAwait(false);
+        if (!string.IsNullOrEmpty(Latest?.Rendezvous) && Latest.Rendezvous != Settings.Rendezvous) { Settings.Rendezvous = Latest.Rendezvous; Settings.Save(); }
         Log.Write(Latest == null ? "aucune version publiée sur ce canal" : "dernière version publiée : " + Latest.Version);
     }
 
@@ -67,9 +72,9 @@ public sealed class Engine
     {
         var game = NeedGame();
         if (GameInstall.GameRunning()) throw new UserError("Le jeu est ouvert. Fermez-le avant d'installer ou de mettre à jour.");
+        if (Session != null) throw new UserError("Quittez la partie avant d'installer ou de mettre à jour.");
         var (info, zip) = await BestSourceAsync((p, t) => progress(p / 2, t), stop).ConfigureAwait(false);
         await Task.Run(() => InstallFrom(game, info, zip, (p, t) => progress(50 + p / 2, t), stop)).ConfigureAwait(false);
-        await UpdateLauncherAsync(info, progress, stop).ConfigureAwait(false);
         try { Files.DeleteTree(Path.Combine(AppPaths.Data, "downloads")); } catch (IOException) { }
     }
 
@@ -79,25 +84,20 @@ public sealed class Engine
         if (before != "") Backups.Create(game, "avant-" + info.Version);
         Installer.Install(game, zip, info, progress, stop);
         if (before != "" && before != info.Version) Settings.PreviousVersion = before;
+        Settings.InstalledModSha = info.Mod.Sha256;
         Settings.InstalledVersion = info.Version;
         Settings.Save();
         VersionStore.Keep(info, zip, new[] { Settings.PreviousVersion });
     }
 
-    /// <summary>Vrai si le lanceur vient d'être remplacé et devrait être relancé.</summary>
-    public bool LauncherReplaced { get; private set; }
-
-    async Task UpdateLauncherAsync(ReleaseInfo info, Action<int, string> progress, CancellationToken stop)
+    /// <summary>Télécharge et vérifie le nouveau lanceur, puis confie l'échange à l'assistant : fermer ensuite cette fenêtre.</summary>
+    public async Task UpdateLauncherAsync(Action<int, string> progress, CancellationToken stop)
     {
-        if (info.Launcher == null || info.BaseUrl == "" || SemVer.Parse(info.Version).CompareTo(SemVer.Parse(Program.Version)) <= 0) return;
+        if (GameInstall.GameRunning()) throw new UserError("Le jeu est ouvert. Fermez-le avant de mettre à jour.");
+        if (Session != null) throw new UserError("Quittez la partie avant de mettre à jour.");
         using var u = new Updater(TestFeed);
-        var fresh = await u.DownloadAsync(info, info.Launcher, Path.Combine(AppPaths.Data, "downloads"), progress, stop).ConfigureAwait(false);
-        try { SelfUpdate.Apply(fresh, AppPaths.Exe); LauncherReplaced = true; }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-        {
-            Log.Write("lanceur non remplacé : " + e.Message);
-            throw new UserError("Le mod est à jour, mais Windows refuse de remplacer le lanceur dans son dossier. Téléchargez-le à la main ou déplacez-le dans un dossier à vous.", e);
-        }
+        var fresh = await u.DownloadAsync(Latest, Latest.Launcher, Path.Combine(AppPaths.Data, "downloads"), progress, stop).ConfigureAwait(false);
+        SelfUpdate.Begin(fresh, Latest.Launcher, Program.Version, Latest.Version, AppPaths.Exe);
     }
 
     public Task<List<string>> VerifyAsync(Action<int, string> progress, CancellationToken stop) => Task.Run(() => Installer.Verify(NeedGame(), progress, stop));
@@ -172,10 +172,10 @@ public sealed class Engine
         return p;
     }
 
-    public void History(TimeSpan duration, int code)
+    public void History(TimeSpan duration, int code, bool host)
     {
         if (!Settings.KeepHistory) return;
-        var role = Settings.Role switch { Role.Host => "hôte", Role.Join => "invité", _ => "seul" };
+        var role = host ? "hôte" : "invité";
         File.AppendAllText(Path.Combine(AppPaths.Data, "sessions.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm}  {role,-7} {duration:hh\\:mm\\:ss}  {(code == 0 ? "fermé normalement" : "code " + code)}\r\n", Files.Utf8);
     }
 }

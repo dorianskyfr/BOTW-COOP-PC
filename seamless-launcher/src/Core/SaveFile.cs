@@ -88,7 +88,8 @@ public sealed class GameData
             if (!(F("StaminaMax") is >= 1000 and <= 3000)) return "endurance impossible";
             var items = Pouch();
             if (items.Any(i => !Regex.IsMatch(i.Name, @"^[A-Za-z0-9_]{3,63}$"))) return "sac illisible";
-            if (items.Any(i => i.Value < 0 || i.Value > 1_000_000)) return "quantité impossible";
+            // (-1 : ce que le jeu écrit pour une tenue reçue sans valeur)
+            if (items.Any(i => i.Value < -1 || i.Value > 1_000_000)) return "quantité impossible";
             return null;
         }
         catch (FormatException e) { return e.Message; }

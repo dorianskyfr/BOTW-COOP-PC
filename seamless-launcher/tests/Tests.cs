@@ -308,7 +308,7 @@ static class Tests
         Check("rien de publié", await Latest("stable") == "rien");
         Publish("v1.0.0", false); Publish("v1.1.0-beta.1", true);
         Check("canal stable : pas de bêta", await Latest("stable") == "1.0.0");
-        Check("canal expérimental : la bêta", await Latest("experimental") == "1.1.0-beta.1");
+        Check("canal expérimental : la bêta", await Latest("beta") == "1.1.0-beta.1");
         Publish("v1.2.0", false, null, j => j.Replace("\"notes\":\"n\"", "\"notes\":\"N\""));
         await Refused("manifeste modifié après signature", () => Latest("stable"), "signée"); Unpublish();
         Publish("v1.2.0", false, null, null, "AAAA");
@@ -319,7 +319,7 @@ static class Tests
         await Refused("flux d'essai hors de ce PC", () => { using var u = new Updater("http://exemple.fr"); return Task.CompletedTask; }, "ce PC");
 
         var g = FakeGame("mise à jour");
-        var e = new Engine(new LauncherSettings { GameDir = g.Dir }) { TestFeed = feed.Url };
+        var e = new Engine(new LauncherSettings { GameDir = g.Dir, Channel = "stable" }) { TestFeed = feed.Url };
         await e.CheckAsync(None);
         await e.InstallAsync(P, None);
         Check("installation depuis le réseau", e.Installed == "1.0.0" && !e.UpdateAvailable && !e.CanRollback);
@@ -348,12 +348,9 @@ static class Tests
         Check("retour en arrière proposé", e.CanRollback);
         await e.RollbackAsync(P, None);
         Check("retour à la 1.0.0 sans réseau, sauvegarde gardée", e.Installed == "1.0.0" && File.ReadAllText(Path.Combine(g.SaveDir, "game_data.sav")) == "ma partie");
-        var exe = Path.Combine(_root, "lanceur.exe");
-        File.WriteAllText(exe, "ancien"); File.WriteAllText(exe + ".frais", "nouveau");
-        SelfUpdate.Apply(exe + ".frais", exe);
-        Check("lanceur remplacé", File.ReadAllText(exe) == "nouveau" && File.Exists(exe + ".old"));
-        SelfUpdate.Clean(exe);
-        Check("ancien lanceur effacé", !File.Exists(exe + ".old"));
+        SemVer V(string t) => SemVer.Parse(t);
+        Check("canaux", Updater.InChannel("beta", V("0.9.0-beta.3"), true) && Updater.InChannel("beta", V("1.0.0"), false) && !Updater.InChannel("stable", V("0.9.0-beta.3"), true)
+            && !Updater.InChannel("stable", V("1.0.0"), true) && !Updater.InChannel("beta", V("0.9.0-dev.1"), true) && Updater.InChannel("dev", V("0.9.0-dev.1"), true));
     }
 
     static async Task Probe()
