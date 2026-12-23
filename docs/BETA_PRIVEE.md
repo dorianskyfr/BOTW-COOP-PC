@@ -1,38 +1,39 @@
-# Bêta privée 0.9.0-beta.2
+# Bêta privée 0.9.0-beta.3
 
 ## Installer et jouer
-1. Avoir Savage Wind déjà installé et préparé avec sa propre copie du jeu. Le mod n'en contient aucun fichier.
-2. Décompresser l'archive portable, ou lancer `BOTW-Seamless-Coop-Setup.exe`, puis ouvrir `BOTW-Seamless-Coop.exe`.
-3. **Paramètres** : vérifier le dossier Savage Wind trouvé (bouton « Parcourir » pour en choisir un autre).
-4. **Accueil → JOUER** : installe le mod dans un dossier à part, le prépare (une à plusieurs minutes la première fois) et lance le jeu.
+Un seul fichier à télécharger : `BOTW-Seamless-Coop.exe`. Le [guide de démarrage](GUIDE_DEMARRAGE.md) tient sur une page.
 
-Windows peut afficher un avertissement SmartScreen, car le programme n'est pas signé par un éditeur connu. Vérifier l'empreinte dans `SHA256SUMS.txt`, puis « Informations complémentaires → Exécuter quand même ». Ne désactivez aucune protection.
+- [Multijoueur](MULTIJOUEUR.md) : code, salon, coupures, changement de PC
+- [Sauvegardes](SAUVEGARDES.md) : où elles sont, copies, retour en arrière
+- [Mises à jour](MISES_A_JOUR.md)
+- [Essai à deux sur deux PC](DEUX_PC.md) : la liste à suivre, étape par étape
 
-## Héberger et rejoindre
-- **Hôte** : page Multijoueur, « Héberger », nombre de joueurs, puis envoyer le code de session à ses amis. Le code contient l'adresse et le mot de passe.
-- **Invité** : « Rejoindre », coller le code, « Tester », puis « JOUER ».
-- Même réseau ou VPN : rien à ouvrir. Par internet, la box de l'hôte doit laisser entrer le port UDP choisi ; c'est impossible chez certains opérateurs (CGNAT).
-- Tous les joueurs doivent avoir la même version.
-
-## Mettre à jour et restaurer
-- Une nouvelle archive : fermer le jeu, ouvrir le nouveau lanceur. Il annonce la version et l'installe après accord.
-- **Maintenance** : vérifier, réparer, revenir à la version précédente, copier ou restaurer le profil, créer un rapport de bug.
-- Le profil est copié avant chaque installation.
+Windows peut afficher un avertissement SmartScreen, car le programme n'a pas de certificat payant. Vérifiez l'empreinte dans `SHA256SUMS.txt`, puis « Informations complémentaires » et « Exécuter quand même ». Ne désactivez aucune protection.
 
 ## Ce qui est validé
-Tout a été joué **sur un seul PC, avec deux copies du jeu, en partie par des outils de pilotage**. Détail par fonction : [matrice](MATRICE_VALIDATION.md).
+Tout a été joué **sur un seul PC, avec deux copies du jeu, en grande partie avec des outils de pilotage**. Rien n'a encore été joué entre deux maisons. Détail par fonction : [matrice](MATRICE_VALIDATION.md).
 
 | Contenu | État |
 |---|---|
-| Ruta, Medoh, Rudania : Fléau, libération, récompenses pour chacun | joué à deux |
+| Installation complète depuis des NSP, dans un dossier avec espaces et accents | faite sur un vrai jeu, 20 min 45 s |
+| Mise à jour du lanceur, retour en arrière si la nouvelle version plante ou se fige | essai automatique avec de vraies fenêtres |
+| Session par code, connexion directe par le vrai serveur | deux lanceurs sur un PC |
+| Personnage d'un invité créé, enregistré et rendu par l'hôte | joué à deux |
+| Plantage de l'invité, puis de l'hôte, et reprise | joué à deux |
+| Début d'une aventure neuve : réveil, tablette, sortie du sanctuaire | joué à deux |
+| Ruta, Medoh, Rudania, Naboris : Fléau, libération, récompenses pour chacun | joué à deux |
 | Ganon, Bête du Fléau, fin, générique, sauvegarde étoilée | joué à deux |
-| Naboris | non terminé : le dernier terminal, l'Ombre de foudre et la libération n'ont pas été joués sur PC |
-| Lune de sang commune, voix de Zelda à distance | joué à deux et trois |
-| Invitations aux combats | joué à deux |
-| Lanceur : installer, mettre à jour, réparer, jouer, fermer | essayé avec les vrais boutons |
+| Lune de sang commune, voix de Zelda à distance, invitations aux combats | joué à deux |
 
 ## Limites connues
-- Pas encore essayé : deux PC réels, LAN, VPN, internet, 4 à 8 joueurs, Windows 10, PC sans outils de développement.
-- Un joueur qui recharge en phase 2 de l'Ombre de feu ne retrouve pas l'état de son bouclier.
-- Les dons d'objets sont désactivés ([pourquoi](evidence/2026-12-22_g6-dons.md)).
-- Lune de sang : retour des ennemis et des coffres pas encore contrôlé.
+- Pas encore essayé : deux PC réels, relais par internet avec le jeu, plus de deux joueurs avec le nouveau lanceur, Windows 10.
+- La connexion directe dépend de vos box. Sinon, le relais prend la suite. IPv4 seulement.
+- Le lanceur doit rester ouvert chez chacun pendant la partie.
+- Un invité qui arrive dans une aventure avancée reçoit l'histoire, les cœurs et les pouvoirs, mais ni tenue, ni armes, ni Épée de Légende.
+- L'armure et les cheveux de l'autre joueur sont cachés pendant le combat contre le Fléau d'une créature divine. Sans cette protection, le jeu plante.
+- Un arbre qui brûle ne brûle que chez celui qui l'a allumé. Le feu d'herbe est partagé au départ, sa propagation est calculée sur chaque PC.
+- Pendant un mini-jeu chronométré, terminer la même quête chez l'autre joueur peut laisser le chronomètre affiché.
+- Échanges d'objets entre joueurs : désactivés ([pourquoi](evidence/2026-12-22_g6-dons.md)).
+- DLC installés, mais leur synchronisation est expérimentale. Mode Expert à plusieurs peu essayé.
+- Le moteur reste Savage Wind 0.7.1-beta.1. Son propre programme de mise à jour (« SW Update ») ne doit pas être utilisé.
+- L'anti-triche est limité : l'hôte vérifie qu'une sauvegarde est lisible, plausible et à jour, pas que chaque objet a été gagné.

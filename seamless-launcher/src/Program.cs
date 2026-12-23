@@ -166,6 +166,7 @@ public static class Program
                         using (var p = await e.PlayAsync(s, P, none)) o.WriteLine("jeu lancé, pid " + p.Id);
                         break;
                     case "adventures": foreach (var a in Adventure.All()) o.WriteLine($"{a.Id}  {a.Name}  {a.Players.Count + 1} joueur(s)  {SaveSummary.Latest(a.World)?.Text ?? "vide"}"); break;
+                    case "new-adventure": o.WriteLine(Adventure.Create(Arg("--name")).Id); break;
                     case "import-save": o.WriteLine(Adventure.FromSave(Arg("--name"), Arg("--from")).Id); break;
                     case "host": case "join": await SessionAsync(e, command == "host", args, o, P, Arg); break;
                     case "test": var (_, r) = await e.FindHostAsync(none); o.WriteLine(r.Answered ? $"réponse {r.Ms} ms, {r.Players}/{r.Max}, protocole {r.Protocol}, mot de passe {r.NeedsPassword} ; {e.WhyNotJoin(r) ?? "rejoignable"}" : "pas de réponse"); break;

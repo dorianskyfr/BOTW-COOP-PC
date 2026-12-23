@@ -47,8 +47,9 @@ function Publish([string]$Version, [string]$Exe, [switch]$Damaged, [switch]$Forg
 $exe = Join-Path $app 'BOTW-Seamless-Coop.exe'
 function Ask-Launcher([string]$Line) {
     $o = Join-Path $Work 'cli.txt'
-    $p = Start-Process $exe "--cli $Line" -PassThru -Wait -RedirectStandardOutput $o
-    [IO.File]::ReadAllText($o)
+    $p = Start-Process $exe "--cli $Line" -PassThru -RedirectStandardOutput $o
+    $null = $p.Handle; $p.WaitForExit()   # (not -Wait: that also waits for the helper and the new launcher)
+    $s = [IO.File]::Open($o, 'Open', 'Read', 'ReadWrite,Delete'); try { (New-Object IO.StreamReader $s).ReadToEnd() } finally { $s.Dispose() }
 }
 function Mine { @(Get-Process BOTW-Seamless-Coop, assistant -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Work\*" }) }
 function Close-All { Mine | ForEach-Object { if ($_.CloseMainWindow()) { $null = $_.WaitForExit(8000) }; if (!$_.HasExited) { $_.Kill(); $_.WaitForExit() } } }

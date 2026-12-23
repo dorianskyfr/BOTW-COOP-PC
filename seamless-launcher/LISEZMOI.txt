@@ -17,7 +17,7 @@ Page « Jouer », « J'héberge » : choisissez ou créez une aventure, « OUVRI
 
 REJOINDRE
 Page « Jouer », « Je rejoins un ami » : collez le code, « REJOINDRE », puis lancez le jeu après celui de l'hôte.
-Votre personnage vient de chez l'hôte. Pour une aventure toute neuve, chacun choisit « Nouvelle partie ».
+Votre personnage vient de chez l'hôte. Une aventure toute neuve commence toute seule chez les deux.
 
 PENDANT LA PARTIE
 Gardez le lanceur ouvert chez les deux joueurs : c'est lui qui relie les deux jeux et qui range les sauvegardes.

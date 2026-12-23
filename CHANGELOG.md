@@ -1,6 +1,21 @@
 # Changelog
 
-## BOTW Seamless Coop (fork BOTW-COOP-PC), not released
+## BOTW Seamless Coop (fork BOTW-COOP-PC)
+
+### 0.9.0-beta.3 (pre-release, 2026-12-23)
+
+- Launcher: full installation from the player's own NSP / XCI files and prod.keys. It downloads the Savage Wind engine from its
+  author, prepares the game and installs the mod.
+- Host-owned adventures: the host's PC keeps the world and every player's character (versions, journal, backups, restore).
+  A guest joins with a short code and needs no save.
+- Encrypted link between the launchers: direct when the routers allow it, otherwise relayed by the rendezvous server.
+- Both launchers and both games reconnect by themselves after a cut or a crash of the host or of a guest.
+- The launcher updates itself in place and goes back to the old version when the new one does not open or hangs.
+- Fixed: while the host saved for everyone, a guest far away did not get quest steps with their rewards (the paraglider
+  among them) for 10 minutes, then the step alone. The progress journal could also wait for ever.
+- Fixed: a guest in a long scene missed the host's save after 60 s; it now waits up to 5 minutes.
+
+### Earlier (private betas 1 and 2)
 
 - Fixed: Thunderblight Ganon froze for both players in co-op: its own after-images were shared and removed as if they were
   enemies (AFTERIMAGE; `SAVAGEWIND_COOP_AFTERIMAGE=0` turns it off).

@@ -12,6 +12,6 @@ Nouveau
 - Tous les joueurs doivent avoir la même version du mod.
 - Première installation : 15 à 40 minutes, une seule fois.
 - Gardez le lanceur ouvert pendant la partie.
-- Nouvelle aventure : l'hôte ET l'invité choisissent « Nouvelle partie ».
+- Nouvelle aventure : l'histoire commence toute seule chez les deux joueurs. Avancez ensemble.
 - Pas encore partagés : arbres en feu, échanges d'objets entre joueurs. DLC installés, mais leur synchronisation reste expérimentale.
 - Essais faits avec deux copies du jeu sur un seul PC. Le jeu entre deux maisons reste à valider.
