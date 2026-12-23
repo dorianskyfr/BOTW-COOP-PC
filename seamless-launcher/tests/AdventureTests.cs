@@ -122,6 +122,17 @@ static class AdventureTests
     static void Store()
     {
         var a = Adventure.Create("  Hyrule à deux  ");
+        Check("règles : une nouvelle aventure est en Seamless, sans dégâts entre joueurs", a.Rules.Mode == CoopMode.Seamless && !a.Rules.SharedLoot && !a.Rules.PlayerDamage);
+        a.Rules = new Rules { SharedLoot = true, PlayerDamage = true };
+        a.Save();
+        var ruled = Adventure.Open(a.Dir).Rules;
+        Check("règles : gardées avec l'aventure", ruled.Mode == CoopMode.Survival && ruled.PlayerDamage && ruled.Pack() == a.Rules.Pack());
+        Check("règles : une règle de fond changée donne Personnalisé", new Rules { BloodMoon = false }.Mode == CoopMode.Custom && new Rules { Scenes = false }.Mode == CoopMode.Custom);
+        Check("règles : ancien format du réseau et texte abîmé", Rules.Unpack("1011") is { SharedLoot: true, FightInvites: false, Scenes: true, PlayerDamage: false } && Rules.Unpack("1x11zz").Pack() == new Rules().Pack() && Rules.Unpack(null).Mode == CoopMode.Seamless);
+        Check("règles : chaque règle change la description", new[] { new Rules { SharedLoot = true }, new Rules { PlayerDamage = true }, new Rules { FightInvites = false }, new Rules { BloodMoon = false }, new Rules { StoryVoices = false }, new Rules { Scenes = false } }
+            .All(r => !r.Describe().SequenceEqual(new Rules().Describe()) && Rules.Unpack(r.Pack()).Pack() == r.Pack()));
+        a.Rules = new Rules();
+        a.Save();
         Check("créée dans son dossier", a.Name == "Hyrule à deux" && Directory.Exists(a.World) && Adventure.All().Any(x => x.Id == a.Id));
         WriteSave(a.World, 1, Fake(500, HostPouch), _clock);
         string p = new('a', 32);

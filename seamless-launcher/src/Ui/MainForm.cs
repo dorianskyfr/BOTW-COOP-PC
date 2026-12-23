@@ -24,7 +24,7 @@ public sealed partial class MainForm : Form
     readonly SideBar _side = new();
     readonly Dictionary<string, (NavButton Tab, Panel Page)> _pages = new();
     const int Side = 204, PageW = 916;
-    public const string Home = "Accueil", Play = "Jouer", Adventures = "Mes aventures", Multi = "Multijoueur", Profile = "Mon profil", Setup = "Installation du jeu", Options = "Paramètres", Updates = "Mises à jour", Care = "Maintenance";
+    public const string Home = "Accueil", Play = "Héberger une aventure", Join = "Rejoindre un ami", Lobby = "Salon", Adventures = "Mes aventures", Multi = "Réseau et voix", Profile = "Mon profil", Setup = "Installation du jeu", Options = "Paramètres", Updates = "Mises à jour", Care = "Maintenance";
 
     // Accueil
     readonly Hero _hero = new();
@@ -40,10 +40,6 @@ public sealed partial class MainForm : Form
     // Multijoueur
     readonly InputBox _port = new() { Placeholder = "47000" };
     readonly Label _netInfo = Muted(9f);
-    readonly Toggle _loot = new() { Text = "Coffres et ennemis communs (expérimental)" };
-    readonly Toggle _invites = new() { Text = "Invitations aux combats de boss (expérimental)" };
-    readonly Toggle _moon = new() { Text = "Lune de sang commune" };
-    readonly Toggle _voices = new() { Text = "Voix de Zelda pour tous" };
     readonly FlatButton _fw = new() { Text = "Autoriser le lanceur (pare-feu)" };
 
     // Paramètres
@@ -113,10 +109,14 @@ public sealed partial class MainForm : Form
         _advList = new RowList(S(56)) { Empty = "Aucune aventure pour l'instant.\n\nCréez-en une, ou importez une partie existante." };
         _playerList = new RowList(S(46)) { Empty = "Personne n'a encore rejoint cette aventure." };
         _memberList = new RowList(S(50));
+        _ruleList = new RowList(S(40));
+        _lobbyRules = new RowList(S(40));
         _packList = new RowList(S(38)) { Empty = "Aucun fichier pour l'instant." };
 
         BuildHome();
-        BuildPlay();
+        BuildHost();
+        BuildJoin();
+        BuildLobby();
         BuildAdventures();
         BuildMulti();
         BuildProfile();
@@ -125,15 +125,13 @@ public sealed partial class MainForm : Form
         BuildUpdates();
         BuildCare();
         BuildFooter();
-        int y = 160;
         foreach (var kv in _pages)
         {
             var tab = kv.Value.Tab;
-            tab.SetBounds(S(12), S(y), S(Side - 24), S(38));
-            y += 42;
             tab.Click += (_, _) => ShowPage(kv.Key);
             _side.Controls.Add(tab);
         }
+        PlaceTabs();
 
         LoadForm();
         Log.Line += OnLog;
@@ -157,6 +155,20 @@ public sealed partial class MainForm : Form
         }
         _work?.Cancel();
         Commit();
+    }
+
+    /// <summary>Le salon n'a d'onglet que pendant une partie ; les autres se rangent à la suite, sans trou.</summary>
+    void PlaceTabs()
+    {
+        int y = 156;
+        foreach (var kv in _pages)
+        {
+            var tab = kv.Value.Tab;
+            tab.Visible = kv.Key != Lobby || _e.Session != null;
+            if (!tab.Visible) continue;
+            tab.SetBounds(S(12), S(y), S(Side - 24), S(38));
+            y += 42;
+        }
     }
 
     // ---- Construction ----
@@ -237,27 +249,18 @@ public sealed partial class MainForm : Form
         Button(right, "Voir mes aventures", 18, 336, 256, () => ShowPage(Adventures), 38);
         _go.Click += (_, _) => _goAction?.Invoke();
         _homeHost.Click += (_, _) => ShowPage(Play);
-        _homeJoin.Click += (_, _) => { ShowPage(Play); _code.Box.Focus(); };
+        _homeJoin.Click += (_, _) => { ShowPage(Join); _code.Box.Focus(); };
     }
 
     void BuildMulti()
     {
-        var page = NewPage(Multi, "Les règles de vos parties et votre réseau. Les règles de l'hôte s'appliquent à tous : les invités les reçoivent seuls.");
+        var page = NewPage(Multi, "Tout se règle normalement tout seul. Les règles d'une partie se choisissent dans « Héberger une aventure ».");
         var left = NewCard(page, 24, 72, 430, 560);
-        Caption(left, "RÈGLES QUAND J'HÉBERGE", 22, 18);
-        int y = 44;
-        void Row(Control c) { Put(left, c, 22, y, 386, 30); y += 36; }
-        Row(GameToggle("coop_shared_story"));
-        Row(_moon);
-        Row(_voices);
-        Row(GameToggle("coop_player_damage"));
-        Row(_invites);
-        Row(_loot);
-        Note(left, "L'hôte enregistre pour tout le monde : le monde et les personnages restent toujours du même instant. Les échanges d'objets entre joueurs ne sont pas encore proposés.\n\nMode Normal ou Expert : se choisit dans le menu titre du jeu, le même pour tous.", 24, y + 4, 382, 100);
-        y += 118;
-        Caption(left, "CHAT VOCAL DU JEU (NON TESTÉ)", 22, y); y += 24;
-        Row(GameToggle("coop_voice"));
-        Put(left, GamePicker("coop_voice_mode"), 24, y, 240, 26);
+        Caption(left, "CHAT VOCAL DU JEU (EXPÉRIMENTAL)", 22, 18);
+        Put(left, GameToggle("coop_voice"), 22, 44, 386, 30);
+        Note(left, "Vos amis proches de vous dans le jeu vous entendent. Rien n'est capté tant que ce réglage est coupé. Il n'a pas encore été essayé à deux.", 24, 78, 382, 60, 8.5f);
+        Caption(left, "MICRO", 22, 150);
+        Put(left, GamePicker("coop_voice_mode"), 24, 172, 240, 26);
         var right = NewCard(page, 470, 72, 422, 560);
         Caption(right, "MON RÉSEAU", 22, 18);
         Put(right, _netInfo, 24, 42, 376, 150);
@@ -366,6 +369,8 @@ public sealed partial class MainForm : Form
     public void ShowPage(string name)
     {
         Commit();
+        // Pendant une partie, héberger et rejoindre mènent au salon : on ne peut en ouvrir qu'une.
+        if (name == Play || name == Join) { if (_e.Session != null) name = Lobby; }
         foreach (var kv in _pages)
         {
             kv.Value.Page.Visible = kv.Key == name;
@@ -374,6 +379,8 @@ public sealed partial class MainForm : Form
         }
         if (name == Adventures) LoadAdventures(null);
         if (name == Play) LoadPlayPicker();
+        if (name == Join) _joinNick.Text = _e.Settings.Nickname;
+        PlaceTabs();
         RefreshAll();
     }
 
@@ -382,10 +389,9 @@ public sealed partial class MainForm : Form
         _loading = true;
         var s = _e.Settings;
         _port.Text = s.Port.ToString();
-        _loot.On = s.SharedLoot; _invites.On = s.FightInvites; _moon.On = s.BloodMoon; _voices.On = s.StoryVoices;
         _channel.SelectedIndex = s.Channel switch { "stable" => 0, "dev" => 2, _ => 1 };
         _auto.On = s.CheckUpdates; _min.On = s.MinimizeOnPlay; _autoLaunch.On = s.AutoLaunch; _history.On = s.KeepHistory;
-        _nick.Text = s.Nickname; _code.Text = s.LastCode;
+        _nick.Text = _joinNick.Text = s.Nickname; _code.Text = s.LastCode;
         LoadGameControls();
         LoadSetup();
         _loading = false;
@@ -416,7 +422,6 @@ public sealed partial class MainForm : Form
         s.Nickname = LauncherSettings.CleanName(_nick.Text);
         if (int.TryParse(_port.Text, out var port) && port >= 1024 && port <= 65535) s.Port = port;
         else _port.Text = s.Port.ToString();
-        s.SharedLoot = _loot.On; s.FightInvites = _invites.On; s.BloodMoon = _moon.On; s.StoryVoices = _voices.On;
         s.Channel = _channel.SelectedIndex switch { 0 => "stable", 2 => "dev", _ => "beta" };
         s.CheckUpdates = _auto.On; s.MinimizeOnPlay = _min.On; s.AutoLaunch = _autoLaunch.On; s.KeepHistory = _history.On;
         try
@@ -450,7 +455,7 @@ public sealed partial class MainForm : Form
         bool update = HasUpdate;
         void State(Color c, string t, string more, string button, Action go) { (_status.Dot, _status.Text, _statusMore.Text, _go.Text, _goAction) = (c, t, more, button, go); }
         if (session?.Game != null) State(Theme.Sheikah, "Partie en cours", "« " + session.Title + " ». Gardez le lanceur ouvert : la liaison avec les autres joueurs passe par lui.", "VOIR LE SALON", () => ShowPage(Play));
-        else if (session != null) State(Theme.Sheikah, "Salon ouvert", "« " + session.Title + " », " + session.Members.Count + " joueur(s).", "REVENIR AU SALON", () => ShowPage(Play));
+        else if (session != null) State(Theme.Sheikah, "Salon ouvert", "« " + session.Title + " », " + session.Members.Count + " joueur(s).", "REVENIR AU SALON", () => ShowPage(Lobby));
         else if (problem != null) State(Theme.Warn, problem.Split('.', ':')[0], GameSetup.Unfinished() != null ? "Une installation est commencée : elle reprendra là où elle s'était arrêtée." : "L'assistant prépare tout à partir de votre propre copie du jeu : base, mise à jour 1.9.0 et DLC.", GameSetup.Unfinished() != null ? "REPRENDRE L'INSTALLATION" : "INSTALLER LE JEU", () => ShowPage(Setup));
         else if (s.Nickname == "") State(Theme.Warn, "Il reste à choisir votre pseudo", "C'est le nom que verront les autres joueurs, au-dessus de votre personnage.", "CHOISIR MON PSEUDO", () => { ShowPage(Profile); _nick.Box.Focus(); });
         else State(Theme.Ok, "Prêt à jouer", installed == "" ? "Le mod sera installé au premier lancement." : "Bonjour " + s.Nickname + ". Mod " + installed + ".", "JOUER", () => ShowPage(Play));
@@ -459,7 +464,7 @@ public sealed partial class MainForm : Form
         _bannerText.Text = $"La version {_e.Newest} est disponible. Tous les joueurs doivent avoir la même.";
         _pages[Updates].Tab.Mark = update; _pages[Updates].Tab.Invalidate();
         _pages[Setup].Tab.Mark = problem != null; _pages[Setup].Tab.Invalidate();
-        _pages[Play].Tab.Mark = session != null; _pages[Play].Tab.Invalidate();
+        _pages[Lobby].Tab.Mark = session != null; _pages[Lobby].Tab.Invalidate();
 
         _update.Text = _e.LauncherUpdate || update ? "Installer la version " + _e.Newest : "Rechercher une mise à jour";
         _update.Enabled = !_busy && session == null;

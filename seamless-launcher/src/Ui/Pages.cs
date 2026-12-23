@@ -12,9 +12,13 @@ namespace SeamlessLauncher;
 
 public sealed partial class MainForm
 {
-    // ---- Jouer : préparer, puis le salon ----
+    // ---- Héberger, rejoindre, salon ----
 
-    Panel _prepare, _lobby;
+    Panel _lobby;
+    readonly InputBox _joinNick = new() { Placeholder = "Le nom que verront les autres" };
+    readonly RowList _lobbyRules;
+    readonly Label _lobbyRulesTitle = new() { AutoSize = false, ForeColor = Theme.Muted, Font = Theme.Font(8.5f, semibold: true), UseMnemonic = false };
+    string _shownRules = "";
     readonly Picker _pick = new() { AccessibleName = "Aventure à ouvrir" };
     readonly Label _pickInfo = Muted(9f);
     readonly Picker _max = new() { AccessibleName = "Nombre maximum de joueurs" };
@@ -37,54 +41,118 @@ public sealed partial class MainForm
     bool _launched;
     IPAddress _external;
 
-    void BuildPlay()
-    {
-        var page = NewPage(Play, "Un joueur héberge l'aventure, les autres la rejoignent avec son code.");
-        _prepare = new Panel { BackColor = Theme.Bg };
-        Put(page, _prepare, 0, 66, PageW, 574);
-        var left = NewCard(_prepare, 24, 6, 430, 560);
-        Put(left, new Label { AutoSize = false, Font = Theme.Font(13f, semibold: true), ForeColor = Theme.Text }, 22, 16, 380, 28, "J'héberge");
-        Note(left, "Votre PC garde le monde et le personnage de chacun.", 24, 46, 380, 20);
-        Caption(left, "AVENTURE", 24, 84);
-        Put(left, _pick, 24, 106, 262, 28);
-        Button(left, "Nouvelle…", 296, 102, 112, () => { if (CreateAdventure() is { } a) { LoadPlayPicker(a.Id); } }, 34);
-        Put(left, _pickInfo, 24, 144, 382, 62);
-        Caption(left, "JOUEURS AU PLUS", 24, 216, 160);
-        for (int i = 2; i <= 8; i++) _max.Items.Add(i + " joueurs");
-        Put(left, _max, 24, 238, 150, 28);
-        Put(left, _open, 192, 236, 224, 30);
-        Caption(left, "MOT DE PASSE", 24, 284);
-        Put(left, _hostPass, 22, 304, 386, 36);
-        Note(left, "En plus du code. À donner à vos amis par un autre moyen.", 24, 346, 382, 20, 8.5f);
-        var host = Put(left, new FlatButton { Kind = FlatButton.Kinds.Primary, Text = "OUVRIR LA PARTIE", Radius = 10, Font = Theme.Font(12.5f, FontStyle.Bold) }, 22, 392, 386, 60);
-        host.Click += async (_, _) => await Run(HostAsync);
-        Note(left, "Seul ou à plusieurs, c'est le même bouton : vos amis peuvent arriver plus tard.", 24, 464, 382, 40);
+    // Règles de l'aventure choisie
+    readonly Picker _mode = new() { AccessibleName = "Mode de coopération" };
+    readonly Label _pitch = Muted(9.5f);
+    readonly RowList _ruleList;
+    readonly Card _advanced = new() { Visible = false };
+    readonly FlatButton _more = new() { Text = "Réglages avancés" };
+    readonly Toggle _loot = new() { Text = "Butin unique à partager" }, _scenes = new() { Text = "Cinématiques communes" }, _invites = new() { Text = "Invitations aux combats de boss" },
+        _moon = new() { Text = "Lune de sang commune" }, _voices = new() { Text = "Voix de Zelda pour tous" }, _hurt = new() { Text = "Dégâts entre joueurs" };
+    bool _ruling;
 
-        var right = NewCard(_prepare, 470, 6, 422, 560);
-        Put(right, new Label { AutoSize = false, Font = Theme.Font(13f, semibold: true), ForeColor = Theme.Text }, 22, 16, 380, 28, "Je rejoins un ami");
-        Note(right, "Votre personnage et son inventaire arrivent tout seuls.", 24, 46, 380, 20);
-        Caption(right, "CODE DE SESSION", 24, 84);
-        Put(right, _code, 22, 104, 290, 40);
+    static Label Heading() => new() { AutoSize = false, Font = Theme.Font(13f, semibold: true), ForeColor = Theme.Text };
+
+    void BuildHost()
+    {
+        var page = NewPage(Play, "Votre PC garde le monde et le personnage de chacun. Vos amis rejoignent avec un code.");
+        var left = NewCard(page, 24, 72, 400, 560);
+        Caption(left, "AVENTURE", 22, 18);
+        Put(left, _pick, 22, 40, 236, 28);
+        Button(left, "Nouvelle…", 268, 36, 112, () => { if (CreateAdventure() is { } a) { LoadPlayPicker(a.Id); } }, 34);
+        Put(left, _pickInfo, 22, 78, 358, 74);
+        Caption(left, "JOUEURS AU PLUS", 22, 164, 160);
+        for (int i = 2; i <= 8; i++) _max.Items.Add(i + " joueurs");
+        Put(left, _max, 22, 186, 150, 28);
+        Put(left, _open, 184, 184, 208, 30);
+        Caption(left, "MOT DE PASSE", 22, 230);
+        Put(left, _hostPass, 20, 250, 360, 36);
+        Note(left, "En plus du code. À donner à vos amis par un autre moyen.", 22, 292, 358, 20, 8.5f);
+        Put(left, _hurt, 20, 326, 360, 30);
+        Note(left, "Vos coups et vos flèches blessent aussi vos amis.", 22, 356, 358, 20, 8.5f);
+        var host = Put(left, new FlatButton { Kind = FlatButton.Kinds.Primary, Text = "OUVRIR LA PARTIE", Radius = 10, Font = Theme.Font(12.5f, FontStyle.Bold) }, 20, 414, 360, 60);
+        host.Click += async (_, _) => await Run(HostAsync);
+        Note(left, "Seul ou à plusieurs, c'est le même bouton : vos amis peuvent arriver plus tard.", 22, 486, 358, 40);
+
+        var right = NewCard(page, 440, 72, 452, 560);
+        Caption(right, "MODE DE COOPÉRATION", 22, 18);
+        foreach (CoopMode m in Enum.GetValues(typeof(CoopMode))) _mode.Items.Add(Rules.NameOf(m) + (m == CoopMode.Seamless ? " (conseillé)" : ""));
+        Put(right, _mode, 22, 40, 236, 28);
+        Put(right, _more, 268, 36, 164, 34).Click += (_, _) => ShowAdvanced(!_advanced.Visible);
+        Put(right, _pitch, 22, 80, 410, 44);
+        Put(right, _ruleList, 14, 130, 424, 418);
+        // Mêmes dimensions que la liste : les réglages avancés la remplacent, rien ne se chevauche.
+        Put(right, _advanced, 14, 130, 424, 418);
+        int y = 10;
+        void Row(Toggle t, string note) { Put(_advanced, t, 10, y, 400, 30); Note(_advanced, note, 12, y + 30, 396, 34, 8.5f); y += 74; }
+        Row(_loot, "Coffres, objets posés et butin n'existent qu'une fois. Sinon, chacun reçoit le sien. Prévu pour deux joueurs.");
+        Row(_scenes, "Une cinématique lancée par l'un se joue chez ceux qui sont proches. La progression reste commune dans tous les cas.");
+        Row(_invites, "Un joueur éloigné est prévenu quand un combat important commence. Il choisit de venir ou non.");
+        Row(_moon, "Les ennemis réapparaissent au même moment chez tous.");
+        Row(_voices, "Ses messages sont entendus par tous, chacun dans sa langue.");
+
+        _pick.SelectedIndexChanged += (_, _) => ShowPick();
+        _mode.SelectedIndexChanged += (_, _) =>
+        {
+            if (_ruling || _mode.SelectedIndex < 0) return;
+            var m = (CoopMode)_mode.SelectedIndex;
+            if (m == CoopMode.Custom) { ShowAdvanced(true); ShowRules(ReadRules()); return; }
+            var r = Rules.For(m);
+            r.PlayerDamage = _hurt.On;
+            ShowAdvanced(false);
+            ShowRules(r);
+        };
+        foreach (var t in new[] { _loot, _scenes, _invites, _moon, _voices, _hurt }) t.Changed += (_, _) => { if (!_ruling) ShowRules(ReadRules()); };
+    }
+
+    void ShowAdvanced(bool on) { _advanced.Visible = on; _ruleList.Visible = !on; _more.Text = on ? "Voir le résumé" : "Réglages avancés"; }
+
+    Rules ReadRules() => new() { SharedLoot = _loot.On, Scenes = _scenes.On, FightInvites = _invites.On, BloodMoon = _moon.On, StoryVoices = _voices.On, PlayerDamage = _hurt.On };
+
+    /// <summary>Montre des règles. Le nom du mode vient des règles : changer un réglage de fond passe tout seul en « Personnalisé ».</summary>
+    void ShowRules(Rules r)
+    {
+        _ruling = true;
+        _loot.On = r.SharedLoot; _scenes.On = r.Scenes; _invites.On = r.FightInvites; _moon.On = r.BloodMoon; _voices.On = r.StoryVoices; _hurt.On = r.PlayerDamage;
+        _mode.SelectedIndex = (int)r.Mode;
+        _pitch.Text = Rules.Pitch(r.Mode);
+        _ruleList.Fill(r.Describe().Select(x => new Row { Key = x.Title, Title = x.Title, Detail = x.Text }));
+        _ruling = false;
+    }
+
+    void BuildJoin()
+    {
+        var page = NewPage(Join, "Collez le code de votre ami, c'est tout.");
+        var card = NewCard(page, 198, 72, 520, 470);
+        Caption(card, "MON PSEUDO", 32, 26);
+        Put(card, _joinNick, 30, 46, 460, 40);
+        Caption(card, "CODE DE SESSION", 32, 104);
+        Put(card, _code, 30, 124, 366, 40);
         _code.Box.Font = new Font("Consolas", 12f, FontStyle.Bold);
-        Button(right, "Coller", 320, 104, 82, () => { var t = Clipboard.GetText().Trim(); if (t != "") _code.Text = t; }, 40);
-        Caption(right, "MOT DE PASSE", 24, 160);
-        Put(right, _joinPass, 22, 180, 380, 36);
+        Button(card, "Coller", 406, 124, 84, () => { var t = Clipboard.GetText().Trim(); if (t != "") _code.Text = t; }, 40);
+        Caption(card, "MOT DE PASSE", 32, 182);
+        Put(card, _joinPass, 30, 202, 460, 36);
         _joinPass.Box.UseSystemPasswordChar = _hostPass.Box.UseSystemPasswordChar = false;
-        var join = Put(right, new FlatButton { Kind = FlatButton.Kinds.Primary, Text = "REJOINDRE", Radius = 10, Font = Theme.Font(12.5f, FontStyle.Bold) }, 22, 240, 380, 60);
+        var join = Put(card, new FlatButton { Kind = FlatButton.Kinds.Primary, Text = "REJOINDRE", Radius = 10, Font = Theme.Font(12.5f, FontStyle.Bold) }, 30, 262, 460, 60);
         join.Click += async (_, _) => await Run(JoinAsync);
         _code.Box.KeyDown += (_, a) => { if (a.KeyCode == Keys.Enter) { a.SuppressKeyPress = true; join.Press(); } };
-        Note(right, "Première visite : l'hôte crée votre personnage à partir de son aventure (histoire, sanctuaires, cœurs, runes), mais sans aucun de ses objets.\n\nEnsuite : vous retrouvez tout ce que vous aviez, même depuis un autre PC si vous y avez importé votre identité (page Mon profil).\n\nAucune sauvegarde à choisir, aucune à copier.", 24, 320, 376, 190);
+        _joinNick.Box.Leave += (_, _) => { if (_joinNick.Text.Trim() != "") { _nick.Text = _joinNick.Text; Commit(); } _joinNick.Text = _e.Settings.Nickname; };
+        Note(card, "Les règles de l'aventure sont automatiquement récupérées auprès de votre ami.\n\nVotre personnage et son inventaire arrivent aussi tout seuls. À votre première visite, l'hôte vous crée un personnage au niveau de son aventure, sans ses objets.", 32, 342, 456, 110);
+    }
 
-        _lobby = new Panel { BackColor = Theme.Bg, Visible = false };
-        Put(page, _lobby, 0, 66, PageW, 574);
-        var a1 = NewCard(_lobby, 24, 6, 540, 560);
+    void BuildLobby()
+    {
+        _lobby = NewPage(Lobby, "Gardez ce lanceur ouvert pendant toute la partie : la liaison passe par lui.");
+        var a1 = NewCard(_lobby, 24, 72, 540, 560);
         Put(a1, _lobbyTitle, 22, 14, 496, 32);
         Put(a1, _lobbyState, 22, 48, 496, 28);
-        Caption(a1, "JOUEURS", 24, 90);
-        Put(a1, _memberList, 18, 112, 504, 384);
-        Put(a1, _kick, 22, 508, 120, 36).Click += async (_, _) => await Run(() => KickAsync(false));
-        Put(a1, _block, 150, 508, 120, 36).Click += async (_, _) => await Run(() => KickAsync(true));
-        var b1 = NewCard(_lobby, 580, 6, 312, 560);
+        Caption(a1, "JOUEURS", 24, 86);
+        Put(a1, _memberList, 18, 106, 504, 164);
+        Put(a1, _kick, 22, 276, 120, 32).Click += async (_, _) => await Run(() => KickAsync(false));
+        Put(a1, _block, 150, 276, 120, 32).Click += async (_, _) => await Run(() => KickAsync(true));
+        Put(a1, _lobbyRulesTitle, 24, 322, 490, 18);
+        Put(a1, _lobbyRules, 18, 344, 504, 204);
+        var b1 = NewCard(_lobby, 580, 72, 312, 560);
         Caption(b1, "CODE DE SESSION", 20, 18);
         Put(b1, _lobbyCode, 14, 46, 284, 34);
         Put(b1, _copy, 20, 90, 272, 38).Click += (_, _) => { Clipboard.SetText(_lobbyCode.Tag as string ?? _lobbyCode.Text); _line.Text = "Code copié. À envoyer seulement à vos amis."; };
@@ -93,7 +161,6 @@ public sealed partial class MainForm
         Put(b1, _launch, 20, 226, 272, 64).Click += async (_, _) => await Run(LaunchAsync);
         Put(b1, _saveNote, 20, 304, 272, 176);
         Put(b1, _leave, 20, 504, 272, 40).Click += (_, _) => LeaveParty();
-        _pick.SelectedIndexChanged += (_, _) => ShowPick();
     }
 
     void LoadPlayPicker(string select = null)
@@ -102,7 +169,7 @@ public sealed partial class MainForm
         var want = select ?? (_pick.SelectedIndex >= 0 && _pick.SelectedItem is string && _picked != null ? _picked : _e.Settings.LastAdventure);
         _pick.Items.Clear();
         foreach (var a in _choices) _pick.Items.Add(a.Name);
-        if (_choices.Count == 0) { _pickInfo.Text = "Aucune aventure ici : « Nouvelle » en crée une, ou importez une partie existante (page Mes aventures)."; _picked = null; _max.SelectedIndex = 0; return; }
+        if (_choices.Count == 0) { _pickInfo.Text = "Aucune aventure ici : « Nouvelle » en crée une, ou importez une partie existante (page Mes aventures)."; _picked = null; _max.SelectedIndex = 0; ShowRules(new Rules()); return; }
         _pick.SelectedIndex = Math.Max(0, _choices.FindIndex(a => a.Id == want));
     }
     string _picked;
@@ -116,6 +183,8 @@ public sealed partial class MainForm
         _max.SelectedIndex = a.MaxPlayers - 2;
         _hostPass.Text = a.Password;
         _open.On = !a.Closed;
+        ShowAdvanced(false);
+        ShowRules(a.Rules ?? Rules.Of(_e.Settings));
     }
 
     /// <summary>Installe le mod s'il manque encore ; faux si le joueur renonce.</summary>
@@ -133,12 +202,19 @@ public sealed partial class MainForm
     async Task HostAsync()
     {
         if (!await ModReadyAsync()) return;
-        if (_choices.Count == 0 && CreateAdventure() is { } made) LoadPlayPicker(made.Id);
+        if (_choices.Count == 0)
+        {
+            // Les règles déjà choisies à l'écran valent pour l'aventure que l'on crée là.
+            var wanted = ReadRules();
+            int max = _max.SelectedIndex;
+            if (CreateAdventure() is { } made) { LoadPlayPicker(made.Id); ShowRules(wanted); _max.SelectedIndex = max; }
+        }
         if (_pick.SelectedIndex < 0) return;
         var a = Adventure.Open(_choices[_pick.SelectedIndex].Dir);
         a.MaxPlayers = Math.Max(0, _max.SelectedIndex) + 2;
         a.Password = _hostPass.Text.Trim();
         a.Closed = !_open.On;
+        a.Rules = ReadRules();
         a.Save();
         Progress(20, "Ouverture de la partie");
         await Task.Run(() => _e.HostAdventure(a));
@@ -151,6 +227,9 @@ public sealed partial class MainForm
 
     async Task JoinAsync()
     {
+        if (_joinNick.Text.Trim() == "") { _joinNick.Box.Focus(); throw new UserError("Choisissez d'abord votre pseudo."); }
+        _nick.Text = _joinNick.Text;
+        Commit();
         if (!await ModReadyAsync()) return;
         if (_code.Text.Trim() == "") { _code.Box.Focus(); throw new UserError("Collez le code que l'hôte vous a donné."); }
         try
@@ -174,7 +253,8 @@ public sealed partial class MainForm
         var s = _e.Session;
         s.Changed += () => { if (IsHandleCreated && !IsDisposed) try { BeginInvoke(new Action(RefreshLobby)); } catch (InvalidOperationException) { } };
         s.Ended += (t, code, safe) => { if (IsHandleCreated && !IsDisposed) try { BeginInvoke(new Action(() => GameEnded(code, safe))); } catch (InvalidOperationException) { } };
-        ShowPage(Play);
+        _shownRules = "";
+        ShowPage(Lobby);
     }
 
     void GameEnded(int code, bool safe)
@@ -204,8 +284,7 @@ public sealed partial class MainForm
         if (s.Hosting && s.Members.Count > 1 && !Ask("Fermer la partie pour tout le monde ?")) return;
         _e.LeaveSession();
         _line.Text = "Partie quittée.";
-        LoadPlayPicker();
-        RefreshAll();
+        ShowPage(s.Hosting ? Play : Join);
     }
 
     Task KickAsync(bool block)
@@ -219,12 +298,12 @@ public sealed partial class MainForm
     void RefreshLobby()
     {
         var s = _e.Session;
-        if (_prepare.Visible != (s == null)) { _prepare.Visible = s == null; _lobby.Visible = s != null; }
+        if (_pages[Lobby].Tab.Visible != (s != null)) PlaceTabs();
         if (s == null) return;
         bool host = s.Hosting;
         // Un invité n'a rien à surveiller : son jeu s'ouvre dès que celui de l'hôte est prêt (une seule fois, s'il le veut bien).
         if (!host && !_launched && !_busy && s.CanLaunch && _e.Settings.AutoLaunch) { _launched = true; var _ = Run(LaunchAsync); }
-        if (!_lobby.Visible || !_pages[Play].Page.Visible) return;
+        if (!_lobby.Visible) return;
         var members = s.Members;
         _lobbyTitle.Text = s.Title;
         int max = host ? s.Host.Adventure.MaxPlayers : s.Guest.MaxPlayers;
@@ -238,6 +317,13 @@ public sealed partial class MainForm
             Right = m.Host || !m.Online ? "" : (m.Rtt >= 0 ? m.Rtt + " ms, " : "") + (m.Relayed ? "par le relais" : "direct"),
             Dot = m.State == "déconnecté" ? Theme.Danger : m.State == "en jeu" ? Theme.Sheikah : m.State.StartsWith("prêt", StringComparison.Ordinal) || m.Host ? Theme.Ok : Theme.Warn,
         }));
+        var rules = host ? s.Host.Rules : s.Guest.Rules;
+        if (_shownRules != rules.Pack())
+        {
+            _shownRules = rules.Pack();
+            _lobbyRulesTitle.Text = "MODE " + Rules.NameOf(rules.Mode).ToUpperInvariant() + (host ? ", MODIFIABLE HORS PARTIE" : ", CHOISI PAR L'HÔTE");
+            _lobbyRules.Fill(rules.Describe().Select(x => new Row { Key = x.Title, Title = x.Title, Detail = x.Text }));
+        }
         _kick.Visible = _block.Visible = host && members.Count > 1;
         string code = host ? s.Host.Code(_external) : _e.Settings.LastCode;
         bool court = !SessionCode.LooksLike(code);
@@ -288,7 +374,7 @@ public sealed partial class MainForm
     {
         var s = Summary(a.World);
         return (s == null ? "Nouvelle partie, pas encore commencée." : (s.Hard ? "Mode Expert · " : "Mode Normal · ") + $"{s.Hearts} cœurs · {s.Shrines} sanctuaires\n" + (s.Beasts.Length == 0 ? "Aucune créature divine libérée" : "Créatures divines : " + string.Join(", ", s.Beasts)))
-            + $"\nJouée {Hours(a.Seconds)}, " + (a.Played == DateTime.MinValue ? "jamais ouverte" : "dernière fois " + Ago(a.Played)) + $"\n{a.Players.Count + 1} joueur{(a.Players.Count > 0 ? "s" : "")} connu{(a.Players.Count > 0 ? "s" : "")}";
+            + $"\nMode {Rules.NameOf((a.Rules ?? Rules.Of(_e.Settings)).Mode)} · jouée {Hours(a.Seconds)}, " + (a.Played == DateTime.MinValue ? "jamais ouverte" : "dernière fois " + Ago(a.Played)) + $"\n{a.Players.Count + 1} joueur{(a.Players.Count > 0 ? "s" : "")} connu{(a.Players.Count > 0 ? "s" : "")}";
     }
 
     void BuildAdventures()

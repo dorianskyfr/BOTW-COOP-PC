@@ -30,6 +30,8 @@ public sealed class Adventure
     public DateTime Created = DateTime.UtcNow, Played;
     public long Seconds;
     public int MaxPlayers = 2;
+    /// <summary>Les règles de cette aventure ; null si elle vient d'une version où elles étaient communes à toutes.</summary>
+    public Rules Rules;
     public bool Closed;                    // aucun nouveau joueur ; les joueurs connus reviennent
     public readonly Dictionary<string, PlayerProfile> Players = new();
     readonly object _gate = new();
@@ -70,7 +72,7 @@ public sealed class Adventure
         name = CleanName(name);
         if (name == "") throw new UserError("Donnez un nom à l'aventure.");
         var id = Files.Hex(Crypto.Random(8));
-        var a = new Adventure(Path.Combine(Root, id)) { Id = id, Name = name, Epoch = Files.Hex(Crypto.Random(8)), Secret = SessionCodes.NewSecret() };
+        var a = new Adventure(Path.Combine(Root, id)) { Id = id, Name = name, Epoch = Files.Hex(Crypto.Random(8)), Secret = SessionCodes.NewSecret(), Rules = new Rules() };
         Directory.CreateDirectory(a.World);
         a.Save();
         a.Note("creation", "", 0, "");
@@ -85,6 +87,7 @@ public sealed class Adventure
         if (!Regex.IsMatch(a.Id, "^[0-9a-f]{16}$")) throw new FormatException("Metadata.json");
         a.Name = CleanName(o.Str("name")); a.Epoch = o.Str("epoch"); a.ModVersion = o.Str("mod_version"); a.Lookup = o.Str("lookup");
         a.Secret = o.Str("secret"); a.Password = o.Str("password"); a.Seconds = o.Num("seconds"); a.Closed = o.Flag("closed");
+        if (o.Str("rules") != "") a.Rules = Rules.Unpack(o.Str("rules"));
         a.MaxPlayers = (int)Math.Max(2, Math.Min(8, o.Num("max_players")));
         a.Created = Time(o.Str("created")); a.Played = Time(o.Str("played"));
         if (o.Str("token").Length == 32) a.Token = ConsoleKeys.FromHex(o.Str("token"));
@@ -108,6 +111,7 @@ public sealed class Adventure
             void T(string k, string v) => b.Append("  ").Append(Json.Quote(k)).Append(": ").Append(Json.Quote(v)).Append(",\n");
             T("id", Id); T("name", Name); T("epoch", Epoch); T("created", Created.ToString("o")); T("played", Played.ToString("o")); T("mod_version", ModVersion);
             T("lookup", Lookup); T("secret", Secret); T("token", Files.Hex(Token)); T("password", Password);
+            if (Rules != null) T("rules", Rules.Pack());
             b.Append($"  \"seconds\": {Seconds},\n  \"max_players\": {MaxPlayers},\n  \"closed\": {(Closed ? "true" : "false")},\n  \"players\": [");
             b.Append(string.Join(",", Players.Values.Select(p => $"\n    {{ \"id\": {Json.Quote(p.Id)}, \"name\": {Json.Quote(p.Name)}, \"mod_uid\": {Json.Quote(p.ModUid)}, \"rev\": {p.Rev}, \"hash\": {Json.Quote(p.Hash)}, \"session\": {Json.Quote(p.Session)}, \"first\": {Json.Quote(p.First.ToString("o"))}, \"last\": {Json.Quote(p.Last.ToString("o"))}, \"blocked\": {(p.Blocked ? "true" : "false")} }}")));
             b.Append("\n  ]\n}\n");

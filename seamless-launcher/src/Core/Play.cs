@@ -8,22 +8,6 @@ using System.Threading.Tasks;
 
 namespace SeamlessLauncher;
 
-/// <summary>Les règles de partage choisies par l'hôte ; les invités les reçoivent, personne n'a à les recopier.</summary>
-public sealed class Rules
-{
-    public bool SharedLoot, FightInvites = true, BloodMoon = true, StoryVoices = true;
-
-    public string Pack() => string.Concat(new[] { SharedLoot, FightInvites, BloodMoon, StoryVoices }.Select(b => b ? '1' : '0'));
-    public static Rules Unpack(string s)
-    {
-        var r = new Rules();
-        if (s == null || s.Length < 4) return r;
-        r.SharedLoot = s[0] == '1'; r.FightInvites = s[1] == '1'; r.BloodMoon = s[2] == '1'; r.StoryVoices = s[3] == '1';
-        return r;
-    }
-    public static Rules Of(LauncherSettings s) => new() { SharedLoot = s.SharedLoot, FightInvites = s.FightInvites, BloodMoon = s.BloodMoon, StoryVoices = s.StoryVoices };
-}
-
 /// <summary>
 /// Une partie en cours, hébergée ou rejointe : le salon, la liaison et le jeu. Le réseau du jeu passe par le lanceur, qui doit
 /// donc rester ouvert (réduit s'il le faut) tant que l'on joue.
@@ -56,10 +40,16 @@ public sealed class PlaySession : IDisposable
     {
         if (Game != null) throw new UserError("Le jeu est déjà ouvert.");
         if (!Hosting && !Guest.Synced) throw new UserError("Votre personnage n'est pas encore arrivé.");
+        // Ces deux règles passent par le fichier du jeu de l'hôte, qui les annonce lui-même aux autres jeux.
+        if (Hosting)
+        {
+            var ini = new GameSettings(_e.Settings);
+            foreach (var (key, on) in new[] { ("coop_shared_story", Host.Rules.Scenes), ("coop_player_damage", Host.Rules.PlayerDamage) }) ini.Set(GameOption.All.First(o => o.Key == key), on ? "1" : "0");
+        }
         var game = await _e.ReadyAsync(progress, stop).ConfigureAwait(false);
         if (_over) throw new OperationCanceledException();   // (partie quittée pendant la préparation)
         var env = Hosting
-            ? GameRunner.SessionEnvironment(game, _e.Settings, Rules.Of(_e.Settings), Host.Adventure.World, true, Host.GamePort, Host.GameCode, Host.Adventure.MaxPlayers)
+            ? GameRunner.SessionEnvironment(game, _e.Settings, Host.Rules, Host.Adventure.World, true, Host.GamePort, Host.GameCode, Host.Adventure.MaxPlayers)
             : GameRunner.SessionEnvironment(game, _e.Settings, Guest.Rules, Guest.SaveDir, false, Guest.GamePort, Guest.GameCode, 0);
         // (essais à deux jeux sur un PC : port de pilotage et traces, jamais avec la fenêtre normale)
         if (GameInstall.IgnoreRunning)
@@ -186,7 +176,8 @@ public sealed partial class Engine
         var name = Name();
         // Le port habituel aide les box déjà réglées ; pris par un autre programme, n'importe quel port convient.
         int port = Net.UdpPortFree(Settings.Port) ? Settings.Port : 0;
-        var h = new HostSession(a, Me, name, MyBuild, port, Rendezvous) { Rules = Rules.Of(Settings) };
+        var h = new HostSession(a, Me, name, MyBuild, port, Rendezvous) { Rules = a.Rules ??= Rules.Of(Settings) };
+        a.Save();
         Settings.LastAdventure = a.Id;
         Settings.Save();
         return Session = new PlaySession(this, h, null);

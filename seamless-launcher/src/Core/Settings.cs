@@ -163,7 +163,7 @@ public sealed class GameOption
 
     public static readonly GameOption[] Coop =
     {
-        new() { Key = "coop_shared_story", Label = "Histoire commune", Choices = OnOff },
+        new() { Key = "coop_shared_story", Label = "Cinématiques communes", Choices = OnOff },
         new() { Key = "coop_host_saves", Label = "L'hôte sauvegarde pour tous", Choices = OnOff },
         new() { Key = "coop_player_damage", Label = "Dégâts entre joueurs", Choices = OnOff },
         new() { Key = "coop_upnp", Label = "Ouvrir le port par UPnP", Choices = OnOff },
