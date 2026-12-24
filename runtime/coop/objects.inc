@@ -158,6 +158,7 @@ static struct Obj {
     bool life_tried, hit;
     // Stasis (2026-11-14, protocol 43; runes.inc)
     bool stasis;            // our Stasis holds it (we own it and send COOP_OBJ_STASIS)
+    bool magnet;            // (Seamless) our Magnesis holds it (we own it and send COOP_OBJ_MAGNET)
     bool frozen_there;      // the other player's Stasis holds it: our copy is fixed at their pose
     bool fake_fixed;        // (`coop stasisfake`: we fixed the body ourselves)
     // hinged objects (2026-11-16, HINGE)
@@ -1192,6 +1193,12 @@ static void objects_frame(Cpu *c) {
             o->have_put = o->matched = false, o->free_until_ns = 0;
             LOG("[coop] objects: %s %u held by our Magnesis: ours (claim %u)\n", o->name, o->hash, o->gen);
         }
+        // (Seamless MAGHOLD, Plateau run 2026-12-24: an iron plate kept still in the air by the host's Magnesis lay on the
+        // floor in the guest's game: "resting there" let go of our copy, which fell.) Held is sent for as long as it lasts.
+        o->magnet = mag_holding && o->owner == 1;
+        if (o->magnet) o->moved_ns = now;
+        bool magnet_there = theirs && (ro.flags & COOP_OBJ_MAGNET);
+        if (magnet_there) o->matched = false;
         bool gyro_driving = false;
         bool maze_ball = gyro_maze_ball(o->hash, &gyro_driving);
         // The active maze driver needs their own ball physics immediately on takeover. A previous
@@ -1242,6 +1249,7 @@ static void objects_frame(Cpu *c) {
         // (2026-11-14) While the other player tilts a motion-control platform, what rolls on ours is their tilt, not
         // our player: their game owns it (the ball of a tilt maze).
         if (calm && gyro_partner_tilting()) calm = false;
+        if (magnet_there) calm = false;  // (MAGHOLD: what their Magnesis holds is never claimed from its hands)
         // (2026-11-30, SHRINE_CALM) Continuous shrine hazards (lamps, spikeballs, sliders, iron doors/boards, seesaws,
         // pendulums, rollers, pistons) and recently released rolling rocks must not ping-pong ownership from physics
         // drift over RTT. On Guest, let Host own shrine hazards by default unless Guest actively interacts.
@@ -1451,7 +1459,7 @@ static void objects_frame(Cpu *c) {
                 }
             } else if (claim_hold) {
                 // (HINGE: our resting copy left its spot; not put back while the claim waits for OBJ_HINGE_FRAMES)
-            } else if (dist3(pos, ro.pos) < settle_m && dist3(ro.vel, zero) < 0.05f) {
+            } else if (!magnet_there && dist3(pos, ro.pos) < settle_m && dist3(ro.vel, zero) < 0.05f) {
                 // Already where they have it, and resting there: let go of it (holding a resting object wakes it
                 // up, and in a stack the others then push it around).
                 static const float maze_socket[3] = {-32.5f, -22.0f, 46.0f};
@@ -1543,7 +1551,7 @@ static void objects_frame(Cpu *c) {
     int fresh = 0;
     while (fresh < on_ && now - objs[owned[fresh]].moved_ns < 2000000000ull && out_n < COOP_OBJ_MAX) {
         struct Obj *o = &objs[owned[fresh++]];
-        CoopObject e = {.hash = o->hash, .gen = o->gen, .flags = (uint8_t)(COOP_OBJ_OWNED | (o->carried ? COOP_OBJ_CARRIED : 0) | (o->stasis ? COOP_OBJ_STASIS : 0))};
+        CoopObject e = {.hash = o->hash, .gen = o->gen, .flags = (uint8_t)(COOP_OBJ_OWNED | (o->carried ? COOP_OBJ_CARRIED : 0) | (o->stasis ? COOP_OBJ_STASIS : 0) | (o->magnet ? COOP_OBJ_MAGNET : 0))};
         memcpy(e.pos, (void *)(uintptr_t)(o->body + 0x1a0), 12);
         memcpy(e.rot, (void *)(uintptr_t)(o->body + 0x1d0), 16);
         memcpy(e.vel, o->vel, 12);
@@ -1551,7 +1559,7 @@ static void objects_frame(Cpu *c) {
     }
     for (int k = 0; k < on_ - fresh && out_n < COOP_OBJ_MAX; k++) {
         struct Obj *o = &objs[owned[fresh + (rr + k) % (on_ - fresh)]];
-        CoopObject e = {.hash = o->hash, .gen = o->gen, .flags = (uint8_t)(COOP_OBJ_OWNED | (o->carried ? COOP_OBJ_CARRIED : 0) | (o->stasis ? COOP_OBJ_STASIS : 0))};
+        CoopObject e = {.hash = o->hash, .gen = o->gen, .flags = (uint8_t)(COOP_OBJ_OWNED | (o->carried ? COOP_OBJ_CARRIED : 0) | (o->stasis ? COOP_OBJ_STASIS : 0) | (o->magnet ? COOP_OBJ_MAGNET : 0))};
         memcpy(e.pos, (void *)(uintptr_t)(o->body + 0x1a0), 12);
         memcpy(e.rot, (void *)(uintptr_t)(o->body + 0x1d0), 16);
         out[out_n++] = e;

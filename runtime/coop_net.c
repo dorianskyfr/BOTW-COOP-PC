@@ -1526,7 +1526,7 @@ static void take_remote_objects(int L, const CoopObjPacket *p) {
         }
         if (t->at[k] && (int32_t)(p->seq - t->seq[k]) <= 0) continue;  // (an older packet)
         t->o[k] = o;
-        t->o[k].flags &= COOP_OBJ_OWNED | COOP_OBJ_CARRIED | COOP_OBJ_STASIS | COOP_OBJ_RAIL;
+        t->o[k].flags &= COOP_OBJ_OWNED | COOP_OBJ_CARRIED | COOP_OBJ_STASIS | COOP_OBJ_RAIL | COOP_OBJ_MAGNET;
         t->seq[k] = p->seq, t->at[k] = plat_now_ns();
     }
 }

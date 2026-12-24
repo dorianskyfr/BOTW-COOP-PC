@@ -562,6 +562,7 @@ int coop_net_remote_spawned(CoopEnemyDamage *out, double *heard_age_s, int max);
 #define COOP_OBJ_OWNED 1u  // the sender owns it now (else: the sender gave it up)
 #define COOP_OBJ_CARRIED 2u  // (protocol 30) the sender's player holds it (lifted overhead): the receiver hides its copy
 #define COOP_OBJ_STASIS 4u   // (protocol 43) the sender's Stasis holds it: the receiver freezes its copy at that pose
+#define COOP_OBJ_MAGNET 16u  // (Seamless) the sender's Magnesis holds it, moving or still: the receiver keeps its copy up at that pose
 #define COOP_OBJ_RAIL 8u     // (protocol 94) a rail lift's phase from the host (rails.inc): pos = cursor, rot = {start, dest, dir, wait or -1}
 // (59) More than two players: every world player's claims go through the host. A guest sends its own objects; the
 // host keeps each guest's, and sends every guest one merged entry per object: the winning claim of the host's and
