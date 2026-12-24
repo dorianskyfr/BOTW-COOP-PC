@@ -95,6 +95,13 @@ static void tk_say(uint64_t now, const char *fmt, ...) {
 static bool tk_names(uint64_t meta, char flow[64], char entry[64]) {
     return in_guest(meta) && text_at(LD64(meta + 0x30), flow, 64) && text_at(LD64(meta + 0x88), entry, 64);
 }
+static bool tk_playing(const char *flow, const char *entry) {
+    char f[64] = "", e[64] = "";
+    uint64_t mgr = g_site.event_mgr ? LD64(g_site.event_mgr) : 0, ev = in_guest(mgr) ? LD64(mgr + 0x1d2b8) : 0;
+    if (!in_guest(ev)) return false;
+    text_at(LD64(ev + 0x68), f, sizeof f), text_at(LD64(ev + 0xc0), e, sizeof e);
+    return !strcmp(f, flow) && !strcmp(e, entry);
+}
 static bool tk_catch(uint64_t req) {
     char flow[64] = "", entry[64] = "";
     static int trace = -1;
@@ -127,6 +134,9 @@ static bool tk_catch(uint64_t req) {
     //  started without asking, seen 2026-12-24. The game asks for it only while it is still to come: that decides.)
     if (tk_comes(row)) why = tk_tab[row].flag;
     else if (!why || tk.lived[row] == mark) return false;
+    // (the game goes on asking for a visit while it plays: past the grace below, that was a second invitation in the middle
+    //  of the conversation, seen 2026-12-24. The game refuses it by itself.)
+    if (tk_auto(row) && tk_playing(flow, entry)) return false;
     if (tk.pass_row == row + 1 && now < tk.pass_until) {  // (everyone was ready, our player speaks to them again)
         tk.lived[row] = mark;
         return false;
@@ -358,13 +368,30 @@ static float tk_dist(const TkSession *s) {
     if (local_area(an, sizeof an) != s->area) return 1e9f;
     return dist3((const float *)(uintptr_t)(player_info_ptr() + 0x88), s->pos);
 }
-static int tk_busy(const TkSession *s, uint64_t ev) {
+// An enemy near our player really fights. (Two Stal bodies still buried 8 m from a shrine's door, neither seen nor to be
+// beaten, held the old man's visit for good when any enemy close by counted.) Kept 3 s: between two blows it only stands.
+static bool tk_fight_near(Cpu *c, uint64_t now) {
+    static uint64_t seen_ns;
+    const float *me = (const float *)(uintptr_t)(player_info_ptr() + 0x88);
+    for (int i = 0; i < enemy_count; i++) {
+        if (!enemies[i].actor || !enemy_alive(&enemies[i])) continue;
+        const float *m = (const float *)(uintptr_t)(enemies[i].actor + ACTOR_MTX);
+        if (dist3(me, (float[3]){m[3], m[7], m[11]}) >= 20.0f) continue;
+        char as[64] = "";
+        player_as_name(c, enemies[i].actor, as, sizeof as);
+        if (battle_as(as)) seen_ns = now;
+    }
+    return seen_ns && now - seen_ns < 3000000000ull;
+}
+static int tk_busy(Cpu *c, const TkSession *s, uint64_t ev, uint64_t now) {
     if (!local_in_world() || framepace_loading_ui()) return TK_LOADING;
     if (downed_active()) return TK_DOWN;
     if (local_paused()) return TK_MENU;
     if (in_guest(ev) || framepace_in_event()) return TK_SCENE;
     if (tk_dist(s) > TK_NEAR) return TK_FAR;
-    return zc_busy(ev) ? TK_FIGHT : TK_FREE;
+    const char *why = zc_busy(ev);
+    if (why && strcmp(why, "enemies close")) return TK_FIGHT;
+    return tk_fight_near(c, now) ? TK_ENEMY : TK_FREE;
 }
 typedef struct { const char *want; const float *near; float best; uint64_t actor; } TkFind;
 static const char *tk_find_name;
@@ -462,7 +489,7 @@ static void talk_frame(Cpu *c) {
     for (int p = 0; p < TK_PLAYERS; p++) {
         TkSession *s = &tks[p];
         if (!s->used) continue;
-        int busy = tk_busy(s, ev);
+        int busy = tk_busy(c, s, ev, now);
         bool changed = busy != s->busy[me];
         s->busy[me] = (uint8_t)busy;
         if (p != me) {
@@ -510,6 +537,9 @@ static void talk_frame(Cpu *c) {
     if (!s && tks[me].used) s = &tks[me];
     if (s && (tk.shown_id != s->id || tk.shown_rev != s->rev))
         tk.shown_id = s->id, tk.shown_rev = s->rev, tk.show_until = now + TK_SHOW_NS;
+    // (a loading, a menu or a scene hides the banner: its time only runs for a player who can read it)
+    if (s && now < tk.show_until && (s->busy[me] == TK_LOADING || s->busy[me] == TK_MENU || s->busy[me] == TK_SCENE))
+        tk.show_until = now + TK_SHOW_NS;
     // D-Pad Down held: yes (then, when far: go there; at the initiator: yes again); twice quickly: no
     bool down = (btn & TK_BTN_DOWN) != 0, held = false, twice = false;
     if (s && local_in_world() && !local_paused() && !rest_vote_open()) {
@@ -560,7 +590,7 @@ static bool talk_hud_fill(CoopRestHud *h, uint64_t now) {
     }
     if (now >= tk.show_until) return false;
     static const char *const why[TK_BUSY_COUNT] = {"prêt", "trop loin", "dans un menu", "dans une scène", "en chargement",
-                                                   "occupé ou en combat", "à terre"};
+                                                   "occupé ou en combat", "à terre", "attaqué par des ennemis"};
     int me = inv_me() & 7, of = 0, n, wait = -1;
     pthread_mutex_lock(&tk_lock);
     TkSession s = {0};
@@ -593,6 +623,12 @@ static bool talk_hud_fill(CoopRestHud *h, uint64_t now) {
         if (d < 1e8f) snprintf(m, sizeof m, " (%d m)", (int)d);
         if (s.initiator == me) snprintf(h->text, sizeof h->text, "Prêts : %d/%d. Restez près de la personne%s. Bas x2 : annuler", n, of, m);
         else h->kind = 1, snprintf(h->text, sizeof h->text, "Prêts : %d/%d. Rejoignez le lieu%s. Bas (maintenir) : téléportation, x2 : plus tard", n, of, m);
+        return true;
+    }
+    if (s.busy[me] == TK_ENEMY || s.busy[me] == TK_FIGHT) {  // (we are the one everybody waits for: say so)
+        snprintf(h->text, sizeof h->text, "Prêts : %d/%d. %s Bas x2 : %s", n, of,
+                 s.busy[me] == TK_ENEMY ? "Des ennemis vous attaquent : battez-les ou éloignez-vous." : "Arrêtez-vous un instant au sol.",
+                 s.initiator == me ? "annuler" : "plus tard");
         return true;
     }
     for (int p = 0; p < TK_PLAYERS && wait < 0; p++)

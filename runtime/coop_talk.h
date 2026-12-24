@@ -16,7 +16,7 @@
 
 enum { TK_OP_ASK = 1, TK_OP_ANSWER, TK_OP_GO, TK_OP_CANCEL, TK_OP_PICK, TK_OP_END };
 enum { TK_ASKED, TK_READY, TK_LATER };
-enum { TK_FREE, TK_FAR, TK_MENU, TK_SCENE, TK_LOADING, TK_FIGHT, TK_DOWN, TK_BUSY_COUNT };
+enum { TK_FREE, TK_FAR, TK_MENU, TK_SCENE, TK_LOADING, TK_FIGHT, TK_DOWN, TK_ENEMY, TK_BUSY_COUNT };
 
 typedef struct TkRow { const char *flow, *entry, *flag, *when; } TkRow;
 
