@@ -30,6 +30,8 @@ _Static_assert(sizeof(TkWire) <= COOP_EVENT_DATA, "talk event fits");
 static pthread_mutex_t tk_lock = PTHREAD_MUTEX_INITIALIZER;
 static TkSession tks[TK_PLAYERS];  // by initiator
 static GuestFn tk_call_orig;
+static TkConv tkc;                 // the conversation lived together now
+static void tk_choice_hooks(void);
 static struct {
     volatile bool pass;          // our own event_start is calling
     volatile uint64_t a_ns;      // A last seen pressed
@@ -149,6 +151,7 @@ static void talk_hooks_init(void) {
     // (the game calls it directly: hle_override would never be asked)
     if (!tk_call_orig) tk_call_orig = (GuestFn)coop_detour((void *)dispatch_lookup(A_EVT_CALL), (void *)tk_call_hook);
     LOG("[coop] talk: %d rows, hook %s\n", TK_ROWS, tk_call_orig ? "on" : "not possible with this game code: off");
+    tk_choice_hooks();
 }
 // ---- messages
 static uint32_t tk_table(void) {
@@ -175,6 +178,16 @@ static void talk_ev(const uint8_t *data, int len, int origin) {
     }
     uint64_t now = plat_now_ns();
     int me = inv_me();
+    if (w.op == TK_OP_PICK || w.op == TK_OP_END) {  // (the conversation runs: w.area the question, w.rev its turn, w.state the answer)
+        pthread_mutex_lock(&tk_lock);
+        if (origin == tkc.initiator && origin == w.initiator && origin != me && tkc.on && tkc.id == w.id) {
+            if (w.op == TK_OP_END) tkc.over = true;
+            else if (tk_conv_learn(&tkc, w.id, w.area, (int)w.rev, w.state))
+                LOG("[coop] talk: player %d answers %d to question %08x (turn %u)\n", origin, w.state, w.area, w.rev);
+        }
+        pthread_mutex_unlock(&tk_lock);
+        return;
+    }
     TkSession *s = &tks[w.initiator];
     char who[COOP_NAME_LEN] = "";
     tk_name(origin, who, sizeof who);
@@ -208,6 +221,7 @@ static void talk_ev(const uint8_t *data, int len, int origin) {
         }
     } else if (w.op == TK_OP_GO && tk_go(s, origin, &w, me)) {
         tk.go = s->talk + 1, tk.go_ns = now, memcpy(tk.go_pos, s->pos, sizeof tk.go_pos);
+        tk_conv_open(&tkc, origin, s->id, s->talk, now);
         s->used = false;
         if (mine->used && tk_same(&tk_tab[mine->talk], &tk_tab[w.talk])) mine->used = false;
     } else if (w.op == TK_OP_CANCEL && (origin == w.initiator || origin == 0) && s->used && s->id == w.id) {
@@ -216,6 +230,120 @@ static void talk_ev(const uint8_t *data, int len, int origin) {
         if (!said) tk_say(now, "%s a annulé le dialogue important. Rien n'a commencé.", who);
     }
     pthread_mutex_unlock(&tk_lock);
+}
+// ---- the answers (2026-12-24, from the game's code: every "GeneralChoice" of a conversation reads the message window's
+// +0x604; the window writes it when an answer is confirmed, 0x70013f5c7c: x0 the window, whose +0x368 is 3 while the
+// answers are shown, x1 the button, its place at +0x44). The initiator's answer is sent; elsewhere the confirmation
+// waits for it, then gives that same answer. Nobody's reading is hurried: each player still presses A (once: the
+// buttons are dead after a press, so the wait ends by itself when the answer comes).
+#define A_MSG_CONFIRM 0x70013f5c7cull
+#define MSG_STATE 0x368
+#define MSG_ANSWER 0x604
+#define MSG_TEXT_A 0x3d0
+#define MSG_TEXT_B 0x4e8
+static const struct { uint64_t fn; uint32_t n; } tk_draws[] = {
+    {0x7000b59a3cull, 2}, {0x7000b59b84ull, 3}, {0x7000b59cdcull, 4}, {0x7000b59e24ull, 8}};  // RandomChoice2/3/4/8
+static GuestFn tk_confirm_orig, tk_draw_orig[4];
+static uint32_t tk_wait_key;      // the question our player tried to answer first (0: none)
+static uint64_t tk_wait_win, tk_wait_btn;  // its window and button
+static uint64_t tk_wait_say;
+static uint32_t tk_text_mark(uint64_t p, char *out, size_t cap) {
+    out[0] = 0;
+    if (!in_guest(p) || !text_at(p, out, cap)) return 0;
+    uint32_t h = 2166136261u;
+    for (const char *q = out; *q; q++) h = (h ^ (uint8_t)*q) * 16777619u;
+    return h;
+}
+static uint32_t tk_question(uint64_t w) {
+    char a[96], b[96];
+    uint32_t x = tk_text_mark(LD64(w + MSG_TEXT_A), a, sizeof a), y = tk_text_mark(LD64(w + MSG_TEXT_B), b, sizeof b);
+    LOG("[coop] talk: question \"%s\" \"%s\"\n", a, b);
+    return (x * 31u ^ y) | 1u;
+}
+static void tk_send_conv(uint8_t op, uint32_t key, int nth, int value) {
+    TkWire w = {.ver = TK_VER, .op = op, .initiator = (uint8_t)tkc.initiator, .state = (uint8_t)value, .id = tkc.id,
+                .rev = (uint32_t)nth, .table = tk_table(), .area = key, .talk = (uint16_t)tkc.talk};
+    coop_net_send_event(COOP_EV_SEAMLESS_TALK, &w, sizeof w);
+}
+static void tk_confirm_hook(Cpu *c) {
+    uint64_t w = c->x[0], btn = c->x[1];
+    if (!tkc.on || !in_guest(w) || LD32(w + MSG_STATE) != 3) { tk_confirm_orig(c); return; }
+    uint32_t key = tk_question(w);
+    int me = inv_me() & 7, value = -1;
+    if (tkc.initiator != me) {
+        pthread_mutex_lock(&tk_lock);
+        value = tk_conv_value(&tkc, key);
+        bool wait = value < 0 && !tkc.over;
+        if (wait) tk_wait_key = key, tk_wait_say = 0, tk_wait_win = w, tk_wait_btn = btn;
+        pthread_mutex_unlock(&tk_lock);
+        if (wait) return;  // (the answers stay on screen)
+    }
+    tk_confirm_orig(c);
+    if (value >= 0) ST32(w + MSG_ANSWER, (uint32_t)value);
+    pthread_mutex_lock(&tk_lock);
+    int nth = tk_conv_nth(&tkc, key), got = (int)LD32(w + MSG_ANSWER);
+    tk_conv_done(&tkc, key);
+    tk_wait_key = 0;
+    if (tkc.initiator == me) tk_send_conv(TK_OP_PICK, key, nth, got);
+    pthread_mutex_unlock(&tk_lock);
+    LOG("[coop] talk: answer %d to question %08x (turn %d, %s)\n", got, key, nth,
+        tkc.initiator == me ? "ours, told the others" : value >= 0 ? "the initiator's" : "ours, the initiator is done");
+}
+static void tk_draw(Cpu *c, int i) {
+    if (!tkc.on) { tk_draw_orig[i](c); return; }
+    pthread_mutex_lock(&tk_lock);
+    c->x[0] = tk_conv_draw(&tkc, tk_draws[i].n);
+    pthread_mutex_unlock(&tk_lock);
+    LOG("[coop] talk: random line %d of %u\n", (int)c->x[0], tk_draws[i].n);
+}
+static void tk_draw2(Cpu *c) { tk_draw(c, 0); }
+static void tk_draw3(Cpu *c) { tk_draw(c, 1); }
+static void tk_draw4(Cpu *c) { tk_draw(c, 2); }
+static void tk_draw8(Cpu *c) { tk_draw(c, 3); }
+static void tk_choice_hooks(void) {
+    static const GuestFn hook[4] = {tk_draw2, tk_draw3, tk_draw4, tk_draw8};
+    static int on = -1;
+    if (tk_confirm_orig || !env_on("SAVAGEWIND_COOP_TALKPICK", &on)) return;
+    // (all five are only called through the game's tables of methods)
+    tk_confirm_orig = (GuestFn)dispatch_lookup(A_MSG_CONFIRM);
+    hle_override(A_MSG_CONFIRM, tk_confirm_hook, "coop shared conversation answer");
+    for (int i = 0; i < 4; i++) {
+        tk_draw_orig[i] = (GuestFn)dispatch_lookup(tk_draws[i].fn);
+        hle_override(tk_draws[i].fn, hook[i], "coop shared conversation random line");
+    }
+}
+// The conversation lived together: over once no event runs any more.
+static void tk_conv_frame(Cpu *c, uint64_t now, bool event, uint32_t others) {
+    if (!tkc.on) return;
+    int me = inv_me() & 7;
+    if (tkc.initiator != me && !(others >> tkc.initiator & 1)) tkc.over = true;
+    if (event) tkc.seen = true, tkc.idle_ns = 0;
+    else if (!tkc.idle_ns) tkc.idle_ns = now;
+    if (!event && now - tkc.idle_ns > (tkc.seen ? 2000000000ull : 60000000000ull)) {
+        LOG("[coop] talk: the shared conversation is over (%d answers)\n", tkc.asked);
+        if (tkc.initiator == me) tk_send_conv(TK_OP_END, 0, 0, 0);
+        tkc.on = false, tk_wait_key = 0;
+        return;
+    }
+    if (!tk_wait_key) return;
+    if (tk_conv_value(&tkc, tk_wait_key) >= 0 || tkc.over) {
+        // our player pressed A before the answer was known: their press counts now
+        uint64_t w = tk_wait_win, b = tk_wait_btn;
+        tk_wait_key = 0;
+        tk.say_until = 0;
+        if (!event || !in_guest(w) || !in_guest(b) || LD32(w + MSG_STATE) != 3) return;
+        Cpu saved = *c;
+        c->x[0] = w, c->x[1] = b;
+        tk_confirm_hook(c);
+        *c = saved;
+        return;
+    }
+    if (now >= tk_wait_say) {
+        char who[COOP_NAME_LEN] = "";
+        tk_name(tkc.initiator, who, sizeof who);
+        tk_say(now, "%.16s choisit la réponse pour tous.", who);
+        tk_wait_say = now + 5000000000ull;
+    }
 }
 // ---- each frame (game thread)
 static float tk_dist(const TkSession *s) {
@@ -297,6 +425,7 @@ static void talk_frame(Cpu *c) {
     uint32_t others = coop_net_world_players(5.0) & ~(1u << me);
     int start = 0;
     float start_pos[3] = {0};
+    tk_conv_frame(c, now, in_guest(ev), others);
     pthread_mutex_lock(&tk_lock);
     // our player spoke to someone important
     if (tk.caught) {
@@ -349,6 +478,7 @@ static void talk_frame(Cpu *c) {
         if (tk_may_start(s, me, now)) {
             tk_send(TK_OP_GO, s, me);
             tk.go = s->talk + 1, tk.go_ns = now, memcpy(tk.go_pos, s->pos, sizeof tk.go_pos);
+            tk_conv_open(&tkc, me, s->id, s->talk, now);
             s->used = false;
             continue;
         }
@@ -500,4 +630,4 @@ static void talk_cmd(int argc, char **argv, ControlReply *r) {
         if (!i || !tk_same(&tk_tab[i], &tk_tab[i - 1])) now_important += tk_important(tk_tab, TK_ROWS, i, tk_flag, NULL, NULL) != NULL;
     control_field_int(r, "important_now", now_important);
 }
-RT_ON_RESET(coop_talk_reset) { memset(tks, 0, sizeof tks); memset(&tk, 0, sizeof tk); }
+RT_ON_RESET(coop_talk_reset) { memset(tks, 0, sizeof tks); memset(&tkc, 0, sizeof tkc); memset(&tk, 0, sizeof tk); }

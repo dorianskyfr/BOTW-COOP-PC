@@ -102,6 +102,29 @@ int main(void) {
         tk_answer(&s, p, &r, 30 * S);
     }
     OK(tk_may_start(&s, 7, 30 * S));
+    // the answers: the initiator's, whatever the pace of the other game
+    TkConv v = {0}, h;
+    OK(!tk_conv_learn(&v, 9, 100, 0, 1));
+    tk_conv_open(&v, 0, 9, 0, S), h = v;
+    OK(tk_conv_value(&v, 100) == -1);
+    OK(tk_conv_learn(&v, 9, 100, 0, 2) && !tk_conv_learn(&v, 9, 100, 0, 1) && !tk_conv_learn(&v, 8, 100, 1, 1));
+    OK(tk_conv_learn(&v, 9, 100, 1, 0) && tk_conv_learn(&v, 9, 200, 0, 1));  // (the same question again, then another)
+    OK(tk_conv_value(&v, 100) == 2 && tk_conv_value(&v, 200) == 1);
+    tk_conv_done(&v, 100);
+    OK(tk_conv_value(&v, 100) == 0 && tk_conv_value(&v, 200) == 1);
+    tk_conv_done(&v, 100);
+    OK(tk_conv_value(&v, 100) == -1);
+    OK(!tk_conv_learn(&v, 9, 300, 0, 8) && !tk_conv_learn(&v, 9, 300, -1, 0));
+    for (int i = 0; i < 200; i++) tk_conv_learn(&v, 9, 1000 + i, 0, 1), tk_conv_done(&v, 1000 + i);
+    OK(v.known == TK_PICKS && v.asked == TK_PICKS);
+    v.drawn = 0;  // (the same draws in both games)
+    int seen = 0;
+    for (int i = 0; i < 60; i++) {
+        uint32_t x = tk_conv_draw(&v, 4);
+        OK(x == tk_conv_draw(&h, 4) && x < 4);
+        seen |= 1 << x;
+    }
+    OK(seen == 15);
     printf(bad ? "FAILED %d\n" : "talk rules ok\n", bad);
     return bad != 0;
 }

@@ -14,7 +14,7 @@
 #define TK_LOST_NS 8000000000ull    // no word from the initiator for this long: its invitation is over
 #define TK_FRESH_NS 4000000000ull   // an answer older than this does not count for the start
 
-enum { TK_OP_ASK = 1, TK_OP_ANSWER, TK_OP_GO, TK_OP_CANCEL };
+enum { TK_OP_ASK = 1, TK_OP_ANSWER, TK_OP_GO, TK_OP_CANCEL, TK_OP_PICK, TK_OP_END };
 enum { TK_ASKED, TK_READY, TK_LATER };
 enum { TK_FREE, TK_FAR, TK_MENU, TK_SCENE, TK_LOADING, TK_FIGHT, TK_DOWN, TK_BUSY_COUNT };
 
@@ -152,5 +152,53 @@ static inline bool tk_lost(const TkSession *s, uint64_t now) {
 // The start: only for the invitation this player said yes to.
 static inline bool tk_go(const TkSession *s, int from, const TkWire *w, int me) {
     return s->used && from == s->initiator && w->id == s->id && w->rev == s->rev && s->state[me] == TK_READY;
+}
+
+// ---- once started: the initiator picks the answers, the others get the same ones
+// Each player reads at their own pace, so an answer is known by the question it belongs to (a mark of its message) and
+// how many times that question was already asked in this conversation. Random lines are drawn from the invitation's id:
+// the same ones in every game, nothing to send.
+#define TK_PICKS 64
+typedef struct TkPick { uint32_t key; uint8_t nth, value; } TkPick;
+typedef struct TkConv {
+    bool on, over, seen;      // over: the initiator is done or gone, what is left is answered freely
+    int initiator, talk;
+    uint32_t id, drawn;
+    int known, asked;
+    TkPick pick[TK_PICKS];    // the initiator's answers
+    uint32_t ask[TK_PICKS];   // the questions already answered in this game
+    uint64_t open_ns, idle_ns;
+} TkConv;
+static inline void tk_conv_open(TkConv *v, int initiator, uint32_t id, int talk, uint64_t now) {
+    memset(v, 0, sizeof *v);
+    v->on = true, v->initiator = initiator, v->id = id, v->talk = talk, v->open_ns = now;
+}
+static inline int tk_conv_nth(const TkConv *v, uint32_t key) {
+    int n = 0;
+    for (int i = 0; i < v->asked; i++) n += v->ask[i] == key;
+    return n;
+}
+// An answer of the initiator (said more than once: kept once, never changed).
+static inline bool tk_conv_learn(TkConv *v, uint32_t id, uint32_t key, int nth, int value) {
+    if (!v->on || v->id != id || nth < 0 || nth > 255 || value < 0 || value > 7 || v->known >= TK_PICKS) return false;
+    for (int i = 0; i < v->known; i++)
+        if (v->pick[i].key == key && v->pick[i].nth == nth) return false;
+    v->pick[v->known++] = (TkPick){key, (uint8_t)nth, (uint8_t)value};
+    return true;
+}
+// The initiator's answer to this question as asked now: 0.., or -1 (not given yet).
+static inline int tk_conv_value(const TkConv *v, uint32_t key) {
+    int nth = tk_conv_nth(v, key);
+    for (int i = 0; i < v->known; i++)
+        if (v->pick[i].key == key && v->pick[i].nth == nth) return v->pick[i].value;
+    return -1;
+}
+static inline void tk_conv_done(TkConv *v, uint32_t key) {
+    if (v->asked < TK_PICKS) v->ask[v->asked++] = key;
+}
+static inline uint32_t tk_conv_draw(TkConv *v, uint32_t n) {
+    uint32_t h = v->id * 2654435761u + ++v->drawn * 0x9e3779b9u;
+    h = (h ^ h >> 16) * 0x45d9f3bu, h = (h ^ h >> 16) * 0x45d9f3bu, h ^= h >> 16;
+    return n ? h % n : 0;
 }
 #endif
