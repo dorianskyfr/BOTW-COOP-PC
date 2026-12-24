@@ -129,8 +129,12 @@ static class AdventureTests
         Check("règles : gardées avec l'aventure", ruled.Mode == CoopMode.Survival && ruled.PlayerDamage && ruled.Pack() == a.Rules.Pack());
         Check("règles : une règle de fond changée donne Personnalisé", new Rules { BloodMoon = false }.Mode == CoopMode.Custom && new Rules { Scenes = false }.Mode == CoopMode.Custom);
         Check("règles : ancien format du réseau et texte abîmé", Rules.Unpack("1011") is { SharedLoot: true, FightInvites: false, Scenes: true, PlayerDamage: false } && Rules.Unpack("1x11zz").Pack() == new Rules().Pack() && Rules.Unpack(null).Mode == CoopMode.Seamless);
-        Check("règles : chaque règle change la description", new[] { new Rules { SharedLoot = true }, new Rules { PlayerDamage = true }, new Rules { FightInvites = false }, new Rules { BloodMoon = false }, new Rules { StoryVoices = false }, new Rules { Scenes = false } }
+        Check("règles : chaque règle change la description", new[] { new Rules { SharedLoot = true }, new Rules { PlayerDamage = true }, new Rules { FightInvites = false }, new Rules { BloodMoon = false }, new Rules { StoryVoices = false }, new Rules { Scenes = false }, new Rules { Progress = false } }
             .All(r => !r.Describe().SequenceEqual(new Rules().Describe()) && Rules.Unpack(r.Pack()).Pack() == r.Pack()));
+        foreach (CoopMode m in Enum.GetValues(typeof(CoopMode)))
+            if (m != CoopMode.Custom) Check("règles : le mode " + Rules.NameOf(m) + " se reconnaît et traverse le réseau", Rules.Unpack(Rules.For(m).Pack()).Mode == m);
+        Check("règles : bêta 4.1 relue, progression commune", Rules.Unpack("011110") is { Progress: true, Mode: CoopMode.Seamless });
+        Check("règles : pas de butin unique sans progression commune", !Rules.Unpack("1111100").SharedLoot);
         a.Rules = new Rules();
         a.Save();
         Check("créée dans son dossier", a.Name == "Hyrule à deux" && Directory.Exists(a.World) && Adventure.All().Any(x => x.Id == a.Id));

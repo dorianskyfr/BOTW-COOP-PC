@@ -118,6 +118,12 @@ public static class GameRunner
         env["SAVAGEWIND_SAVE_DIR"] = saveDir;
         env["SAVAGEWIND_COOP_UPNP"] = "0";
         env["SAVAGEWIND_COOP_CODE"] = code;
+        if (!rules.Progress)
+        {
+            // Chacun son histoire (coop_ownstory.h) : ni étapes, ni coffres, ni scènes d'un joueur chez l'autre. Le monde et les ennemis restent communs.
+            env["SAVAGEWIND_COOP_OWNSTORY"] = "1";
+            foreach (var k in new[] { "STORY", "MONK", "SEAMLESS_PROGRESS", "TALKSYNC", "CHESTEARLY", "CHESTSHUT", "ONEWORLD" }) env["SAVAGEWIND_COOP_" + k] = "0";
+        }
         if (host)
         {
             env["SAVAGEWIND_COOP_PORT"] = port.ToString();

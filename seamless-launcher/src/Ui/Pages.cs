@@ -47,7 +47,7 @@ public sealed partial class MainForm
     readonly RowList _ruleList;
     readonly Card _advanced = new() { Visible = false };
     readonly FlatButton _more = new() { Text = "Réglages avancés" };
-    readonly Toggle _loot = new() { Text = "Butin unique à partager" }, _scenes = new() { Text = "Cinématiques communes" }, _invites = new() { Text = "Invitations aux combats de boss" },
+    readonly Toggle _progress = new() { Text = "Progression commune" }, _loot = new() { Text = "Butin unique à partager" }, _scenes = new() { Text = "Cinématiques communes" }, _invites = new() { Text = "Invitations aux combats de boss" },
         _moon = new() { Text = "Lune de sang commune" }, _voices = new() { Text = "Voix de Zelda pour tous" }, _hurt = new() { Text = "Dégâts entre joueurs" };
     bool _ruling;
 
@@ -84,9 +84,10 @@ public sealed partial class MainForm
         // Mêmes dimensions que la liste : les réglages avancés la remplacent, rien ne se chevauche.
         Put(right, _advanced, 14, 130, 424, 418);
         int y = 10;
-        void Row(Toggle t, string note) { Put(_advanced, t, 10, y, 400, 30); Note(_advanced, note, 12, y + 30, 396, 34, 8.5f); y += 74; }
+        void Row(Toggle t, string note) { Put(_advanced, t, 10, y, 400, 30); Note(_advanced, note, 12, y + 30, 396, 32, 8.5f); y += 67; }
+        Row(_progress, "Quêtes, sanctuaires, tours et coffres comptent pour tous. Sinon, chacun avance dans sa propre histoire.");
         Row(_loot, "Coffres, objets posés et butin n'existent qu'une fois. Sinon, chacun reçoit le sien. Prévu pour deux joueurs.");
-        Row(_scenes, "Une cinématique lancée par l'un se joue chez ceux qui sont proches. La progression reste commune dans tous les cas.");
+        Row(_scenes, "Une cinématique lancée par l'un se joue chez ceux qui sont proches, et les dialogues importants attendent tout le monde.");
         Row(_invites, "Un joueur éloigné est prévenu quand un combat important commence. Il choisit de venir ou non.");
         Row(_moon, "Les ennemis réapparaissent au même moment chez tous.");
         Row(_voices, "Ses messages sont entendus par tous, chacun dans sa langue.");
@@ -102,18 +103,18 @@ public sealed partial class MainForm
             ShowAdvanced(false);
             ShowRules(r);
         };
-        foreach (var t in new[] { _loot, _scenes, _invites, _moon, _voices, _hurt }) t.Changed += (_, _) => { if (!_ruling) ShowRules(ReadRules()); };
+        foreach (var t in new[] { _progress, _loot, _scenes, _invites, _moon, _voices, _hurt }) t.Changed += (_, _) => { if (!_ruling) ShowRules(ReadRules()); };
     }
 
     void ShowAdvanced(bool on) { _advanced.Visible = on; _ruleList.Visible = !on; _more.Text = on ? "Voir le résumé" : "Réglages avancés"; }
 
-    Rules ReadRules() => new() { SharedLoot = _loot.On, Scenes = _scenes.On, FightInvites = _invites.On, BloodMoon = _moon.On, StoryVoices = _voices.On, PlayerDamage = _hurt.On };
+    Rules ReadRules() => new() { Progress = _progress.On, SharedLoot = _loot.On && _progress.On, Scenes = _scenes.On, FightInvites = _invites.On, BloodMoon = _moon.On, StoryVoices = _voices.On, PlayerDamage = _hurt.On };
 
     /// <summary>Montre des règles. Le nom du mode vient des règles : changer un réglage de fond passe tout seul en « Personnalisé ».</summary>
     void ShowRules(Rules r)
     {
         _ruling = true;
-        _loot.On = r.SharedLoot; _scenes.On = r.Scenes; _invites.On = r.FightInvites; _moon.On = r.BloodMoon; _voices.On = r.StoryVoices; _hurt.On = r.PlayerDamage;
+        _progress.On = r.Progress; _loot.Enabled = r.Progress; _loot.On = r.SharedLoot; _scenes.On = r.Scenes; _invites.On = r.FightInvites; _moon.On = r.BloodMoon; _voices.On = r.StoryVoices; _hurt.On = r.PlayerDamage;
         _mode.SelectedIndex = (int)r.Mode;
         _pitch.Text = Rules.Pitch(r.Mode);
         _ruleList.Fill(r.Describe().Select(x => new Row { Key = x.Title, Title = x.Title, Detail = x.Text }));

@@ -36,7 +36,10 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Identité persistante (G7) : identifiant durable, roster, reconnexion dans un autre emplacement | E | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
 | Identifiant de partie par profil, journaux Normal / Expert | E (Normal), C (Expert) | idem |
 | Étapes collectives de quêtes (G1–G3) : journal, rattrapage, reconnexion, rechargement, objet remis | E | [casque du Tonnerre](evidence/2026-12-20_seamless-progression-casque.md) |
-| Protocole propre au fork (243), refus de l'upstream | C | idem (20 modes réseau) |
+| Protocole propre au fork (244), refus de l'upstream | A | idem (20 modes réseau) |
+| Coopération libre : décor cassé et ennemis morts communs, coffre et butin propres à chacun | A, E (2 instances) | [relevé](evidence/2026-12-25_cooperation-libre.md) |
+| Coopération libre : étapes d'histoire et sanctuaires propres à chacun | A | idem, pas encore joué |
+| Palissades et décors fixes cassés pour tous (BREAKMORE) | A, E (palissades) | idem ; les autres décors ne sont pas joués |
 | Registre des échanges et calcul de reprise par sauvegarde (G6) | A | [fichiers synthétiques](evidence/2026-12-20_g6-registre.md) |
 | Marqueur G6 après sauvegarde manuelle | E | [Medoh, deux profils](evidence/2026-12-21_sprint3.md) |
 | Encodage et filtrage des messages G6 | A | [tests du format](evidence/2026-12-21_sprint3.md), aucun don réel |

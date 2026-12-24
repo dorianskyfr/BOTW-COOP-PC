@@ -915,6 +915,7 @@ static void sk_frame(Cpu *c) {
     if (sk_send_i >= sk_n) sk_send_i = -1;
 }
 
+#include "../coop_ownstory.h"  // (Seamless)
 // A peer's event (game thread).
 static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
     float me[3];
@@ -926,6 +927,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         peer_world_chest = false, peer_world_map = false;
         peer_clear_name[0] = 0, peer_clear_done_before = false;
         kor_hold_last = -1;
+        if (ownstory_on() && ownstory_theirs(w.flag)) { peer_world_taken = false; return; }  // (Seamless: free co-op)
         // (BEASTCATCHUP, beast.inc) the partner's boss fight is on: never set raw here, our own start is played
         if (beast_appear_from_partner(w.flag, w.area)) { peer_world_taken = false; return; }
         // (FARTRAVEL, sharedinv.inc) a travel point the partner unlocked, with Shared progression: ours too, anywhere

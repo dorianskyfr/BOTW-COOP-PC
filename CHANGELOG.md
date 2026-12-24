@@ -2,6 +2,19 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### Unreleased (protocol 244: every player needs the same version)
+
+- New co-op mode "Coopération libre" (host's choice, kept with the adventure): one world and the same enemies, but each
+  player has their own story, chests and conversations. In game so far: broken decor and dead enemies are shared, the same
+  chest gives each player its own loot. Story steps are filtered and unit tested, not yet played.
+- Fixed in every mode: wooden palisades, log piles, bird nests and other fixed decor broken by one player stayed whole for
+  the others (`SAVAGEWIND_COOP_BREAKMORE=0`: off).
+- Conversations: the player who starts one picks the answers for everyone; the old man's visits wait for every player's
+  yes; an answer already given survives a short cut.
+- Fixed: dying no longer loses what was picked up since the last save; an object held still by Magnesis stays up for the
+  partner; a shrine wall broken before a player's death or arrival stays broken; a saturated disk no longer freezes the game.
+- Launcher: news page with the notes of every published version, readable offline.
+
 ### 0.9.0-beta.4 (pre-release, 2026-12-23)
 
 - New: story conversations wait for everyone (TALKSYNC). When a player speaks to an important character, nothing starts until

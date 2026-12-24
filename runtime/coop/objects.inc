@@ -578,7 +578,9 @@ static bool brk_delete_only(const char *n) {
     if (cratefix_on() && (!strncmp(n, "Kibako", 6) || !strncmp(n, "DgnObj_KibakoDungeon", 20))) return true;
     return false;
 }
+#include "../coop_breaknames.h"  // (Seamless: palisades and other fixed decor)
 static bool brk_only_name(const char *n) {
+    if (breakmore_on() && breakmore_name(n)) return true;
     if ((!strcmp(n, "IceBlock") || !strcmp(n, "IceWall")) && stasisfoe_on()) return true;
     if (!strncmp(n, "Obj_Mineral", 11) || !strncmp(n, "BreakableRock", 13) || !strncmp(n, "FldObj_BreakableRock", 20) ||
         !strncmp(n, "Obj_RockCover", 13) || !strncmp(n, "FldObj_ScaffoldWoodBreak", 24) ||
