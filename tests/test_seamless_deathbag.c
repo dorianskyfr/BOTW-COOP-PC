@@ -1,0 +1,56 @@
+// The pouch after a death (runtime/coop_deathbag.h).
+#include <stdio.h>
+#include "coop_deathbag.h"
+
+static int fails;
+#define CHECK(x) do { if (!(x)) printf("FAIL line %d: %s\n", __LINE__, #x), fails++; } while (0)
+static BagItem W(const char *n, int value, unsigned mod) {
+    BagItem b = {.count = 1, .value = value, .mod = mod};
+    strcpy(b.name, n);
+    return b;
+}
+static BagItem S(const char *n, int count) {
+    BagItem b = {.type = 7, .count = count, .value = count};
+    strcpy(b.name, n);
+    return b;
+}
+int main(void) {
+    BagItem add[BAG_MAX], del[BAG_MAX];
+    int an, dn;
+    {  // a club got since the save comes back once, with its wear; the torch worn since is not doubled
+        BagItem want[] = {W("Weapon_Sword_043", 300, 0), W("Weapon_Sword_004", 700, 0)};
+        BagItem have[] = {W("Weapon_Sword_043", 800, 0)};
+        bag_diff(want, 2, have, 1, add, &an, del, &dn);
+        CHECK(an == 1 && dn == 0 && !strcmp(add[0].name, "Weapon_Sword_004") && add[0].value == 700);
+    }
+    {  // broken since the save: does not return
+        BagItem have[] = {W("Weapon_Sword_043", 800, 0)};
+        bag_diff(have, 0, have, 1, add, &an, del, &dn);
+        CHECK(an == 0 && dn == 1);
+    }
+    {  // two of the same, one with a bonus
+        BagItem want[] = {W("Weapon_Sword_004", 5, 0), W("Weapon_Sword_004", 9, 1)}, have[] = {W("Weapon_Sword_004", 9, 0)};
+        bag_diff(want, 2, have, 1, add, &an, del, &dn);
+        CHECK(an == 1 && dn == 0 && add[0].mod == 1);
+    }
+    {  // stacks: the difference only, also when split over several entries
+        BagItem want[] = {S("Item_Fruit_A", 3), S("Item_Meat_01", 1), S("Item_Fruit_A", 2)};
+        BagItem have[] = {S("Item_Fruit_A", 4), S("Item_Ore_A", 2)};
+        bag_diff(want, 3, have, 2, add, &an, del, &dn);
+        CHECK(an == 2 && add[0].count == 1 && add[1].count == 1 && dn == 1 && del[0].count == 2);
+    }
+    {  // orbs: a new one comes back, those paid for hearts the save does not have stay
+        BagItem one[] = {S("Obj_DungeonClearSeal", 1)}, four[] = {S("Obj_DungeonClearSeal", 4)};
+        bag_diff(one, 1, four, 1, add, &an, del, &dn);
+        CHECK(an == 0 && dn == 0);
+        bag_diff(four, 1, one, 1, add, &an, del, &dn);
+        CHECK(an == 1 && add[0].count == 3 && dn == 0);
+    }
+    {  // nothing changed: nothing done
+        BagItem b[] = {W("Weapon_Shield_004", 3, 0), S("Item_Fruit_A", 4)};
+        bag_diff(b, 2, b, 2, add, &an, del, &dn);
+        CHECK(an == 0 && dn == 0);
+    }
+    puts(fails ? "deathbag FAILED" : "deathbag ok");
+    return fails != 0;
+}

@@ -551,6 +551,7 @@ static void sr_frame(Cpu *c, uint64_t now);  // (seamless_rewards.inc)
 static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_trade_pouch.inc"
 #include "seamless_trade_give.inc"
+#include "seamless_deathbag.inc"
 
 // Seamless G6: open only after G7 has identified the local profile and mode.
 static void st_profile_frame(void) {
@@ -590,6 +591,7 @@ static void seamless_frame(Cpu *c) {
     sj_restore_frame(now);
     st_profile_frame();
     st_give_frame(c, now);
+    dbag_frame(c, now);
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
     sj_catchup_frame(now);
