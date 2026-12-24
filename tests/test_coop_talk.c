@@ -94,6 +94,13 @@ int main(void) {
     tk_members(&s, 0);
     OK(tk_alone(&s) && !tk_may_start(&s, 0, 21 * S));
     OK(!tk_lost(&g, 22 * S) && tk_lost(&g, 60 * S));
+    // the same invitation heard again after a silence: our yes still counts; a cancelled one starts from nothing
+    TkSession z = {0};
+    OK(tk_heard(&z, 0, &q2, 1, 21 * S));
+    z.state[1] = TK_READY, z.used = false, z.silent = true;
+    OK(tk_heard(&z, 0, &q2, 1, 40 * S) && z.used && z.state[1] == TK_READY && !tk_lost(&z, 41 * S));
+    z.used = false;
+    OK(tk_heard(&z, 0, &q2, 1, 42 * S) && z.state[1] == TK_ASKED);
     // eight players
     tk_open(&s, 7, 5, 0, 5, pos, 0x7f, 30 * S);
     r = answer(&s, TK_READY, TK_FREE);

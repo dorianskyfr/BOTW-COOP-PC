@@ -417,6 +417,10 @@ int main(int argc, char **argv) {
     // every log starts with which Savage Wind made it: the version and the source it was built from (Makefile SW_SOURCE)
     extern const char *rt_version(void);  // (runtime/ui/launcher.mm)
     fprintf(stderr, "[savagewind] Savage Wind %s (%s)\n", rt_version(), SW_SOURCE);
+#ifdef _WIN32
+    extern void seamless_log_start(void);  // (Seamless: runtime/seamless_log.c)
+    if (!cmd || !strcmp(cmd, "run")) seamless_log_start();
+#endif
     if (cli_applies_launch_options(cmd)) launch_flags_boot(argc, argv);  // the saved launch options (runtime/launch_flags.h): in the environment before anything reads it
     // -dev (or --dev; a Steam launch option too): the console's developer commands and cheats, as SAVAGEWIND_DEV=1
     for (int i = 1; i < argc; i++)

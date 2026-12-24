@@ -24,6 +24,13 @@ extern "C" {
 #endif
 extern uint64_t rt_log_bytes;
 void rt_log_capped(void);
+// (Seamless) where a line goes instead of straight to the file (seamless_log.c); NULL: written here, by the caller.
+#ifdef _WIN32
+__declspec(selectany)
+#else
+__attribute__((weak))
+#endif
+bool (*rt_log_sink)(const char *line, size_t n) = NULL;
 static inline void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static inline void rt_log(const char *fmt, ...) {
     char buf[8192];
@@ -36,6 +43,7 @@ static inline void rt_log(const char *fmt, ...) {
     uint64_t before = __atomic_fetch_add(&rt_log_bytes, (uint64_t)n, __ATOMIC_RELAXED);
     if (before >= RT_LOG_CAP) return;
     if (before + (uint64_t)n >= RT_LOG_CAP) { rt_log_capped(); return; }
+    if (rt_log_sink && rt_log_sink(buf, (size_t)n)) return;
     fwrite(buf, 1, (size_t)n, stderr);
 }
 #define LOG(...) rt_log(__VA_ARGS__)

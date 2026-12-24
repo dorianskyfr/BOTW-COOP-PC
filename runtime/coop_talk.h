@@ -29,7 +29,7 @@ typedef struct TkWire {
 _Static_assert(sizeof(TkWire) == 44, "talk packet");
 
 typedef struct TkSession {
-    bool used, gone_said;
+    bool used, gone_said, silent;  // silent: over for want of news; heard again, our answer still counts
     int initiator;
     uint32_t id, rev, area, members;
     uint16_t talk;
@@ -133,9 +133,11 @@ static inline bool tk_may_start(const TkSession *s, int me, uint64_t now) {
 // An invitation heard (first time or again). True: a new one, or one whose answers are asked again.
 static inline bool tk_heard(TkSession *s, int from, const TkWire *w, int me, uint64_t now) {
     if (w->initiator != from || from == me || !(w->members >> me & 1)) return false;
-    bool fresh = !s->used || s->id != w->id || s->rev != w->rev;
+    bool same = s->id == w->id && s->rev == w->rev, fresh = !s->used || !same;
     if (s->used && s->id == w->id && w->rev < s->rev) return false;  // (an older packet, late)
-    if (fresh) {
+    if (fresh && same && s->silent) {
+        s->used = true, s->silent = false;
+    } else if (fresh) {
         memset(s, 0, sizeof *s);
         s->used = true, s->initiator = from, s->id = w->id, s->rev = w->rev, s->made_ns = now;
     }

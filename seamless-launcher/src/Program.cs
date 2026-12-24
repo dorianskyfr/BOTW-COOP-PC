@@ -173,6 +173,7 @@ public static class Program
                     case "diagnose": foreach (var (l, t) in await Net.DiagnoseAsync(e.Game?.GameExe, e.Settings.Port, none)) o.WriteLine($"{l,-5} {t}"); break;
                     case "backup": o.WriteLine(Backups.Create(e.NeedGame(), "manuelle") ?? "rien à sauvegarder"); break;
                     case "restore": Backups.Restore(e.NeedGame(), args[Array.IndexOf(args, "--file") + 1]); o.WriteLine("restauré"); break;
+                    case "restore-adventure": Adventure.Open(Path.Combine(Adventure.Root, Arg("--adventure"))).Restore(Arg("--file")); o.WriteLine("aventure restaurée"); break;
                     case "uninstall": Installer.Uninstall(e.NeedGame()); o.WriteLine("mod retiré"); break;
                     case "report": o.WriteLine(BugReport.Create(e.Game, e.Settings)); break;
                     default: throw new UserError("commande inconnue : " + command);

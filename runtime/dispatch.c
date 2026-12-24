@@ -325,6 +325,8 @@ void rt_log_capped(void) {
 }
 
 void rt_fatal_trace(void) {
+    extern bool seamless_log_drain(unsigned ms);  // (Seamless: the lines before the crash first, runtime/seamless_log.c)
+    seamless_log_drain(2000);
     fprintf(stderr, "host backtrace (guest functions are f_<addr>):\n");
     plat_print_backtrace();
     if (rt_crash_note) rt_crash_note();

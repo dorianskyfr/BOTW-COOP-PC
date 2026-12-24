@@ -1125,6 +1125,8 @@ void plat_accessibility_shortcuts(bool allow) {
 
 // End the process at once, skipping DLL teardown (from an atexit handler, after flushing). Exit status 0.
 void plat_terminate(void) {
+    extern bool seamless_log_drain(unsigned ms);  // (Seamless: runtime/seamless_log.c)
+    seamless_log_drain(5000);
     plat_accessibility_shortcuts(true);  // (the atexit handlers after this one don't run)
     TerminateProcess(GetCurrentProcess(), 0);
 }

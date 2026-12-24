@@ -232,9 +232,13 @@ int sampler_thread_where(pthread_t host, char *out, size_t n) {
     memset(&ctx, 0, sizeof ctx);
     ctx.ContextFlags = CONTEXT_FULL;
     if (GetThreadContext(h, &ctx)) {  // (as sampler_main: the unwind reads only a copy of the stack)
-        NT_TIB *tib = thread_tib(h);
-        DWORD64 rsp0 = ctx.Rsp, top = tib ? (DWORD64)(uintptr_t)tib->StackBase : 0;
-        if (!tib || rsp0 < (DWORD64)(uintptr_t)tib->StackLimit) top = 0;
+        // (Seamless, 2026-12-24: a thread that had just ended still had its handle, but Windows had taken its TIB back;
+        // reading it here crashed a game that was only slow. Read through the system: a page gone is a refusal.)
+        NT_TIB tib = {0}, *at = thread_tib(h);
+        SIZE_T got = 0;
+        bool known = at && ReadProcessMemory(GetCurrentProcess(), at, &tib, sizeof tib, &got) && got == sizeof tib;
+        DWORD64 rsp0 = ctx.Rsp, top = known ? (DWORD64)(uintptr_t)tib.StackBase : 0;
+        if (rsp0 < (DWORD64)(uintptr_t)tib.StackLimit) top = 0;
         size_t len = top > rsp0 ? (size_t)(top - rsp0 < (64u << 10) ? top - rsp0 : (64u << 10)) : 0;
         // (2026-12-06, probe_leavekeep: a guest's game restarting slowly tripped the hang watch, and this copy read a
         // reserved, uncommitted page (access violation, state 0x2000) and crashed the game) only committed memory
@@ -248,7 +252,7 @@ int sampler_thread_where(pthread_t host, char *out, size_t n) {
             ok = (size_t)((uintptr_t)mbi.BaseAddress + mbi.RegionSize - (uintptr_t)rsp0);
         }
         DWORD64 lo = (DWORD64)(uintptr_t)copy, hi = lo + len, delta = lo - rsp0;
-        if (len) memcpy(copy, (void *)(uintptr_t)rsp0, len);
+        if (len && (!ReadProcessMemory(GetCurrentProcess(), (void *)(uintptr_t)rsp0, copy, len, &got) || got != len)) hi = lo;
         ctx.Rsp += delta;
         while (d < 8 && ctx.Rip) {
             pcs[d++] = ctx.Rip;

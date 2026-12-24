@@ -60,10 +60,14 @@ static bool talksync_on(void) {
 }
 // Started by walking in, not by speaking: the game asks again every frame while the player stays there.
 static bool tk_auto(int row) { return !strstr(tk_tab[row].entry, "Talk"); }
+// Of these, the ones a person starts by coming to the player: once refused the game may not ask again, and the flag that
+// says it was lived travels between the games. So the initiator starts it, the shared scenes (story.inc) bring it to the
+// others, and a game where it has not come after a few seconds starts its own.
+static bool tk_comes(int row) { return tk_auto(row) && !strncmp(tk_tab[row].flow, "Npc_", 4); }
 static int tk_flag(const char *name, void *ctx) { (void)ctx; return gdt_get_bool(name); }
 static const char *tk_person(int row) {  // (after "parler")
     static const char *const who[][2] = {
-        {"Npc_King_", "au vieil homme"}, {"Npc_Kakariko001", "à Impa"}, {"AncientDoctor", "à Pru'ha"},
+        {"Npc_King", "au vieil homme"}, {"Npc_Kakariko001", "à Impa"}, {"AncientDoctor", "à Pru'ha"},
         {"Npc_Zora003", "au roi Dorefah"}, {"Water_Relic", "au roi Dorefah"}, {"Npc_Zora004", "à Meryth"}, {"Npc_ZoraB001", "à Sidon"},
         {"Npc_oasis003", "à Riju"}, {"Npc_oasis025", "à Cherisah"}, {"Npc_SmallOasis006", "à Benjamin"},
         {"Npc_SmallOasis008", "à Vivian"}, {"Npc_Goron006", "à Buldo"}, {"Npc_Goron020", "à Yunobo"},
@@ -389,18 +393,18 @@ static bool tk_start_here(Cpu *c, int row, const float pos[3], uint64_t now, boo
     uint32_t mark;
     const char *why = tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark);
     const char *flow = tk_tab[row].flow, *entry = tk_tab[row].entry;
-    if (!why) {
+    if (!why && !tk_comes(row)) {
         tk_say(now, "Vous avez déjà vécu ce dialogue : il se joue chez votre partenaire.");
         return true;
     }
-    if (tk_auto(row)) {  // (the game starts it itself for each player who is there; the shared scenes bring the others)
+    if (tk_auto(row) && !tk_comes(row)) {  // (the game starts it itself for each player who is there; the shared scenes bring the others)
         tk.pass_row = row + 1, tk.pass_until = now + 60000000000ull;
         LOG("[coop] talk: %s / %s: everyone is ready, the game may start it\n", flow, entry);
         return true;
     }
     char name[64];
     tk_actor_name(row, name);
-    uint64_t a = tk_find_actor(c, name, pos, TK_NEAR);
+    uint64_t a = tk_find_actor(c, name, pos, tk_comes(row) ? 60.0f : TK_NEAR);
     bool ok = false;
     if (a) {
         tk.pass = true;
@@ -461,7 +465,7 @@ static void talk_frame(Cpu *c) {
         if (p != me) {
             if (tk_lost(s, now)) {
                 LOG("[coop] talk: no more news from player %d: invitation over\n", p);
-                s->used = false;
+                s->used = false, s->silent = true;
                 continue;
             }
             if (beat || changed) tk_send(TK_OP_ANSWER, s, me);
@@ -484,7 +488,17 @@ static void talk_frame(Cpu *c) {
         }
         if (beat) tk_send(TK_OP_ASK, s, me);
     }
-    if (tk.go && now - tk.go_try >= 250000000ull && (!in_guest(ev) || now - tk.go_ns > TK_GO_NS))
+    bool brought = false;
+    if (tk.go && tk_comes(tk.go - 1) && tkc.initiator != me) {
+        if (tk.pass_row != tk.go) tk.pass_row = tk.go, tk.pass_until = now + 60000000000ull;
+        if (in_guest(ev)) {
+            LOG("[coop] talk: %s / %s came with the initiator's\n", tk_tab[tk.go - 1].flow, tk_tab[tk.go - 1].entry);
+            tk.go = 0;
+        } else {
+            brought = now - tk.go_ns < 4000000000ull;
+        }
+    }
+    if (tk.go && !brought && now - tk.go_try >= 250000000ull && (!in_guest(ev) || now - tk.go_ns > TK_GO_NS))
         start = tk.go, memcpy(start_pos, tk.go_pos, sizeof start_pos), tk.go_try = now;
     // the invitation on the banner: theirs without an answer first, then the one we said yes to, then ours
     TkSession *s = NULL;

@@ -34,6 +34,11 @@ EXTRA = [
     ("TwnObj_Village_Korok_DekuTree_A_01", "Talk", "Get_MasterSword_Activated", []),
     # Starts by itself when a player walks in (the Zora king's audience); the game asks again as long as they stay.
     ("Water_Relic", "Demo177_1_Start", "Water_Relic_Activated", []),
+    # The old man comes down and speaks first: under the tower, after the first shrine, after the four; then the temple.
+    ("Npc_King_Parasail002", "Appear", "Npc_King_Parasail002_Appear", []),
+    ("Npc_King_Parasail004", "Appear", "Npc_King_Parasail004_Appear", []),
+    ("Npc_King_Parasail005", "Appear", "Npc_King_Parasail005_Appear", []),
+    ("FindDungeon", "Npc_King001_Appear", "FindDungeon_Finish", []),
 ]
 
 
