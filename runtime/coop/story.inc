@@ -332,7 +332,10 @@ static float story_range(const char *flow, const char *entry) {
 }
 static uint64_t story_busy_until;  // (dev `coop storybusy <s>`, FAKE: we act as if an event (a talk) ran until then)
 static struct { EvStory e; bool pending, spot, ride, busy_said; uint64_t at, idle_since; } story_in;  // the other player's event, to start here
-static struct { char flow[48], entry[48]; uint64_t at; } story_done[8];  // events that ran here (dedup)
+static struct { char flow[48], entry[48]; uint64_t at; bool visit; } story_done[8];  // events that ran here (dedup)
+// (Seamless: a piece of one of the old man's visits. A partner who reads slowly reaches it minutes later, and it played
+//  again to the player who had finished, seen 2026-12-24. No visit comes twice.)
+#define STORY_VISIT_NS 900000000000ull
 static struct { char flow[48], entry[48]; uint64_t at; } story_mine;  // the event we started for them (not sent back)
 static void story_ack(const char *flow, const char *entry, bool started);
 static bool beast_join_quiet(void);  // (coop/beast.inc)
@@ -487,6 +490,11 @@ static bool calldemo_watch(uint64_t ev, char flow[48], char entry[48]) {
     LOG("[coop] story: cutscene %s / %s called inside the running event (depth %u)\n", flow, entry, depth);
     return true;
 }
+// (Seamless) The running event's own flow name.
+static bool last_event_flow(char flow[48]) {
+    uint64_t mgr = g_site.event_mgr ? LD64(g_site.event_mgr) : 0, ev = in_guest(mgr) ? LD64(mgr + 0x1d2b8) : 0;
+    return in_guest(ev) && text_at(LD64(ev + 0x68), flow, 48);
+}
 // A cutscene started here (a new event, or one called from inside the running event): remember it (dedup), answer
 // the other game if it was theirs, else tell them and wait for them when they will get it.
 static void story_started(Cpu *c, const char *flow, const char *entry, uint64_t now, uint32_t here, uint64_t ev) {
@@ -502,6 +510,8 @@ static void story_started(Cpu *c, const char *flow, const char *entry, uint64_t 
     snprintf(story_done[k].flow, sizeof story_done[k].flow, "%s", flow);
     snprintf(story_done[k].entry, sizeof story_done[k].entry, "%s", entry);
     story_done[k].at = now;
+    char outer[48];  // (Seamless, STORY_VISIT_NS)
+    story_done[k].visit = !ev && last_event_flow(outer) && !strncmp(outer, "Npc_King_Parasail", 17);
     CoopState rs;
     double rage = 99;
     bool peer = coop_net_get_remote(&rs, &rage) && rage < 5.0;
@@ -593,7 +603,7 @@ static void story_frame(Cpu *c) {
     float d = dist3(me, e->pos);
     const char *why = NULL;
     for (int i = 0; i < 8 && !why; i++)
-        if (story_done[i].at && now - story_done[i].at < STORY_DEDUP_NS && !strcmp(story_done[i].flow, e->flow) &&
+        if (story_done[i].at && now - story_done[i].at < (story_done[i].visit ? STORY_VISIT_NS : STORY_DEDUP_NS) && !strcmp(story_done[i].flow, e->flow) &&
             !strcmp(story_done[i].entry, e->entry))
             why = "it ran here already";
     if (!why && seamless_ending_not_ours(e->entry)) why = "it ran here already";  // (seamless_ending.inc)

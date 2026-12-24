@@ -123,7 +123,10 @@ static bool tk_catch(uint64_t req) {
     if (!(coop_net_world_players(5.0) & ~(1u << (inv_me() & 7)))) return false;  // (nobody else is connected)
     uint32_t mark;
     const char *why = tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark);
-    if (!why || tk.lived[row] == mark) return false;
+    // (a visit: its flag is set as it begins, so a game cut in the middle had it noted as lived and everyone's next one
+    //  started without asking, seen 2026-12-24. The game asks for it only while it is still to come: that decides.)
+    if (tk_comes(row)) why = tk_tab[row].flag;
+    else if (!why || tk.lived[row] == mark) return false;
     if (tk.pass_row == row + 1 && now < tk.pass_until) {  // (everyone was ready, our player speaks to them again)
         tk.lived[row] = mark;
         return false;
