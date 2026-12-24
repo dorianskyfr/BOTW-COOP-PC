@@ -66,6 +66,9 @@ public sealed class HostSession : IDisposable
     public bool GameOpen { get; private set; }
     public Rules Rules = new();
     public event Action Changed;
+    /// <summary>Quelqu'un qui a le code n'a pas pu entrer : l'aventure est fermée aux nouveaux. Une fois par joueur.</summary>
+    public event Action<string> TurnedAway;
+    readonly HashSet<string> _turned = new();
     volatile bool _stop;
     string _backupSign = ""; long _backupAt = Endpoint.Now;
 
@@ -159,7 +162,7 @@ public sealed class HostSession : IDisposable
             var name = LauncherSettings.CleanName(hi.Head.Str("nom"));
             if (name == "") name = "Joueur " + Identity.Short(id);
             var why = Refusal(id, hi.Head);
-            if (why != null) { Log.Write("invité refusé : " + why); link.Send(Msg.Pack("refus", null, ("raison", why), ("mod", _build.Mod))); Drain(link); link.Close(why); return; }
+            if (why != null) { Log.Write("invité refusé : " + why); link.Send(Msg.Pack("refus", null, ("raison", why), ("mod", _build.Mod))); Drain(link); link.Close(why); if (why == ClosedToNew) { bool once; lock (_members) once = _turned.Add(id); if (once) TurnedAway?.Invoke(name); } return; }
             var uid = Identity.IsUid(hi.Head.Str("uid")) ? hi.Head.Str("uid") : id;
             var (profile, fresh) = Adventure.Join(id, name, uid);
             lock (_members)
@@ -192,12 +195,13 @@ public sealed class HostSession : IDisposable
     internal static byte[] Seal(Link l, string who) => l.Binding.Concat(Encoding.ASCII.GetBytes("BOTW Seamless identite " + who)).ToArray();
     static void Drain(Link l) { for (int i = 0; i < 40 && l.Waiting > 0; i++) Thread.Sleep(50); }
 
+    const string ClosedToNew = "L'hôte n'accepte plus de nouveau joueur dans cette aventure.";
     string Refusal(string id, Dictionary<string, object> hi)
     {
         if (id == _me.Id) return "Vous utilisez la même identité que l'hôte. Créez ou importez la vôtre (page Mon profil).";
         var known = Adventure.Known(id);
         if (known?.Blocked == true) return "L'hôte a bloqué l'accès à cette aventure.";
-        if (known == null && Adventure.Closed) return "L'hôte n'accepte plus de nouveau joueur dans cette aventure.";
+        if (known == null && Adventure.Closed) return ClosedToNew;
         if (hi.Num("protocole") != _build.Protocol || (_build.ModId != "" && hi.Str("contenu") != "" ? hi.Str("contenu") != _build.ModId : hi.Str("mod") != _build.Mod)) return $"Vos versions sont différentes : l'hôte a la {_build.Mod}, vous avez la {(hi.Str("mod") == "" ? "?" : hi.Str("mod"))}. Mettez les deux lanceurs à jour.";
         lock (_members) if (!_members.ContainsKey(id) && _members.Count + 1 >= Adventure.MaxPlayers) return $"La partie est pleine ({Adventure.MaxPlayers} joueurs).";
         return null;

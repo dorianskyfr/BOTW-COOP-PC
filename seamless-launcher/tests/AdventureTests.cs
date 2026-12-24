@@ -276,7 +276,12 @@ static class AdventureTests
             Check("joueur bloqué : ne revient pas", (await JoinRefused(() => J(host, x, "Ami", old))).Contains("bloqué"));
             a.SetBlocked(x.Id, false);
             a.Closed = true;
+            int turned = 0;
+            host.TurnedAway += _ => turned++;
             Check("aventure fermée aux nouveaux", (await JoinRefused(() => J(host, Identity.New(), "Neuf", r3 + "c"))).Contains("nouveau joueur"));
+            Check("l'hôte est prévenu qu'un nouveau joueur attend", await Until(() => turned == 1));
+            a.Closed = false;
+            using (var late = await J(host, Identity.New(), "Neuf", r3 + "d")) Check("aventure rouverte : le nouveau joueur entre", late != null);
             g1.Dispose();
 
             // L'hôte revient à une copie plus ancienne : l'invité ne ramène pas son avance.

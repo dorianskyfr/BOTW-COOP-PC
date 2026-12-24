@@ -916,8 +916,11 @@ static void enemy_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     }
     // (108, BUG #6) a map Chuchu killed for good: its dormant map actor must not rise again
     if (chuchu_on() && chuchu_name(name) && chuchu_dead(hash) && !enemy_body(a)) {
-        LOG("[coop] enemy %s %u: dormant but already dead here: removed\n", name, hash);
-        despawn_now(c, a, ACTOR_DELETE_REASON);
+        // (Seamless, first internet session 2026-12-23) removed, the game made it again every second (622 times in 10
+        // minutes): left where it is, asleep, as the Stal bodies below.
+        ST8(a + ENEMY_FLAGS, (uint8_t)(LD8(a + ENEMY_FLAGS) | ENEMY_SKIP_AI));
+        if (e->wake_buried != a) LOG("[coop] enemy %s %u: dormant but already dead here: stays asleep\n", name, hash);
+        e->wake_buried = a;
         return;
     }
     if (e->actor == a) return;

@@ -213,7 +213,7 @@ public sealed partial class MainForm
         var a = Adventure.Open(_choices[_pick.SelectedIndex].Dir);
         a.MaxPlayers = Math.Max(0, _max.SelectedIndex) + 2;
         a.Password = _hostPass.Text.Trim();
-        a.Closed = !_open.On;
+        a.Closed = !_open.On && a.Players.Count > 0;  // (fermée avant toute visite, personne ne pourrait jamais entrer)
         a.Rules = ReadRules();
         a.Save();
         Progress(20, "Ouverture de la partie");
@@ -253,8 +253,22 @@ public sealed partial class MainForm
         var s = _e.Session;
         s.Changed += () => { if (IsHandleCreated && !IsDisposed) try { BeginInvoke(new Action(RefreshLobby)); } catch (InvalidOperationException) { } };
         s.Ended += (t, code, safe) => { if (IsHandleCreated && !IsDisposed) try { BeginInvoke(new Action(() => GameEnded(code, safe))); } catch (InvalidOperationException) { } };
+        if (s.Host is { } h)
+            h.TurnedAway += name => { if (IsHandleCreated && !IsDisposed) try { BeginInvoke(new Action(() => LetIn(h, name))); } catch (InvalidOperationException) { } };
         _shownRules = "";
         ShowPage(Lobby);
+    }
+
+    /// <summary>Un ami a le bon code mais l'aventure est fermée aux nouveaux : l'hôte décide, sans quitter sa partie.</summary>
+    void LetIn(HostSession h, string name)
+    {
+        if (_e.Session?.Host != h || !h.Adventure.Closed) return;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        if (!Ask($"{name} a votre code et veut entrer, mais cette aventure est fermée aux nouveaux joueurs.\n\nL'ouvrir ? {name} n'aura qu'à cliquer de nouveau sur « REJOINDRE ».")) return;
+        h.Adventure.Closed = false;
+        h.Adventure.Save();
+        _open.On = true;
+        _line.Text = $"Aventure ouverte. Dites à {name} de cliquer de nouveau sur « REJOINDRE ».";
     }
 
     void GameEnded(int code, bool safe)
