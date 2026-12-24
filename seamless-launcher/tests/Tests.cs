@@ -28,6 +28,20 @@ static class Tests
         catch (Exception e) { Check(name + " (" + e.GetType().Name + " " + e.Message + ")", false); }
     }
 
+    static void NewsPage()
+    {
+        string R(string tag, string body, bool pre = true, bool draft = false) => $"{{\"tag_name\":\"{tag}\",\"name\":\"Nom {tag}\",\"body\":{Json.Quote(body)},\"prerelease\":{(pre ? "true" : "false")},\"draft\":{(draft ? "true" : "false")},\"published_at\":\"2026-12-23T19:45:47Z\"}}";
+        var json = "[" + string.Join(",", R("v0.9.0-beta.4", "a"), R("v0.9.0-beta.10", "## Titre\n\n- **un** `deux`\n* [lien](https://exemple.invalid)\n<img src=x>![i](y)"), R("v0.8.0", "stable", pre: false), R("v0.9.0-beta.11", "brouillon", draft: true), R("pas-une-version", "x"), R("v0.9.0-alpha.1", "dev")) + "]";
+        var beta = NewsItem.Parse(json, "beta");
+        Check("actualités : ordre des versions", string.Join(" ", beta.Select(n => n.Version)) == "0.9.0-beta.10 0.9.0-beta.4 0.8.0");
+        Check("actualités : canal stable", NewsItem.Parse(json, "stable").Select(n => n.Version).SequenceEqual(new[] { "0.8.0" }));
+        Check("actualités : canal développement", NewsItem.Parse(json, "dev").Count == 4);
+        Check("actualités : texte simple", beta[0].Text == "TITRE\n\n• un deux\n• lien");
+        Check("actualités : date", beta[0].Date == new DateTime(2026, 12, 23, 19, 45, 47, DateTimeKind.Utc));
+        Check("actualités : notes trop longues coupées", NewsItem.Plain(new string('a', 50000)).Length < 20100);
+        Check("actualités : liste vide", NewsItem.Parse("[]", "beta").Count == 0 && NewsItem.Parse("{}", "beta").Count == 0);
+    }
+
     // Archives miniatures entièrement synthétiques, sans données de jeu.
     static void Bundles()
     {
@@ -105,6 +119,7 @@ static class Tests
             {
                 Basics();
                 Bundles();
+                NewsPage();
                 Settings();
                 Codes();
                 Install();

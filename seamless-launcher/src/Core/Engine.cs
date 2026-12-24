@@ -50,7 +50,8 @@ public sealed partial class Engine
     public async Task CheckAsync(CancellationToken stop)
     {
         using var u = new Updater(TestFeed);
-        Latest = await u.LatestAsync(Settings.Channel, stop).ConfigureAwait(false);
+        try { Latest = await u.LatestAsync(Settings.Channel, stop).ConfigureAwait(false); }
+        finally { NewsItem.Keep(u.List); }
         if (!string.IsNullOrEmpty(Latest?.Rendezvous) && Latest.Rendezvous != Settings.Rendezvous) { Settings.Rendezvous = Latest.Rendezvous; Settings.Save(); }
         Log.Write(Latest == null ? "aucune version publiée sur ce canal" : "dernière version publiée : " + Latest.Version);
     }

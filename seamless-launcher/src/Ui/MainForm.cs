@@ -24,7 +24,7 @@ public sealed partial class MainForm : Form
     readonly SideBar _side = new();
     readonly Dictionary<string, (NavButton Tab, Panel Page)> _pages = new();
     const int Side = 204, PageW = 916;
-    public const string Home = "Accueil", Play = "Héberger une aventure", Join = "Rejoindre un ami", Lobby = "Salon", Adventures = "Mes aventures", Multi = "Réseau et voix", Profile = "Mon profil", Setup = "Installation du jeu", Options = "Paramètres", Updates = "Mises à jour", Care = "Maintenance";
+    public const string Home = "Accueil", Play = "Héberger une aventure", Join = "Rejoindre un ami", Lobby = "Salon", Adventures = "Mes aventures", Multi = "Réseau et voix", Profile = "Mon profil", Setup = "Installation du jeu", Options = "Paramètres", Updates = "Mises à jour", News = "Actualités", Care = "Maintenance";
 
     // Accueil
     readonly Hero _hero = new();
@@ -57,6 +57,12 @@ public sealed partial class MainForm : Form
     readonly FlatButton _rollback = new() { Text = "Revenir à la version précédente du mod" };
     readonly TextBox _news = TextArea();
     readonly Label _newsTitle = new() { AutoSize = false, ForeColor = Theme.Muted, Font = Theme.Font(8.5f, semibold: true) };
+
+    // Actualités
+    readonly RowList _newsList;
+    readonly TextBox _newsBody = TextArea();
+    readonly Label _newsHead = new() { AutoSize = false, Font = Theme.Font(13f, semibold: true), ForeColor = Theme.Text, UseMnemonic = false }, _newsWhen = Muted(8.5f);
+    List<NewsItem> _newsItems = new();
 
     // Maintenance
     readonly TextBox _log = TextArea();
@@ -111,6 +117,7 @@ public sealed partial class MainForm : Form
         _memberList = new RowList(S(50));
         _ruleList = new RowList(S(40));
         _lobbyRules = new RowList(S(40));
+        _newsList = new RowList(S(50)) { Empty = "Rien reçu pour l'instant.\n\nAppuyez sur « Actualiser » quand vous êtes connecté." };
         _packList = new RowList(S(38)) { Empty = "Aucun fichier pour l'instant." };
 
         BuildHome();
@@ -123,6 +130,7 @@ public sealed partial class MainForm : Form
         BuildSetup();
         BuildOptions();
         BuildUpdates();
+        BuildNews();
         BuildCare();
         BuildFooter();
         foreach (var kv in _pages)
@@ -317,6 +325,40 @@ public sealed partial class MainForm : Form
         Put(right, _news, 20, 44, 350, 500);
     }
 
+    void BuildNews()
+    {
+        var page = NewPage(News, "Les versions publiées et ce qu'elles changent.");
+        var left = NewCard(page, 24, 72, 320, 560);
+        Caption(left, "VERSIONS", 22, 18);
+        Put(left, _newsList, 14, 42, 292, 420);
+        Button(left, "Actualiser", 20, 474, 280, async () => { await _e.CheckAsync(_work.Token); LoadNews(seen: true); });
+        Put(left, _newsWhen, 22, 520, 280, 30);
+        var right = NewCard(page, 360, 72, 532, 560);
+        Put(right, _newsHead, 22, 16, 490, 28);
+        Put(right, _newsBody, 22, 54, 496, 490);
+        _newsList.SelectedIndexChanged += (_, _) => ShowNews();
+        LoadNews(seen: false);
+    }
+
+    /// <summary>Remplit la page depuis la dernière liste reçue. Un point signale une version que le joueur n'a pas encore lue.</summary>
+    void LoadNews(bool seen)
+    {
+        _newsItems = NewsItem.Kept(_e.Settings.Channel);
+        _newsList.Fill(_newsItems.Select(n => new Row { Key = n.Version, Title = n.Version, Detail = n.Date == default ? "" : n.Date.ToLocalTime().ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")), Right = n.Version == Program.Version ? "installée" : n.Beta ? "bêta" : "stable", Dot = n.Version == Program.Version ? Theme.Ok : Color.Empty }));
+        _newsWhen.Text = NewsItem.KeptAt == DateTime.MinValue ? "" : "Liste reçue " + Ago(NewsItem.KeptAt) + ".";
+        var top = _newsItems.FirstOrDefault()?.Version ?? "";
+        if (seen && top != "" && _e.Settings.NewsSeen != top) { _e.Settings.NewsSeen = top; _e.Settings.Save(); }
+        _pages[News].Tab.Mark = top != "" && _e.Settings.NewsSeen != top; _pages[News].Tab.Invalidate();
+        ShowNews();
+    }
+
+    void ShowNews()
+    {
+        var n = _newsItems.FirstOrDefault(x => x.Version == _newsList.Current?.Key);
+        _newsHead.Text = n == null ? "" : n.Title != "" ? n.Title : n.Version;
+        _newsBody.Text = n == null ? "" : n.Text == "" ? "Cette version n'a pas de notes." : n.Text.Replace("\n", "\r\n");
+    }
+
     void BuildCare()
     {
         var page = NewPage(Care, "Vérifier, réparer, et rassembler ce qu'il faut pour signaler un problème.");
@@ -378,6 +420,7 @@ public sealed partial class MainForm : Form
             kv.Value.Tab.Selected = kv.Key == name;
             kv.Value.Tab.Invalidate();
         }
+        if (name == News) LoadNews(seen: true);
         if (name == Adventures) LoadAdventures(null);
         if (name == Play) LoadPlayPicker();
         if (name == Join) _joinNick.Text = _e.Settings.Nickname;
@@ -580,6 +623,7 @@ public sealed partial class MainForm : Form
             if (!_e.Settings.CheckUpdates) return;
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             await _e.CheckAsync(stop.Token);
+            if (!IsDisposed) LoadNews(_pages[News].Page.Visible);
             // Le joueur a déjà accepté cette version : le mod suit son lanceur sans nouvelle question.
             if (updated && r is { Error: "" } && Problem() == null && _e.Installed != "" && _e.UpdateAvailable && !_busy) await Run(UpdateAsync);
         }

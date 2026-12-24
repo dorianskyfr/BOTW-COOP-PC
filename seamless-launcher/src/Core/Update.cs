@@ -104,10 +104,14 @@ public sealed class Updater : IDisposable
 
     public void Dispose() => _http.Dispose();
 
+    /// <summary>La liste des versions telle que reçue par LatestAsync, pour la page « Actualités ».</summary>
+    public string List = "";
+
     /// <summary>La version la plus récente du canal, signature vérifiée ; null si rien n'est publié.</summary>
     public async Task<ReleaseInfo> LatestAsync(string channel, CancellationToken stop)
     {
-        var list = Json.Parse(await TextAsync(_api + "?per_page=20", 4 << 20, stop)) as List<object> ?? new List<object>();
+        List = await TextAsync(_api + "?per_page=20", 4 << 20, stop).ConfigureAwait(false);
+        var list = Json.Parse(List) as List<object> ?? new List<object>();
         var candidates = new List<(SemVer V, Dictionary<string, object> R)>();
         foreach (var r in list.OfType<Dictionary<string, object>>())
         {

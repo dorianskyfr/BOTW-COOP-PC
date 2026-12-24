@@ -26,7 +26,7 @@ public sealed class LauncherSettings
     public string Channel = "beta";              // stable, beta ou dev
     public string Rendezvous = "";               // adresse vue dans le dernier manifeste signé
     public string LastAdventure = "", LastCode = "";
-    public string Postponed = "", Refused = "";  // versions remises à plus tard, ou qui n'ont pas démarré ici
+    public string Postponed = "", Refused = "", NewsSeen = "";  // versions remises à plus tard, ou qui n'ont pas démarré ici
     public bool CheckUpdates = true;
     public bool MinimizeOnPlay = true, AutoLaunch = true;
     public bool KeepHistory;
@@ -58,7 +58,7 @@ public sealed class LauncherSettings
         s.Channel = T("update_channel", "beta") switch { "stable" => "stable", "dev" => "dev", _ => "beta" };
         s.Rendezvous = T("rendezvous", "");
         s.LastAdventure = T("last_adventure", ""); s.LastCode = Unprotect(T("last_code", ""));
-        s.Postponed = T("postponed", ""); s.Refused = T("refused", "");
+        s.Postponed = T("postponed", ""); s.Refused = T("refused", ""); s.NewsSeen = T("news_seen", "");
         s.CheckUpdates = B("check_updates", true);
         s.MinimizeOnPlay = B("minimize_on_play", true);
         s.KeepHistory = B("keep_history", false);
@@ -90,7 +90,7 @@ public sealed class LauncherSettings
         ini["update_channel"] = Channel;
         ini["rendezvous"] = OneLine(Rendezvous);
         ini["last_adventure"] = LastAdventure; ini["last_code"] = Protect(OneLine(LastCode));
-        ini["postponed"] = Postponed; ini["refused"] = Refused;
+        ini["postponed"] = Postponed; ini["refused"] = Refused; ini["news_seen"] = NewsSeen;
         B("check_updates", CheckUpdates);
         B("minimize_on_play", MinimizeOnPlay);
         B("keep_history", KeepHistory);
