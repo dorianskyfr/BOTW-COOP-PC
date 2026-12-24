@@ -218,7 +218,9 @@ static void talk_ev(const uint8_t *data, int len, int origin) {
         }
         mine->used = false;
         tk_heard(s, origin, &w, me, now);
-        if (s->used) s->state[me] = TK_READY;
+        // (a visit asked by both games by themselves is nobody's yes: two such calls in the same instant started one
+        //  with no answer given, seen 2026-12-24)
+        if (s->used) s->state[me] = tk_auto(w.talk) ? mine->state[me & 7] : TK_READY;
         LOG("[coop] talk: %s asks for the same one: joined\n", who);
     } else if (w.op == TK_OP_ASK) {
         if (tk_heard(s, origin, &w, me, now))
@@ -469,7 +471,8 @@ static void talk_frame(Cpu *c) {
         for (int p = 0; p < TK_PLAYERS; p++)  // (somebody already asks for the same one: speaking to them is a yes)
             if (tks[p].used && tk_same(&tk_tab[tks[p].talk], &tk_tab[row])) found = p;
         if (found >= 0) {
-            tks[found].state[me] = TK_READY, tk.beat_ns = 0;
+            if (!tk_auto(row)) tks[found].state[me] = TK_READY;
+            tk.beat_ns = 0;
         } else {
             float pos[3];
             char an[96];
@@ -479,6 +482,7 @@ static void talk_frame(Cpu *c) {
             else memcpy(pos, (const void *)(uintptr_t)(player_info_ptr() + 0x88), sizeof pos);
             uint32_t id = (uint32_t)(now / 1000000ull) << 6 | (tk.n++ & 7) << 3 | (uint32_t)me;
             tk_open(&tks[me], me, id, row, local_area(an, sizeof an), pos, others, now);
+            if (tk_auto(row)) tks[me].state[me] = TK_ASKED;  // (the game asked, not our player: they answer as the others do)
             tk.beat_ns = 0;
         }
         tk.show_until = now + TK_SHOW_NS;
@@ -609,7 +613,9 @@ static bool talk_hud_fill(CoopRestHud *h, uint64_t now) {
     if (s.state[me] != TK_READY) {
         h->kind = 1;
         tk_name(s.initiator, who, sizeof who);
-        if (s.initiator == me)
+        if (tk_auto(s.talk))
+            snprintf(h->text, sizeof h->text, "Un dialogue important vous attend ici. Prêts : %d/%d. Bas (maintenir) : commencer, Bas x2 : plus tard", n, of);
+        else if (s.initiator == me)
             snprintf(h->text, sizeof h->text, "Dialogue important, prêts : %d/%d. Bas (maintenir) : continuer, Bas x2 : annuler", n, of);
         else
             snprintf(h->text, sizeof h->text, "%.16s veut parler %s. Prêts : %d/%d. Bas (maintenir) : rejoindre, Bas x2 : plus tard",
@@ -656,7 +662,8 @@ bool coop_talk_pending(CoopTalkInfo *out) {
     tk_name(s.initiator, who, sizeof who);
     memset(out, 0, sizeof *out);
     out->mine = s.initiator == me, out->ready = s.state[me] == TK_READY;
-    snprintf(out->title, sizeof out->title, "%.16s veut parler %s", who, tk_person(s.talk));
+    if (tk_auto(s.talk)) snprintf(out->title, sizeof out->title, "Un dialogue important vous attend");
+    else snprintf(out->title, sizeof out->title, "%.16s veut parler %s", who, tk_person(s.talk));
     int n = tk_ready_count(&s, &of);
     snprintf(out->state, sizeof out->state, "Joueurs prêts : %d/%d. Rien ne commence sans l'accord de tous.", n, of);
     return true;
