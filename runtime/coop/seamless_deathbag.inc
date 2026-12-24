@@ -131,8 +131,10 @@ static void dbag_frame(Cpu *c, uint64_t now) {
         else if (!revive.pending) dbag.state = 0;  // (helped up by the partner: nothing was loaded)
         return;
     }
-    if (revive.pending || !sj_free() || spawn_hold() || !sj_restore_checked() ||
+    // (not after revive.pending: the way back to the partner takes ten seconds, and what is picked up meanwhile would count
+    // as "used since". The copy is kept until then: a second death on the way loses nothing either.)
+    if (!last_local.world_since_ns || !last_local.placed_since_ns || !sj_free() || spawn_hold() || !sj_restore_checked() ||
         now - last_local.placed_since_ns < 1000000000ull || dbag_owed()) return;
-    dbag.state = 0, dbag.have = false;
+    dbag.state = 0;
     dbag_restore(c);
 }
