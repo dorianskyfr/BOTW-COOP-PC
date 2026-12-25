@@ -55,6 +55,10 @@ static bool seamless_prog_on(void) {
     static int on = -1;
     return env_on("SAVAGEWIND_COOP_SEAMLESS_PROGRESS", &on);
 }
+// Free co-op: each player's story is their own, but only the host's save is made with theirs. Our own steps are still
+// written down, so that a death gives them back; nothing of it is sent or taken (seen 2026-12-25: what was picked up since
+// the save was lost at a death in this mode).
+static bool sj_own_on(void) { return !seamless_prog_on() && ownstory_on(); }
 
 #include "seamless_identity.inc"
 
@@ -128,7 +132,7 @@ static int sj_record(uint8_t kind, const char *flag, const SjItem *items, int n,
 // ---- hooks called by upstream code (gate.inc)
 // Our own step (acq_send / a same-tick flag): flag and what reached our pouch with it.
 static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n) {
-    if (!seamless_prog_on() || hashid || !seamless_story_flag(flag)) return;
+    if (!(seamless_prog_on() || sj_own_on()) || hashid || !seamless_story_flag(flag)) return;
     SjItem it[SJ_ITEMS];
     int m = 0;
     for (int i = 0; i < n && m < SJ_ITEMS; i++) {
@@ -592,8 +596,15 @@ static void st_profile_frame(void) {
 }
 
 static void seamless_frame(Cpu *c) {
-    if (!seamless_prog_on() || !coop_net_on()) return;
+    if (!(seamless_prog_on() || sj_own_on()) || !coop_net_on()) return;
     uint64_t now = plat_now_ns();
+    if (sj_own_on()) {
+        sj_restore_frame(now);
+        dbag_frame(c, now);
+        walls_frame(c, now);
+        sj_pending_frame(c, now);
+        return;
+    }
     sj_restore_frame(now);
     st_profile_frame();
     st_give_frame(c, now);

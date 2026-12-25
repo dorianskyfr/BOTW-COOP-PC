@@ -25,11 +25,12 @@ static int dbag_read(BagItem *out) {
     for (int step = 0; step < 1000 && in_guest(node) && node != head; step++, node = LD64(node + 8)) {
         uint64_t item = node - (int32_t)LD32(head + 0x14);
         StTrade t;
-        if (!st_read(item, &t, NULL) || !sharedinv_handles_name(t.item)) continue;
+        // (the paraglider: its flag comes back with the world's after a death, so the king would not give it again)
+        if (!st_read(item, &t, NULL) || !(sharedinv_handles_name(t.item) || !strcmp(t.item, "PlayerStole2"))) continue;
         if (n == BAG_MAX) return -1;
         out[n] = (BagItem){.type = t.type, .value = t.value, .mod = t.mod, .modval = t.modval};
         snprintf(out[n].name, sizeof out[n].name, "%s", t.item);
-        out[n].count = bag_equipment(&out[n]) ? 1 : t.value;
+        out[n].count = bag_equipment(&out[n]) || !strcmp(t.item, "PlayerStole2") ? 1 : t.value;
         n++;
     }
     return n;

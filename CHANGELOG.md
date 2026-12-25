@@ -6,7 +6,8 @@
 
 - New co-op mode "Coopération libre" (host's choice, kept with the adventure): one world and the same enemies, but each
   player has their own story, chests and conversations. In game so far: broken decor and dead enemies are shared, the same
-  chest gives each player its own loot. Story steps are filtered and unit tested, not yet played.
+  chest gives each player its own loot, and each player lives the king's scene alone, with their own paraglider and quests.
+  A death there keeps what was picked up and done since the last save. A shrine finished by one player only: not yet played.
 - Fixed in every mode: wooden palisades, log piles, bird nests and other fixed decor broken by one player stayed whole for
   the others (`SAVAGEWIND_COOP_BREAKMORE=0`: off).
 - Conversations: the player who starts one picks the answers for everyone; the old man's visits wait for every player's
