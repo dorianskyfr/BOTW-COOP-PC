@@ -14,6 +14,7 @@
 #include "../coop_detour.h"
 #define COOP_EV_SEAMLESS_TALK 206
 #define TK_NEAR 12.0f                  // metres from the person to count as being there
+#define TK_NEAR_AUTO 25.0f             // the same for a scene that starts by itself (it puts every player in place)
 #define TK_LEFT 40.0f                  // metres from where a scene starts by itself: gone from there
 #define TK_BTN_A (1ull << 0)
 #define TK_BTN_DOWN (1ull << 15)
@@ -40,12 +41,18 @@ static struct {
     volatile uint64_t a_ns;      // A last seen pressed
     int caught;                  // (hook -> frame) row of the conversation refused + 1
     uint64_t caught_actor;
+    bool again;                  // (hook -> frame) our player walked into the scene they already ask for
     char who[64];                // the person's actor name
     uint64_t actor;
     int go;                      // row + 1 to start here
     float go_pos[3];
     uint64_t go_ns, go_try;
     uint64_t quiet_until;        // an automatic scene postponed: not asked again before
+    int auto_row;                // row + 1 of a scene everyone agreed to, not seen starting yet
+    float auto_pos[3];
+    uint64_t auto_ns, auto_free_ns, auto_try;
+    int auto_tries;
+    float away[TK_PLAYERS];      // (game thread -> banner) metres to each invitation, tk_away
     int pass_row;                // row + 1 the game may start itself until pass_until
     uint64_t pass_until;
     bool done[TK_ROWS];          // visits lived together since the game started
@@ -64,16 +71,17 @@ static bool talksync_on(void) {
     return env_on("SAVAGEWIND_COOP_TALKSYNC", &on);
 }
 // Started by walking in, not by speaking: the game asks again every frame while the player stays there.
-static bool tk_auto(int row) { return !strstr(tk_tab[row].entry, "Talk"); }
+// (Riju's thanks are named like a conversation, yet the map starts them.)
+static bool tk_auto(int row) { return !strstr(tk_tab[row].entry, "Talk") || !strcmp(tk_tab[row].entry, "Finish_Npc_oasis003_Talk"); }
 // Of these, the ones a person starts by coming to the player: once refused the game may not ask again, and the flag that
 // says it was lived travels between the games. So the initiator starts it, the shared scenes (story.inc) bring it to the
 // others, and a game where it has not come after a few seconds starts its own.
-static bool tk_comes(int row) { return tk_auto(row) && !strncmp(tk_tab[row].flow, "Npc_", 4); }
+static bool tk_comes(int row) { return tk_auto(row) && !strncmp(tk_tab[row].flow, "Npc_King_", 9); }
 static int tk_flag(const char *name, void *ctx) { (void)ctx; return gdt_get_bool(name); }
 static const char *tk_person(int row) {  // (after "parler" / "talk to")
     static const char *const who[][3] = {
-        {"Npc_King", "au vieil homme", "the old man"}, {"FindDungeon", "au vieil homme", "the old man"}, {"Demo401_0", "à Sidon", "Sidon"},
-        {"Demo344_4", "au roi Dorefah", "King Dorephan"}, {"Npc_Kakariko001", "à Impa", "Impa"}, {"AncientDoctor", "à Pru'ha", "Purah"},
+        {"Npc_King", "au vieil homme", "the old man"}, {"FindDungeon", "au vieil homme", "the old man"}, {"Demo401_0", "à Sidon", "Sidon"}, {"GotoZoraVillage", "à Sidon", "Sidon"}, {"Demo380_0", "à Impa", "Impa"},
+        {"Demo344_", "au roi Dorefah", "King Dorephan"}, {"Npc_Kakariko001", "à Impa", "Impa"}, {"AncientDoctor", "à Pru'ha", "Purah"},
         {"Npc_Zora003", "au roi Dorefah", "King Dorephan"}, {"Water_Relic", "au roi Dorefah", "King Dorephan"},
         {"Npc_Zora004", "à Meryth", "Muzu"}, {"Npc_ZoraB001", "à Sidon", "Sidon"},
         {"Npc_oasis003", "à Riju", "Riju"}, {"Npc_oasis025", "à Cherisah", NULL}, {"Npc_SmallOasis006", "à Benjamin", NULL},
@@ -155,7 +163,13 @@ static bool tk_catch(uint64_t req) {
     pthread_mutex_lock(&tk_lock);
     if (tk_auto(row)) {
         bool asked = now < tk.quiet_until;  // (refused a moment ago: held in silence, asked again later)
-        for (int p = 0; p < TK_PLAYERS; p++) asked |= tks[p].used && tks[p].talk == row;
+        // (the same step has several ways in, Sidon's welcome three: one invitation for all of them)
+        for (int p = 0; p < TK_PLAYERS; p++)
+            asked |= tks[p].used && (tks[p].talk == row || (tk_auto(tks[p].talk) && !strcmp(tk_tab[tks[p].talk].flag, tk_tab[row].flag)));
+        asked |= tk.auto_row && tk.auto_row != row + 1 && !strcmp(tk_tab[tk.auto_row - 1].flag, tk_tab[row].flag);
+        // (the first player came back to it, or in by another way: it waits here now)
+        const TkSession *mine = &tks[inv_me() & 7];
+        if (mine->used && tk_auto(mine->talk) && !strcmp(tk_tab[mine->talk].flag, tk_tab[row].flag)) tk.again = true;
         if (asked) {
             pthread_mutex_unlock(&tk_lock);
             return true;
@@ -382,6 +396,23 @@ static float tk_dist(const TkSession *s) {
     if (local_area(an, sizeof an) != s->area) return 1e9f;
     return dist3((const float *)(uintptr_t)(player_info_ptr() + 0x88), s->pos);
 }
+// (game thread) The same, near the initiator counting as near for a scene that starts by itself. (Seen 2026-12-25: the first
+// one went on 33 m, both stood side by side and were told to go to the place.)
+static float tk_to_go(const TkSession *s) {
+    float place = tk_dist(s), init = 1e9f;
+    int p = s->initiator & 7;
+    bool mine = p == (inv_me() & 7);
+    if (tk_auto(s->talk) && !mine && place < 1e8f) {
+        CoopState rs;
+        double age = 99;
+        coop_net_view(p);
+        bool ok = coop_net_get_remote(&rs, &age);
+        coop_net_view(-1);
+        if (ok && age < 3.0 && (rs.flags & COOP_FLAG_IN_WORLD) && rs.area == s->area)
+            init = dist3((const float *)(uintptr_t)(player_info_ptr() + 0x88), rs.pos);
+    }
+    return tk_away(tk_auto(s->talk), mine, s->busy[p] == TK_FAR, place, init, TK_LEFT);
+}
 // An enemy near our player really fights. (Two Stal bodies still buried 8 m from a shrine's door, neither seen nor to be
 // beaten, held the old man's visit for good when any enemy close by counted.) Kept 3 s: between two blows it only stands.
 static bool tk_fight_near(Cpu *c, uint64_t now) {
@@ -402,7 +433,7 @@ static int tk_busy(Cpu *c, const TkSession *s, uint64_t ev, uint64_t now) {
     if (downed_active()) return TK_DOWN;
     if (local_paused()) return TK_MENU;
     if (in_guest(ev) || framepace_in_event()) return TK_SCENE;
-    if (tk_dist(s) > TK_NEAR) return TK_FAR;
+    if (tk.away[s->initiator & 7] > (tk_auto(s->talk) ? TK_NEAR_AUTO : TK_NEAR)) return TK_FAR;
     const char *why = zc_busy(ev);
     if (why && strcmp(why, "enemies close")) return TK_FIGHT;
     return tk_fight_near(c, now) ? TK_ENEMY : TK_FREE;
@@ -443,6 +474,8 @@ static bool tk_start_here(Cpu *c, int row, const float pos[3], uint64_t now, boo
     }
     if (tk_auto(row) && !tk_comes(row)) {  // (the game starts it itself for each player who is there; the shared scenes bring the others)
         tk.pass_row = row + 1, tk.pass_until = now + 300000000000ull;  // (a player a few steps below still has to climb in)
+        tk.auto_row = row + 1, tk.auto_ns = now, tk.auto_free_ns = tk.auto_try = 0, tk.auto_tries = 0;
+        memcpy(tk.auto_pos, pos, sizeof tk.auto_pos);
         LOG("[coop] talk: %s / %s: everyone is ready, the game may start it\n", flow, entry);
         return true;
     }
@@ -463,19 +496,51 @@ static bool tk_start_here(Cpu *c, int row, const float pos[3], uint64_t now, boo
     else tk_say(now, SAY("Tout le monde est prêt : parlez %s (A).", "Everyone is ready: talk to %s (A)."), tk_person(row));
     return true;
 }
+// The game asks for such a scene as the player walks into its place, some only then: held once, it never came back for a
+// player who had stayed inside (Sidon, 2026-12-25). Everyone agreed: not seen starting a moment later, it is started here
+// as the game does, by the scene's own marker, in each game (the initiator's a moment before).
+// (Riju's audience, 2026-12-25: its cutscene came to the other game by itself just before that game's own conversation:
+// that player saw the cutscene alone, none of the words after it.)
+static bool talk_scene_due(const char *flow, uint64_t now) {
+    return tk.auto_row && now - tk.auto_ns < 6000000000ull && strcmp(tk_tab[tk.auto_row - 1].flow, flow) != 0;
+}
+static void tk_auto_frame(Cpu *c, uint64_t ev, uint64_t now) {
+    if (!tk.auto_row) return;
+    int row = tk.auto_row - 1;
+    uint32_t mark;
+    const char *flow = tk_tab[row].flow, *entry = tk_tab[row].entry;
+    if (tk_playing(flow, entry) || !tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark) || now - tk.auto_ns > 60000000000ull) {
+        tk.auto_row = 0;
+        return;
+    }
+    if (in_guest(ev) || framepace_in_event() || !local_in_world() || local_paused()) { tk.auto_free_ns = 0; return; }
+    if (!tk.auto_free_ns) tk.auto_free_ns = now;
+    if (now - tk.auto_free_ns < (tkc.initiator == (inv_me() & 7) ? 1500000000ull : 2500000000ull) || now - tk.auto_try < 1000000000ull) return;
+    const float *me = (const float *)(uintptr_t)(player_info_ptr() + 0x88);
+    if (dist3(me, tk.auto_pos) > TK_LEFT + TK_NEAR) return;  // (gone from there: the game asks when they walk in again)
+    tk.auto_try = now;
+    uint64_t tag = tk.auto_tries++ & 1 ? 0 : tk_find_actor(c, "EventTag", tk.auto_pos, 60.0f);
+    tk.pass = true;
+    bool ok = event_start(c, tag ? tag : LD64(player_info_ptr() + 0x60), flow, entry);
+    tk.pass = false;
+    LOG("[coop] talk: %s / %s did not come by itself, started with %s: %s\n", flow, entry, tag ? "its marker" : "our player",
+        ok ? "yes" : "refused by the game");
+    if (ok) tk.lived[row] = mark, tk.auto_row = 0;
+}
 static bool tk_left(const TkSession *s) { return tk_auto(s->talk) && s->busy[s->initiator & 7] == TK_FAR && tk_dist(s) > TK_LEFT; }
 static void talk_frame(Cpu *c) {
     if (!talksync_on()) return;
     uint64_t now = plat_now_ns(), btn = input_buttons_now();
     if (btn & TK_BTN_A) tk.a_ns = now;
     if (!local_in_world()) tk.load_ns = now;
-    if (!coop_net_on() || !player_info_ptr()) { memset(tks, 0, sizeof tks); tk.caught = tk.go = 0; return; }
+    if (!coop_net_on() || !player_info_ptr()) { memset(tks, 0, sizeof tks); tk.caught = tk.go = tk.auto_row = 0; return; }
     int me = inv_me() & 7;
     uint64_t mgr = g_site.event_mgr ? LD64(g_site.event_mgr) : 0, ev = in_guest(mgr) ? LD64(mgr + 0x1d2b8) : 0;
     uint32_t others = coop_net_world_players(5.0) & ~(1u << me);
     int start = 0;
     float start_pos[3] = {0};
     tk_conv_frame(c, now, in_guest(ev), others);
+    tk_auto_frame(c, ev, now);
     pthread_mutex_lock(&tk_lock);
     // our player spoke to someone important
     if (tk.caught) {
@@ -501,12 +566,23 @@ static void talk_frame(Cpu *c) {
         }
         tk.show_until = now + TK_SHOW_NS;
     }
+    if (tk.again) {
+        tk.again = false;
+        TkSession *s = &tks[me];
+        char an[96];
+        if (s->used && tk_dist(s) > TK_NEAR) {
+            memcpy(s->pos, (const void *)(uintptr_t)(player_info_ptr() + 0x88), sizeof s->pos);
+            s->area = local_area(an, sizeof an);
+            tk.beat_ns = 0, tk.show_until = now + TK_SHOW_NS;
+        }
+    }
     // each invitation: who is there, who is free
     bool beat = now - tk.beat_ns >= TK_BEAT_NS;
     if (beat) tk.beat_ns = now;
     for (int p = 0; p < TK_PLAYERS; p++) {
         TkSession *s = &tks[p];
         if (!s->used) continue;
+        tk.away[p] = tk_to_go(s);
         int busy = tk_busy(c, s, ev, now);
         bool changed = busy != s->busy[me];
         s->busy[me] = (uint8_t)busy;
@@ -632,7 +708,7 @@ static bool talk_hud_fill(CoopRestHud *h, uint64_t now) {
     if (s.state[me] != TK_READY) {
         h->kind = 1;
         tk_name(s.initiator, who, sizeof who);
-        float d = tk_dist(&s);
+        float d = tk.away[s.initiator & 7];
         if (tk_auto(s.talk) && s.initiator != me && s.busy[me] == TK_FAR && d < 1e8f)  // (not "here" for a player who is elsewhere)
             snprintf(h->text, sizeof h->text, SAY("Un dialogue important attend %.16s (%d m). Prêts : %d/%d. Bas (maintenir) : rejoindre, Bas x2 : plus tard", "An important conversation awaits %.16s (%d m). Ready: %d/%d. Down (hold): join, Down x2: later"), who, (int)d, n, of);
         else if (tk_auto(s.talk))
@@ -646,7 +722,7 @@ static bool talk_hud_fill(CoopRestHud *h, uint64_t now) {
     }
     h->kind = 2;
     if (s.busy[me] == TK_FAR) {
-        float d = tk_dist(&s);
+        float d = tk.away[s.initiator & 7];
         char m[24] = "";
         if (d < 1e8f) snprintf(m, sizeof m, " (%d m)", (int)d);
         if (s.initiator == me) snprintf(h->text, sizeof h->text, SAY("Prêts : %d/%d. Restez près de la personne%s. Bas x2 : annuler", "Ready: %d/%d. Stay near the person%s. Down x2: cancel"), n, of, m);

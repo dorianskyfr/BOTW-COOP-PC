@@ -132,6 +132,10 @@ int main(void) {
         seen |= 1 << x;
     }
     OK(seen == 15);
+    // where it waits: the first player walked on 33 m, their partner beside them is there; both gone is gone
+    OK(tk_away(true, true, false, 33, 1e9f, 40) == 0 && tk_away(true, false, false, 33, 4, 40) == 4);
+    OK(tk_away(true, true, true, 60, 1e9f, 40) == 60 && tk_away(true, false, true, 60, 4, 40) == 60);
+    OK(tk_away(true, false, false, 3, 30, 40) == 3 && tk_away(false, true, false, 20, 0, 40) == 20);
     printf(bad ? "FAILED %d\n" : "talk rules ok\n", bad);
     return bad != 0;
 }

@@ -45,6 +45,13 @@ EXTRA = [
     ("Demo401_0", "Demo401_0", "GotoZoraVillage_Activated", []),
     ("Npc_oasis003", "Demo176_0", "Electric_Relic_Activated", []),
     ("Demo344_4", "Demo344_4", "Water_Relic_Finished", [("Water_Relic_Step5", 1)]),
+    # The rest of them, from every EventTag of the maps: Sidon's welcome (three ways into the village), the Zora king's
+    # audience, Impa's first words.
+    ("GotoZoraVillage", "ZoraArrival", "GotoZoraVillage_Step1", []),
+    ("GotoZoraVillage", "ZoraArrival2", "GotoZoraVillage_Step1", []),
+    ("GotoZoraVillage", "ZoraArrival3", "GotoZoraVillage_Step1", []),
+    ("Demo344_0", "Demo344_0", "Water_Relic_Activated", []),
+    ("Demo380_0", "FirstDemo", "Npc_Kakariko001_Talk", []),
 ]
 
 

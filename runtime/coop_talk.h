@@ -129,6 +129,14 @@ static inline bool tk_may_start(const TkSession *s, int me, uint64_t now) {
     return true;
 }
 
+// How far a player is from where the conversation waits. A scene that starts by itself (automatic) waits where its first
+// player walked in, and they walk on: near them is near it, as long as they are not gone from it themselves (left metres).
+static inline float tk_away(bool automatic, bool mine, bool initiator_far, float place, float initiator, float left) {
+    if (!automatic) return place;
+    if (mine) return place <= left ? 0.0f : place;
+    return !initiator_far && initiator < place ? initiator : place;
+}
+
 // ---- at the others
 // An invitation heard (first time or again). True: a new one, or one whose answers are asked again.
 static inline bool tk_heard(TkSession *s, int from, const TkWire *w, int me, uint64_t now) {

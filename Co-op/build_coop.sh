@@ -9,7 +9,7 @@
 # Needs (tools\setup_windows.ps1 installs them): MSYS2 UCRT64 at C:\msys64 (clang, make, windres) and the python.org
 # Python 3.12. Downloads only the Python package oead (from PyPI, with pip) the first time.
 set -euo pipefail
-PROTOCOL=244  # (BOTW Seamless Coop: the fork's own protocol, runtime/coop_net.c; upstream's was 128 when forked)
+PROTOCOL=245  # (BOTW Seamless Coop: the fork's own protocol, runtime/coop_net.c; upstream's was 128 when forked)
 # The game code library id this co-op build must match: the one Savage Wind 0.7.1-beta.1 builds on the player's PC.
 # If it differs, the files the id is made from changed (or the clone has CRLF line endings) and the launcher would
 # refuse to start, so the build stops.

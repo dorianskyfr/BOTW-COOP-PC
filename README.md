@@ -36,7 +36,7 @@ Pour jouer, téléchargez `BOTW-Seamless-Coop.exe` dans la [dernière version d'
 powershell -ExecutionPolicy Bypass -File Co-op\build_coop.ps1 -Setup   # outils (MSYS2, Python) puis compilation
 ```
 
-Le dossier obtenu, `build/coop-dist/Co-op`, se place dans le dossier de Savage Wind. On lance ensuite `Co-op\Savage Wind Co-op.exe`. Tous les joueurs d'une partie doivent avoir la même version : le protocole Seamless (244) refuse les versions upstream de Savage Wind Co-op.
+Le dossier obtenu, `build/coop-dist/Co-op`, se place dans le dossier de Savage Wind. On lance ensuite `Co-op\Savage Wind Co-op.exe`. Tous les joueurs d'une partie doivent avoir la même version : le protocole Seamless (245) refuse les versions upstream de Savage Wind Co-op.
 
 Pour les tests :
 - `tools/seamless/run_tests.ps1` lance tous les tests automatiques.

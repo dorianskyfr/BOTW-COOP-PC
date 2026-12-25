@@ -36,7 +36,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Identité persistante (G7) : identifiant durable, roster, reconnexion dans un autre emplacement | E | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
 | Identifiant de partie par profil, journaux Normal / Expert | E (Normal), C (Expert) | idem |
 | Étapes collectives de quêtes (G1–G3) : journal, rattrapage, reconnexion, rechargement, objet remis | E | [casque du Tonnerre](evidence/2026-12-20_seamless-progression-casque.md) |
-| Protocole propre au fork (244), refus de l'upstream | A | idem (20 modes réseau) |
+| Protocole propre au fork (245), refus de l'upstream | A | idem (20 modes réseau) |
 | Plateau du Prélude à deux : 4 modules, 4 sanctuaires, 4 emblèmes chacun, vieillard, statue, scène du roi, paravoile, sortie, reprise | E (2 instances) | [relevé](evidence/2026-12-25_plateau-a-deux.md) |
 | Coopération libre : décor cassé et ennemis morts communs, coffre et butin propres à chacun | A, E (2 instances) | [relevé](evidence/2026-12-25_cooperation-libre.md) |
 | Coopération libre : étapes d'histoire propres à chacun, rien de perdu après une mort | A, E (scène du roi, 2 instances) | idem ; un sanctuaire terminé par un seul joueur n'est pas joué |
@@ -87,6 +87,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Fonction | Niveau | Preuve |
 |---|---|---|
 | Accord de tous avant un dialogue important | E assisté, 2 instances | [relevé](evidence/2026-12-23_dialogues-et-regles.md) |
+| Dialogues lancés par la carte : Sidon (pont, domaine), audience du roi Zora, Impa, Riju | E assisté, 2 instances, points préparés | [relevé](evidence/2026-12-25_dialogues-lances-par-la-carte.md) |
 | Scène automatique retenue (Dorefah) | E assisté, 2 instances | idem |
 | Déconnexion pendant l'attente | E assisté, 2 instances | idem |
 | Règles du lanceur activées et désactivées | E assisté, 2 instances | idem |

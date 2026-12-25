@@ -2,6 +2,12 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### Unreleased (protocol 245: every player needs the same version)
+
+- Conversations the map starts by itself (Sidon at the bridge and at the village, the Zora king's audience, Impa's first
+  words, Riju's audience and thanks) now wait for every player's yes. The meeting place follows the player who got there
+  first, and the scene starts by itself once everyone agreed, complete in each game.
+
 ### 0.9.0-beta.5 (pre-release, 2026-12-25; protocol 244: every player needs the same version)
 
 - New co-op mode "Coopération libre" (host's choice, kept with the adventure): one world and the same enemies, but each

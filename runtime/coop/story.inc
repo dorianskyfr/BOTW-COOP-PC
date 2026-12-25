@@ -271,6 +271,7 @@ static bool monk_signal(Cpu *c) {
 // walking to chop a tree. His routine (apple/torch/recipe steps) runs per game and his actor is not synced, so his
 // quest conversations (Npc_King_Vagrant*, Npc_King_Common) started by name in the other game drove a Rhoam at another
 // step. They are each player's own now; the Parasail appearance stays shared. SAVAGEWIND_COOP_KINGTALK=0: old way.)
+static bool talk_scene_due(const char *flow, uint64_t now);  // (Seamless, seamless_talk.inc)
 static bool king_talk_personal(const char *flow) {
     static int on = -1;
     if (!env_on("SAVAGEWIND_COOP_KINGTALK", &on)) return false;
@@ -685,6 +686,7 @@ static void story_frame(Cpu *c) {
             e->flow, e->entry, (int)(STORY_GIVEUP_NS / 1000000000ull));
         return;
     }
+    if (talk_scene_due(e->flow, now)) return;  // (Seamless) our own conversation is about to call it
     if (!story_in.idle_since) story_in.idle_since = now;
     uint64_t link = LD64(player_info_ptr() + 0x60), pa = memories_actor(c, e->flow, e->entry, link);  // (memories.inc)
     bool monk = story_monk(e->flow, e->entry) && monk_signal(c);
