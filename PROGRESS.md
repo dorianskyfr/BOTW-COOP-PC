@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-25 — 0.9.0-beta.6 : Sidon, roi Zora, Impa et Riju à deux
+
+Niveau E assisté, deux instances sur un PC, points préparés. Les scènes lancées par la carte attendent l'accord de tous et vont au bout chez les deux joueurs ([relevé](docs/evidence/2026-12-25_dialogues-lances-par-la-carte.md)). Protocole 245.
+
 ## 2026-12-25 — 0.9.0-beta.5 : Plateau à deux, Coopération libre, tenues contre les boss
 Niveau E assisté, deux instances sur un PC, trois pour les tenues. Le Plateau se joue à deux du réveil à la paravoile ([relevé](docs/evidence/2026-12-25_plateau-a-deux.md)). La « Coopération libre » laisse à chacun son histoire ([relevé](docs/evidence/2026-12-25_cooperation-libre.md)). La cause mémoire des vêtements masqués contre les boss est trouvée ([relevé](docs/evidence/2026-12-25_tenues-et-memoire.md)). Protocole 244.
 

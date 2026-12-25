@@ -2,7 +2,7 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
-### Unreleased (protocol 245: every player needs the same version)
+### 0.9.0-beta.6 (pre-release, 2026-12-25; protocol 245: every player needs the same version)
 
 - Conversations the map starts by itself (Sidon at the bridge and at the village, the Zora king's audience, Impa's first
   words, Riju's audience and thanks) now wait for every player's yes. The meeting place follows the player who got there

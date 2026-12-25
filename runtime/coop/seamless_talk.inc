@@ -162,7 +162,8 @@ static bool tk_catch(uint64_t req) {
     if (tk_comes(row) && tk.done[row] && now - tk.load_ns < TK_STEP_NS) return true;
     pthread_mutex_lock(&tk_lock);
     if (tk_auto(row)) {
-        bool asked = now < tk.quiet_until;  // (refused a moment ago: held in silence, asked again later)
+        // (refused a moment ago: held in silence, asked again later; at once when our player asks for it, Impa's door)
+        bool asked = now < tk.quiet_until && now - tk.a_ns > 1000000000ull;
         // (the same step has several ways in, Sidon's welcome three: one invitation for all of them)
         for (int p = 0; p < TK_PLAYERS; p++)
             asked |= tks[p].used && (tks[p].talk == row || (tk_auto(tks[p].talk) && !strcmp(tk_tab[tks[p].talk].flag, tk_tab[row].flag)));

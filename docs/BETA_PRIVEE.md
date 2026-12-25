@@ -1,4 +1,4 @@
-# Bêta privée 0.9.0-beta.5
+# Bêta privée 0.9.0-beta.6
 
 ## Installer et jouer
 Un seul fichier à télécharger : `BOTW-Seamless-Coop.exe`. Le [guide de démarrage](GUIDE_DEMARRAGE.md) tient sur une page.

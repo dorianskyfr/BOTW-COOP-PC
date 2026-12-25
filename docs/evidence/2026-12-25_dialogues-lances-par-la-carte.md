@@ -22,5 +22,8 @@ La liste vient maintenant de l'examen de tous les `EventTag` des cartes du jeu (
 | Audience du roi Zora (`Demo344_0`) | 6 minutes, 5 réponses identiques, le second joueur attend le choix du premier ; une armure Zora chacun |
 | Impa (`Demo380_0`) | Le jeu ne redemande rien : la scène part d'elle-même après l'accord, complète chez les deux |
 | Riju (`Npc_oasis003 / Demo176_0`) | Avant correction : cinématique seule chez l'hôte. Après : complète chez les deux, 1 réponse identique |
+| Impa, refus de l'hôte (Bas deux fois) | Rien ne commence, les deux sont prévenus ; rouvrir la porte redemande aussitôt, puis la scène se joue en entier |
 
-Non vérifié : les remerciements du roi Zora et de Riju après leurs Créatures divines, le refus d'une de ces scènes, trois joueurs ou plus, deux PC. À la fin d'une scène, les deux Link sont au même endroit, l'un dans l'autre, jusqu'à ce que l'un bouge.
+Ces derniers essais ont été refaits avec la bêta 6 installée par le lanceur depuis la bêta 5 (serveur de mise à jour local).
+
+Non vérifié : les remerciements du roi Zora et de Riju après leurs Créatures divines, trois joueurs ou plus, deux PC. À la fin d'une scène, les deux Link sont au même endroit, l'un dans l'autre, jusqu'à ce que l'un bouge.
