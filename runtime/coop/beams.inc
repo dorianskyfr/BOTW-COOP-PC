@@ -776,6 +776,7 @@ static void beam_copies_quiet(Cpu *c, const float me[3], uint64_t now) {
     }
 }
 
+#include "seamless_beam.inc"  // (Seamless, BEAMSTUCK)
 // ======== followers: a beam shot created here
 static void beam_shot_show(Cpu *c, const CoopBeam *e) {
     float tgt[3];
@@ -794,12 +795,15 @@ static void beam_shot_show(Cpu *c, const CoopBeam *e) {
     if (foe && foe->actor) {
         float bc[3];
         beam_mpos(foe->actor, bc);
-        bc[1] += 2.5f;
+        bool mini = beamstuck_on() && e->kind != 0;  // (Seamless, BEAMSTUCK: a small Guardian)
+        float copy_r = mini ? BEAM_MINI_R : BEAM_COPY_R;
+        bc[1] += mini ? BEAM_MINI_MID : 2.5f;
         float w[3] = {bc[0] - p[0], bc[1] - p[1], bc[2] - p[2]};
         float tc = w[0] * d[0] + w[1] * d[1] + w[2] * d[2], w2 = w[0] * w[0] + w[1] * w[1] + w[2] * w[2];
-        float h2 = BEAM_COPY_R * BEAM_COPY_R - (w2 - tc * tc);  // (ray-sphere: exit at tc + sqrt(h2))
+        float h2 = copy_r * copy_r - (w2 - tc * tc);  // (ray-sphere: exit at tc + sqrt(h2))
         if (h2 > 0) t0 = tc + sqrtf(h2);
         if (t0 < 0) t0 = 0;
+        if (mini && t0 > len - 0.5f) return;  // (it lands at once)
         if (t0 > len - 1.5f) t0 = len - 1.5f > 0 ? len - 1.5f : 0;
     }
     float s[3] = {p[0] + d[0] * t0, p[1] + d[1] * t0, p[2] + d[2] * t0}, m[12];
@@ -808,6 +812,7 @@ static void beam_shot_show(Cpu *c, const CoopBeam *e) {
     if (a) {
         beam_seen_ids[beam_seen_n++ % 32] = LD32(a + PROC_ID);
         beam_shots_shown++;
+        beam_stuck_add(a);  // (Seamless, BEAMSTUCK)
     }
     static unsigned said;
     if (said++ < 80)
@@ -894,6 +899,7 @@ static void beams_frame(Cpu *c) {
     float me[3];
     drop_me(me);
     beam_copies_quiet(c, me, now);
+    beam_stuck_frame(c, now);  // (Seamless, BEAMSTUCK)
     if (beamlaser_on()) beam_lasers_view(c, now);
     if (!rav_n) return;  // (nobody else here: nothing to send)
     char text[96];

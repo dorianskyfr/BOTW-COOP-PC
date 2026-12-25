@@ -333,7 +333,7 @@ static void hs_guest_frame(Cpu *c, uint64_t gsm, uint64_t ksm, uint64_t now) {
         if (!hsv.backing) {
             hsv.backing = true, hsv.back_presses = 0, hsv.back_next_ns = 0;
             LOG("[coop] hostsave: the Load screen was opened: backing out (only the host loads)\n");
-            rest_set_notice(now, "The host saves and loads for everyone");
+            rest_set_notice(now, SAY("L'hôte sauvegarde et charge pour tout le monde", "The host saves and loads for everyone"));
         }
         if (now >= hsv.back_next_ns && !__atomic_load_n(&lw_close_until, __ATOMIC_ACQUIRE) && hsv.back_presses < 12) {
             lw_close_arm(0);

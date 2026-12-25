@@ -35,6 +35,7 @@
 
 extern "C" {
 #include "../coop_net.h"
+#include "../coop_say.h"
 #include "../coop_split.h"
 #include "../coop_upnp.h"
 #include "../coop_steam.h"
@@ -1062,7 +1063,7 @@ extern "C" const char *coop_menu_label(int id, int v) {
     if (talk_row(id)) {
         CoopTalkInfo t = {};
         coop_talk_pending(&t);
-        return id == R_TALK_NO ? (t.mine ? "Annuler" : "Pas maintenant") : t.ready ? "Prêt" : "Rejoindre";
+        return id == R_TALK_NO ? (t.mine ? SAY("Annuler", "Cancel") : SAY("Pas maintenant", "Not now")) : t.ready ? SAY("Prêt", "Ready") : SAY("Rejoindre", "Join");
     }
     if (fight_row(id)) {
         const CoopFightInfo *f = fight_at(id);
@@ -1294,7 +1295,7 @@ extern "C" const char *coop_menu_title(int id) {
     }
     if (talk_row(id)) {
         CoopTalkInfo t = {};
-        return id == R_TALK_YES && coop_talk_pending(&t) ? (buf() = t.title).c_str() : "Dialogue important";
+        return id == R_TALK_YES && coop_talk_pending(&t) ? (buf() = t.title).c_str() : SAY("Dialogue important", "Important conversation");
     }
     if (fight_row(id)) {
         const CoopFightInfo *f = fight_at(id);
@@ -1978,7 +1979,7 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
                 draw_coop_row(R_TP_GO, need_setup);
             }
             if (coop_talk_pending(nullptr)) {
-                opt_section("Dialogue important");
+                opt_section(SAY("Dialogue important", "Important conversation"));
                 draw_coop_row(R_TALK_YES, need_setup);
                 draw_coop_row(R_TALK_NO, need_setup);
             }

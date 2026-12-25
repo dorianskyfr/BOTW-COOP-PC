@@ -724,6 +724,7 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/gone.inc"  // (116, GONE) what one player destroys is gone in the other game too
 #include "coop/enemyweapon.inc"  // (116, WEAPONSYNC) an enemy's weapons, the same in every game
 #include "coop/hostsave.inc"  // (118, HOSTSAVE) "Host saves for everyone": the guests save / load along with the host
+#include "coop/seamless_foekeep.inc"  // (BOTW Seamless Coop, FOEKEEP) a following enemy copy our game deletes by itself
 #include "coop/seamless_progress.inc"  // (BOTW Seamless Coop) collective progression journal: catch-up, steps, reload
 #include "coop/seamless_rewards.inc"  // (BOTW Seamless Coop G4) each player's own Divine Beast rewards
 #include "coop/seamless_ending.inc"  // (BOTW Seamless Coop G5) one victory ends the game for everyone

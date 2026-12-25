@@ -5,6 +5,7 @@
 // - Detects Demo007_0 (campfire / bed) and Demo007_2 (inn) clock jumps, reverts unilateral clock jumps
 //   while voting, opens a 15 s vote across all world players (Hold D-Pad Down 0.8 s to agree), and
 //   commits on the Host's TimeMgr clock once all world players agree so everyone advances together.
+#include "../coop_say.h"
 #define REST_VOTE_NS     15000000000ull
 #define REST_HOLD_NS     800000000ull
 #define REST_NOTICE_NS   3500000000ull
@@ -46,9 +47,15 @@ static struct {
 // sleeper (the teleport-to-partner jump, tpbuddy_frame), so nobody skips time from elsewhere; a failed or
 // timed-out vote gives the sleeper back what the inn cost (the game's own scene already played and took it).
 // SAVAGEWIND_COOP_RESTTP=0: off.
+// (Seamless) Saying yes to the rest does not move anybody: only the time passes, each player stays where they are.
+// SAVAGEWIND_COOP_RESTGO=1: the jump to the sleeper, as upstream.
 static bool resttp_on(void) {
     static int on = -1;
     return env_on("SAVAGEWIND_COOP_RESTTP", &on);
+}
+static bool restgo_on(void) {
+    const char *e = getenv("SAVAGEWIND_COOP_RESTGO");
+    return e && !strcmp(e, "1");
 }
 static int rest_me(void) {
     int me = coop_net_my_id();
@@ -56,7 +63,7 @@ static int rest_me(void) {
 }
 static void rest_committed(uint8_t proposer, uint64_t now) {
     rst.refund = 0, rst.refund_due = false;
-    if (!resttp_on() || proposer >= COOP_MAX_PLAYERS || proposer == rest_me()) return;
+    if (!resttp_on() || !restgo_on() || proposer >= COOP_MAX_PLAYERS || proposer == rest_me()) return;
     rst.tp_to = proposer + 1, rst.tp_until = now + 40000000000ull;
     LOG("[coop] rest: the vote passed: we go to the sleeper (player %u)\n", (unsigned)proposer);
 }
@@ -86,6 +93,12 @@ static const char *rest_hour_name(int h) {
     if (h == 5) return "Morning";
     if (h == 12) return "Noon";
     return "Night";
+}
+
+static const char *rest_hour_say(int h) {  // (Seamless: after "jusqu'" / "until ")
+    if (h == 5) return SAY("au matin", "morning");
+    if (h == 12) return SAY("à midi", "noon");
+    return SAY("au soir", "night");
 }
 
 static float rest_hour_diff(float a, float b) {
@@ -125,7 +138,7 @@ static void rest_check_commit(uint64_t now) {
     rest_send(COOP_REST_EV_COMMIT, prop, th, vid);
     rst.vote_active = false;
     rst.hold_start_ns = 0;
-    rest_set_notice(now, "Rested until %s (%02d:00)", rest_hour_name(th), (int)th);
+    rest_set_notice(now, SAY("Le temps a passé jusqu'%s (%02d:00)", "Rested until %s (%02d:00)"), rest_hour_say(th), (int)th);
     LOG("[coop] rest: all players agreed! Host clock -> %02d:00 (vote_id=%u)\n", (int)th, (unsigned)vid);
     rest_committed(prop, now);
 }
@@ -144,7 +157,7 @@ static void rest_propose_local(uint64_t now, int target_hour, bool revert_clock,
     if (mode == COOP_REST_HOST_ONLY) {
         if (!coop_net_is_host()) {
             if (revert_clock && hold_hour >= 0.0f) test_warp_set_hour(hold_hour);
-            rest_set_notice(now, "Only the host can rest");
+            rest_set_notice(now, SAY("Seul l'hôte peut faire passer le temps", "Only the host can rest"));
             LOG("[coop] rest: guest rest blocked (Host only mode)\n");
             return;
         }
@@ -153,7 +166,7 @@ static void rest_propose_local(uint64_t now, int target_hour, bool revert_clock,
         test_warp_set_hour((float)target_hour);
         coop_net_set_hour((float)target_hour);
         rest_send(COOP_REST_EV_COMMIT, 0, (uint8_t)target_hour, vid);
-        rest_set_notice(now, "Rested until %s (%02d:00)", rest_hour_name(target_hour), target_hour);
+        rest_set_notice(now, SAY("Le temps a passé jusqu'%s (%02d:00)", "Rested until %s (%02d:00)"), rest_hour_say(target_hour), target_hour);
         LOG("[coop] rest: host rested until %s (%02d:00, Host only mode)\n", rest_hour_name(target_hour), target_hour);
         return;
     }
@@ -207,7 +220,7 @@ static void rest_decline_local(uint64_t now) {
     rst.vote_active = false;
     rst.hold_start_ns = 0;
     rest_send(COOP_REST_EV_CANCEL, prop, th, vid);
-    rest_set_notice(now, "Rest vote declined");
+    rest_set_notice(now, SAY("Vous avez refusé : le temps ne change pas", "Rest vote declined"));
     LOG("[coop] rest: local player declined vote_id=%u\n", (unsigned)vid);
 }
 
@@ -244,14 +257,14 @@ static void rest_ev(const uint8_t *data, int len, int origin) {
         test_warp_set_hour((float)e.target_hour);
         rst.vote_active = false;
         rst.hold_start_ns = 0;
-        rest_set_notice(now, "Rested until %s (%02d:00)", rest_hour_name(e.target_hour), (int)e.target_hour);
+        rest_set_notice(now, SAY("Le temps a passé jusqu'%s (%02d:00)", "Rested until %s (%02d:00)"), rest_hour_say(e.target_hour), (int)e.target_hour);
         LOG("[coop] rest: committed by host! Clock -> %02d:00 (vote_id=%u)\n", (int)e.target_hour, (unsigned)e.vote_id);
         rest_committed(e.proposer, now);
     } else if (e.what == COOP_REST_EV_CANCEL) {
         if (rst.vote_active && e.vote_id == rst.vote_id) {
             rst.vote_active = false;
             rst.hold_start_ns = 0;
-            rest_set_notice(now, "Rest vote cancelled");
+            rest_set_notice(now, SAY("Refusé ou annulé : le temps ne change pas", "Rest vote cancelled"));
             LOG("[coop] rest: vote_id=%u cancelled by player %d\n", (unsigned)e.vote_id, origin);
             rest_failed(rst.proposer);
         }
@@ -267,21 +280,21 @@ static void rest_hud_publish(uint64_t now) {
         if (secs < 1) secs = 1;
         h.secs = secs;
         h.target_hour = rst.target_hour;
-        const char *tname = rest_hour_name(rst.target_hour);
+        const char *tname = rest_hour_say(rst.target_hour);
         if (!rst.local_accepted) {
             char pname[COOP_NAME_LEN] = "";
             if (!coop_net_player_name(rst.proposer, pname, sizeof pname) || !pname[0])
-                snprintf(pname, sizeof pname, rst.proposer == 0 ? "Host" : "Player %d", (int)rst.proposer + 1);
+                snprintf(pname, sizeof pname, rst.proposer == 0 ? SAY("Hôte", "Host") : SAY("Joueur %d", "Player %d"), (int)rst.proposer + 1);
             h.kind = 1;
             if (rst.hold_start_ns && now > rst.hold_start_ns) {
                 float f = (float)(now - rst.hold_start_ns) / (float)REST_HOLD_NS;
                 h.hold_frac = f > 1.0f ? 1.0f : f;
             }
-            snprintf(h.text, sizeof h.text, "%s wants to rest until %s - Hold D-Pad Down to agree (%ds)",
+            snprintf(h.text, sizeof h.text, SAY("%s veut attendre jusqu'%s. Bas (maintenir) : d'accord (%ds)", "%s wants to rest until %s - Hold D-Pad Down to agree (%ds)"),
                      pname, tname, secs);
         } else {
             h.kind = 2;
-            snprintf(h.text, sizeof h.text, "Waiting for others to rest until %s (%ds)...", tname, secs);
+            snprintf(h.text, sizeof h.text, SAY("Attendre jusqu'%s : en attente des autres joueurs (%ds)", "Waiting for others to rest until %s (%ds)..."), tname, secs);
         }
     } else if (now < rst.notice_until_ns && rst.notice_text[0]) {
         h.kind = 3;
@@ -412,7 +425,7 @@ static void rest_frame(Cpu *c) {
             rst.vote_active = false;
             rst.hold_start_ns = 0;
             if (coop_net_is_host()) rest_send(COOP_REST_EV_CANCEL, prop, th, vid);
-            rest_set_notice(now, "Rest vote timed out");
+            rest_set_notice(now, SAY("Tout le monde n'a pas accepté : le temps ne change pas", "Rest vote timed out"));
             LOG("[coop] rest: vote_id=%u timed out\n", (unsigned)vid);
             rest_failed(prop);
         } else {

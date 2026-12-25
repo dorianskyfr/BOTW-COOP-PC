@@ -13,6 +13,15 @@
   yes; an answer already given survives a short cut.
 - Fixed: dying no longer loses what was picked up since the last save; an object held still by Magnesis stays up for the
   partner; a shrine wall broken before a player's death or arrival stays broken; a saturated disk no longer freezes the game.
+- Fixed: an enemy standing in shallow water could be judged drowned in one game only: gone for one player, still shooting at
+  the other (FOEKEEP; `SAVAGEWIND_COOP_FOEKEEP=0`: off).
+- Fixed: a small Guardian's shot fired from very close hung in the air for good in the partner's game (BEAMSTUCK;
+  `SAVAGEWIND_COOP_BEAMSTUCK=0`: off).
+- Fixed: after a death just behind a story visit, a vote for that same visit followed both players around.
+- After a Game Over, things already picked up no longer come back as copies nobody can take (RELOADGHOST;
+  `SAVAGEWIND_COOP_RELOADGHOST=0`: off; built, not yet seen in a game).
+- Resting at a fire: once everyone has agreed the time passes and nobody is moved (`SAVAGEWIND_COOP_RESTGO=1`: as before).
+- The co-op messages follow the game's language, French or English.
 - Launcher: news page with the notes of every published version, readable offline.
 
 ### 0.9.0-beta.4 (pre-release, 2026-12-23)

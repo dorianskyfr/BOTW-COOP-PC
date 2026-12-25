@@ -64,6 +64,7 @@ typedef struct {
 } InvFight;
 
 static bool rest_vote_open(void);  // (rest.inc, included next)
+#include "../coop_say.h"
 static InvFight inv[INV_MAX];
 static pthread_mutex_t inv_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct {
@@ -84,16 +85,16 @@ static int inv_me(void) {
     int me = coop_net_my_id();
     return me < 0 || me >= COOP_MAX_PLAYERS ? (coop_net_is_host() ? 0 : 1) : me;
 }
-// The name a player sees: the game's French titles (« Ombre de feu de Ganon »)
+// The name a player sees: the game's titles
 static const char *inv_boss_title(const char *n) {
     bool castle = strstr(n, "_Castle") != NULL;
-    if (!strncmp(n, "Enemy_SiteBoss_Bow", 18)) return castle ? "l'Ombre de vent (château)" : "l'Ombre de vent";
-    if (!strncmp(n, "Enemy_SiteBoss_Spear", 20)) return castle ? "l'Ombre d'eau (château)" : "l'Ombre d'eau";
-    if (!strncmp(n, "Enemy_SiteBoss_Lsword", 21)) return castle ? "l'Ombre de feu (château)" : "l'Ombre de feu";
-    if (!strncmp(n, "Enemy_SiteBoss_Sword", 20)) return castle ? "l'Ombre de foudre (château)" : "l'Ombre de foudre";
-    if (!strncmp(n, "Enemy_GanonBeast", 16)) return "la Bête Ganon";
+    if (!strncmp(n, "Enemy_SiteBoss_Bow", 18)) return castle ? SAY("l'Ombre de vent (château)", "Windblight Ganon (castle)") : SAY("l'Ombre de vent", "Windblight Ganon");
+    if (!strncmp(n, "Enemy_SiteBoss_Spear", 20)) return castle ? SAY("l'Ombre d'eau (château)", "Waterblight Ganon (castle)") : SAY("l'Ombre d'eau", "Waterblight Ganon");
+    if (!strncmp(n, "Enemy_SiteBoss_Lsword", 21)) return castle ? SAY("l'Ombre de feu (château)", "Fireblight Ganon (castle)") : SAY("l'Ombre de feu", "Fireblight Ganon");
+    if (!strncmp(n, "Enemy_SiteBoss_Sword", 20)) return castle ? SAY("l'Ombre de foudre (château)", "Thunderblight Ganon (castle)") : SAY("l'Ombre de foudre", "Thunderblight Ganon");
+    if (!strncmp(n, "Enemy_GanonBeast", 16)) return SAY("la Bête Ganon", "Dark Beast Ganon");
     if (!strncmp(n, "Enemy_Ganon", 11)) return "Ganon";
-    return "un boss";
+    return SAY("un boss", "a boss");
 }
 // This game's own progress: the Blight of a Divine Beast already dead here (Die_PGanon*): its fight cannot be joined
 static const char *inv_die_flag(const char *n) {
@@ -246,30 +247,30 @@ static void inv_join(int k, uint64_t now) {
     uint32_t live = f.used ? inv_live_mask(&f, now) : 0;
     if (f.used && k >= 0) inv[k].join_ns = now;
     pthread_mutex_unlock(&inv_lock);
-    if (!f.used) { inv_say(now, "Ce combat n'est plus dans la liste"); return; }
+    if (!f.used) { inv_say(now, SAY("Ce combat n'est plus dans la liste", "This fight is no longer in the list")); return; }
     const char *title = inv_boss_title(f.name);
-    if (f.ended || f.life <= 0) { inv_say(now, "Le combat contre %s est terminé", title); return; }
-    if (!live) { inv_say(now, "Plus personne ne combat %s : rien à rejoindre", title); return; }
-    if (f.here) { inv_say(now, "Vous êtes déjà dans ce combat"); return; }
-    if (f.join_ns && now - f.join_ns < INV_RETRY_NS) { inv_say(now, "Une demande vient d'être faite : patientez"); return; }
+    if (f.ended || f.life <= 0) { inv_say(now, SAY("Le combat contre %s est terminé", "The fight against %s is over"), title); return; }
+    if (!live) { inv_say(now, SAY("Plus personne ne combat %s : rien à rejoindre", "Nobody is fighting %s any more: nothing to join"), title); return; }
+    if (f.here) { inv_say(now, SAY("Vous êtes déjà dans ce combat", "You are already in this fight")); return; }
+    if (f.join_ns && now - f.join_ns < INV_RETRY_NS) { inv_say(now, SAY("Une demande vient d'être faite : patientez", "Already asked: please wait")); return; }
     const char *other = shared_boss_fighting();
-    if (other) { inv_say(now, "Vous êtes déjà dans un autre combat (%s)", inv_boss_title(other)); return; }
+    if (other) { inv_say(now, SAY("Vous êtes déjà dans un autre combat (%s)", "You are already in another fight (%s)"), inv_boss_title(other)); return; }
     const char *die = inv_die_flag(f.name);
-    if (die && gdt_get_bool(die) == 1) { inv_say(now, "%s est déjà vaincue dans votre partie", title); return; }
-    if (!coop_tpbuddy_enabled()) { inv_say(now, "« Téléportation vers un partenaire » est désactivée (Options > Co-op)"); return; }
+    if (die && gdt_get_bool(die) == 1) { inv_say(now, SAY("%s est déjà vaincue dans votre partie", "%s is already beaten in your game"), title); return; }
+    if (!coop_tpbuddy_enabled()) { inv_say(now, SAY("« Téléportation vers un partenaire » est désactivée (Options > Co-op)", "Teleport to partner is off (Options > Co-op)")); return; }
     int to = f.owner >= 0 && (live >> f.owner & 1) ? f.owner : f.initiator >= 0 && (live >> f.initiator & 1) ? f.initiator : -1;
     for (int p = 0; to < 0 && p < COOP_MAX_PLAYERS; p++)
         if (live >> p & 1) to = p;
-    if (to < 0 || to == inv_me()) { inv_say(now, "Aucun participant joignable"); return; }
+    if (to < 0 || to == inv_me()) { inv_say(now, SAY("Aucun participant joignable", "No participant can be reached")); return; }
     bool ok = coop_tpbuddy_request(to);
     char who[COOP_NAME_LEN] = "";
-    if (!coop_net_player_name(to, who, sizeof who) || !who[0]) snprintf(who, sizeof who, "Joueur %d", to + 1);
+    if (!coop_net_player_name(to, who, sizeof who) || !who[0]) snprintf(who, sizeof who, SAY("Joueur %d", "Player %d"), to + 1);
     if (ok) {
-        inv_say(now, "Vers %s contre %s...", who, title);
+        inv_say(now, SAY("Vers %s contre %s...", "Going to %s, against %s..."), who, title);
         invs.wait_k = k, invs.wait_until_ns = now + 160000000000ull;  // (tpbuddy.inc's far jump gives up at 150 s)
         invs.wait_queued_ns = now + 20000000000ull;  // (not picked up by then: taken back)
     } else {
-        inv_say(now, "Téléportation impossible pour l'instant (occupé ou en chargement) : réessayez");
+        inv_say(now, SAY("Téléportation impossible pour l'instant (occupé ou en chargement) : réessayez", "Teleport not possible right now (busy or loading): try again"));
         pthread_mutex_lock(&inv_lock);
         inv[k].join_ns = 0;  // (nothing started: a new try is allowed at once)
         pthread_mutex_unlock(&inv_lock);
@@ -289,9 +290,8 @@ static void inv_join_result(uint64_t now) {
             int k = invs.wait_k;
             invs.wait_k = -1;
             LOG("[coop] invite: join %d taken back (%s)\n", k + 1, over ? "the fight ended" : "still not started after 20 s");
-            if (over) inv_say(now, "Le combat est terminé : téléportation annulée");
-            else inv_say(now, "Téléportation annulée (occupé : scène ou bulle d'aide) : réessayez avec « coop fight join %d » ou le menu",
-                         k + 1);
+            if (over) inv_say(now, SAY("Le combat est terminé : téléportation annulée", "The fight is over: teleport cancelled"));
+            else inv_say(now, SAY("Téléportation annulée (occupé : scène ou bulle d'aide) : réessayez depuis le menu Co-op", "Teleport cancelled (busy: scene or help bubble): try again from the Co-op menu"));
             pthread_mutex_lock(&inv_lock);
             if (k >= 0 && k < INV_MAX) inv[k].join_ns = 0;
             pthread_mutex_unlock(&inv_lock);
@@ -305,17 +305,24 @@ static void inv_join_result(uint64_t now) {
     if (st == TP_IDLE && now < invs.wait_until_ns) return;  // (not picked up yet)
     int k = invs.wait_k;
     invs.wait_k = -1;
-    static const char *const why[] = {
+    static const char *const why_fr[] = {
         [TP_NO_PARTNER] = "participant introuvable", [TP_LOADING] = "chargement en cours",
         [TP_ELSEWHERE] = "le participant est dans une autre zone", [TP_NOT_GROUND] = "le participant n'est pas au sol",
         [TP_TOO_CLOSE] = "vous êtes déjà à côté", [TP_COOLDOWN] = "délai entre deux téléportations",
         [TP_BUSY] = "vous êtes occupé (scène, monture, menu...)", [TP_FAILED] = "échec de la téléportation"};
+    static const char *const why_en[] = {
+        [TP_NO_PARTNER] = "player not found", [TP_LOADING] = "loading",
+        [TP_ELSEWHERE] = "the player is in another area", [TP_NOT_GROUND] = "the player is not on the ground",
+        [TP_TOO_CLOSE] = "you are already next to them", [TP_COOLDOWN] = "too soon after the last teleport",
+        [TP_BUSY] = "you are busy (scene, mount, menu...)", [TP_FAILED] = "the teleport failed"};
+    _Static_assert(sizeof why_fr == sizeof why_en, "both languages");
+    const char *const *why = say_fr() ? why_fr : why_en;
     if (st == TP_DONE) {
-        inv_say(now, "Arrivé : vous participez au combat");
+        inv_say(now, SAY("Arrivé : vous participez au combat", "Arrived: you are in the fight"));
         return;
     }
-    const char *w = st >= 0 && st < (int)(sizeof why / sizeof *why) && why[st] ? why[st] : "refusée";
-    inv_say(now, "Pas de téléportation (%s) : réessayez avec « coop fight join %d » ou le menu", w, k + 1);
+    const char *w = st >= 0 && st < (int)(sizeof why_fr / sizeof *why_fr) && why[st] ? why[st] : SAY("refusée", "refused");
+    inv_say(now, SAY("Pas de téléportation (%s) : réessayez depuis le menu Co-op", "No teleport (%s): try again from the Co-op menu"), w);
     pthread_mutex_lock(&inv_lock);
     if (k >= 0 && k < INV_MAX) inv[k].join_ns = 0;
     pthread_mutex_unlock(&inv_lock);
@@ -428,7 +435,7 @@ static void invite_hud_fill(CoopRestHud *h, uint64_t now) {
         if (!f.used) return;
         char who[COOP_NAME_LEN] = "";
         if (f.initiator < 0 || !coop_net_player_name(f.initiator, who, sizeof who) || !who[0])
-            snprintf(who, sizeof who, "Joueur %d", f.initiator + 1);
+            snprintf(who, sizeof who, SAY("Joueur %d", "Player %d"), f.initiator + 1);
         int secs = (int)((invs.until_ns - now + 999999999ull) / 1000000000ull);
         h->kind = 1, h->secs = secs;
         if (invs.hold_ns && now > invs.hold_ns) {
@@ -436,7 +443,7 @@ static void invite_hud_fill(CoopRestHud *h, uint64_t now) {
             h->hold_frac = fr > 1.0f ? 1.0f : fr;
         }
         // (no em dash: the UI font holds Latin-1 and the translations' own glyphs only)
-        snprintf(h->text, sizeof h->text, "Combat scénarisé : « %s a commencé le combat contre %s. » Bas : rejoindre (%ds)",
+        snprintf(h->text, sizeof h->text, SAY("Combat scénarisé : « %s a commencé le combat contre %s. » Bas : rejoindre (%ds)", "Story fight: %s started the fight against %s. Down: join (%ds)"),
                  who, inv_boss_title(f.name), secs);
     } else if (now < invs.say_until_ns && invs.say[0]) {
         h->kind = 3;

@@ -178,7 +178,7 @@ static void st_give(Cpu *c, uint64_t now, const CoopTradeItem *it, int count, in
     StStore *s = &st_store;
     StOwner peer;
     char who[COOP_NAME_LEN] = "", salt[ST_ID_LEN];
-    if (!st_peer_owner(pid, &peer)) { st_say(now, "Ce joueur ne peut rien recevoir pour l'instant."); return; }
+    if (!st_peer_owner(pid, &peer)) { st_say(now, SAY("Ce joueur ne peut rien recevoir pour l'instant.", "This player cannot receive anything right now.")); return; }
     coop_net_player_name(pid, who, sizeof who);
     StTrade t = {.role = ST_GIVER, .type = it->type, .value = it->value, .mod = it->mod, .modval = it->modval, .count = 1};
     if (st_stackable(t.type)) t.count = t.value = count;
@@ -188,19 +188,19 @@ static void st_give(Cpu *c, uint64_t now, const CoopTradeItem *it, int count, in
     sj_uid_make(sid_seed(), now ^ ((uint64_t)s->log.end << 40), salt);
     snprintf(t.tid, sizeof t.tid, "%.24s%.8s", salt, peer.play);
     if (!st_trade_ok(&t) || !st_catalog_match(&t, items_by_actor(t.item)) || st_find(&s->log.ledger, t.tid) >= 0 ||
-        st_record(s, &t, ST_INTENT, time(NULL)) != 1) { st_say(now, "Cet objet ne peut pas être donné."); return; }
+        st_record(s, &t, ST_INTENT, time(NULL)) != 1) { st_say(now, SAY("Cet objet ne peut pas être donné.", "This item cannot be given.")); return; }
     if (!st_take(c, &t, true)) {
         st_record(s, &t, ST_CANCELLED, time(NULL));
-        st_say(now, "Cet objet n'est plus dans ton sac.");
+        st_say(now, SAY("Cet objet n'est plus dans ton sac.", "This item is no longer in your bag."));
         return;
     }
     if (st_record(s, &t, ST_ESCROW, time(NULL)) != 1) {  // (the disk refused: the item stays ours)
         LOG("[seamless] G6: ledger write failed, item back: %s\n", st_put(c, &t) ? "yes" : "NO");
-        st_say(now, "Don annulé : le registre n'a pas pu être écrit.");
+        st_say(now, SAY("Don annulé : le registre n'a pas pu être écrit.", "Gift cancelled: the register could not be written."));
         return;
     }
     LOG("[seamless] G6: gave %s x%d value %d bonus %x/%u to player %d, trade %s\n", t.item, t.count, t.value, t.mod, t.modval, pid, t.tid);
-    st_say(now, "Don envoyé à %s : %s.", who, st_label(t.item));
+    st_say(now, SAY("Don envoyé à %s : %s.", "Gift sent to %s: %s."), who, st_label(t.item));
     st_next_offer = 0;
 }
 
@@ -219,9 +219,9 @@ static void st_give_frame(Cpu *c, uint64_t now) {
     pthread_mutex_lock(&st_ui_lock);
     if (st_ui.pending && (!ready || shared || pouch)) want = st_ui.want, count = st_ui.want_count, pid = st_ui.want_pid, st_ui.pending = false;
     pthread_mutex_unlock(&st_ui_lock);
-    if (pid >= 0 && shared) st_say(now, "L'inventaire est déjà partagé dans cette partie.");
-    else if (pid >= 0 && s->failed) st_say(now, "Dons bloqués : cette sauvegarde n'a pas de reçu (coop trade accept).");
-    else if (pid >= 0 && !ready) st_say(now, "Sauvegarde d'abord une fois pour pouvoir donner.");
+    if (pid >= 0 && shared) st_say(now, SAY("L'inventaire est déjà partagé dans cette partie.", "The inventory is already shared in this game."));
+    else if (pid >= 0 && s->failed) st_say(now, SAY("Dons bloqués : cette sauvegarde n'a pas de reçu (coop trade accept).", "Gifts blocked: this save has no receipt (coop trade accept)."));
+    else if (pid >= 0 && !ready) st_say(now, SAY("Sauvegarde d'abord une fois pour pouvoir donner.", "Save once first to be able to give."));
     if (ready && !shared && pouch) {
         // 1. What the loaded save lacks or has in excess.
         if (l->n_owed && now >= st_next_owed) {
@@ -234,7 +234,7 @@ static void st_give_frame(Cpu *c, uint64_t now) {
             if (!ok && o.d > 0) {
                 l->owed[l->n_owed++] = o;
                 st_next_owed = now + ST_ROOM_NS;
-                st_say(now, "Fais de la place : %s t'attend.", st_label(t.item));
+                st_say(now, SAY("Fais de la place : %s t'attend.", "Make room: %s is waiting for you."), st_label(t.item));
             }
         }
         // 2. A gift that never left (the game stopped at that very moment): still in the pouch.
@@ -254,13 +254,13 @@ static void st_give_frame(Cpu *c, uint64_t now) {
             if (st_find(&l->ledger, t.tid) >= 0) {
                 // (answered meanwhile)
             } else if (!st_put(c, &t)) {  // (it is offered again in 3 s; the others are not held up)
-                st_say(now, "Pas de place pour le don de %s : %s.", who, st_label(t.item));
+                st_say(now, SAY("Pas de place pour le don de %s : %s.", "No room for the gift from %s: %s."), who, st_label(t.item));
             } else if (st_record(s, &t, ST_DELIVERED, time(NULL)) != 1) {
                 LOG("[seamless] G6: ledger write failed, item given back: %s\n", st_take(c, &t, true) ? "yes" : "NO");
             } else {
                 LOG("[seamless] G6: received %s x%d value %d bonus %x/%u from player %d, trade %s\n", t.item, t.count, t.value,
                     t.mod, t.modval, from, t.tid);
-                st_say(now, "Reçu de %s : %s.", who, st_label(t.item));
+                st_say(now, SAY("Reçu de %s : %s.", "Received from %s: %s."), who, st_label(t.item));
                 int k = st_find(&l->ledger, t.tid);
                 st_send(l, &l->ledger.t[k], ST_SEND_ACK);
             }
@@ -272,11 +272,11 @@ static void st_give_frame(Cpu *c, uint64_t now) {
             if (k < 0 || t.state != ST_ESCROW) st_ret_n--, memmove(st_ret, st_ret + 1, (size_t)st_ret_n * sizeof *st_ret);
             else if (!st_put(c, &t)) {
                 st_next_back = now + ST_ROOM_NS;
-                st_say(now, "Fais de la place : %s te revient.", st_label(t.item));
+                st_say(now, SAY("Fais de la place : %s te revient.", "Make room: %s is coming back to you."), st_label(t.item));
             } else if (st_record(s, &t, ST_REVERTED, time(NULL)) != 1) {
                 LOG("[seamless] G6: ledger write failed, return undone: %s\n", st_take(c, &t, true) ? "yes" : "NO");
             } else {
-                st_say(now, "Don annulé : %s est de retour dans ton sac.", st_label(t.item));
+                st_say(now, SAY("Don annulé : %s est de retour dans ton sac.", "Gift cancelled: %s is back in your bag."), st_label(t.item));
             }
         }
         // 5. Our own gift.

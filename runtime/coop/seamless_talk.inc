@@ -8,11 +8,13 @@
 // language). Shops, inns, small talk, a conversation already lived, and playing alone: untouched.
 // The rules are coop_talk.h (tests/test_coop_talk.c). SAVAGEWIND_COOP_TALKSYNC=0: off; also off with the host's
 // "Shared cutscenes" setting.
+#include "../coop_say.h"
 #include "../coop_talk.h"
 #include "../coop_talk_menu.h"
 #include "../coop_detour.h"
 #define COOP_EV_SEAMLESS_TALK 206
 #define TK_NEAR 12.0f                  // metres from the person to count as being there
+#define TK_LEFT 40.0f                  // metres from where a scene starts by itself: gone from there
 #define TK_BTN_A (1ull << 0)
 #define TK_BTN_DOWN (1ull << 15)
 #define TK_PRESS_NS 2000000000ull      // a conversation asked by the player starts this soon after A
@@ -20,6 +22,7 @@
 #define TK_TAP_NS 450000000ull
 #define TK_SHOW_NS 25000000000ull      // the banner of an invitation, then it stays pending in silence
 #define TK_GO_NS 10000000000ull        // a start the game refuses is tried again this long
+#define TK_STEP_NS 20000000000ull      // after a load, the story steps the save did not have yet are set again by then
 #define TK_PASS_NS 15000000000ull      // after the start: the game's own call of it passes
 static const TkRow tk_tab[] = {
 #include "seamless_talk_table.inc"
@@ -45,6 +48,8 @@ static struct {
     uint64_t quiet_until;        // an automatic scene postponed: not asked again before
     int pass_row;                // row + 1 the game may start itself until pass_until
     uint64_t pass_until;
+    bool done[TK_ROWS];          // visits lived together since the game started
+    uint64_t load_ns;            // last seen loading
     uint32_t lived[TK_ROWS];     // situation in which each conversation was last lived here (0: never)
     uint64_t show_until, hold_ns, tap_ns, say_until, beat_ns, pos_ns;
     bool held, down;
@@ -65,21 +70,23 @@ static bool tk_auto(int row) { return !strstr(tk_tab[row].entry, "Talk"); }
 // others, and a game where it has not come after a few seconds starts its own.
 static bool tk_comes(int row) { return tk_auto(row) && !strncmp(tk_tab[row].flow, "Npc_", 4); }
 static int tk_flag(const char *name, void *ctx) { (void)ctx; return gdt_get_bool(name); }
-static const char *tk_person(int row) {  // (after "parler")
-    static const char *const who[][2] = {
-        {"Npc_King", "au vieil homme"}, {"Npc_Kakariko001", "à Impa"}, {"AncientDoctor", "à Pru'ha"},
-        {"Npc_Zora003", "au roi Dorefah"}, {"Water_Relic", "au roi Dorefah"}, {"Npc_Zora004", "à Meryth"}, {"Npc_ZoraB001", "à Sidon"},
-        {"Npc_oasis003", "à Riju"}, {"Npc_oasis025", "à Cherisah"}, {"Npc_SmallOasis006", "à Benjamin"},
-        {"Npc_SmallOasis008", "à Vivian"}, {"Npc_Goron006", "à Buldo"}, {"Npc_Goron020", "à Yunobo"},
-        {"Npc_Goron030", "à Forjann"}, {"Npc_HighMountain004", "à Kaï"}, {"Npc_HighMountain005", "à Dézelle"},
-        {"Npc_ValleyVillage010", "à Teba"}, {"Musician", "à Asarim"}, {"DekuTree", "à l'Arbre Mojo"},
-        {"NPC_artist_009", "au peintre"}};
+static const char *tk_person(int row) {  // (after "parler" / "talk to")
+    static const char *const who[][3] = {
+        {"Npc_King", "au vieil homme", "the old man"}, {"Npc_Kakariko001", "à Impa", "Impa"}, {"AncientDoctor", "à Pru'ha", "Purah"},
+        {"Npc_Zora003", "au roi Dorefah", "King Dorephan"}, {"Water_Relic", "au roi Dorefah", "King Dorephan"},
+        {"Npc_Zora004", "à Meryth", "Muzu"}, {"Npc_ZoraB001", "à Sidon", "Sidon"},
+        {"Npc_oasis003", "à Riju", "Riju"}, {"Npc_oasis025", "à Cherisah", NULL}, {"Npc_SmallOasis006", "à Benjamin", NULL},
+        {"Npc_SmallOasis008", "à Vivian", NULL}, {"Npc_Goron006", "à Buldo", "Bludo"}, {"Npc_Goron020", "à Yunobo", "Yunobo"},
+        {"Npc_Goron030", "à Forjann", NULL}, {"Npc_HighMountain004", "à Kaï", NULL}, {"Npc_HighMountain005", "à Dézelle", NULL},
+        {"Npc_ValleyVillage010", "à Teba", "Teba"}, {"Musician", "à Asarim", "Kass"}, {"DekuTree", "à l'Arbre Mojo", "the Great Deku Tree"},
+        {"NPC_artist_009", "au peintre", "the painter"}};
     for (size_t i = 0; i < sizeof who / sizeof *who; i++)
-        if (strstr(tk_tab[row].flow, who[i][0]) || strstr(tk_tab[row].entry, who[i][0])) return who[i][1];
-    return !strcmp(tk_tab[row].flow, "RememberTag") ? "de ce souvenir" : "à ce personnage";
+        if (strstr(tk_tab[row].flow, who[i][0]) || strstr(tk_tab[row].entry, who[i][0]))
+            return say_fr() ? who[i][1] : who[i][2] ? who[i][2] : "this person";
+    return !strcmp(tk_tab[row].flow, "RememberTag") ? SAY("de ce souvenir", "about this memory") : SAY("à ce personnage", "this person");
 }
 static void tk_name(int pid, char *out, size_t cap) {
-    if (!coop_net_player_name(pid, out, cap) || !out[0]) snprintf(out, cap, "Joueur %d", pid + 1);
+    if (!coop_net_player_name(pid, out, cap) || !out[0]) snprintf(out, cap, SAY("Joueur %d", "Player %d"), pid + 1);
 }
 static void tk_say(uint64_t now, const char *fmt, ...) {
     va_list ap;
@@ -141,6 +148,9 @@ static bool tk_catch(uint64_t req) {
         tk.lived[row] = mark;
         return false;
     }
+    // (seen 2026-12-25: our player died just after a visit; the save, older than it, asked for it again a moment before
+    //  the journal set that step again, and that vote followed both players across the plateau)
+    if (tk_comes(row) && tk.done[row] && now - tk.load_ns < TK_STEP_NS) return true;
     pthread_mutex_lock(&tk_lock);
     if (tk_auto(row)) {
         bool asked = now < tk.quiet_until;  // (refused a moment ago: held in silence, asked again later)
@@ -230,7 +240,7 @@ static void talk_ev(const uint8_t *data, int len, int origin) {
         if (tk_answer(s, origin, &w, now) && (was != w.state || wb != w.busy)) {
             LOG("[coop] talk: %s answers %d, busy %d\n", who, w.state, w.busy);
             if (w.state == TK_LATER) {
-                tk_say(now, "%s préfère plus tard. Rien n'a commencé : redemandez quand vous voulez.", who);
+                tk_say(now, SAY("%s préfère plus tard. Rien n'a commencé : redemandez quand vous voulez.", "%s would rather do it later. Nothing has started: ask again when you like."), who);
                 tk.quiet_until = now + 60000000000ull;
                 tk_send(TK_OP_CANCEL, s, me);
                 s->used = false;
@@ -246,7 +256,7 @@ static void talk_ev(const uint8_t *data, int len, int origin) {
     } else if (w.op == TK_OP_CANCEL && (origin == w.initiator || origin == 0) && s->used && s->id == w.id) {
         bool said = s->state[me] == TK_LATER;
         s->used = false;
-        if (!said) tk_say(now, "%s a annulé le dialogue important. Rien n'a commencé.", who);
+        if (!said) tk_say(now, SAY("%s a annulé le dialogue important. Rien n'a commencé.", "%s cancelled the important conversation. Nothing has started."), who);
     }
     pthread_mutex_unlock(&tk_lock);
 }
@@ -341,6 +351,7 @@ static void tk_conv_frame(Cpu *c, uint64_t now, bool event, uint32_t others) {
     if (!event && now - tkc.idle_ns > (tkc.seen ? 2000000000ull : 60000000000ull)) {
         LOG("[coop] talk: the shared conversation is over (%d answers)\n", tkc.asked);
         if (tkc.initiator == me) tk_send_conv(TK_OP_END, 0, 0, 0);
+        if (tkc.seen && tkc.talk >= 0 && tkc.talk < TK_ROWS && tk_comes(tkc.talk)) tk.done[tkc.talk] = true;
         tkc.on = false, tk_wait_key = 0;
         return;
     }
@@ -360,7 +371,7 @@ static void tk_conv_frame(Cpu *c, uint64_t now, bool event, uint32_t others) {
     if (now >= tk_wait_say) {
         char who[COOP_NAME_LEN] = "";
         tk_name(tkc.initiator, who, sizeof who);
-        tk_say(now, "%.16s choisit la réponse pour tous.", who);
+        tk_say(now, SAY("%.16s choisit la réponse pour tous.", "%.16s chooses the answer for everyone."), who);
         tk_wait_say = now + 5000000000ull;
     }
 }
@@ -426,7 +437,7 @@ static bool tk_start_here(Cpu *c, int row, const float pos[3], uint64_t now, boo
     const char *why = tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark);
     const char *flow = tk_tab[row].flow, *entry = tk_tab[row].entry;
     if (!why && !tk_comes(row)) {
-        tk_say(now, "Vous avez déjà vécu ce dialogue : il se joue chez votre partenaire.");
+        tk_say(now, SAY("Vous avez déjà vécu ce dialogue : il se joue chez votre partenaire.", "You already lived this conversation: it plays in your partner's game."));
         return true;
     }
     if (tk_auto(row) && !tk_comes(row)) {  // (the game starts it itself for each player who is there; the shared scenes bring the others)
@@ -448,13 +459,15 @@ static bool tk_start_here(Cpu *c, int row, const float pos[3], uint64_t now, boo
         (unsigned long long)a, ok ? "started" : a ? "refused by the game" : "nobody here", (now - tk.go_ns) / 1e9);
     tk.pass_row = row + 1, tk.pass_until = now + TK_PASS_NS;
     if (ok) tk.lived[row] = mark;
-    else tk_say(now, "Tout le monde est prêt : parlez %s (A).", tk_person(row));
+    else tk_say(now, SAY("Tout le monde est prêt : parlez %s (A).", "Everyone is ready: talk to %s (A)."), tk_person(row));
     return true;
 }
+static bool tk_left(const TkSession *s) { return tk_auto(s->talk) && s->busy[s->initiator & 7] == TK_FAR && tk_dist(s) > TK_LEFT; }
 static void talk_frame(Cpu *c) {
     if (!talksync_on()) return;
     uint64_t now = plat_now_ns(), btn = input_buttons_now();
     if (btn & TK_BTN_A) tk.a_ns = now;
+    if (!local_in_world()) tk.load_ns = now;
     if (!coop_net_on() || !player_info_ptr()) { memset(tks, 0, sizeof tks); tk.caught = tk.go = 0; return; }
     int me = inv_me() & 7;
     uint64_t mgr = g_site.event_mgr ? LD64(g_site.event_mgr) : 0, ev = in_guest(mgr) ? LD64(mgr + 0x1d2b8) : 0;
@@ -508,10 +521,10 @@ static void talk_frame(Cpu *c) {
         if (tk_members(s, others)) {
             if (tk_alone(s)) {
                 s->used = false;
-                tk_say(now, "Votre partenaire est parti : reparlez-lui pour continuer sans attendre.");
+                tk_say(now, SAY("Votre partenaire est parti : reparlez-lui pour continuer sans attendre.", "Your partner left: speak again to go on without waiting."));
                 continue;
             }
-            tk_say(now, "Un joueur est parti : maintenez Bas pour continuer avec les autres.");
+            tk_say(now, SAY("Un joueur est parti : maintenez Bas pour continuer avec les autres.", "A player left: hold Down to go on with the others."));
         }
         if (tk_may_start(s, me, now)) {
             tk_send(TK_OP_GO, s, me);
@@ -535,10 +548,12 @@ static void talk_frame(Cpu *c) {
     if (tk.go && !brought && now - tk.go_try >= 250000000ull && (!in_guest(ev) || now - tk.go_ns > TK_GO_NS))
         start = tk.go, memcpy(start_pos, tk.go_pos, sizeof start_pos), tk.go_try = now;
     // the invitation on the banner: theirs without an answer first, then the one we said yes to, then ours
+    // (a scene that starts where a player walks in is not shown while that player is away from there: "here" is not here)
     TkSession *s = NULL;
     for (int p = 0; p < TK_PLAYERS; p++)
-        if (tks[p].used && p != me && tks[p].state[me] != TK_LATER && (!s || tks[p].state[me] == TK_ASKED)) s = &tks[p];
-    if (!s && tks[me].used) s = &tks[me];
+        if (tks[p].used && p != me && tks[p].state[me] != TK_LATER && !tk_left(&tks[p]) &&
+            (!s || tks[p].state[me] == TK_ASKED)) s = &tks[p];
+    if (!s && tks[me].used && !tk_left(&tks[me])) s = &tks[me];
     if (s && (tk.shown_id != s->id || tk.shown_rev != s->rev))
         tk.shown_id = s->id, tk.shown_rev = s->rev, tk.show_until = now + TK_SHOW_NS;
     // (a loading, a menu or a scene hides the banner: its time only runs for a player who can read it)
@@ -571,17 +586,17 @@ static void talk_frame(Cpu *c) {
         if (s->initiator == me) {
             tk_send(TK_OP_CANCEL, s, me);
             s->used = false;
-            tk_say(now, "Dialogue important annulé. Rien n'a commencé.");
+            tk_say(now, SAY("Dialogue important annulé. Rien n'a commencé.", "Important conversation cancelled. Nothing has started."));
             tk.quiet_until = now + 60000000000ull;
         } else {
             s->state[me] = TK_LATER;
             tk_send(TK_OP_ANSWER, s, me);
-            tk_say(now, "Plus tard : rien n'a commencé, votre partenaire est prévenu.");
+            tk_say(now, SAY("Plus tard : rien n'a commencé, votre partenaire est prévenu.", "Later: nothing has started, your partner has been told."));
             tk.quiet_until = now + 60000000000ull;
         }
     }
     pthread_mutex_unlock(&tk_lock);
-    if (tp >= 0 && !coop_tpbuddy_request(tp)) tk_say(now, "Téléportation impossible pour l'instant : rejoignez-le à pied.");
+    if (tp >= 0 && !coop_tpbuddy_request(tp)) tk_say(now, SAY("Téléportation impossible pour l'instant : rejoignez-le à pied.", "Teleport not possible right now: join on foot."));
     if (start && tk_start_here(c, start - 1, start_pos, now, now - tk.go_ns > TK_GO_NS)) tk.go = 0;
 }
 // ---- the banner (rest.inc rest_hud_publish: after a rest vote, before the fights' invitations)
@@ -593,15 +608,18 @@ static bool talk_hud_fill(CoopRestHud *h, uint64_t now) {
         return true;
     }
     if (now >= tk.show_until) return false;
-    static const char *const why[TK_BUSY_COUNT] = {"prêt", "trop loin", "dans un menu", "dans une scène", "en chargement",
-                                                   "occupé ou en combat", "à terre", "attaqué par des ennemis"};
+    static const char *const why_fr[TK_BUSY_COUNT] = {"prêt", "trop loin", "dans un menu", "dans une scène", "en chargement",
+                                                      "occupé ou en combat", "à terre", "attaqué par des ennemis"};
+    static const char *const why_en[TK_BUSY_COUNT] = {"ready", "too far", "in a menu", "in a scene", "loading",
+                                                      "busy or fighting", "down", "attacked by enemies"};
+    const char *const *why = say_fr() ? why_fr : why_en;
     int me = inv_me() & 7, of = 0, n, wait = -1;
     pthread_mutex_lock(&tk_lock);
     TkSession s = {0};
     for (int p = 0; p < TK_PLAYERS; p++)
         if (tks[p].used && tks[p].id == tk.shown_id) s = tks[p];
     pthread_mutex_unlock(&tk_lock);
-    if (!s.used) return false;
+    if (!s.used || tk_left(&s)) return false;
     n = tk_ready_count(&s, &of);
     char who[COOP_NAME_LEN] = "";
     const char *person = tk_person(s.talk);
@@ -614,11 +632,11 @@ static bool talk_hud_fill(CoopRestHud *h, uint64_t now) {
         h->kind = 1;
         tk_name(s.initiator, who, sizeof who);
         if (tk_auto(s.talk))
-            snprintf(h->text, sizeof h->text, "Un dialogue important vous attend ici. Prêts : %d/%d. Bas (maintenir) : commencer, Bas x2 : plus tard", n, of);
+            snprintf(h->text, sizeof h->text, SAY("Un dialogue important vous attend ici. Prêts : %d/%d. Bas (maintenir) : commencer, Bas x2 : plus tard", "An important conversation awaits here. Ready: %d/%d. Down (hold): start, Down x2: later"), n, of);
         else if (s.initiator == me)
-            snprintf(h->text, sizeof h->text, "Dialogue important, prêts : %d/%d. Bas (maintenir) : continuer, Bas x2 : annuler", n, of);
+            snprintf(h->text, sizeof h->text, SAY("Dialogue important, prêts : %d/%d. Bas (maintenir) : continuer, Bas x2 : annuler", "Important conversation, ready: %d/%d. Down (hold): go on, Down x2: cancel"), n, of);
         else
-            snprintf(h->text, sizeof h->text, "%.16s veut parler %s. Prêts : %d/%d. Bas (maintenir) : rejoindre, Bas x2 : plus tard",
+            snprintf(h->text, sizeof h->text, SAY("%.16s veut parler %s. Prêts : %d/%d. Bas (maintenir) : rejoindre, Bas x2 : plus tard", "%.16s wants to talk to %s. Ready: %d/%d. Down (hold): join, Down x2: later"),
                      who, person, n, of);
         return true;
     }
@@ -627,24 +645,24 @@ static bool talk_hud_fill(CoopRestHud *h, uint64_t now) {
         float d = tk_dist(&s);
         char m[24] = "";
         if (d < 1e8f) snprintf(m, sizeof m, " (%d m)", (int)d);
-        if (s.initiator == me) snprintf(h->text, sizeof h->text, "Prêts : %d/%d. Restez près de la personne%s. Bas x2 : annuler", n, of, m);
-        else h->kind = 1, snprintf(h->text, sizeof h->text, "Prêts : %d/%d. Rejoignez le lieu%s. Bas (maintenir) : téléportation, x2 : plus tard", n, of, m);
+        if (s.initiator == me) snprintf(h->text, sizeof h->text, SAY("Prêts : %d/%d. Restez près de la personne%s. Bas x2 : annuler", "Ready: %d/%d. Stay near the person%s. Down x2: cancel"), n, of, m);
+        else h->kind = 1, snprintf(h->text, sizeof h->text, SAY("Prêts : %d/%d. Rejoignez le lieu%s. Bas (maintenir) : téléportation, x2 : plus tard", "Ready: %d/%d. Go to the place%s. Down (hold): teleport, x2: later"), n, of, m);
         return true;
     }
     if (s.busy[me] == TK_ENEMY || s.busy[me] == TK_FIGHT) {  // (we are the one everybody waits for: say so)
-        snprintf(h->text, sizeof h->text, "Prêts : %d/%d. %s Bas x2 : %s", n, of,
-                 s.busy[me] == TK_ENEMY ? "Des ennemis vous attaquent : battez-les ou éloignez-vous." : "Arrêtez-vous un instant au sol.",
-                 s.initiator == me ? "annuler" : "plus tard");
+        snprintf(h->text, sizeof h->text, SAY("Prêts : %d/%d. %s Bas x2 : %s", "Ready: %d/%d. %s Down x2: %s"), n, of,
+                 s.busy[me] == TK_ENEMY ? SAY("Des ennemis vous attaquent : battez-les ou éloignez-vous.", "Enemies are after you: beat them or move away.") : SAY("Arrêtez-vous un instant au sol.", "Stand still on the ground for a moment."),
+                 s.initiator == me ? SAY("annuler", "cancel") : SAY("plus tard", "later"));
         return true;
     }
     for (int p = 0; p < TK_PLAYERS && wait < 0; p++)
         if (p != me && (s.members >> p & 1) && (s.state[p] != TK_READY || s.busy[p])) wait = p;
     if (wait >= 0) {
         tk_name(wait, who, sizeof who);
-        snprintf(h->text, sizeof h->text, "Dialogue important, prêts : %d/%d. %.16s : %s. Bas x2 : %s", n, of, who,
-                 s.busy[wait] ? why[s.busy[wait]] : "n'a pas encore répondu", s.initiator == me ? "annuler" : "plus tard");
+        snprintf(h->text, sizeof h->text, SAY("Dialogue important, prêts : %d/%d. %.16s : %s. Bas x2 : %s", "Important conversation, ready: %d/%d. %.16s: %s. Down x2: %s"), n, of, who,
+                 s.busy[wait] ? why[s.busy[wait]] : SAY("n'a pas encore répondu", "has not answered yet"), s.initiator == me ? SAY("annuler", "cancel") : SAY("plus tard", "later"));
     } else {
-        snprintf(h->text, sizeof h->text, "Dialogue important, prêts : %d/%d. Le dialogue va commencer.", n, of);
+        snprintf(h->text, sizeof h->text, SAY("Dialogue important, prêts : %d/%d. Le dialogue va commencer.", "Important conversation, ready: %d/%d. It is about to start."), n, of);
     }
     return true;
 }
@@ -662,10 +680,10 @@ bool coop_talk_pending(CoopTalkInfo *out) {
     tk_name(s.initiator, who, sizeof who);
     memset(out, 0, sizeof *out);
     out->mine = s.initiator == me, out->ready = s.state[me] == TK_READY;
-    if (tk_auto(s.talk)) snprintf(out->title, sizeof out->title, "Un dialogue important vous attend");
-    else snprintf(out->title, sizeof out->title, "%.16s veut parler %s", who, tk_person(s.talk));
+    if (tk_auto(s.talk)) snprintf(out->title, sizeof out->title, SAY("Un dialogue important vous attend", "An important conversation awaits"));
+    else snprintf(out->title, sizeof out->title, SAY("%.16s veut parler %s", "%.16s wants to talk to %s"), who, tk_person(s.talk));
     int n = tk_ready_count(&s, &of);
-    snprintf(out->state, sizeof out->state, "Joueurs prêts : %d/%d. Rien ne commence sans l'accord de tous.", n, of);
+    snprintf(out->state, sizeof out->state, SAY("Joueurs prêts : %d/%d. Rien ne commence sans l'accord de tous.", "Players ready: %d/%d. Nothing starts until everyone agrees."), n, of);
     return true;
 }
 void coop_talk_answer(bool yes) { tk.answer = yes ? 1 : 2; }

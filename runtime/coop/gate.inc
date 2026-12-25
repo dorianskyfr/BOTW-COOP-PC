@@ -2853,6 +2853,7 @@ static bool revive_ground_anim(int anim) {  // (standing, walking, fighting: on 
 }
 static bool revive_ground(const CoopState *rs) { return revive_ground_anim(rs->anim); }
 
+#include "seamless_reload.inc"  // (Seamless, RELOADGHOST)
 static void reloadsync_apply(Cpu *c, uint64_t now) {
     if (!reloadsync_on()) return;
     char area[96];
@@ -2873,7 +2874,8 @@ static void reloadsync_apply(Cpu *c, uint64_t now) {
                 if (strstr(flag, "_TBox_")) {
                     if (!chest_early_was(hit.a)) chest_lid_open(c, hit.a);
                     locked++;
-                } else if (despawn_now(c, hit.a, ACTOR_DELETE_REASON)) {
+                } else if (reload_rm_put(hid, session_world_flags[i].area, now) ||  // (Seamless: once the flag reads on)
+                           despawn_now(c, hit.a, ACTOR_DELETE_REASON)) {
                     removed++;
                 }
             }
@@ -2954,6 +2956,7 @@ static float last_safe_pos[3];
 static uint32_t last_safe_area;
 static bool last_safe_valid;
 static void revive_frame(Cpu *c, uint64_t now) {
+    reload_rm_frame(c, now);  // (Seamless, seamless_reload.inc)
     uint64_t pi = player_info_ptr(), pa_act = pi ? LD64(pi + 0x60) : 0;
     bool alive_ready = downed_is_alive() && local_in_world() && !framepace_in_event() && !spawn_hold() &&
                        in_guest(pa_act) && (int)LD32(pa_act + 0x848) > 0;

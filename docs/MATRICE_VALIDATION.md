@@ -37,6 +37,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Identifiant de partie par profil, journaux Normal / Expert | E (Normal), C (Expert) | idem |
 | Étapes collectives de quêtes (G1–G3) : journal, rattrapage, reconnexion, rechargement, objet remis | E | [casque du Tonnerre](evidence/2026-12-20_seamless-progression-casque.md) |
 | Protocole propre au fork (244), refus de l'upstream | A | idem (20 modes réseau) |
+| Plateau du Prélude à deux : 4 modules, 4 sanctuaires, 4 emblèmes chacun, retour du vieillard | E (2 instances) | [relevé](evidence/2026-12-25_plateau-a-deux.md) |
 | Coopération libre : décor cassé et ennemis morts communs, coffre et butin propres à chacun | A, E (2 instances) | [relevé](evidence/2026-12-25_cooperation-libre.md) |
 | Coopération libre : étapes d'histoire et sanctuaires propres à chacun | A | idem, pas encore joué |
 | Palissades et décors fixes cassés pour tous (BREAKMORE) | A, E (palissades) | idem ; les autres décors ne sont pas joués |
