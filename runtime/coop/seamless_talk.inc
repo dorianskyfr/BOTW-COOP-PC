@@ -72,7 +72,8 @@ static bool tk_comes(int row) { return tk_auto(row) && !strncmp(tk_tab[row].flow
 static int tk_flag(const char *name, void *ctx) { (void)ctx; return gdt_get_bool(name); }
 static const char *tk_person(int row) {  // (after "parler" / "talk to")
     static const char *const who[][3] = {
-        {"Npc_King", "au vieil homme", "the old man"}, {"Npc_Kakariko001", "à Impa", "Impa"}, {"AncientDoctor", "à Pru'ha", "Purah"},
+        {"Npc_King", "au vieil homme", "the old man"}, {"FindDungeon", "au vieil homme", "the old man"}, {"Demo401_0", "à Sidon", "Sidon"},
+        {"Demo344_4", "au roi Dorefah", "King Dorephan"}, {"Npc_Kakariko001", "à Impa", "Impa"}, {"AncientDoctor", "à Pru'ha", "Purah"},
         {"Npc_Zora003", "au roi Dorefah", "King Dorephan"}, {"Water_Relic", "au roi Dorefah", "King Dorephan"},
         {"Npc_Zora004", "à Meryth", "Muzu"}, {"Npc_ZoraB001", "à Sidon", "Sidon"},
         {"Npc_oasis003", "à Riju", "Riju"}, {"Npc_oasis025", "à Cherisah", NULL}, {"Npc_SmallOasis006", "à Benjamin", NULL},
@@ -441,7 +442,7 @@ static bool tk_start_here(Cpu *c, int row, const float pos[3], uint64_t now, boo
         return true;
     }
     if (tk_auto(row) && !tk_comes(row)) {  // (the game starts it itself for each player who is there; the shared scenes bring the others)
-        tk.pass_row = row + 1, tk.pass_until = now + 60000000000ull;
+        tk.pass_row = row + 1, tk.pass_until = now + 300000000000ull;  // (a player a few steps below still has to climb in)
         LOG("[coop] talk: %s / %s: everyone is ready, the game may start it\n", flow, entry);
         return true;
     }
@@ -631,7 +632,10 @@ static bool talk_hud_fill(CoopRestHud *h, uint64_t now) {
     if (s.state[me] != TK_READY) {
         h->kind = 1;
         tk_name(s.initiator, who, sizeof who);
-        if (tk_auto(s.talk))
+        float d = tk_dist(&s);
+        if (tk_auto(s.talk) && s.initiator != me && s.busy[me] == TK_FAR && d < 1e8f)  // (not "here" for a player who is elsewhere)
+            snprintf(h->text, sizeof h->text, SAY("Un dialogue important attend %.16s (%d m). Prêts : %d/%d. Bas (maintenir) : rejoindre, Bas x2 : plus tard", "An important conversation awaits %.16s (%d m). Ready: %d/%d. Down (hold): join, Down x2: later"), who, (int)d, n, of);
+        else if (tk_auto(s.talk))
             snprintf(h->text, sizeof h->text, SAY("Un dialogue important vous attend ici. Prêts : %d/%d. Bas (maintenir) : commencer, Bas x2 : plus tard", "An important conversation awaits here. Ready: %d/%d. Down (hold): start, Down x2: later"), n, of);
         else if (s.initiator == me)
             snprintf(h->text, sizeof h->text, SAY("Dialogue important, prêts : %d/%d. Bas (maintenir) : continuer, Bas x2 : annuler", "Important conversation, ready: %d/%d. Down (hold): go on, Down x2: cancel"), n, of);

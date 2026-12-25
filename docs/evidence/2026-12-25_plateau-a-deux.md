@@ -13,6 +13,13 @@ essai sur internet ni une partie jouée à la main. Les commandes hors manette s
 | Petit gardien | vaincu à deux, mort dans les deux jeux ; chacun a son butin |
 | Retour du vieillard après le 4e sanctuaire | attend le oui des deux ; les deux lisent à des vitesses différentes ; chacun est libre dès qu'il a fini |
 | Mort juste après ce dialogue | l'étape de quête est rétablie au rechargement |
+| Statue de la Déesse | chacun prie quand il veut, choisit cœur ou endurance avec ses propres emblèmes, puis voit le vieillard l'appeler |
+| Scène du roi sur le toit | l'hôte arrive seul : rien ne démarre, les deux restent libres ; l'invité dit oui d'en bas, monte à pied, puis la scène part chez les deux et reste au même passage jusqu'à la fin |
+| Paravoile | une dans la sacoche de chacun ; quêtes « Abattre Ganon » et « En quête d'Impa » chez les deux |
+| Coffre de la tour | ouvert par l'hôte seul ; un arc pour chacun |
+| Vol | les deux planent ensemble, chacun voit la voile de l'autre |
+| Sortie du Plateau | à deux, par la paravoile, jusqu'à la plaine d'Hyrule ; sauvegarde, fermeture, reprise à la même place avec les mêmes quêtes |
+| Chute mortelle de l'invité | deux fois ; il revient à côté de son partenaire |
 | Repos au feu | vote, le temps passe pour les deux, personne n'est déplacé |
 | Sauvegarde manuelle de l'hôte | faite aussi chez l'invité ; reprise au même endroit après fermeture des deux jeux |
 
@@ -22,6 +29,11 @@ essai sur internet ni une partie jouée à la main. Les commandes hors manette s
   correction, même scène : la copie reste et suit l'autre jeu, puis le combat se termine chez les deux.
 - **Tir figé (BEAMSTUCK)**. La copie d'un tir à 1,2 m restait en l'air. Corrigé et compilé ; pas encore revu en jeu.
 - **Vote fantôme**. Le vote d'une visite déjà vécue suivait les joueurs après une mort. Corrigé ; pas encore reproduit exprès.
+- **Scène du roi sans vote**. Elle démarrait chez le premier arrivé ; l'autre recevait la paravoile et les quêtes par
+  partage, sans jamais voir la scène. La table des conversations désignait une autre entrée du même événement. Les 441
+  événements que la carte lance ont été relus : la rencontre de Sidon, l'audience de Riju et les remerciements du roi Zora
+  manquaient aussi et sont ajoutés (**pas encore joués**). La partie a été reprise d'avant la scène et rejouée, vote compris.
+- **« Vous attend ici » lu à 55 m**. Le bandeau nomme maintenant le joueur et la distance. Pas encore revu en jeu.
 - **Objets repris (RELOADGHOST)**. Compilé ; pas encore revu en jeu.
 
 ## Encore visible
@@ -30,4 +42,5 @@ essai sur internet ni une partie jouée à la main. Les commandes hors manette s
 
 ## Commandes hors manette
 - Téléportation « vers le partenaire » du menu Co-op, demandée par la console pour l'invité.
+- Après la scène du roi vue par l'hôte seul, les deux sauvegardes ont été remises à leur copie faite juste avant.
 - Diagnostic du gardien : les deux joueurs placés par `tp`, puis partie rechargée sans sauvegarder.

@@ -17,6 +17,9 @@
   the other (FOEKEEP; `SAVAGEWIND_COOP_FOEKEEP=0`: off).
 - Fixed: a small Guardian's shot fired from very close hung in the air for good in the partner's game (BEAMSTUCK;
   `SAVAGEWIND_COOP_BEAMSTUCK=0`: off).
+- Fixed: the king's scene on the temple roof started for the first player there, and the other only received the paraglider.
+  It now waits for everyone, like the other visits; so do Sidon's first meeting, Riju's audience and the Zora king's thanks
+  (these three not yet played).
 - Fixed: after a death just behind a story visit, a vote for that same visit followed both players around.
 - After a Game Over, things already picked up no longer come back as copies nobody can take (RELOADGHOST;
   `SAVAGEWIND_COOP_RELOADGHOST=0`: off; built, not yet seen in a game).

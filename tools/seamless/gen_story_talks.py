@@ -39,6 +39,12 @@ EXTRA = [
     ("Npc_King_Parasail004", "Appear", "Npc_King_Parasail004_Appear", []),
     ("Npc_King_Parasail005", "Appear", "Npc_King_Parasail005_Appear", []),
     ("FindDungeon", "Npc_King001_Appear", "FindDungeon_Finish", []),
+    # Started by the map where a player walks in (EventTag), 2026-12-25: the king on the temple tower, Sidon at the bridge,
+    # Riju's audience, the Zora king's thanks.
+    ("FindDungeon", "Demo154_0", "FindDungeon_Finish", []),
+    ("Demo401_0", "Demo401_0", "GotoZoraVillage_Activated", []),
+    ("Npc_oasis003", "Demo176_0", "Electric_Relic_Activated", []),
+    ("Demo344_4", "Demo344_4", "Water_Relic_Finished", [("Water_Relic_Step5", 1)]),
 ]
 
 
