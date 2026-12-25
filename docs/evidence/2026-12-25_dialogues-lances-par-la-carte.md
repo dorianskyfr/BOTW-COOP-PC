@@ -39,4 +39,17 @@ Point préparé `ruta-liberee-mipha`, protocole 245, même méthode.
 
 Une sauvegarde qui aurait un tel trou dans ses étapes bloquerait encore son joueur ; sur PC, l'invité reçoit la sauvegarde de l'hôte et ce cas n'a pas été rencontré.
 
-Non vérifié : les remerciements de Riju après sa Créature divine, trois joueurs ou plus, deux PC. À la fin d'une scène, les deux Link sont au même endroit, l'un dans l'autre, jusqu'à ce que l'un bouge.
+## Trois et quatre joueurs
+
+Même point préparé, trois puis quatre instances sur un seul PC, 2026-12-26.
+
+| Essai | Résultat |
+|---|---|
+| Trois joueurs, deux « oui » | Bandeau 2/3 avec le nom du joueur attendu, rien ne commence |
+| Un joueur retire son « oui » (Bas deux fois) | Annulé pour les trois, chacun est prévenu ; on peut redemander en revenant |
+| Trois « oui », le joueur qui choisit lit trois fois plus lentement | Scène complète chez les trois, même réponse, quête terminée chez les trois |
+| Coffre du roi, ouvert par un seul | Une lance d'écailles radieuse pour chacun (0 → 1), rien de plus en réessayant |
+| Quatre joueurs, trois « oui » | Rien ne commence avant le quatrième |
+| Celui qui choisit ferme le jeu pendant que trois attendent sa réponse | Les trois reprennent la main en moins de 12 s et finissent la scène ; quête terminée chez les trois |
+
+Non vérifié : les remerciements de Riju après sa Créature divine, cinq joueurs ou plus, deux PC. À la fin d'une scène, les deux Link sont au même endroit, l'un dans l'autre, jusqu'à ce que l'un bouge.
