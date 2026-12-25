@@ -24,6 +24,11 @@
 - Fixed: after a death just behind a story visit, a vote for that same visit followed both players around.
 - After a Game Over, things already picked up no longer come back as copies nobody can take (RELOADGHOST;
   `SAVAGEWIND_COOP_RELOADGHOST=0`: off; built, not yet seen in a game).
+- The partner keeps their clothes and hair in the Divine Beast boss fights. The cause of the old crashes was looked for in
+  the game's memory: the clothes emptied a 5 MB reserve shared by every actor. They now have their own room (the co-op files
+  are prepared again at the first start). Seen in the Fireblight fight, two players (`SAVAGEWIND_COOP_ARMORBOSS=1`: off).
+- Fixed: a crash after about forty different pieces of clothing had been seen in one session (a 3 MB reserve never emptied).
+- A partner who arrives is shown only once dressed, no longer bald and undressed for a moment (`SAVAGEWIND_COOP_DRESS=0`: off).
 - Resting at a fire: once everyone has agreed the time passes and nobody is moved (`SAVAGEWIND_COOP_RESTGO=1`: as before).
 - The co-op messages follow the game's language, French or English.
 - Launcher: news page with the notes of every published version, readable offline.

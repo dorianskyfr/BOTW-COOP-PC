@@ -230,14 +230,15 @@ static void do_spawn(Cpu *c) {
 }
 
 // Every hideable material group of a Link model visible (the player's equipment code's first step).
-static void show_body(Cpu *c, uint64_t actor) {
+static void show_body_groups(Cpu *c, uint64_t actor, int shown) {  // (Seamless: shown 0 hides them all, dress_frame)
     uint64_t model = LD64(actor + ACTOR_MODEL);
     if (!model) return;
     Cpu saved = *c;
-    c->x[0] = LD64(A_MATERIAL_GROUPS_ARG); c->x[1] = model; c->x[2] = 0; c->x[3] = 1;
+    c->x[0] = LD64(A_MATERIAL_GROUPS_ARG); c->x[1] = model; c->x[2] = 0; c->x[3] = (uint64_t)shown;
     guest_call(c, A_MATERIAL_GROUPS);
     *c = saved;
 }
+static void show_body(Cpu *c, uint64_t actor) { show_body_groups(c, actor, 1); }
 
 // The avatar's baked clothes (build_overlay.py: ModelData 1..3 = Armor_001 Head/Upper/Lower). Hide the body groups
 // each piece covers, like the player's own equipment code does (FUN_7101175324): the player's equipment component is
@@ -445,6 +446,7 @@ static bool spawn_hold(void) {
     return spawn_backoff_on() && shold.fail_until_ns && plat_now_ns() < shold.fail_until_ns;
 }
 static void heap_report(Cpu *c, const char *why, uint64_t actor, const char *aname);
+static void param_heap_line(Cpu *c, const char *why);  // (Seamless, coop/seamless_heaps.inc)
 // After each creation (spawn_now / spawn_mtx_now): a refusal holds every creation for a while (see above).
 static void spawn_result(Cpu *c, const char *name, uint64_t actor) {
     if (actor) { shold.fails = 0, shold.fail_hold_ns = 0; return; }
@@ -553,6 +555,7 @@ static void heap_report(Cpu *c, const char *why, uint64_t actor, const char *ana
     uint64_t h = spawn_heap();
     if (!h) return;
     heap_line(c, why, "spawn heap", h);
+    if (!actor) param_heap_line(c, why);
     if (actor < GUEST_LO || actor >= GUEST_HI) return;
     uint64_t vt = LD64(h);
     for (uint64_t off = 0; off < 0x800; off += 8) {
@@ -568,6 +571,23 @@ static void heap_report(Cpu *c, const char *why, uint64_t actor, const char *ana
         if (same) heap_line(c, why, what, v);
         else LOG("[coop] heap %s: %s %llx \"%s\" vtable %llx\n", why, what, (unsigned long long)v, name, (unsigned long long)vv);
     }
+}
+
+// (Seamless) What an actor takes from the game's shared EmergencyHeap because its own heap is full: actor+0x5c0 is its
+// frame heap, +0xf0 there the heap it falls back on, +0xf8 how much it asked from it. Said once for each actor name.
+static void heap_spill(Cpu *c, uint64_t actor, const char *name) {
+    uint64_t h = LD64(actor + 0x5c0);
+    if (h < GUEST_LO || h >= GUEST_HI || LD64(h) != 0x7001d4f950ull) return;
+    uint64_t spare = LD64(h + 0xf0), kb = LD64(h + 0xf8) >> 10;
+    static uint32_t said[64];
+    static int n;
+    uint32_t id = 2166136261u;
+    for (const char *p = name; *p; p++) id = (id ^ (uint8_t)*p) * 16777619u;
+    for (int i = 0; i < n; i++) if (said[i] == id) return;
+    if (n < 64) said[n++] = id;
+    if (spare < GUEST_LO || spare >= GUEST_HI || !kb) return;
+    LOG("[coop] look: %s spills %llu KB into the game's emergency heap (%llu KB free there)\n", name,
+        (unsigned long long)kb, (unsigned long long)heap_call(c, spare, 15, 0) >> 10);
 }
 
 // (2026-11-14) Hyrule Castle / final boss hooks used by earlier parts (coop/castle.inc)
@@ -621,6 +641,7 @@ static struct {
     float cl_prev[4][3], cl_peak[4]; uint64_t cl_ns[4], cl_prev_ns; bool cl_have;
     int ss_was; uint64_t ice_h, fire_h, shock_h, shock_end_ns;                                           // status_frame
     uint32_t status_unit; bool fire_shown, ice_shown;
+    uint64_t dress_actor, dress_ns;                                 // dress_frame (Seamless): this figure was seen dressed
 } avl = {.sw_was_anim = -1};
 static volatile int multi_in;  // (coop/multi.inc: game thread is swapping a remote player's context)
 // The swap itself calls the game (astree_play_all...), and the game calls our hooks back on the same thread: there the
@@ -729,6 +750,7 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/seamless_rewards.inc"  // (BOTW Seamless Coop G4) each player's own Divine Beast rewards
 #include "coop/seamless_ending.inc"  // (BOTW Seamless Coop G5) one victory ends the game for everyone
 #include "coop/zelda.inc"  // (BOTW Seamless Coop, ZELDACALL) Zelda's calls heard by every player
+#include "coop/seamless_heaps.inc"  // (BOTW Seamless Coop) room for the partners in the game's small fixed heaps
 #include "coop/seamless_talk.inc"  // (BOTW Seamless Coop, TALKSYNC) the story's conversations started together
 
 // Start of every game frame, on the game's main thread (runtime/hle/framepace.c rt_vfr_update).
@@ -1061,7 +1083,7 @@ void rt_coop_game_frame(void) {
         float p[3];
         if (c && code_matches() && player_pos(p)) {
             p[1] -= 50;
-            uint64_t a = spawn_now(c, "Dm_CoopNoSuchActor", p);
+            uint64_t a = spawn_now(c, "CoopNoSuchActor", p);
             LOG("[coop] refuse (dev): creation -> %llx (held now: %d)\n", (unsigned long long)a, (int)spawn_hold());
         }
     }

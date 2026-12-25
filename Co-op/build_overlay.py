@@ -62,7 +62,8 @@ GAME = r'C:\Savage Wind\extracted\romfs'
 # (2026-11-21) x2 still crashed the same way 3 times in the 11-20 evening play (avatar/armor/horse puppet created right
 # after a shrine load: AS node allocation from the actor's heap returned null): x3, and the horse puppets get it too.
 HEAP_SCALE = float(os.environ.get('COOP_HEAP_SCALE', '3'))
-OVERLAY_VERSION = '2026-12-16-boomlook'  # written to coop_overlay_version.txt; play_coop.ps1 expects the same text
+ARMOR_HEAP_MORE = 768 * 1024  # (the armor puppets' room beside x HEAP_SCALE)
+OVERLAY_VERSION = '2026-12-25-armorheap'  # written to coop_overlay_version.txt; play_coop.ps1 expects the same text
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'local', 'overlay')
 
 
@@ -4514,6 +4515,10 @@ def main():
                 del e['elink']
         if HEAP_SCALE != 1.0 and 'instSize' in e:  # (see HEAP_SCALE)
             e['instSize'] = oead.S32(int(int(e['instSize']) * HEAP_SCALE))
+        # (Seamless, 2026-12-25) x3 is still short for the clothes: the three Flamebreaker pieces took 700 KB more from the
+        # game's one EmergencyHeap (5 MB for all actors), the cause of the crashes with armor in the boss fights.
+        if re.match(r'Dm_CoopA_|Dm_CoopM[A-Z]?_', name) and 'instSize' in e:
+            e['instSize'] = oead.S32(int(e['instSize']) + ARMOR_HEAP_MORE)
         rows.append((zlib.crc32(name.encode()), e))
     sizes[BOOM_ACTOR] = make_boom()  # (protocol 33: the other player's bomb blast, BarrelBomb's entry renamed)
     e = oead.byml.Hash(dict(byname['BarrelBomb']))

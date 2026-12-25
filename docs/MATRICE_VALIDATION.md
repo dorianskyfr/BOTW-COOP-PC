@@ -40,6 +40,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Plateau du Prélude à deux : 4 modules, 4 sanctuaires, 4 emblèmes chacun, vieillard, statue, scène du roi, paravoile, sortie, reprise | E (2 instances) | [relevé](evidence/2026-12-25_plateau-a-deux.md) |
 | Coopération libre : décor cassé et ennemis morts communs, coffre et butin propres à chacun | A, E (2 instances) | [relevé](evidence/2026-12-25_cooperation-libre.md) |
 | Coopération libre : étapes d'histoire propres à chacun, rien de perdu après une mort | A, E (scène du roi, 2 instances) | idem ; un sanctuaire terminé par un seul joueur n'est pas joué |
+| Vêtements et cheveux du partenaire gardés contre une Ombre de Ganon | E (Rudania, 2 instances) | [cause mémoire](evidence/2026-12-25_tenues-et-memoire.md) ; victoire complète et autres Ombres non jouées |
 | Palissades et décors fixes cassés pour tous (BREAKMORE) | A, E (palissades) | idem ; les autres décors ne sont pas joués |
 | Registre des échanges et calcul de reprise par sauvegarde (G6) | A | [fichiers synthétiques](evidence/2026-12-20_g6-registre.md) |
 | Marqueur G6 après sauvegarde manuelle | E | [Medoh, deux profils](evidence/2026-12-21_sprint3.md) |

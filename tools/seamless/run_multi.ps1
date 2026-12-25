@@ -9,6 +9,7 @@
 #   -Only I               starts instance I alone, on its existing folder, and returns: a player who comes back
 #   -Audio                each instance records its sound to its folder (audio.wav)
 #   -Exe                  the program (default: this repository's build\coop-dist\Co-op\savagewind.exe, else the installed co-op one)
+#   -Overlay              another prepared overlay than the installed one
 #   -Keep                 an instance folder that exists is reused as it is (save, journal)
 #   -RestartAt S -RestartWho I [-RestartAfter D]  instance I is stopped at S seconds and started again D seconds later
 #                         (default 20), same folder: a reconnect test
@@ -16,7 +17,7 @@ param([string]$Name = "duo1", [int]$Count = 2, [int]$Seconds = 300, [string]$War
       [string]$Code = "seamless-local-test", [string]$ShotAt = "3000,6000,9000", [int]$StaggerSec = 0,
       [string]$Saves = "", [string]$Exe = "", [switch]$Keep, [string]$Keys = "900:A:8,1400:A:8,1900:A:8",
       [int]$RestartAt = 0, [int]$RestartWho = 1, [int]$RestartAfter = 20,
-      [string]$Langs = "", [switch]$Audio, [int]$Only = -1,
+      [string]$Langs = "", [string]$Overlay = "", [switch]$Audio, [int]$Only = -1,
       [ValidateRange(0,65528)][int]$ControlBase = 0)
 $ErrorActionPreference = "Stop"
 $sw   = $(if ($env:SEAMLESS_SW_DIR) { $env:SEAMLESS_SW_DIR } else { Join-Path $PSScriptRoot "..\..\..\sw071\Savage Wind" })
@@ -57,7 +58,7 @@ function Start-Instance([int]$i, [bool]$reuse) {
     $env:SAVAGEWIND_GAME_LIB         = "$sw\extracted\swgame.dll"
     $env:SAVAGEWIND_DLL_DIR          = $sw
     $env:SAVAGEWIND_NO_LAUNCHER      = "1"
-    $env:SAVAGEWIND_ROMFS_OVERLAY    = "$coop\local\overlay"
+    $env:SAVAGEWIND_ROMFS_OVERLAY    = $(if ($Overlay) { $Overlay } else { "$coop\local\overlay" })
     $env:SWMM_MODS                   = "0"
     $env:SAVAGEWIND_TEST_WARP        = $Warp
     # Optional developer loopback socket per instance, including after restart.

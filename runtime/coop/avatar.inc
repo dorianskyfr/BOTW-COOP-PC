@@ -3431,9 +3431,10 @@ static void armor_puppet(const char *armor, char out[48]) {
 
 // Body parts under the clothes hidden (every group shown first, then each piece hides what it covers).
 static char outfit_done[COOP_ARMOR_SLOTS * 48];
+static bool dress_waits(void);
 static void outfit_apply(Cpu *c) {
     uint64_t mc = LD64(avatar.actor + ACTOR_MODEL);
-    if (!in_guest(mc)) return;
+    if (!in_guest(mc) || dress_waits()) return;
     show_body(c, avatar.actor);
     char key[sizeof outfit_done] = "";
     for (int i = 0; i < COOP_ARMOR_SLOTS; i++) {
@@ -3451,19 +3452,17 @@ static void outfit_apply(Cpu *c) {
     memcpy(outfit_done, key, sizeof key);
 }
 
-// No armor puppets during a Divine Beast boss fight (2026-11-13). Seen 4 times in the Rudania fight (both players in
-// the Flamebreaker set): after the boss intro reloads the area, the avatar comes back, its first armor puppet is
-// created, the next one fails ("could not create": the game is out of actor memory with the boss loaded), and the
-// game then crashes in its own model setup (guest FUN_7100f7913c / FUN_7100f77144, a failed allocation falls back to
-// a null buffer). Waiting 1 s or 10 s, or a bigger instSize, did not help; without armor puppets the whole fight
-// passed. So from Appear_PGanon<X> until Clear_Remains<X> the avatar shows Link's plain body (puppets deleted). (Until
-// Die_PGanon<X> was not enough: the guest crashed the same way at the next reload after the boss died.)
-// SAVAGEWIND_COOP_ARMORBOSS=0: armor kept anyway. Other memory-heavy places may need the same: not known.
+// Armor puppets during a Divine Beast boss fight. Until 2026-12-25 (Seamless) they were always taken off there: with both
+// players in the Flamebreaker set the game crashed in its own model setup, a block that came back null. The heap that ran
+// out is found now: an actor whose own heap is too small takes the rest from the game's one EmergencyHeap (5 MB for
+// everything alive), and the armor puppets were the only actors doing it, about 700 KB for one dressed partner (read in the
+// Rudania fight, 479 actors). build_overlay.py gives them the room they need; heap_spill below says so if one still spills.
+// SAVAGEWIND_COOP_ARMORBOSS=1: the partner undressed in those fights, as before.
 static int beast_here(void);
 static int gdt_get_bool(const char *name);
 static bool armor_boss_fight(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_ARMORBOSS");
+    if (on < 0) on = getenv("SAVAGEWIND_COOP_ARMORBOSS") && !strcmp(getenv("SAVAGEWIND_COOP_ARMORBOSS"), "1");
     static const char *const nm[4] = {"Water", "Fire", "Wind", "Electric"};
     int b = on ? beast_here() : -1;
     if (b < 0) return false;
@@ -3713,10 +3712,29 @@ static bool headfix(Cpu *c, uint64_t pup, float out[12]) {
     return true;
 }
 
+// (Seamless, DRESS) A new figure is not shown before its clothes and hair are there: when an event or a tutorial window
+// opens in between, nothing is created until it closes, and the partner stood there bald and undressed. A piece the game
+// refuses for DRESS_MAX_NS (not counting events) no longer hides the rest. SAVAGEWIND_COOP_DRESS=0: off.
+#define DRESS_MAX_NS 8000000000ull
+static bool dress_waits(void) {
+    static int on = -1;
+    if (on < 0) on = look_on("SAVAGEWIND_COOP_DRESS");
+    return on && avatar.actor && avl.dress_actor != avatar.actor;
+}
+static void dress_frame(Cpu *c, bool ready) {
+    if (!dress_waits()) return;
+    uint64_t now = plat_now_ns();
+    if (avatar.frames <= 1 || shold.held || !avl.dress_ns) avl.dress_ns = now;
+    if (!ready && now - avl.dress_ns < DRESS_MAX_NS) { show_body_groups(c, avatar.actor, 0); return; }
+    if (!ready) LOG("[coop] look: a piece of the partner's clothes is missing: shown without it\n");
+    avl.dress_actor = avatar.actor, avl.dress_ns = 0;
+    outfit_apply(c);
+}
+
 static void armor_frame(Cpu *c, const CoopState *rs, bool have) {
     static int on = -1;
     if (on < 0) on = look_on("SAVAGEWIND_COOP_ARMOR");
-    bool av = avatar.actor && avatar_alive() && !armor_boss_fight(), changed = false;
+    bool av = avatar.actor && avatar_alive() && !armor_boss_fight(), changed = false, dressed = true;
     for (int i = 0; i < COOP_ARMOR_SLOTS; i++) {
         struct Pup *p = &armor_pup[i];
         char want[48] = "";
@@ -3727,9 +3745,12 @@ static void armor_frame(Cpu *c, const CoopState *rs, bool have) {
         bool had = p->actor != 0;
         if (!pup_need(c, p, want)) {
             if (had) changed = true;
+            if (want[0]) dressed = false;
             continue;
         }
         p->frames++;
+        if (p->frames < 6) dressed = false;
+        if (p->frames == 30) heap_spill(c, p->actor, p->name);
         if (p->frames == 6) armor_resync = true, changed = true;  // (its AS and model are ready by then)
         if (p->frames == 6) hair_tex_bind(c, p);  // (2026-12-02 coop-hair: the body's hair textures)
         float fixed[12];
@@ -3765,6 +3786,7 @@ static void armor_frame(Cpu *c, const CoopState *rs, bool have) {
             LOG("[coop] lowercmp: slot %d %s:%s\n", i, p->name, buf);
         }
     }
+    if (av && have) dress_frame(c, dressed);
     if (av && changed) outfit_apply(c);
     // (dev, 2026-12-10 #104 hair when exhausted) SAVAGEWIND_COOP_HEADCMP=1: every 6 frames, the Head bone of the
     // avatar body and of the head/hair puppet (slot 0) in world space; they should be the same point.
