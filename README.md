@@ -12,10 +12,12 @@ Savage Wind Co-op apporte déjà un excellent multijoueur : réseau jusqu'à 8 j
 | Apport Seamless | État |
 |---|---|
 | **Progression collective** : un journal persistant des étapes de quête avec leurs objets. Les retardataires et les joueurs qui se reconnectent rattrapent ce qu'ils ont manqué. La progression compte à toute distance. | Testé en jeu (exemple du casque du Tonnerre) |
-| **Étapes de quête collectives** : une action d'un joueur fait avancer la quête de toute l'équipe, avec tous ses effets. Un objet remis à un PNJ disparaît de chaque inventaire. | Rudania, Medoh, Naboris (en cours) |
+| **Étapes de quête collectives** : une action d'un joueur fait avancer la quête de toute l'équipe, avec tous ses effets. Un objet remis à un PNJ disparaît de chaque inventaire. | Rudania, Medoh, Naboris : testé en jeu à deux |
 | **Rétablissement après chargement** : les étapes manquantes d'une sauvegarde plus ancienne sont rétablies. | Testé en jeu |
-| Victoire collective sur les Créatures divines et Ganon ; réceptacles et pouvoirs de Prodige pour chaque joueur ; fin du jeu et sauvegarde étoilée pour tous | À venir |
-| Identité de joueur persistante, échanges d'objets durables (durabilité et bonus conservés, sans perte ni doublon) | À venir |
+| Victoire collective sur les Créatures divines et Ganon ; réceptacles et pouvoirs de Prodige pour chaque joueur ; fin du jeu et sauvegarde étoilée pour tous | Testé en jeu à deux |
+| Dialogues importants lancés ensemble, quand chaque joueur a dit oui | Testé en jeu à deux (Plateau, Impa, Dorefah, Kaï) |
+| Identité de joueur persistante, personnages enregistrés chez l'hôte | Testé en jeu à deux |
+| Échanges d'objets durables (durabilité et bonus conservés, sans perte ni doublon) | Désactivés par défaut |
 | Mode Expert et DLC en coop, chat textuel, monde encore plus partagé | À venir |
 
 L'ordre de travail est dans [ROADMAP.md](ROADMAP.md) et le journal de bord dans [PROGRESS.md](PROGRESS.md).
@@ -34,7 +36,7 @@ Pour jouer, téléchargez `BOTW-Seamless-Coop.exe` dans la [dernière version d'
 powershell -ExecutionPolicy Bypass -File Co-op\build_coop.ps1 -Setup   # outils (MSYS2, Python) puis compilation
 ```
 
-Le dossier obtenu, `build/coop-dist/Co-op`, se place dans le dossier de Savage Wind. On lance ensuite `Co-op\Savage Wind Co-op.exe`. Tous les joueurs d'une partie doivent avoir la même version : le protocole Seamless (243) refuse les versions upstream de Savage Wind Co-op.
+Le dossier obtenu, `build/coop-dist/Co-op`, se place dans le dossier de Savage Wind. On lance ensuite `Co-op\Savage Wind Co-op.exe`. Tous les joueurs d'une partie doivent avoir la même version : le protocole Seamless (244) refuse les versions upstream de Savage Wind Co-op.
 
 Pour les tests :
 - `tools/seamless/run_tests.ps1` lance tous les tests automatiques.

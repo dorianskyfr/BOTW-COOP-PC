@@ -27,6 +27,7 @@ pas été reproduit sur PC. Le second plantage a été reproduit, avec la réser
 | Les deux joueurs habillés face au boss, vus des deux côtés | oui (image) |
 | Débordement des vêtements, boss chargé, chez les deux | 711 Ko avant, 0 après |
 | 6 rechargements, tantôt l'hôte, tantôt l'invité, l'autre face au boss | aucun plantage, tenue complète au retour |
+| Trois joueurs dans l'arène | chacun voit les deux autres habillés |
 | Les 420 vêtements créés l'un après l'autre | plantage vers le 42e avant ; tous essayés après, 400 lus sans débordement |
 | Les 508 armes et objets tenus | 498 lus, aucun débordement |
 | Création bloquée 5 s juste après l'arrivée du partenaire | seul son nom est visible, puis il apparaît habillé |
@@ -35,6 +36,6 @@ Sept vêtements ont été refusés par le jeu : les trois pièces `Armor_500`, l
 n'est pas établie.
 
 ## Non vérifié
-Une victoire complète avec les vêtements gardés, les trois autres Ombres, plus de deux joueurs, une longue partie.
+Une victoire complète avec les vêtements gardés, les trois autres Ombres, plus de trois joueurs, une longue partie.
 
 ![Chaque joueur vu par l'autre, face à l'Ombre de feu](2026-12-25_tenues-boss.jpg)

@@ -2,6 +2,11 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-25 — 0.9.0-beta.5 : Plateau à deux, Coopération libre, tenues contre les boss
+Niveau E assisté, deux instances sur un PC, trois pour les tenues. Le Plateau se joue à deux du réveil à la paravoile ([relevé](docs/evidence/2026-12-25_plateau-a-deux.md)). La « Coopération libre » laisse à chacun son histoire ([relevé](docs/evidence/2026-12-25_cooperation-libre.md)). La cause mémoire des vêtements masqués contre les boss est trouvée ([relevé](docs/evidence/2026-12-25_tenues-et-memoire.md)). Protocole 244.
+
+Reste avant la 1.0 : essai entre deux maisons, histoire après le Plateau avec les votes de Sidon et Riju, assaut extérieur de Naboris, variantes de Ganon, registre des récompenses, choix du mode Expert, DLC, anglais du lanceur, plus de trois joueurs, longues parties.
+
 ## 2026-12-23 — 0.9.0-beta.4 : dialogues importants à plusieurs, règles par aventure
 Niveau E assisté, à deux instances, tests du mod 35/35 : [relevé](docs/evidence/2026-12-23_dialogues-et-regles.md). Un dialogue important attend l'accord de chaque joueur connecté, sans téléportation forcée. Le lanceur a des pages séparées et des règles par aventure, chacune essayée activée et désactivée. Défaut corrigé : les armes à deux mains ne touchaient jamais l'autre joueur.
 

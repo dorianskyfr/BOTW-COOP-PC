@@ -2,7 +2,7 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
-### Unreleased (protocol 244: every player needs the same version)
+### 0.9.0-beta.5 (pre-release, 2026-12-25; protocol 244: every player needs the same version)
 
 - New co-op mode "Coopération libre" (host's choice, kept with the adventure): one world and the same enemies, but each
   player has their own story, chests and conversations. In game so far: broken decor and dead enemies are shared, the same
