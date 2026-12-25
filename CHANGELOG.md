@@ -6,6 +6,8 @@
 
 - Launcher: a launcher update stopped for a passing reason (the game open, a full disk) is offered again; only a version
   that does not open on this PC is set aside.
+- Shared conversations: when the player who picks the answers says nothing for 45 seconds, a player who is waiting can hold
+  D-Pad Down: their answer then counts for everyone. Nothing is ever picked by itself.
 
 ### 0.9.0-beta.6 (pre-release, 2026-12-25; protocol 245: every player needs the same version)
 

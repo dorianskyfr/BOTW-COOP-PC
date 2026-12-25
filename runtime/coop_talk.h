@@ -203,6 +203,10 @@ static inline int tk_conv_value(const TkConv *v, uint32_t key) {
         if (v->pick[i].key == key && v->pick[i].nth == nth) return v->pick[i].value;
     return -1;
 }
+// The initiator says nothing for a long time (away from the pad, or their scene is stuck): a player who already pressed A
+// may choose for everyone, by holding Down. Never by itself: nobody's answer is given in their name.
+#define TK_SILENT_NS 45000000000ull
+static inline bool tk_conv_silent(uint64_t since, uint64_t now) { return since && now > since && now - since >= TK_SILENT_NS; }
 static inline void tk_conv_done(TkConv *v, uint32_t key) {
     if (v->asked < TK_PICKS) v->ask[v->asked++] = key;
 }

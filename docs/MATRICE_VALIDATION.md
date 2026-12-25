@@ -87,7 +87,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Fonction | Niveau | Preuve |
 |---|---|---|
 | Accord de tous avant un dialogue important | E assisté, 2 instances | [relevé](evidence/2026-12-23_dialogues-et-regles.md) |
-| Dialogues lancés par la carte : Sidon (pont, domaine), audience du roi Zora, Impa, Riju | E assisté, 2 instances, points préparés | [relevé](evidence/2026-12-25_dialogues-lances-par-la-carte.md) |
+| Dialogues lancés par la carte : Sidon (pont, domaine), audience et remerciements du roi Zora, Impa, Riju ; joueur qui ne répond pas | E assisté, 2 instances, points préparés | [relevé](evidence/2026-12-25_dialogues-lances-par-la-carte.md) |
 | Scène automatique retenue (Dorefah) | E assisté, 2 instances | idem |
 | Déconnexion pendant l'attente | E assisté, 2 instances | idem |
 | Règles du lanceur activées et désactivées | E assisté, 2 instances | idem |

@@ -26,4 +26,17 @@ La liste vient maintenant de l'examen de tous les `EventTag` des cartes du jeu (
 
 Le refus puis la scène complète chez Impa ont été joués avec la bêta 6 installée par le lanceur depuis la bêta 5 (serveur de mise à jour local).
 
-Non vérifié : les remerciements du roi Zora et de Riju après leurs Créatures divines, trois joueurs ou plus, deux PC. À la fin d'une scène, les deux Link sont au même endroit, l'un dans l'autre, jusqu'à ce que l'un bouge.
+## Remerciements du roi Zora et joueur qui ne répond pas
+
+Point préparé `ruta-liberee-mipha`, protocole 245, même méthode.
+
+| Essai | Résultat |
+|---|---|
+| Remerciements du roi (`Demo344_4`), l'hôte à 60 m rejoint par la téléportation choisie | Complets chez les deux, 1 réponse identique, « Vah'Ruta » terminée chez les deux |
+| Même scène avec la sauvegarde J2 d'origine | Écran noir chez ce joueur. Cause : cette sauvegarde de l'ancien mod Switch a l'étape 5 de la quête sans les étapes 2 et 4. Avec ces deux étapes remplies dans une copie, la scène avance. Quand on échange les sauvegardes, le blocage suit la sauvegarde. |
+| Celui qui choisit ne répond plus | Avant : attente sans fin. Après : rien avant 45 s, puis le bandeau propose « Bas (maintenir) : votre réponse compte pour tous » ; la scène se termine et la quête est validée |
+| Il revient ensuite et valide à son tour | Il reçoit la réponse déjà donnée, scène complète chez les deux |
+
+Une sauvegarde qui aurait un tel trou dans ses étapes bloquerait encore son joueur ; sur PC, l'invité reçoit la sauvegarde de l'hôte et ce cas n'a pas été rencontré.
+
+Non vérifié : les remerciements de Riju après sa Créature divine, trois joueurs ou plus, deux PC. À la fin d'une scène, les deux Link sont au même endroit, l'un dans l'autre, jusqu'à ce que l'un bouge.

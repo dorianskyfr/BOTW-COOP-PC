@@ -121,6 +121,9 @@ int main(void) {
     OK(tk_conv_value(&v, 100) == 0 && tk_conv_value(&v, 200) == 1);
     tk_conv_done(&v, 100);
     OK(tk_conv_value(&v, 100) == -1);
+    // a silent initiator: only after a long wait, and never without a press first
+    OK(!tk_conv_silent(0, 10 * TK_SILENT_NS) && !tk_conv_silent(S, S + TK_SILENT_NS - 1) && tk_conv_silent(S, S + TK_SILENT_NS));
+    OK(!tk_conv_silent(S, S - 1));
     OK(!tk_conv_learn(&v, 9, 300, 0, 8) && !tk_conv_learn(&v, 9, 300, -1, 0));
     for (int i = 0; i < 200; i++) tk_conv_learn(&v, 9, 1000 + i, 0, 1), tk_conv_done(&v, 1000 + i);
     OK(v.known == TK_PICKS && v.asked == TK_PICKS);
