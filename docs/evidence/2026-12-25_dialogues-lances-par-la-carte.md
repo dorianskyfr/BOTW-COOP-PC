@@ -24,6 +24,6 @@ La liste vient maintenant de l'examen de tous les `EventTag` des cartes du jeu (
 | Riju (`Npc_oasis003 / Demo176_0`) | Avant correction : cinématique seule chez l'hôte. Après : complète chez les deux, 1 réponse identique |
 | Impa, refus de l'hôte (Bas deux fois) | Rien ne commence, les deux sont prévenus ; rouvrir la porte redemande aussitôt, puis la scène se joue en entier |
 
-Ces derniers essais ont été refaits avec la bêta 6 installée par le lanceur depuis la bêta 5 (serveur de mise à jour local).
+Le refus puis la scène complète chez Impa ont été joués avec la bêta 6 installée par le lanceur depuis la bêta 5 (serveur de mise à jour local).
 
 Non vérifié : les remerciements du roi Zora et de Riju après leurs Créatures divines, trois joueurs ou plus, deux PC. À la fin d'une scène, les deux Link sont au même endroit, l'un dans l'autre, jusqu'à ce que l'un bouge.

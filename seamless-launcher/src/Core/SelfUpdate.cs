@@ -18,6 +18,9 @@ public static class SelfUpdate
     static string Alive => Path.Combine(Dir, "nouveau.ok");
     public static int HealthMs = 45000;
 
+    /// <summary>La seule panne qui écarte une version : les autres (jeu ouvert, disque plein) sont passagères, elle reste proposée.</summary>
+    public const string DoesNotOpen = "la nouvelle version ne s'est pas ouverte sur ce PC";
+
     /// <summary>Prépare l'échange et lance l'assistant ; l'appelant ferme ensuite le lanceur. Une erreur ici n'a rien changé.</summary>
     public static void Begin(string fresh, ReleaseAsset asset, string from, string to, string exe)
     {
@@ -86,7 +89,7 @@ public static class SelfUpdate
         Try(() => File.Delete(bad));
         Swap(old, exe, bad);
         Try(() => File.Delete(bad));
-        Result(s, "la nouvelle version ne s'est pas ouverte sur ce PC");
+        Result(s, DoesNotOpen);
         Start(exe, "").Dispose();
         return 1;
     }

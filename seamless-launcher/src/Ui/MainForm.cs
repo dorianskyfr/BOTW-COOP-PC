@@ -603,8 +603,7 @@ public sealed partial class MainForm : Form
             for (int i = 0; updated && r == null && i < 40; i++) { await Task.Delay(250); r = SelfUpdate.Finish(AppPaths.Exe); }
             if (r is { Error: not "" } bad)
             {
-                _e.Settings.Refused = bad.To;
-                _e.Settings.Save();
+                if (bad.Error == SelfUpdate.DoesNotOpen) { _e.Settings.Refused = bad.To; _e.Settings.Save(); }
                 _line.Text = $"La version {bad.To} du lanceur n'a pas pu être installée : {bad.Error}. L'ancienne est toujours là.";
             }
             else if (r is { } good) { _line.Text = "Lanceur mis à jour : version " + Program.Version + "."; SelfUpdate.RefreshRegistry(); }
