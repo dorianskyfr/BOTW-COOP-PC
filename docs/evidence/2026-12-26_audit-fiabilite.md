@@ -53,3 +53,12 @@ qui envoient des drapeaux et des objets choisis, entremêlés exprès. Deux des 
 | Quête de A, puis un coffre de A | l'arme du coffre notée comme récompense de la quête | journal : la quête et ses 3 fruits seulement |
 | Quête reçue quand la sauvegarde est interdite | drapeau en attente, récompense jetée (vu dans s25-melange) | l'étape attend avec ses objets, puis les donne |
 | Quête reçue juste après un chargement | pas notée au journal (vu dans s25b-melange) | notée avec ses objets |
+
+## 5. Objet ramassé à deux, plat donné à un joueur qui part
+
+Même montage avec un joueur simulé (s25d-course, s25e-plat).
+
+- Un invité ramasse un fruit, le joueur simulé dit l'avoir pris au même moment : l'invité garde le sien. Avant, d'après le code, les
+  deux invités rendaient le leur, chacun pensant que l'hôte l'avait.
+- L'hôte donne un plat au joueur simulé, qui part sans répondre. Avant : plat retiré et jamais rendu (vu : absent après 45 s). Après :
+  il revient dans le sac au bout de 30 s.

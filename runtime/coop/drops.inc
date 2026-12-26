@@ -182,7 +182,7 @@ static bool drops_cooking_active(Cpu *c, const float me[3], uint64_t now, struct
 }
 #define DROP_FIX_M 0.6f        // a copy farther than this from the original's resting spot is moved there
 #define DROP_UPDATES_MAX 6     // position updates per item (it was kicked / rolled away and came to rest again)
-#define DROP_MAX 32
+#define DROP_MAX 128  // (Seamless: was 32; one forgotten could be taken by two players)
 #define DROP_NEAR_M 4.0f       // a dropped item lies this close to our Link (menu drop: 1.7-1.9 m seen)
 #define DROP_SHARE_M 60.0f     // shared with a partner this close (same area)
 #define DROP_PENDING_NS 3000000000ull
@@ -252,7 +252,9 @@ static struct {
 } drop_pending[8];
 static int drop_pending_n;
 // our recent pick-ups of shared drops (id: the drop's id when we told the other game, 0 = not told / race settled)
-static struct { char name[COOP_DROP_NAME]; uint64_t at_ns; uint32_t id; } drop_picked[4];
+static struct { char name[COOP_DROP_NAME]; uint64_t at_ns; uint32_t id; } drop_picked[16];  // (Seamless: was 4)
+#include "seamless_race.h"
+static bool drop_race_ours(void) { return ss_race_keep(coop_net_my_id(), world_ev_origin, coop_net_is_host()); }  // (Seamless)
 // ---- (2026-11-12, play-test 4: picking up a dropped item at the same moment duplicated it)
 // Both games picked up their actor of the same drop before the other game's DROP_GONE arrived, and each had already
 // forgotten the drop: both kept the item. Now the HOST keeps it and the guest gives its one back with the game's own
@@ -271,7 +273,7 @@ static bool droprace_on(void) {
     if (on < 0) on = sw_on(DROPRACE);
     return on;
 }
-static struct { uint32_t id; char name[COOP_DROP_NAME]; int32_t base; uint64_t until_ns; bool give; } drop_race[4];
+static struct { uint32_t id; char name[COOP_DROP_NAME]; int32_t base; uint64_t until_ns; bool give; } drop_race[16];
 static int drop_race_n;
 // dev (a two-game test): SAVAGEWIND_COOP_DROPGONE_DELAY_MS=<ms> holds every received DROP_GONE that long, so two
 // pick-ups "at the same moment" can be staged with real input.
@@ -978,7 +980,7 @@ static bool drop_give_back(Cpu *c, const char *name) {
     return now_has < had;
 }
 static void drop_race_add(const struct Drop *d, int32_t base, bool give, uint64_t now) {
-    if (drop_race_n == 4) drop_race[0] = drop_race[--drop_race_n];
+    if (drop_race_n == 16) drop_race[0] = drop_race[--drop_race_n];
     drop_race[drop_race_n].id = d->id, drop_race[drop_race_n].base = base, drop_race[drop_race_n].give = give;
     drop_race[drop_race_n].until_ns = now + DROP_RACE_NS;
     snprintf(drop_race[drop_race_n].name, sizeof drop_race[0].name, "%s", d->name);
@@ -1015,7 +1017,7 @@ static void drops_race_frame(Cpu *c, uint64_t now, bool paused) {
             memset(&tmp, 0, sizeof tmp);
             tmp.id = drop_race[i].id, tmp.ours = false;
             snprintf(tmp.name, sizeof tmp.name, "%s", drop_race[i].name);
-            LOG("[coop] drops: %s (id %08x) picked up in both games at once: the host keeps it\n", tmp.name, tmp.id);
+            LOG("[coop] drops: %s (id %08x) picked up in both games at once: we keep it\n", tmp.name, tmp.id);
             drop_gone_send(&tmp, COOP_DROP_PICKED);
         }
         drop_race[i--] = drop_race[--drop_race_n];
@@ -1049,13 +1051,15 @@ static void drops_ev(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         }
         // (race a) we picked this one up ourselves a moment ago, and told them: both have it
         if (g.reason == COOP_DROP_PICKED && droprace_on()) {
-            for (int k = 0; k < 4; k++) {
+            for (int k = 0; k < 16; k++) {
                 if (!drop_picked[k].id || drop_picked[k].id != g.id || now - drop_picked[k].at_ns > DROP_RACE_NS) continue;
+                if (drop_race_ours()) {  // (kept known: a third player may have taken it too)
+                    LOG("[coop] drops: %s (id %08x) picked up in both games at once: we keep it (the other game gives its "
+                        "one back)\n", drop_picked[k].name, g.id);
+                    return;
+                }
                 drop_picked[k].id = 0;
-                if (coop_net_is_host())
-                    LOG("[coop] drops: %s (id %08x) picked up in both games at once: the host keeps it (the other game "
-                        "gives its one back)\n", drop_picked[k].name, g.id);
-                else if (!local_paused()) drop_give_back(c, drop_picked[k].name);
+                if (!local_paused()) drop_give_back(c, drop_picked[k].name);
                 else {  // (menu open: given back once it closes)
                     struct Drop tmp;
                     memset(&tmp, 0, sizeof tmp);
@@ -1092,7 +1096,7 @@ static void drops_ev(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         float me[3];
         drop_me(me);
         if (g.reason == COOP_DROP_PICKED && droprace_on() && (!alive || pd < GEAR_NEAR_M) && dist3(d->pos, me) < 4.0f) {
-            drop_race_add(d, d->base, !coop_net_is_host(), now);
+            drop_race_add(d, d->base, !drop_race_ours(), now);
             LOG("[coop] drops: %s (id %08x) picked up there while ours is %s: watching our pouch (%d) for a double pick-up\n",
                 d->name, d->id, alive ? "on our Link" : "gone here", d->base);
         }
@@ -1413,7 +1417,7 @@ static void drop_kick(Cpu *c, struct Drop *d, uint64_t now) {
 
 // Did a pick-up of a shared drop just bring this into our pouch? (gate.inc's pouch diff then leaves it alone.)
 static bool drops_owns_gain(const char *name, uint64_t now) {
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 16; i++)
         if (drop_picked[i].at_ns && now - drop_picked[i].at_ns < 3000000000ull && !strcmp(drop_picked[i].name, name))
             return true;
     float me[3];
@@ -1732,7 +1736,7 @@ static void drops_frame(Cpu *c) {
                 LOG("[coop] drops: picked up %s: pouch %d -> %d (its durability was %d)\n", d->name, d->base, now_has,
                     d->life);
                 int k = 0;
-                for (int j = 1; j < 4; j++) if (drop_picked[j].at_ns < drop_picked[k].at_ns) k = j;
+                for (int j = 1; j < 16; j++) if (drop_picked[j].at_ns < drop_picked[k].at_ns) k = j;
                 snprintf(drop_picked[k].name, sizeof drop_picked[k].name, "%s", d->name), drop_picked[k].at_ns = now;
                 drop_picked[k].id = d->sent && one ? d->id : 0;
                 drop_forget(d), i--;

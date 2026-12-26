@@ -4,6 +4,8 @@
 
 ### Unreleased
 
+- Items: when two guests picked up the same item at once, both gave it back and it was lost: one of them keeps it now.
+- Dishes: a dish given to a friend who drops out before answering comes back after 30 seconds (it was lost).
 - Rewards: a quest finished by a friend while you were in a menu, in a boss fight or just loaded in waits with its reward
   (the reward was dropped). Quests paid in rupees also pay who was away.
 - Three players or more: items shared at the same moment no longer get mixed up (a quest reward could stay with one player,
