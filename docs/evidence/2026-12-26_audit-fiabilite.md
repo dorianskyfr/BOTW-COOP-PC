@@ -40,3 +40,16 @@ est en retard : ils ne prennent plus la place du reste.
 Essai en jeu (s24-journal, deux instances sur un PC) : sauvegarde plus ancienne que son journal, journal **préparé** avec une ligne
 coupée et la tenue zora notée sur deux étapes. Chez l'hôte : fichier réparé, 7 étapes remises, une seule tenue. Chez l'invité : 7 étapes
 rattrapées, une seule tenue.
+
+## 4. Partages mélangés de trois joueurs et plus
+
+Essai : deux vrais jeux sur un PC et **deux joueurs simulés** (`tools/seamless/pilot/sim_player.c` : le vrai code réseau, sans jeu)
+qui envoient des drapeaux et des objets choisis, entremêlés exprès. Deux des trois coffres portent un nom inventé.
+
+| Cas | Avant | Après (s25c-melange, hôte et invité) |
+| --- | --- | --- |
+| Coffre de A, quête de B, puis l'arme de A | la nature du partage n'était pas gardée par joueur | l'arme reste à A |
+| Quête de B, coffre de A, puis la récompense de B | même défaut : récompense prise pour un butin | 7 fruits reçus une fois |
+| Quête de A, puis un coffre de A | l'arme du coffre notée comme récompense de la quête | journal : la quête et ses 3 fruits seulement |
+| Quête reçue quand la sauvegarde est interdite | drapeau en attente, récompense jetée (vu dans s25-melange) | l'étape attend avec ses objets, puis les donne |
+| Quête reçue juste après un chargement | pas notée au journal (vu dans s25b-melange) | notée avec ses objets |

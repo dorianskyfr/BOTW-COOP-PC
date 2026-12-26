@@ -168,13 +168,17 @@ static int sj_record(uint8_t kind, const char *flag, const SjItem *items, int n,
 
 // ---- hooks called by upstream code (gate.inc)
 // Our own step (acq_send / a same-tick flag): flag and what reached our pouch with it.
-static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n) {
+static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n, int32_t rupees) {
     if (!(seamless_prog_on() || sj_own_on()) || hashid || !seamless_story_flag(flag)) return;
     SjItem it[SJ_ITEMS];
     int m = 0;
     for (int i = 0; i < n && m < SJ_ITEMS; i++) {
         snprintf(it[m].name, sizeof it[m].name, "%s", items[i].name);
         it[m++].count = items[i].count;
+    }
+    if (rupees > 0 && m < SJ_ITEMS && foundrupees_on()) {  // (a quest paid in rupees: who was away gets them too)
+        snprintf(it[m].name, sizeof it[m].name, "%s", FOUND_RUPEE_NAME);
+        it[m++].count = rupees > 999 ? 999 : rupees;
     }
     if (sj_record(SJ_KIND_FLAG, flag, it, m, coop_net_my_id()) >= 0)
         LOG("[seamless] journal: %s (ours, %d item kinds)\n", flag, m);
@@ -183,6 +187,7 @@ static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem 
 static struct { int k; uint64_t at_ns; } sj_peer_last[8] = {{-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
                                                          {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}};
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin) {
+    sj_peer_last[origin & 7].k = -1;  // (a chest opened right after a step: its item is not the step's reward)
     if (!seamless_prog_on() || hashid || !seamless_story_flag(flag) || !sid_trusted(origin)) return;
     int k = sj_record(SJ_KIND_FLAG, flag, NULL, 0, origin);
     sj_peer_last[origin & 7].k = k, sj_peer_last[origin & 7].at_ns = plat_now_ns();
@@ -209,6 +214,7 @@ static struct SjPending {
     SsFrom from;           // whose items these are, and how many are still to come (seamless_store.h)
     uint8_t tries;
     bool gone;             // (done: taken out at the end of the frame)
+    bool live;             // a step done just now by a partner, while we were busy (seamless_live_hold)
 } sj_pend[SJ_PENDING];
 static int sj_pend_n;
 static int sj_rx_last[8] = {-1, -1, -1, -1, -1, -1, -1, -1};  // (the pending entry each player's items go to)
@@ -306,6 +312,48 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     return true;
 }
 
+// A partner's quest step while we are in a menu, or where saving is off (a boss, a timed challenge). It was set at once
+// or held by QUESTBUSY, and its reward was dropped: held, or five minutes in the menu, or the queue lost with a crash.
+// It waits here with its items like a step caught up; done by ourselves in the meantime, our own reward is the one.
+static bool sj_restore_checked(void);
+static int sj_live[8] = {-1, -1, -1, -1, -1, -1, -1, -1};  // (the held step each player's next items belong to)
+static bool seamless_live_hold(const EvWorld *w, int origin) {
+    if (origin < 0) return false;
+    int o = origin & 7;
+    sj_live[o] = -1;
+    if (!w) return false;
+    bool behind = false;  // (one held already: the next one behind it, in order)
+    for (int i = 0; i < sj_pend_n; i++) behind |= sj_pend[i].live && sj_pend[i].origin == origin;
+    if (!seamless_prog_on() || !seamless_story_flag(w->flag) || !sid_trusted(origin) || gdt_get_bool(w->flag) != 0 ||
+        !(behind || local_paused() || save_forbidden_by_game() || !sj_restore_checked()))  // (right after a load: our journal
+        // is not open yet, the step would not be in it)
+        return false;
+    int had = sj_pend_n, k = sj_pend_add(SJ_KIND_FLAG, w->flag, origin, false, false);
+    if (k < 0) return false;
+    peer_world_taken = k == had;  // (waiting already: with the items it came with)
+    if (k != had) return true;
+    sj_pend[k].live = true;
+    sj_pend[k].from.origin = origin;
+    snprintf(sj_pend[k].who, sizeof sj_pend[k].who, "%s", sid_uid_of(origin));
+    sj_live[o] = k;
+    LOG("[seamless] step %s from player %d waits with its items until we are free\n", w->flag, origin);
+    return true;
+}
+static bool seamless_live_item(const EvItem *it, int origin) {
+    if (origin < 0) return false;
+    int k = sj_live[origin & 7];
+    if (k < 0 || k >= sj_pend_n) return false;
+    SsFrom one = {origin, 0, 1, 0};
+    if (!ss_item_take(&sj_pend[k].e, &one, it->name, it->count))
+        LOG("[seamless] step %s: %s x%d NOT kept with it\n", sj_pend[k].e.flag, it->name, it->count);
+    return true;
+}
+// Whether an item reaches everybody another way: the shared pouch, the shared wallet.
+static bool sj_item_pooled(const char *name) {
+    if (!strcmp(name, FOUND_RUPEE_NAME)) return !foundrupees_on();
+    return shared_inv_on() && sharedinv_handles_name(name);
+}
+
 static void sj_mark_applied(const char *flag) {  // (upstream's own record: not sent back, kept over a death reload)
     session_flag_record(flag, 0, 0);
     applied[applied_next].crc = crc_of(flag), applied[applied_next].at_ns = plat_now_ns();
@@ -356,7 +404,6 @@ static bool sj_free(void) {
 }
 static bool sj_calm(void) { return sj_free() && !save_forbidden_by_game(); }
 
-static bool sj_restore_checked(void);
 static void sj_pending_frame(Cpu *c, uint64_t now) {
     if (!sj_pend_n || !sj_free() || !sj_restore_checked()) return;
     // (s9-ganon3: Ganon's sanctum forbids saving from its entrance on. A player who came back there after the victory
@@ -376,7 +423,7 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
             p->gone = any_gone = true;
             continue;
         }
-        if (nosave && !seamless_ending_entry(p->e.flag)) continue;
+        if (nosave && !seamless_ending_entry(p->e.flag) && !(p->live && now - p->at_ns > QUESTBUSY_MAX_NS)) continue;
         if (!p->restore && !sid_trusted(p->origin)) {  // (G7: the other mode, or a duplicated id)
             LOG("[seamless] %s from player %d dropped: that player's progress is not taken here (mode / id)\n",
                 p->e.flag, p->origin);
@@ -422,6 +469,7 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                     sj_mark_applied(p->e.flag);
                     quest_take_note(p->e.flag);  // (QUESTTAKE: an item the step consumes)
                     for (int k = 0; k < p->e.n_items; k++) {
+                        if (sj_item_pooled(p->e.items[k].name)) continue;
                         if (ss_item_single(p->e.items[k].name) && pouch_count_of(p->e.items[k].name) > 0) {
                             snprintf(list + strlen(list), sizeof list - strlen(list), " %s (ours already)", p->e.items[k].name);
                             continue;
@@ -430,28 +478,34 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                         snprintf(list + strlen(list), sizeof list - strlen(list), " %s x%d", p->e.items[k].name,
                                  (int)p->e.items[k].count);
                     }
-                    sj_record_who(SJ_KIND_FLAG, p->e.flag, p->e.items, p->e.n_items, p->origin, p->who);
+                    int k = sj_record_who(SJ_KIND_FLAG, p->e.flag, p->e.items, p->e.n_items, p->origin, p->who);
+                    if (p->live) sj_peer_last[p->origin & 7].k = k, sj_peer_last[p->origin & 7].at_ns = now;  // (an item still to come)
                 } else if (++p->tries < 10) remove = false;  // (again at the next turn)
                 LOG("[seamless] %s %s from player %d: %s%s%s\n", p->restore ? "restored" : p->catchup ? "caught up" : "step",
                     p->e.flag, p->origin, ok ? "set" : "could NOT be set", list[0] ? ", items:" : "", list);
                 done++;
             } else if (v == 1) {
                 sj_record_who(SJ_KIND_FLAG, p->e.flag, NULL, 0, p->origin, p->who);  // (done here already: no item twice)
+                if (p->live) peer_ev_taken[p->origin & 7] = false;
             }
         }
         if (remove) p->gone = any_gone = true;
     }
     if (!any_gone) return;
-    int at[8], w = 0;  // (kept in order: a quest's steps are set in the order they were done)
-    for (int o = 0; o < 8; o++) at[o] = -1;
+    int at[8], live[8], w = 0;  // (kept in order: a quest's steps are set in the order they were done)
+    for (int o = 0; o < 8; o++) at[o] = live[o] = -1;
     for (int i = 0; i < sj_pend_n; i++) {
         if (sj_pend[i].gone) continue;
-        for (int o = 0; o < 8; o++) if (sj_rx_last[o] == i) at[o] = w;
+        for (int o = 0; o < 8; o++) {
+            if (sj_rx_last[o] == i) at[o] = w;
+            if (sj_live[o] == i) live[o] = w;
+        }
         if (w != i) sj_pend[w] = sj_pend[i];
         w++;
     }
     sj_pend_n = w;
     memcpy(sj_rx_last, at, sizeof at);
+    memcpy(sj_live, live, sizeof live);
 }
 
 // ---- our steps: a collective step's trigger that turned on here

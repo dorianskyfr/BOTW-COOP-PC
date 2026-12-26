@@ -4,6 +4,10 @@
 
 ### Unreleased
 
+- Rewards: a quest finished by a friend while you were in a menu, in a boss fight or just loaded in waits with its reward
+  (the reward was dropped). Quests paid in rupees also pay who was away.
+- Three players or more: items shared at the same moment no longer get mixed up (a quest reward could stay with one player,
+  a chest's weapon could be given to all). A chest opened right after a quest step is no longer noted as its reward.
 - Progress journal: a line cut by a crash no longer takes the next one with it, a failed write is tried again, and ids are
   never left half written. Damaged files are repaired, and the old one is kept beside them.
 - Progress: a player who joins a long game while busy gets every step (only the first 1,024 before).
