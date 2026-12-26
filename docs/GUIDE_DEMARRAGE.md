@@ -16,7 +16,7 @@ BOTW Seamless Coop permet de jouer à plusieurs (2 à 8) à Breath of the Wild s
 
 La première installation est longue. Comptez 15 à 40 minutes selon le PC (environ 21 minutes sur un Ryzen 5 5600X). Si elle s'arrête, relancez et cliquez « REPRENDRE ».
 
-Le lanceur télécharge le moteur Savage Wind 0.7.1-beta.1 chez son auteur. N'utilisez pas le programme de mise à jour de Savage Wind sur ce moteur : seule cette version est compatible.
+Le lanceur télécharge le moteur Savage Wind 0.7.2-beta.1 chez son auteur. N'utilisez pas le programme de mise à jour de Savage Wind sur ce moteur : seule cette version est compatible.
 
 ## Choisir un pseudo
 Ouvrez « Mon profil » et remplissez « PSEUDO » (23 lettres au plus). Choisissez aussi la langue du jeu.

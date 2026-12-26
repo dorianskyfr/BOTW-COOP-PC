@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -68,8 +69,22 @@ public sealed partial class Engine
         return (Latest, zip);
     }
 
-    /// <summary>Installe ou met à jour. Le profil co-op est copié avant tout remplacement.</summary>
-    public async Task InstallAsync(Action<int, string> progress, CancellationToken stop)
+    /// <summary>La version à installer demande un autre moteur que celui en place, et ce lanceur sait l'y amener.</summary>
+    bool WantsEngine(ReleaseInfo info) => Game is { } g && info != null && g.GameLibId != "" && g.Incompatibility(info.GameLib) != null && info.GameLib.Any(SavageWind.GameLibs.Contains);
+    public bool EngineUpgrade
+    {
+        get
+        {
+            try { return WantsEngine(Newest == Latest?.Version ? Latest : VersionStore.Bundled()?.Info); }
+            catch (Exception e) when (e is IOException || e is FormatException || e is UserError) { return false; }
+        }
+    }
+
+    /// <summary>
+    /// Installe ou met à jour. Le profil co-op est copié avant tout remplacement. « engine » : le joueur a accepté la mise à
+    /// niveau d'un Savage Wind que ce lanceur n'a pas installé.
+    /// </summary>
+    public async Task InstallAsync(Action<int, string> progress, CancellationToken stop, bool engine = false)
     {
         var game = NeedGame();
         if (GameInstall.GameRunning()) throw new UserError("Le jeu est ouvert. Fermez-le avant d'installer ou de mettre à jour.");
@@ -77,6 +92,8 @@ public sealed partial class Engine
         var (info, zip) = await BestSourceAsync((p, t) => progress(p / 2, t), stop).ConfigureAwait(false);
         // (le paquet livré avec le lanceur date de son téléchargement : il ne remplace jamais un mod plus récent)
         if (IsNewer(Installed, info.Version)) throw new UserError($"Le mod installé ({Installed}) est plus récent que celui à portée ({info.Version}). Vérifiez votre connexion internet, puis recommencez.");
+        // Le mod est déjà téléchargé et vérifié quand la partie longue commence.
+        if (WantsEngine(info)) await new GameSetup(this, game.Dir).UpgradeAsync(engine, (p, t) => progress(50 + p * 45 / 100, t), stop).ConfigureAwait(false);
         await Task.Run(() => InstallFrom(game, info, zip, (p, t) => progress(50 + p / 2, t), stop)).ConfigureAwait(false);
         try { Files.DeleteTree(Path.Combine(AppPaths.Data, "downloads")); } catch (IOException) { }
     }
@@ -120,7 +137,8 @@ public sealed partial class Engine
         await Task.Run(() => InstallFrom(game, kept.Value.Info, kept.Value.Zip, progress, stop)).ConfigureAwait(false);
     }
 
-    public bool CanRollback => Settings.PreviousVersion != "" && Settings.PreviousVersion != Installed && VersionStore.Get(Settings.PreviousVersion) != null;
+    /// <summary>Une version précédente faite pour un autre moteur n'est pas proposée : elle ne démarrerait pas.</summary>
+    public bool CanRollback => Settings.PreviousVersion != "" && Settings.PreviousVersion != Installed && VersionStore.Get(Settings.PreviousVersion) is { } old && Game?.Incompatibility(old.Info.GameLib) == null;
 
     public async Task RollbackAsync(Action<int, string> progress, CancellationToken stop)
     {

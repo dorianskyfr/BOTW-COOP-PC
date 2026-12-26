@@ -99,7 +99,7 @@ public sealed partial class MainForm
             var m = (CoopMode)_mode.SelectedIndex;
             if (m == CoopMode.Custom) { ShowAdvanced(true); ShowRules(ReadRules()); return; }
             var r = Rules.For(m);
-            r.PlayerDamage = _hurt.On;
+            r.PlayerDamage = _hurt.On; r.Expert = _expert;
             ShowAdvanced(false);
             ShowRules(r);
         };
@@ -108,12 +108,14 @@ public sealed partial class MainForm
 
     void ShowAdvanced(bool on) { _advanced.Visible = on; _ruleList.Visible = !on; _more.Text = on ? "Voir le résumé" : "Réglages avancés"; }
 
-    Rules ReadRules() => new() { Progress = _progress.On, SharedLoot = _loot.On && _progress.On, Scenes = _scenes.On, FightInvites = _invites.On, BloodMoon = _moon.On, StoryVoices = _voices.On, PlayerDamage = _hurt.On };
+    Rules ReadRules() => new() { Progress = _progress.On, SharedLoot = _loot.On && _progress.On, Scenes = _scenes.On, FightInvites = _invites.On, BloodMoon = _moon.On, StoryVoices = _voices.On, PlayerDamage = _hurt.On, Expert = _expert };
+    bool? _expert;   // la difficulté de l'aventure choisie : fixée à sa création, seulement montrée ici
 
     /// <summary>Montre des règles. Le nom du mode vient des règles : changer un réglage de fond passe tout seul en « Personnalisé ».</summary>
     void ShowRules(Rules r)
     {
         _ruling = true;
+        _expert = r.Expert;
         _progress.On = r.Progress; _loot.Enabled = r.Progress; _loot.On = r.SharedLoot; _scenes.On = r.Scenes; _invites.On = r.FightInvites; _moon.On = r.BloodMoon; _voices.On = r.StoryVoices; _hurt.On = r.PlayerDamage;
         _mode.SelectedIndex = (int)r.Mode;
         _pitch.Text = Rules.Pitch(r.Mode);
@@ -185,7 +187,9 @@ public sealed partial class MainForm
         _hostPass.Text = a.Password;
         _open.On = !a.Closed;
         ShowAdvanced(false);
-        ShowRules(a.Rules ?? Rules.Of(_e.Settings));
+        a.Rules ??= Rules.Of(_e.Settings);
+        a.LearnDifficulty();
+        ShowRules(a.Rules);
     }
 
     /// <summary>Installe le mod s'il manque encore ; faux si le joueur renonce.</summary>
@@ -208,7 +212,7 @@ public sealed partial class MainForm
             // Les règles déjà choisies à l'écran valent pour l'aventure que l'on crée là.
             var wanted = ReadRules();
             int max = _max.SelectedIndex;
-            if (CreateAdventure() is { } made) { LoadPlayPicker(made.Id); ShowRules(wanted); _max.SelectedIndex = max; }
+            if (CreateAdventure() is { } made) { LoadPlayPicker(made.Id); wanted.Expert = made.Rules.Expert; ShowRules(wanted); _max.SelectedIndex = max; }
         }
         if (_pick.SelectedIndex < 0) return;
         var a = Adventure.Open(_choices[_pick.SelectedIndex].Dir);
@@ -388,7 +392,7 @@ public sealed partial class MainForm
     string Describe(Adventure a)
     {
         var s = Summary(a.World);
-        return (s == null ? "Nouvelle partie, pas encore commencée." : (s.Hard ? "Mode Expert · " : "Mode Normal · ") + $"{s.Hearts} cœurs · {s.Shrines} sanctuaires\n" + (s.Beasts.Length == 0 ? "Aucune créature divine libérée" : "Créatures divines : " + string.Join(", ", s.Beasts)))
+        return (s == null ? (a.Rules?.Expert == true ? "Nouvelle partie en mode Expert, pas encore commencée." : "Nouvelle partie, pas encore commencée.") : (s.Hard ? "Mode Expert · " : "Mode Normal · ") + $"{s.Hearts} cœurs · {s.Shrines} sanctuaires\n" + (s.Beasts.Length == 0 ? "Aucune créature divine libérée" : "Créatures divines : " + string.Join(", ", s.Beasts)))
             + $"\nMode {Rules.NameOf((a.Rules ?? Rules.Of(_e.Settings)).Mode)} · jouée {Hours(a.Seconds)}, " + (a.Played == DateTime.MinValue ? "jamais ouverte" : "dernière fois " + Ago(a.Played)) + $"\n{a.Players.Count + 1} joueur{(a.Players.Count > 0 ? "s" : "")} connu{(a.Players.Count > 0 ? "s" : "")}";
     }
 
@@ -467,7 +471,18 @@ public sealed partial class MainForm
     {
         var r = Prompt.Ask(this, _k, "Nouvelle aventure", "Vous partez d'une nouvelle partie. Pour continuer une partie existante, utilisez « Importer » dans Mes aventures.", ("NOM DE L'AVENTURE", string.Format(Lang.English ? "{0}'s adventure" : "Aventure de {0}", _e.Settings.Nickname == "" ? "Link" : _e.Settings.Nickname), false));
         if (r == null) return null;
-        var a = Adventure.Create(r[0]);
+        bool expert = false;
+        if (_e.Game?.HasDlc == true)
+        {
+            var c = Prompt.Choose(this, _k, "Difficulté", "Elle vaut pour tous les joueurs et ne se change plus ensuite.", new[]
+            {
+                new Row { Key = "normal", Title = "Normale", Detail = "Le jeu d'origine. Conseillée pour une première aventure." },
+                new Row { Key = "expert", Title = "Expert", Detail = "Ennemis plus forts, qui regagnent leur vie. Les deux DLC chez chacun." },
+            });
+            if (c == null) return null;
+            expert = c.Key == "expert";
+        }
+        var a = Adventure.Create(r[0], expert);
         LoadAdventures(a.Id);
         _line.Text = "Aventure créée.";
         return a;

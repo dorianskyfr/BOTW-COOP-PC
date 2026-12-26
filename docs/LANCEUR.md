@@ -11,6 +11,10 @@ Voir le [guide de démarrage](GUIDE_DEMARRAGE.md), puis [Multijoueur](MULTIJOUEU
 [Mises à jour](MISES_A_JOUR.md). Le lanceur installe tout depuis les fichiers du joueur : il télécharge le moteur Savage Wind
 chez son auteur, prépare le jeu, puis pose le mod.
 
+### Difficulté
+
+Elle se choisit à la création d'une aventure et vaut pour tous les joueurs. Le choix n'apparaît que si votre jeu préparé contient les deux DLC, nécessaires au mode Expert. Au premier lancement, la partie commence directement dans le mode choisi, chez l'hôte et chez les invités. Ensuite, l'écran titre s'ouvre dans ce mode et « Continuer » reprend la partie. Si l'écran titre est dans l'autre mode, le jeu demande « Voulez-vous jouer en mode expert ? » : répondez « OK ». Une aventure déjà commencée garde la difficulté de sa sauvegarde.
+
 ### Avertissement SmartScreen
 
 Les programmes ne portent pas de signature de code payante. Windows peut donc afficher « Windows a protégé votre

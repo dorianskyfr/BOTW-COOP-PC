@@ -536,7 +536,8 @@ public sealed partial class MainForm : Form
             new Row { Key = "n", Title = "Réseau", Detail = Net_, Dot = _e.Rendezvous == "" ? Theme.Warn : Theme.Ok },
         });
         ReleaseInfo news = latest;
-        try { news ??= VersionStore.Bundled()?.Info; } catch (Exception e) when (e is IOException || e is FormatException || e is UserError) { }
+        // (le paquet livré avec le lanceur peut dater : ses nouveautés ne sont plus celles du mod en place)
+        try { news ??= VersionStore.Bundled()?.Info is { } b && (installed == "" || SemVer.Parse(b.Version).CompareTo(SemVer.Parse(installed)) >= 0) ? b : null; } catch (Exception e) when (e is IOException || e is FormatException || e is UserError) { }
         _newsTitle.Text = news == null ? "NOUVEAUTÉS" : "NOUVEAUTÉS DE LA VERSION " + news.Version.ToUpperInvariant();
         _news.Text = news == null ? Lang.T("Aucune version publiée connue sur ce canal pour l'instant.") : news.Notes.Replace("\r\n", "\n").Replace("\n", "\r\n");
 
@@ -608,6 +609,7 @@ public sealed partial class MainForm : Form
     {
         try
         {
+            if (_e.Game != null) GameSetup.RecoverLib(_e.Game.Dir);
             if (_e.Game != null && _e.Game.Problem() == null && Installer.Recover(_e.Game)) _line.Text = "Une installation interrompue a été annulée ; l'ancienne version est en place.";
             var r = SelfUpdate.Finish(AppPaths.Exe);
             for (int i = 0; updated && r == null && i < 40; i++) { await Task.Delay(250); r = SelfUpdate.Finish(AppPaths.Exe); }
@@ -685,8 +687,16 @@ public sealed partial class MainForm : Form
             _line.Text = _e.Latest == null ? "Aucune version publiée sur ce canal pour l'instant." : "Vous avez déjà la dernière version.";
             return;
         }
+        RefreshAll();   // (les nouveautés se lisent derrière la question)
         if (!Consent()) return;
-        await _e.InstallAsync(Progress, _work.Token);
+        bool engine = _e.EngineUpgrade;
+        if (engine && !Ask($"Cette version utilise un moteur plus récent, Savage Wind {SavageWind.Version}.\n\nLe lanceur va le télécharger chez son auteur, puis adapter le jeu à ce PC : 10 à 40 minutes, une seule fois. Vos aventures et vos sauvegardes ne changent pas."
+            + (GameSetup.Ours(_e.NeedGame().Dir) ? "" : "\n\nCe Savage Wind n'a pas été installé par ce lanceur : il sera mis à niveau dans son dossier, y compris pour jouer en solo.") + "\n\nContinuer maintenant ?"))
+        {
+            _line.Text = "Mise à jour remise à plus tard. Tous les joueurs doivent avoir la même version.";
+            return;
+        }
+        await _e.InstallAsync(Progress, _work.Token, engine);
         _line.Text = "Mod " + _e.Installed + " installé.";
     }
 

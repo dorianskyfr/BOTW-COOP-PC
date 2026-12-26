@@ -24,6 +24,7 @@
 #include "control_cells.h"
 #include "control_mem.h"
 #include "coop_net.h"
+#include "coop_switch.h"
 #include "coop_steam.h"
 #include "coop_split.h"
 #include "coop_split_hud.h"
@@ -31,6 +32,7 @@
 #include "framepace.h"
 #include "game_flags.h"
 #include "game_sites.h"
+#include "map_stamps.h"
 #include "platform.h"
 #include "hle.h"
 #include "rt.h"
@@ -164,7 +166,10 @@ static bool code_matches(void) {
 }
 
 static void call(Cpu *c, uint64_t fn) { guest_call(c, fn); }
+#include "coop/coop_common.h"  // the small helpers every part uses
+#include "coop/bootmem.inc"  // guest scratch memory, forgotten at an in-place restart
 
+static uint64_t spawn_heap(void);
 static uint64_t create_mem;  // guest block reused by every creation (reset on reboot)
 static void do_spawn(Cpu *c) {
     // Guest memory for this request (hle_alloc never frees). A preload keeps its link (the game fills it later), so it
@@ -174,8 +179,10 @@ static void do_spawn(Cpu *c) {
     if (!m) { snprintf(req.why, sizeof req.why, "no guest memory"); req.state = COOP_FAILED; return; }
     uint64_t link = m, params = m + 0x40, key = m + 0x140, pos = m + 0x160, name = m + 0x180;
     memcpy((void *)(uintptr_t)name, req.name, strlen(req.name) + 1);
-    uint64_t creator = LD64(LD64(A_CREATOR_SLOT));
-    uint64_t heap = LD64(LD64(LD64(A_HEAPS_SLOT)) + 0x28);
+    uint64_t cslot = LD64(A_CREATOR_SLOT);
+    uint64_t creator = cslot >= GUEST_LO && cslot < GUEST_HI ? LD64(cslot) : 0;
+    if (creator < GUEST_LO || creator >= GUEST_HI) creator = 0;
+    uint64_t heap = spawn_heap();
     if (!creator || !heap) {
         snprintf(req.why, sizeof req.why, "actor creator not ready (creator %llx heap %llx)",
                  (unsigned long long)creator, (unsigned long long)heap);
@@ -369,12 +376,12 @@ static char shold_local_as[32];  // our Link's slot 0 AS (coop/avatar.inc publis
 static volatile int refuse_dev;  // `coop refuse` (dev, a two-game test): one creation the game refuses
 static bool spawn_backoff_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_SPAWNBACKOFF") && !strcmp(getenv("SAVAGEWIND_COOP_SPAWNBACKOFF"), "0"));
+    if (on < 0) on = sw_on(SPAWNBACKOFF);
     return on;
 }
 static bool spawn_hold_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_SPAWNHOLD") && !strcmp(getenv("SAVAGEWIND_COOP_SPAWNHOLD"), "0"));
+    if (on < 0) on = sw_on(SPAWNHOLD);
     return on;
 }
 // (2026-11-29, Sheikah Tower Demo025_2 host crash): Demo025_2 lasts >20 s and Link's AS is a scene AS (not "Demo*"),
@@ -383,7 +390,7 @@ static bool spawn_hold_on(void) {
 // tower transitions. SAVAGEWIND_COOP_TOWERHOLD=0: off.
 static bool towerhold_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_TOWERHOLD") && !strcmp(getenv("SAVAGEWIND_COOP_TOWERHOLD"), "0"));
+    if (on < 0) on = sw_on(TOWERHOLD);
     return on;
 }
 static bool spawn_hold_demo_event(const char *nm) {
@@ -399,7 +406,7 @@ static bool spawn_hold_tower_event(const char *nm) {
 static bool reload_guard(void);  // (coop/reload.inc)
 static bool reload_hold(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_RELOADHOLD") && !strcmp(getenv("SAVAGEWIND_COOP_RELOADHOLD"), "0"));
+    if (on < 0) on = sw_on(RELOADHOLD);
     return on && reload_guard();
 }
 // Once per frame, before anything creates actors (rt_coop_game_frame).
@@ -471,15 +478,15 @@ static uint64_t spawn_gap_last;
 // without tripping a 2 s retry penalty or logging a false "could not create". SAVAGEWIND_COOP_PUPGAP=0: off.
 static bool spawn_gap_busy(const char *name) {
     static int on = -1, pup = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_SPAWNGAP") && !strcmp(getenv("SAVAGEWIND_COOP_SPAWNGAP"), "0"));
-    if (pup < 0) pup = !(getenv("SAVAGEWIND_COOP_PUPGAP") && !strcmp(getenv("SAVAGEWIND_COOP_PUPGAP"), "0"));
+    if (on < 0) on = sw_on(SPAWNGAP);
+    if (pup < 0) pup = sw_on(PUPGAP);
     if (!on || !pup || strncmp(name, "Dm_Coop", 7)) return false;
     uint64_t now = plat_now_ns();
     return spawn_gap_last && now - spawn_gap_last < SPAWN_GAP_NS;
 }
 static bool spawn_gap_hold(const char *name) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_SPAWNGAP") && !strcmp(getenv("SAVAGEWIND_COOP_SPAWNGAP"), "0"));
+    if (on < 0) on = sw_on(SPAWNGAP);
     if (!on || strncmp(name, "Dm_Coop", 7)) return false;
     uint64_t now = plat_now_ns();
     if (spawn_gap_last && now - spawn_gap_last < SPAWN_GAP_NS) return true;
@@ -600,6 +607,7 @@ static void castle_named(void);
 static int castle_story(const char *flow, const char *entry);
 static float castle_story_range(const char *flow, const char *entry, float def);
 static void castle_missed(const char *flow, const char *entry, const char *why);
+static void castle_starting(const char *flow, const char *entry);
 #define CASTLE_OWN_WAIT 20000000000ull  // (story.inc: how long a castle cutscene waits for our own flow to call it)
 // (2026-11-14) Captured Memories hooks used by earlier parts (coop/memories.inc)
 static void memories_named(void);
@@ -612,40 +620,10 @@ static void local_aim(Cpu *c, uint64_t pa, CoopState *s);  // (coop/aim.inc, cal
 struct RemoteAv { uint64_t actor; int pid; bool partner, fresh; CoopState rs; };
 static struct RemoteAv rav[COOP_MAX_PLAYERS];
 static int rav_n;
-// (coop-multi) Function-local statics of the avatar's receive path that hold per-avatar state, moved here so that
-// coop/multi.inc can swap them with the rest of an avatar's state (one avatar per extra player).
-static struct {
-    uint64_t avatar_last_ns;                                        // avatar_frame
-    float lead_y, lead_vy; uint64_t lead_ns; bool lead_have;        // avatar_frame (vertical lead, 2026-11-21)
-    bool uw_zeroed[1 + COOP_ARMOR_SLOTS]; uint64_t uw_was[1 + COOP_ARMOR_SLOTS];  // astree_upper_weight
-    bool ha_set[1 + COOP_ARMOR_SLOTS]; uint64_t ha_was[1 + COOP_ARMOR_SLOTS];     // astree_horse_aim
-    float ha_w01_was[1 + COOP_ARMOR_SLOTS];
-    float rh_last[3]; bool rh_have_last;                            // horse_reins_hands
-    uint64_t hf_twin_ns; bool hf_twin; uint64_t hf_last_ns;         // horse_frame
-    uint8_t hf_shown_coat, hf_shown_socks; unsigned hf_tick;
-    unsigned cf_last; bool cf_armed; uint8_t cf_seq_was; uint64_t cf_h;  // charge_fx
-    uint64_t rp_refire_ns;                                          // ripple_frame
-    bool fx_swim_fix;                                               // avatarfx.inc (per avatar, swapped)
-    bool fx_wade;                                                   // avatarfx.inc: the partner wades (WADE)
-    float fx_wade_last; uint64_t fx_wade_ns;                        // avatarfx.inc: last wading depth, when seen
-    struct { uint64_t actor; bool swim; unsigned splashes; float vmin; uint64_t vmin_t; int vhold; uint32_t vbits; } af_s;  // avatarfx_frame
-    struct { float vprev, vmin, land_v; uint64_t vmin_t, land_t, jump_t; unsigned n; bool land_pend; } af_w;  // avatarfx.inc wadesplash_frame
-    uint16_t st_was_as; uint8_t st_was_seq;                         // steps_frame
-    uint16_t sw_was[2]; uint8_t sw_was_seq[2]; int sw_was_anim; uint8_t sw_was_anim_seq;  // swings_frame
-    uint16_t gs_was[COOP_AS_SLOTS * COOP_AS_LAYERS]; uint8_t gs_was_seq[COOP_AS_SLOTS * COOP_AS_LAYERS];  // gearsnd_frame
-    int gs_was_up; uint8_t gs_was_up_seq; uint64_t gs_ns[4];
-    uint64_t as_ns[4], glide_h; bool gliding;                       // actsnd_frame (PARTNERSND2)
-    uint16_t ac_was[COOP_AS_SLOTS * COOP_AS_LAYERS]; uint8_t ac_was_seq[COOP_AS_SLOTS * COOP_AS_LAYERS];
-    bool mg_on, mg_moving; float mg_tip[3]; uint64_t mg_h, mg_move_h, mg_ns, mg_still_ns;  // magne_snd_frame (PARTNERSND3)
-    uint8_t es_seq; bool es_had; int es_next; uint64_t es_start_ns, es_end_ns; uint8_t es_kind;  // eat_snd_frame
-    float cl_prev[4][3], cl_peak[4]; uint64_t cl_ns[4], cl_prev_ns; bool cl_have;
-    int ss_was; uint64_t ice_h, fire_h, shock_h, shock_end_ns;                                           // status_frame
-    uint32_t status_unit; bool fire_shown, ice_shown;
-    uint64_t dress_actor, dress_ns;                                 // dress_frame (Seamless): this figure was seen dressed
-} avl = {.sw_was_anim = -1};
-static volatile int multi_in;  // (coop/multi.inc: game thread is swapping a remote player's context)
-// The swap itself calls the game (astree_play_all...), and the game calls our hooks back on the same thread: there the
-// statics are the right player's. Only another thread must leave them alone meanwhile.
+#include "coop/player_state.inc"  // what is kept about one other player (rp)
+static volatile int multi_in;  // (coop/multi.inc: the game thread is doing an extra player: rp points at them)
+// That work calls the game (astree_play_all...), and the game calls our hooks back on the same thread: there rp is the
+// right player. The hooks on other threads (their rp is the partner) skip these moments.
 static _Thread_local bool multi_mine;
 static bool multi_foreign(void) { return !multi_mine && __atomic_load_n(&multi_in, __ATOMIC_ACQUIRE); }
 static void environment_publish(Cpu *c, CoopState *s);
@@ -713,8 +691,8 @@ static uint8_t elemarrow_publish(uint64_t pa);
 #include "coop/rails.inc"  // (2026-11-21, protocol 94) shrine rail lifts in step: the guest's follow the host's
 
 #include "coop/doors.inc"  // (2026-11-21) house doors the other player opens open here too
-#include "coop/footik.inc"  // (FOOTIK, 2026-12-15) the avatar's feet on the ground of slopes (before multi.inc: swapped per avatar)
-#include "coop/multi.inc"  // (coop-multi) one avatar per extra player (n4: after objects.inc, its bodies are swapped too)
+#include "coop/footik.inc"  // (FOOTIK, 2026-12-15) the avatar's feet on the ground of slopes (before multi.inc: multi_run uses it)
+#include "coop/multi.inc"  // (coop-multi) one avatar per extra player (n4: after objects.inc, multi_run uses its bodies)
 #include "coop/avatarbolt.inc"  // (AVATARBOLT, #31) a storm strike on our own Link's gear is shared (after multi.inc: dev log)
 #include "coop/looks.inc"  // (coop-looks, protocol 65) tunic colour per player, names above the other players' heads
 #include "coop/outline.inc"  // (2026-12-01, issue #19) outline on the other players: capsules for the renderer's post pass
@@ -744,6 +722,7 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/enemyloot.inc"  // (ENEMYLOOT) one set of enemy loot: the side that runs the enemy shares it
 #include "coop/gone.inc"  // (116, GONE) what one player destroys is gone in the other game too
 #include "coop/enemyweapon.inc"  // (116, WEAPONSYNC) an enemy's weapons, the same in every game
+#include "coop/beastwp.inc"  // (129, BEASTWP, #159) Dark Beast Ganon's weak points, the same in both games
 #include "coop/hostsave.inc"  // (118, HOSTSAVE) "Host saves for everyone": the guests save / load along with the host
 #include "coop/seamless_foekeep.inc"  // (BOTW Seamless Coop, FOEKEEP) a following enemy copy our game deletes by itself
 #include "coop/seamless_progress.inc"  // (BOTW Seamless Coop) collective progression journal: catch-up, steps, reload
@@ -752,16 +731,17 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/zelda.inc"  // (BOTW Seamless Coop, ZELDACALL) Zelda's calls heard by every player
 #include "coop/seamless_castle.inc"  // (BOTW Seamless Coop) a Blight beaten together stays beaten after a death
 #include "coop/seamless_heaps.inc"  // (BOTW Seamless Coop) room for the partners in the game's small fixed heaps
+#include "coop/seamless_newgame.inc"  // (BOTW Seamless Coop) an Expert adventure's first game, before any save
 #include "coop/seamless_talk.inc"  // (BOTW Seamless Coop, TALKSYNC) the story's conversations started together
 
 // Start of every game frame, on the game's main thread (runtime/hle/framepace.c rt_vfr_update).
 void rt_coop_game_frame(void) {
+    rp = &rp_partner, multi_mine = false;  // (a restart can end the last frame in the middle of an extra player)
     static bool net_started;
     if (!net_started) {
         net_started = true;
         coop_net_init();  // (the SAVAGEWIND_COOP_* environment; without it the co-op menu starts the network later)
-        if (coop_net_on() && !getenv("SAVAGEWIND_COOP_NAME") && g_settings.coop_name[0]) coop_net_set_name(g_settings.coop_name);
-        multi_snapshot();  // (multi: the avatar state as at start)
+        if (coop_net_on() && !sw_text(NAME) && g_settings.coop_name[0]) coop_net_set_name(g_settings.coop_name);
     }
     coop_steam_idle();  // (Steam started only for the co-op menu's host list: shut down when unused)
     bt_trace_frame();  // (dev, SAVAGEWIND_COOP_BTTRACE=1)
@@ -820,6 +800,7 @@ void rt_coop_game_frame(void) {
         lightning_frame(gc);
         evcalm_frame();  // (after publish_local: our Link's AS of this frame; before the avatars)
         evanim_frame();  // (coop/evcalm.inc: avatars keep animating while an event runs here)
+        jumpwake_frame(gc);  // (coop/evcalm.inc: a partner's model left behind out of view)
         evanim_dev_frame(gc);
         horse_publish(gc);  // (the horse we ride, sent with the state packet)
         avatar_frame(gc);
@@ -832,7 +813,7 @@ void rt_coop_game_frame(void) {
         looks_frame(gc);    // (coop-looks: our tunic colour out + on our own Link; the name tags placed + occluded)
         outline_frame(gc);  // (issue #19: the other players' bones as capsules for the outline pass)
         (void)enemy_hp_pct();  // (ENEMYHP: our enemy life setting out when hosting, also with no enemy near)
-        asdev_frame(gc, avatar.actor && avatar_alive() && avatar.frames >= 6 ? avatar.actor : 0);
+        asdev_frame(gc, rp->avatar.actor && avatar_alive() && rp->avatar.frames >= 6 ? rp->avatar.actor : 0);
         {
             CoopState rs;
             double rage;
@@ -847,7 +828,7 @@ void rt_coop_game_frame(void) {
             champ_frame(gc);  // (89) the partner's Champion ability effects on the avatar
             hurt_flash_frame(gc, &rs, have);  // (2026-11-15, protocol 50) the red flash when the other player is hurt
             ears_frame(gc, &rs, have);     // (2026-11-11) a hood folds the avatar's ears
-            doors_frame(gc, have ? avatar.actor : 0);  // (2026-11-21) doors the other player opens open here too
+            doors_frame(gc, have ? rp->avatar.actor : 0);  // (2026-11-21) doors the other player opens open here too
             glidefx_frame(gc, &rs, have);  // (2026-11-11) the paraglider's wind while the avatar glides
             pouch_frame(gc, &rs, have);  // (POUCH) the belt pouches on the avatar's Waist
             boltfx_frame(gc, &rs, have && rage < 1.0);  // (BOLTWARN, #31-a) a storm's warning sparks on the partner's gear
@@ -892,6 +873,7 @@ void rt_coop_game_frame(void) {
         world_frame(gc);
         arrow_fly_frame(gc);  // (protocol 74) partner's flying arrows (after world_frame: same-frame spawn)
         revive_frame(gc, plat_now_ns());
+        gdtq_frame(gc);  // (GDTQ, beast.inc: game flags that waited for a save)
         sk_frame(gc);  // (SESSIONKILLS, gate.inc: enemy kills after a reload / for a late joiner)
         tpbuddy_frame(gc);
         zelda_frame(gc);  // (ZELDACALL)
@@ -901,6 +883,7 @@ void rt_coop_game_frame(void) {
         setflag_frame(gc);
         beast_frame(gc);
         castle_frame(gc);
+        beastwp_frame(gc);
         memories_frame(gc);
         rbscan_frame(gc);
         downed_frame(gc);
@@ -1030,8 +1013,8 @@ void rt_coop_game_frame(void) {
         Cpu *c = kernel_current_cpu();
         if (c && code_matches() && in_guest(a) && in_guest(a + 0x1000)) {
             uint64_t before = enemy_target_actor(a);
-            bool av = avatar.actor && avatar_alive();
-            if (target_dev.mode == 1 && av) enemy_set_target(c, a, avatar.actor);
+            bool av = rp->avatar.actor && avatar_alive();
+            if (target_dev.mode == 1 && av) enemy_set_target(c, a, rp->avatar.actor);
             else if (target_dev.mode == 2) enemy_set_target(c, a, 0);
             uint64_t after = enemy_target_actor(a);
             LOG("[coop] target %llx (%.40s): was %.40s, now %.40s (link %llx id %x)%s\n", (unsigned long long)a,
@@ -1058,7 +1041,7 @@ void rt_coop_game_frame(void) {
     if (heap_dev) {
         heap_dev = 0;
         Cpu *c = kernel_current_cpu();
-        if (c && code_matches()) { heap_report(c, "now", 0, NULL); for (int k = 0; k < COOP_ARMOR_SLOTS; k++) if (armor_pup[k].actor && pup_alive(&armor_pup[k])) heap_report(c, "now", armor_pup[k].actor, armor_pup[k].name); }
+        if (c && code_matches()) { heap_report(c, "now", 0, NULL); for (int k = 0; k < COOP_ARMOR_SLOTS; k++) if (rp->armor_pup[k].actor && pup_alive(&rp->armor_pup[k])) heap_report(c, "now", rp->armor_pup[k].actor, rp->armor_pup[k].name); }
     }
     if (actlist.pending) {
         actlist.pending = 0;
@@ -1091,7 +1074,7 @@ void rt_coop_game_frame(void) {
     if (puppet.despawn) {
         puppet.despawn = 0;
         Cpu *c = kernel_current_cpu();
-        uint64_t a = avatar.actor ? avatar.actor : req.actor;
+        uint64_t a = rp->avatar.actor ? rp->avatar.actor : req.actor;
         if (c && code_matches() && a) {
             forget_actor(a);
             bool ok = despawn_now(c, a, ACTOR_DELETE_REASON);
@@ -1101,13 +1084,13 @@ void rt_coop_game_frame(void) {
     if (puppet.outfit) {
         puppet.outfit = 0;
         Cpu *c = kernel_current_cpu();
-        uint64_t a = avatar.actor ? avatar.actor : req.actor;
+        uint64_t a = rp->avatar.actor ? rp->avatar.actor : req.actor;
         if (c && code_matches() && a) apply_outfit(c, a);
     }
     if (puppet.armor) {
         puppet.armor = 0;
         Cpu *c = kernel_current_cpu();
-        uint64_t parent = puppet.armor_parent ? puppet.armor_parent : (avatar.actor ? avatar.actor : req.actor);
+        uint64_t parent = puppet.armor_parent ? puppet.armor_parent : (rp->avatar.actor ? rp->avatar.actor : req.actor);
         if (c && code_matches() && parent) {
             float p[3] = { *(float *)(uintptr_t)(parent + ACTOR_MTX + 0x0c),
                            *(float *)(uintptr_t)(parent + ACTOR_MTX + 0x1c),

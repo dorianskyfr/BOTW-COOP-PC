@@ -100,7 +100,7 @@ static bool st_take(Cpu *c, const StTrade *t, bool exact) {
         if (have <= 0 || (exact && have < t->count)) return false;
         int32_t want = have < t->count ? have : t->count, got = sinv_pouch_remove(c, t->item, want);
         ok = got == want;
-        if (!ok && exact && got > 0) sinv_pouch_add(c, t->item, got);
+        if (!ok && exact && got > 0) sinv_pouch_add(c, t->item, got, NULL, 0);
     } else {
         bool eq = false;
         dish_call(c, A_DISH_LOCK, mgr + 0x28, 0);
@@ -129,7 +129,7 @@ static bool st_put(Cpu *c, const StTrade *t) {
     if (st_stackable(t->type)) {
         int32_t have = pouch_count_of(t->item);
         if (have < 0 || have + t->count > 999) return false;
-        int32_t got = sinv_pouch_add(c, t->item, t->count);
+        int32_t got = sinv_pouch_add(c, t->item, t->count, NULL, 0);
         ok = got == t->count;
         if (!ok && got > 0) sinv_pouch_remove(c, t->item, got);
     } else {
@@ -138,7 +138,7 @@ static bool st_put(Cpu *c, const StTrade *t) {
         // (as dish_add: the last-added pointer tells which entry is new; a full pouch leaves it clear)
         uint64_t previous = LD64(mgr + 0x44488);
         ST64(mgr + 0x44488, 0);
-        sinv_pouch_add(c, t->item, 1);
+        sinv_pouch_add(c, t->item, 1, NULL, 0);  // (its bonus is written below)
         uint64_t added = LD64(mgr + 0x44488);
         StTrade e;
         if (added && pouch_count_of(t->item) == have + 1 && st_read(added, &e, NULL) && e.type == t->type && !strcmp(e.item, t->item)) {

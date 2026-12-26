@@ -127,6 +127,24 @@ public sealed class SaveSummary
         return best;
     }
 
+    /// <summary>Les modes présents dans les sauvegardes : vrai pour Expert.</summary>
+    public static List<bool> Modes(string saveRoot)
+    {
+        var o = new List<bool>();
+        for (int n = 0; n < 8; n++)
+        {
+            string c = Path.Combine(saveRoot, "save_0", n.ToString(), "caption.sav");
+            if (!File.Exists(c) || !File.Exists(Path.Combine(Path.GetDirectoryName(c), "game_data.sav"))) continue;
+            try
+            {
+                var cap = new GameData(File.ReadAllBytes(c), true);
+                o.Add(cap.Has("AoC_HardMode_Enabled") && cap.U("AoC_HardMode_Enabled") != 0);
+            }
+            catch (Exception e) when (e is FormatException || e is IOException) { Log.Write($"fiche {n} illisible : {e.Message}"); }
+        }
+        return o.Distinct().ToList();
+    }
+
     public static SaveSummary Of(GameData d)
     {
         var p = d.Pouch();

@@ -4,20 +4,19 @@ Two players in the same Hyrule: online on two PCs, or split screen on one PC. Th
 mod for [Savage Wind](https://github.com/Revivedx/SavageWindRecomp). Expect bugs. What changed is in
 `CHANGELOG.md`.
 
-**0.6.9.5 in one line:** with three or more players, two players far from the host now fight the same enemies, and the
-partner arrow points at every teammate at any distance. Same protocol as 0.6.9 (128): it plays with 0.6.9 to 0.6.9.4.
-(0.6.9.4: story rewards are no longer given twice, and "Shared progression" also brings the spirit orbs of shrines
-finished before a partner joined.)
+**0.7.6.1 in one line:** with Shared inventory, armor that one player upgrades is upgraded on the friend who is wearing it too, instead of leaving a copy; and a clearer message when the Savage Wind version doesn't match.
+**Everyone in the room needs 0.7.1 to 0.7.6.1** (protocol 129; best all 0.7.6.1) and Savage Wind 0.7.2-beta.1.
+(0.7.6: shared weapons keep their bonus, armor and hair stay on in the Divine Beast boss fights. 0.7.4: names, sound and music for each split-screen player. 0.7.3: a PC that joins a room can add split-screen players too. 0.7.2: stuck saves recover, balls in moving shrine sockets stay still.)
 
 ## Quick start
 
 **You need:** Windows, and a working Savage Wind set up with **your own** game files (the normal Savage Wind setup;
-the game must start and play normally first). **Co-op 0.6.x needs Savage Wind 0.7.1-beta.1** (0.5.8.2 and
-older need 0.7.0-beta.1): update normal Savage Wind and start it once before the co-op. The co-op files contain no game files: each player's co-op files are
-built from their own game files.
+the game must start and play normally first). **Co-op 0.7.x needs Savage Wind 0.7.2-beta.1** (0.6.x needs
+0.7.1-beta.1; 0.5.8.2 and older need 0.7.0-beta.1): update normal Savage Wind and start it once before the co-op.
+The co-op files contain no game files: each player's co-op files are built from their own game files.
 
-1. Download `SavageWind-Coop.zip` (everyone in the room should have the **same** version; 0.6.9 to
-   0.6.9.5 use protocol 128 and do not play with 0.6.8 or older).
+1. Download `SavageWind-Coop.zip` (everyone in the room should have the **same** version: **0.7.6.1** needs Savage
+   Wind 0.7.2-beta.1 and plays with 0.7.1 to 0.7.6.1).
 2. Right-click it, **Extract All**, and put its `Co-op` folder inside your Savage Wind folder, next to
    `savagewind.exe`: the result is `Savage Wind\Co-op\Savage Wind Co-op.exe`.
 3. Double-click **`Savage Wind Co-op.exe`**. The first time (and after a newer zip) it prepares the co-op files from
@@ -94,6 +93,10 @@ so save first). Each PC keeps its own saves.
 Options > Co-op > **Split screen** tab: choose a layout (top/bottom or side by side) and player 2's controller, then **Add player 2**.
 Both games share one window. Player 2 loads a save in their half (their own copy, in the `split-player2` folder).
 
+**Split screen in an online room:** the PC that hosts and, since 0.7.3, a PC that joined can add players, up to 8 in the
+room. On a PC that joins: **Start** with Mode **Join** first, then **Add player 2** in the Split screen tab (adding a player
+first opens a room of your own instead). It does not work in a room joined over Steam.
+
 - **Split-screen windows:** **One window** (both games in one window, as before), **Two windows** (each player's game
   in its own window, side by side on the main display; try this if one window stutters while it is focused, seen on
   an AMD laptop, #121) or **Two screens** (player 2 borderless on a second monitor; with one monitor it falls back to
@@ -101,9 +104,14 @@ Both games share one window. Player 2 loads a save in their half (their own copy
 - **Player 1 controller:** **Auto** or controller 1-4, if the wrong pad drives player 1.
 - Click a half or press **Ctrl+Tab** to move the keyboard and mouse there. **F11**: fullscreen. **Remove player 2**
   ends their game; closing the window ends both.
+- **Names (players 2-4):** type a name for each added player; it is remembered. Empty: "Player 2", or your name and a number in
+  a room you joined. A change applies the next time you add that player.
 - **Player 2 sound:** **Off** (only player 1's game makes sound), **own device** (player 2 hears everything on another
   output, e.g. headphones, chosen in the next row), or **shared speakers** (player 2's game plays quieter, without
-  music, and goes silent while the two of you are close together). A change applies the next time you add player 2.
+  music, and goes silent while the two of you are close together). A change applies at once.
+- **Player 3 and 4 sound:** **Off** (as they start) or **own device**, for example one headset per player.
+- **Music (players 2-4):** **Auto** (on with an own device, off on shared speakers), **On** or **Off**. When you can hear each
+  other's speakers, leave the music on in one game only. Switched back on while playing, it can take until the next track.
 - **One controller per player:** each player needs their own real controller. Apps that show a PlayStation pad a
   second time as an Xbox controller (DSX, DS4Windows) are handled: that copy is ignored while the real pad is
   connected, so one controller no longer moves two players.
@@ -115,7 +123,7 @@ Both games share one window. Player 2 loads a save in their half (their own copy
   **Add player 4**. With three or four players each game gets a quarter of the window (player 1 top left); with three, the
   fourth quarter shows a map with everyone's dot and name, and each player's hearts and stamina
   (and "In a shrine" when someone is in one), with the map's stamps and pins. The map zooms out as you spread out; **Map zoom (3 players)** (Near / Normal / Far) sets
-  how close it gets. Players 3 and 4 play without sound. **Remove a player** ends the last one added. Each extra game is a full copy of the game:
+  how close it gets. **Remove a player** ends the last one added. Each extra game is a full copy of the game:
   four at once need a very strong PC (lots of memory and a fast processor); use the Potato graphics preset in each.
 
 ## What is shared
@@ -265,7 +273,7 @@ When a player dies (Options > Co-op > "When a player dies", the host's choice co
   message when your partner is already within 10 m, is loading or in another area, when you are in a cutscene, downed or
   on a horse, and for 10 seconds after each use. Teleporting next to a partner counts as being close for shared items
   and progress.
-Every player in a room needs the same co-op protocol (0.6.9 to 0.6.9.5: **128**; 0.6.7 and 0.6.8: 127; 0.6.3 to 0.6.6.1: 126; 0.5.6 to 0.5.8.2: 123).
+Every player in a room needs the same co-op protocol (0.7.1 to 0.7.6.1: **129**; 0.6.9 to 0.7.0: 128; 0.6.7 and 0.6.8: 127; 0.6.3 to 0.6.6.1: 126; 0.5.6 to 0.5.8.2: 123).
 
 ## Problems
 

@@ -27,7 +27,7 @@ static const struct {
 
 static bool seamless_rewards_on(void) {
     static int on = -1;
-    return seamless_prog_on() && env_on("SAVAGEWIND_COOP_SEAMLESS_REWARDS", &on);
+    return seamless_prog_on() && sw_on_c(SEAMLESS_REWARDS, &on);
 }
 
 // A placed actor whose map flag stays each player's own (gate.inc named_seen): heart containers and stamina vessels,

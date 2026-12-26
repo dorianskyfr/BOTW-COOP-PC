@@ -24,6 +24,8 @@
 #endif
 
 typedef wchar_t Path[1024];
+/* The Savage Wind release this co-op version is built for (the one whose game library gamelib.id names). */
+#define SAVAGEWIND_NEEDED L"0.7.2-beta.1"
 static wchar_t title[128] = L"Savage Wind Co-op " COOP_VERSION_FALLBACK;
 static const wchar_t setup_text[] =
     L"Setting up co-op from your game files (a few minutes, more with mods)...";
@@ -519,10 +521,18 @@ static BOOL check_gamelib_match(const wchar_t *want, const wchar_t *have, BOOL r
     }
     if (!ok) {
         const wchar_t *shown = *desc ? desc : trim(expected);
-        swprintf(err, err_cap,
-                 L"This co-op zip needs a different Savage Wind version than the one installed "
-                 L"(game library %ls, the zip needs %ls). Update normal Savage Wind (or use the "
-                 L"matching co-op zip), start it once normally, then try again.",
+        if (require_want) swprintf(err, err_cap,  /* (an update: which release it needs is not known here) */
+                 L"The new co-op version needs a different Savage Wind release than the one installed. Your "
+                 L"existing files were not changed.\n\nInstall the Savage Wind release named in the new co-op "
+                 L"version's release notes (not a nightly build), start it once normally, then update again.\n\n"
+                 L"(Installed game library %ls, needed %ls.)",
+                 inst_trimmed, shown);
+        else swprintf(err, err_cap,
+                 L"This co-op version needs the normal Savage Wind " SAVAGEWIND_NEEDED L" release, and a "
+                 L"different one is installed. A nightly build or a newer version does not work, even if its "
+                 L"number looks the same.\n\nInstall Savage Wind " SAVAGEWIND_NEEDED L" from its Releases page, start it "
+                 L"once normally, then try again. Or check if there is a newer co-op version.\n\n"
+                 L"(Installed game library %ls, needed %ls.)",
                  inst_trimmed, shown);
     }
     free(expected);
@@ -2734,6 +2744,27 @@ static void check_for_update(HINSTANCE inst, const wchar_t *coop, const wchar_t 
     apply_update(inst, coop, game, self_exe, &rel, remote_ver, allow_local, mutex);
 }
 
+/* The game's files aren't where they must be: say which of the two reasons it is (GitHub discussion 174: one text for
+   both sent a player with a correctly placed folder looking for the wrong thing). */
+static void no_game_files(const wchar_t *coop, const wchar_t *game, const wchar_t *wanted) {
+    Path exe, above;
+    join(exe, game, L"savagewind.exe");
+    if (is_file(exe))
+        fail(L"The Co-op folder is in the right place, but Savage Wind's game files aren't set up yet.\n\n"
+             L"Open Savage Wind (savagewind.exe) without co-op, choose \"Set up game files\" and check that the game "
+             L"starts. Then open Savage Wind Co-op again.\n\nMissing file:\n%ls", wanted);
+    wcscpy(above, game);
+    parent(above);
+    if (*above) {
+        join(exe, above, L"savagewind.exe");
+        if (is_file(exe))
+            fail(L"The Co-op folder is one folder too deep.\n\nMove this folder:\n%ls\n\ninto this one, next to "
+                 L"savagewind.exe:\n%ls", coop, above);
+    }
+    fail(L"Put the Co-op folder inside your Savage Wind folder, next to savagewind.exe.\n\nIt is here now:\n%ls\n\n"
+         L"There is no savagewind.exe in:\n%ls", coop, game);
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE previous, PWSTR command, int show) {
     (void)previous;
     (void)command;
@@ -2829,9 +2860,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE previous, PWSTR command, int show)
     join(extracted, game, L"extracted");
     join(romfs, extracted, L"romfs");
     join(title_pack, romfs, L"Pack\\TitleBG.pack");
-    if (!is_file(title_pack))
-        fail(L"Put the Co-op folder inside your Savage Wind folder, next to savagewind.exe, "
-             L"and make sure Savage Wind itself works first");
+    if (!is_file(title_pack)) no_game_files(coop, game, title_pack);
 
     cleanup_updater_leftovers(coop, self_exe);
     if (!prepare_only) check_for_update(inst, coop, game, self_exe, current_ver, mutex);

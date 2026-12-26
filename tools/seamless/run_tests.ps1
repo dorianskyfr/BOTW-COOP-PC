@@ -1,4 +1,4 @@
-# Runs every automated test of the fork: the protocol test in its 20 modes, upstream's targeted tests and the
+# Runs every automated test of the fork: the protocol test in its 21 modes, upstream's targeted tests and the
 # Seamless tests. Needs MSYS2 (C:\msys64, Co-op\build_coop.ps1 -Setup). Prints one line per test and a summary.
 $ErrorActionPreference = "Continue"
 $repo = Resolve-Path (Join-Path $PSScriptRoot "..\..")
@@ -15,7 +15,7 @@ function Invoke-Exe([string]$name, [string]$exe, [string[]]$a) {
 if ($LASTEXITCODE) { "FAIL build test_coop_net"; $fail++ } else {
     $modes = "", "guest", "sim", "events", "upnp", "multi", "multi-guest", "multi-world", "multi-world-guest",
              "multi-target", "multi-target-guest", "multi-handover", "multi-farhost", "multi-objects",
-             "multi-objects-guest", "names", "rejoin", "utf8", "multi-dish", "multi-dish-guest"
+             "multi-objects-guest", "names", "rejoin", "startstop", "utf8", "multi-dish", "multi-dish-guest"
     foreach ($m in $modes) {
         $n = if ($m) { "net-$m" } else { "net-host" }
         $a = if ($m) { @($m) } else { @() }
@@ -23,7 +23,7 @@ if ($LASTEXITCODE) { "FAIL build test_coop_net"; $fail++ } else {
     }
 }
 $targeted = "guardian", "downed", "downed_die", "multi", "beast", "yiga_reload", "shrine_korok", "share_idempotency",
-            "orbcatch", "zelda", "talk"
+            "orbcatch", "enemy_event", "reload", "korok_dedup", "objects", "zelda", "talk"
 foreach ($t in $targeted) {
     & clang -O1 -Wall -Wno-unused-function -Iruntime "tests/test_coop_$t.c" -o "build/tests/test_coop_$t.exe" 2>$null
     if ($LASTEXITCODE) { "FAIL build test_coop_$t"; $fail++; continue }

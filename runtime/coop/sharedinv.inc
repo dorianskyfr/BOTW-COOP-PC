@@ -29,17 +29,17 @@
 
 static bool shared_prog_env_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_SHAREPROG");
+    if (on < 0) on = sw_on(SHAREPROG);
     return on;
 }
 static bool shared_inv_env_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_SHAREINV");
+    if (on < 0) on = sw_on(SHAREINV);
     return on;
 }
 static bool sinv_livepause_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_SHAREINV_LIVEPAUSE", &on);
+    return sw_on_c(SHAREINV_LIVEPAUSE, &on);
 }
 static bool shared_prog_on(void) {
     return shared_prog_env_on() && coop_net_share_prog() == 1;
@@ -50,11 +50,11 @@ static bool shared_inv_on(void) {
 // (108) Share rupees (only meaningful with Shared inventory on; the host decides) and cooked dish sharing.
 static bool shared_rupees_env_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_SHARERUPEES", &on);
+    return sw_on_c(SHARERUPEES, &on);
 }
 static bool shared_dish_env_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_SHAREDISH", &on);
+    return sw_on_c(SHAREDISH, &on);
 }
 static bool shared_rupees_on(void) { return shared_rupees_env_on() && coop_net_share_rupees() == 1; }
 static bool shared_dish_on(void) { return shared_dish_env_on() && shared_inv_on(); }
@@ -185,7 +185,7 @@ bool game_data_s32_values(uint32_t hash, uint64_t values[2]);  // services/test_
 // not yet sent and then moves the baseline to the applied value in one step. SAVAGEWIND_COOP_RUPEEFIX=0: old code.
 static bool sinv_rupeefix_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_RUPEEFIX", &on);
+    return sw_on_c(RUPEEFIX, &on);
 }
 // Our wallet now: the read (current) buffer, the value the HUD and the game use
 // (the value addresses, cached: the flag search walks every s32 flag; checked each use - proxy+8 -> primary whose
@@ -230,7 +230,7 @@ static bool sinv_rupee_set(Cpu *c, int32_t target, int32_t *after) {
         // load (as STAMSAVE found for stamina): the game's own s32 setter first, so the save sees the change, then the
         // two buffers as before (the game reads them at once). SAVAGEWIND_COOP_RUPEESAVE=0: memory writes only.
         static int rs_on = -1;
-        if (env_on("SAVAGEWIND_COOP_RUPEESAVE", &rs_on)) gdt_set_s32(c, "CurrentRupee", target);
+        if (sw_on_c(RUPEESAVE, &rs_on)) gdt_set_s32(c, "CurrentRupee", target);
         uint64_t v[2];
         if (sinv_rupee_addrs(v)) {
             ST32(v[0], (uint32_t)target);  // pending
@@ -496,6 +496,7 @@ static void sinv_sync_other_baselines(const char *name, int32_t now_has) {
     sinv_set_baseline_count(pouch_prev, &pouch_prev_n, POUCH_MAX, name, now_has);
     for (int j = 0; j < drop_pouch_n; j++)
         if (!strcmp(drop_pouch[j].name, name)) drop_pouch[j].count = now_has;
+    wb_sync(name);
 }
 
 // Safely remove `count` of `name` from PauseMenuDataMgr using the game's own lock/recycle/rebuild/save APIs.
@@ -593,18 +594,56 @@ static int32_t sinv_pouch_remove(Cpu *c, const char *name, int32_t count) {
     return had > now_has ? had - now_has : 0;
 }
 
-static int32_t sinv_pouch_add(Cpu *c, const char *name, int32_t count) {
+static int32_t sinv_pouch_add(Cpu *c, const char *name, int32_t count, const struct WBonus *b, int bn) {
     if (count <= 0 || !name || !name[0]) return 0;
-    uint64_t s = world_safestring(name);
-    if (!s) return 0;
     int32_t had = pouch_count_of(name);
-    Cpu saved = *c;
-    c->x[0] = s;
-    c->x[1] = (uint64_t)(uint32_t)count;
-    guest_call(c, A_POUCH_ADD);
-    *c = saved;
+    wb_pouch_add(c, name, count, b, bn);
     int32_t now_has = pouch_count_of(name);
     return now_has > had ? now_has - had : 0;
+}
+
+// (WEAPONBONUS) One `name` weapon with exactly this bonus (NULL: a plain one) out of our pouch.
+static bool sinv_remove_bonus(Cpu *c, const char *name, const struct WBonus *b) {
+    struct WBonus want = b ? *b : (struct WBonus){0, 0};
+    uint64_t mgr = LD64(A_POUCH_MGR), found = 0;
+    if (!in_guest(mgr)) return false;
+    bool eq = false;
+    dish_call(c, A_DISH_LOCK, mgr + 0x28, 0);
+    uint64_t head = mgr + 0x68, node = LD64(head + 8);
+    for (int step = 0; step < 1000 && in_guest(node) && node != head; step++, node = LD64(node + 8)) {
+        uint64_t item = node - 8, np = LD64(item + 0x30);
+        if (!in_guest(np) || strcmp((const char *)(uintptr_t)np, name)) continue;
+        struct WBonus have = {LD32(item + POUCH_BONUS_KIND), (int32_t)LD32(item + POUCH_BONUS_VALUE)};
+        if (!wb_ok(&have)) have = (struct WBonus){0, 0};
+        if (!wb_same(&have, &want)) continue;
+        found = item, eq = LD8(item + 0x24) != 0;
+        if (!eq) break;
+    }
+    if (found && !eq) dish_recycle(c, mgr, found);
+    dish_call(c, A_DISH_UNLOCK, mgr + 0x28, 0);
+    if (!found) return false;
+    if (eq) {  // (in use here: the game's own removal of the equipped one)
+        uint64_t s = world_safestring(name);
+        int32_t before = pouch_count_of(name);
+        if (!s) return false;
+        Cpu saved = *c;
+        c->x[0] = s;
+        guest_call(c, A_POUCH_REMOVE_EQUIPPED);
+        *c = saved;
+        if (pouch_count_of(name) >= before) return false;
+    }
+    LOG("[coop] bonus: took out %s with bonus %08x amount %d%s\n", name, want.kind, (int)want.value, eq ? " (equipped)" : "");
+    return true;
+}
+// `count` of `name` out of our pouch: first the ones with these bonuses, then plain ones, then whatever is there.
+static void sinv_pouch_remove_bonus(Cpu *c, const char *name, int32_t count, const struct WBonus *b, int bn) {
+    if (wb_on() && wb_weapon(name)) {
+        int32_t plain = count - bn;
+        for (int i = 0; i < bn && count > 0; i++)
+            if (sinv_remove_bonus(c, name, &b[i])) count--;
+        for (; plain > 0 && sinv_remove_bonus(c, name, NULL); plain--) count--;
+    }
+    if (count > 0) sinv_pouch_remove(c, name, count);
 }
 
 static bool sinv_apply_hearts(Cpu *c, int32_t new_max_life) {
@@ -646,7 +685,7 @@ static bool gdt_set_f32_game(Cpu *c, const char *name, float val) {
 }
 static bool sinv_set_stam_flag(Cpu *c, const char *name, float val) {
     static int on = -1;
-    bool game = env_on("SAVAGEWIND_COOP_STAMSAVE", &on) && gdt_set_f32_game(c, name, val);
+    bool game = sw_on_c(STAMSAVE, &on) && gdt_set_f32_game(c, name, val);
     bool raw = sinv_gdt_set_f32(name, val);  // (also the copies the game reads at once, as before)
     return game || raw;
 }
@@ -674,7 +713,7 @@ static const char *const sinv_pouch_flag[3] = {"WeaponPorchStockNum", "BowPorchS
 static const int32_t sinv_pouch_lo[3] = {8, 5, 4}, sinv_pouch_hi[3] = {20, 14, 20};
 static bool sinv_pouch_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_POUCHSHARE", &on) && shared_prog_on();
+    return sw_on_c(POUCHSHARE, &on) && shared_prog_on();
 }
 static bool sinv_pouch_read(int32_t out[3]) {
     for (int i = 0; i < 3; i++)
@@ -798,7 +837,7 @@ static void sharedinv_ev(const uint8_t *data, int len, int origin) {
     if (ev.kind == COOP_SINV_POUCH && !sinv_pouch_on()) return;
 
     // Coalesce queued item deltas / floors / korok counts
-    if (ev.kind == COOP_SINV_ITEM) {
+    if (ev.kind == COOP_SINV_ITEM && !(wb_on() && wb_weapon(ev.name))) {  // (weapons one by one: each has its own bonus)
         for (int i = 0; i < sinv.in_n; i++) {
             if (sinv.in_q[i].kind == COOP_SINV_ITEM && !strcmp(sinv.in_q[i].name, ev.name)) {
                 int32_t sum = sinv.in_q[i].delta + ev.delta;
@@ -912,12 +951,12 @@ static struct {
 #define SINV_TWIN_TOGETHER_NS 60000000000ull  // (the orb can show in the pouch after the ride out of the shrine)
 static bool sinv_twin_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_SINVTWIN");
+    if (on < 0) on = sw_on(SINVTWIN);
     return on;
 }
 static bool sinv_twin_armor(const char *name) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_ARMORTWIN");
+    if (on < 0) on = sw_on(ARMORTWIN);
     return on && !strncmp(name, "Armor_", 6);
 }
 static bool sinv_twin_item(const char *name) {
@@ -992,6 +1031,8 @@ static int32_t sinv_twin_local(Cpu *c, const char *name, int32_t delta, uint64_t
     return delta;
 }
 
+#include "armorswap.inc"  // (ARMORSWAP, #178) an armor piece we wear, upgraded or sold by the partner
+
 static void sinv_drain_in(Cpu *c, uint64_t now) {
     if (!sinv.in_n) { sinv.calm_ns = 0; return; }
     if (!local_in_world() || spawn_hold()) { sinv.calm_ns = 0; return; }
@@ -1043,9 +1084,13 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
             int32_t had = pouch_count_of(ev->name);
             int32_t delta = sinv_twin_incoming(ev->name, ev->delta, now);  // (#39: a shared shrine clear's twin orb)
             if (!delta) continue;
-            if (delta > 0) sinv_pouch_add(c, ev->name, delta);
-            else if (delta < 0) sinv_pouch_remove(c, ev->name, -delta);
+            struct WBonus b[WB_MAX];
+            int bn = wb_unpack(ev->name, sizeof ev->name, b);
+            if (delta > 0) sinv_pouch_add(c, ev->name, delta, b, bn);
+            else if (delta < 0) sinv_pouch_remove_bonus(c, ev->name, -delta, b, bn);
             int32_t now_has = pouch_count_of(ev->name);
+            if (delta < 0 && now_has > 0 && now_has > had + delta && armor_lose_worn(c, ev->name, now)) now_has = pouch_count_of(ev->name);
+            if (delta > 0 && now_has > had) armor_gained(c, ev->name, now);
             sinv_sync_other_baselines(ev->name, now_has);
             if (delta > 0 && now_has > had && pickup_toast_on() && getdemo_mode() >= 0)
                 getdemo_push(ev->name);
@@ -1053,7 +1098,16 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
         } else if (ev->kind == COOP_SINV_ITEM_FLOOR && shared_inv_on() && sharedinv_handles_name(ev->name)) {
             int32_t had = pouch_count_of(ev->name);
             if (had >= 0 && ev->delta > had) {
-                sinv_pouch_add(c, ev->name, ev->delta - had);
+                struct WBonus b[WB_MAX], miss[WB_MAX];
+                int bn = wb_unpack(ev->name, sizeof ev->name, b), mn = 0;
+                if (bn) {  // (theirs that we do not have yet)
+                    static struct WbSnap mine, theirs;
+                    wb_snap_read(&mine);
+                    theirs.n = bn;
+                    for (int k = 0; k < bn; k++) wb_name_set(theirs.e[k].name, sizeof theirs.e[k].name, ev->name), theirs.e[k].b = b[k];
+                    mn = wb_diff(&theirs, &mine, ev->name, miss);
+                }
+                sinv_pouch_add(c, ev->name, ev->delta - had, miss, mn);
                 int32_t now_has = pouch_count_of(ev->name);
                 sinv_sync_other_baselines(ev->name, now_has);
                 LOG("[coop] sharedinv: floor %s target %d (pouch %d -> %d)\n", ev->name, ev->delta, had, now_has);
@@ -1135,7 +1189,7 @@ static void sinv_start_inv_snapshot(uint64_t now, bool req_peer) {
 static const char *const sinv_beast_names[4] = {"Water", "Fire", "Wind", "Electric"};
 static bool sinv_loc_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_SHARELOC", &on);
+    return sw_on_c(SHARELOC, &on);
 }
 static bool sinv_loc_name(int i, char *out, size_t n) {
     if (i < 0 || i >= SINV_LOC_N) return false;
@@ -1249,12 +1303,12 @@ static const char *const sinv_travel_more[] = {"Open_HatenoLabo", "Open_AncientL
 static const char *const sinv_runeup_base[] = {"IsGet_Obj_RemoteBomb", "IsGet_Obj_StopTimer", "IsGet_Obj_SheikSensor"};
 static bool sinv_runeup_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_RUNEUP", &on);
+    return sw_on_c(RUNEUP, &on);
 }
 static int sinv_travel_n(void) { return sinv_runeup_on() ? SINV_TRAVEL_N : SINV_RUNEUP_FIRST; }
 static bool sinv_travel_on(void) {
     static int on = -1;
-    return shared_prog_on() && env_on("SAVAGEWIND_COOP_FARTRAVEL", &on);
+    return shared_prog_on() && sw_on_c(FARTRAVEL, &on);
 }
 static void sinv_travel_name(int i, char *out, size_t n) {
     if (i < 136) snprintf(out, n, "Open_Dungeon%03d", i);
@@ -1262,7 +1316,7 @@ static void sinv_travel_name(int i, char *out, size_t n) {
 }
 static bool sinv_beasttravel_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_BEASTTRAVEL", &on);
+    return sw_on_c(BEASTTRAVEL, &on);
 }
 static bool sinv_travel_skip(int i) { return i >= SINV_BEAST_FIRST && i < SINV_RUNEUP_FIRST && !sinv_beasttravel_on(); }
 static int sinv_travel_index(const char *f) {
@@ -1442,6 +1496,12 @@ static void sinv_pace_out(uint64_t now) {
         ev.kind = COOP_SINV_ITEM_FLOOR;
         ev.delta = it->count > 999 ? 999 : it->count;
         snprintf(ev.name, sizeof ev.name, "%s", it->name);
+        if (wb_on() && wb_weapon(ev.name)) {  // (WEAPONBONUS) with the bonuses of the ones we have
+            static struct WbSnap mine;
+            static const struct WbSnap none;
+            wb_snap_read(&mine);
+            wb_note_gain(ev.name, sizeof ev.name, &mine, &none, false);
+        }
         if (!coop_sharedinv_ok(&ev)) { sinv.snap_pos++; continue; }
         if (!coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev)) return;
         sinv.snap_pos++;
@@ -1466,7 +1526,7 @@ static void sinv_dev_frame(Cpu *c) {
     if (!op) return;
     if (op == 1) {
         int32_t had = pouch_count_of(sinv.dev_name);
-        sinv_pouch_add(c, sinv.dev_name, sinv.dev_val);
+        sinv_pouch_add(c, sinv.dev_name, sinv.dev_val, NULL, 0);
         int32_t now_has = pouch_count_of(sinv.dev_name);
         LOG("[coop] sharedinv dev: add %s x%d (pouch %d -> %d)\n", sinv.dev_name, sinv.dev_val, had, now_has);
     } else if (op == 2) {
@@ -1527,7 +1587,7 @@ static int sinv_reload;  // 1: a death's load is running, 2: over, restore at th
 static void sinv_reload_watch(void) {
     static int on_c = -1;
     if (!last_local.world_since_ns) {
-        if (revive.pending && sinv_reload != 1 && env_on("SAVAGEWIND_COOP_SINVRELOAD", &on_c)) {
+        if (revive.pending && sinv_reload != 1 && sw_on_c(SINVRELOAD, &on_c)) {
             sinv_reload = 1;
             LOG("[coop] sharedinv: a death's load begins: our pouch comes back to the shared one after it\n");
         }
@@ -1543,21 +1603,28 @@ static bool sinv_reload_restore(Cpu *c) {
         static struct PouchCount want[POUCH_MAX], cur[POUCH_MAX];
         int wn = sinv.prev_n, cn = sinv_read_filtered(cur), kinds = 0;
         memcpy(want, sinv.prev, sizeof *want * (size_t)wn);
+        static struct WbSnap wb_want, wb_have;  // (WEAPONBONUS)
+        wb_want = wb_sinv;
+        wb_snap_read(&wb_have);
+        struct WBonus b[WB_MAX];
         for (int i = 0; i < cn; i++) {  // more than before here (used or sold since the save)
             int32_t w = 0;
             for (int j = 0; j < wn; j++)
                 if (!strcmp(want[j].name, cur[i].name)) { w = want[j].count; break; }
-            if (cur[i].count > w) sinv_pouch_remove(c, cur[i].name, cur[i].count - w), kinds++;
+            if (cur[i].count > w)
+                sinv_pouch_remove_bonus(c, cur[i].name, cur[i].count - w, b, wb_diff(&wb_have, &wb_want, cur[i].name, b)), kinds++;
         }
         for (int j = 0; j < wn && cn >= 0; j++) {  // less than before (got since the save)
             int32_t have = 0;
             for (int i = 0; i < cn; i++)
                 if (!strcmp(cur[i].name, want[j].name)) { have = cur[i].count; break; }
-            if (want[j].count > have) sinv_pouch_add(c, want[j].name, want[j].count - have), kinds++;
+            if (want[j].count > have)
+                sinv_pouch_add(c, want[j].name, want[j].count - have, b, wb_diff(&wb_want, &wb_have, want[j].name, b)), kinds++;
         }
         for (int j = 0; j < wn; j++) sinv_sync_other_baselines(want[j].name, pouch_count_of(want[j].name));
         for (int i = 0; i < cn; i++) sinv_sync_other_baselines(cur[i].name, pouch_count_of(cur[i].name));
         if ((cn = sinv_read_filtered(cur)) >= 0) memcpy(sinv.prev, cur, sizeof *cur * (size_t)cn), sinv.prev_n = cn;
+        wb_snap_read(&wb_sinv);
         LOG("[coop] sharedinv: back from a death's older save: %d kinds put back to the shared pouch\n", kinds);
     }
     if (shared_rupees_on() && sinv.rupees_was_on && sinv.prev_rupees >= 0) {
@@ -1570,7 +1637,7 @@ static bool sinv_reload_restore(Cpu *c) {
     // got since the save are not lost (their shrines stay cleared: RELOADSYNC). SAVAGEWIND_COOP_PROGRELOAD=0: off.
     static int progreload_c = -1;
     if (shared_prog_on() && sinv.prog_was_on && sinv.prev_life && sinv.prev_stam &&
-        env_on("SAVAGEWIND_COOP_PROGRELOAD", &progreload_c)) {
+        sw_on_c(PROGRELOAD, &progreload_c)) {
         int32_t life = 0;
         float stam = 0.0f;
         if (gdt_get_s32("MaxHartValue", &life) && life < sinv.prev_life)
@@ -1582,7 +1649,7 @@ static bool sinv_reload_restore(Cpu *c) {
         int32_t orbs = pouch_count_of("Obj_DungeonClearSeal");
         if (!shared_inv_on() && reloadsync_on() && orbs >= 0 && sinv.prev_orbs >= 0 && orbs != sinv.prev_orbs) {
             if (orbs > sinv.prev_orbs) sinv_pouch_remove(c, "Obj_DungeonClearSeal", orbs - sinv.prev_orbs);
-            else sinv_pouch_add(c, "Obj_DungeonClearSeal", sinv.prev_orbs - orbs);
+            else sinv_pouch_add(c, "Obj_DungeonClearSeal", sinv.prev_orbs - orbs, NULL, 0);
             int32_t has = pouch_count_of("Obj_DungeonClearSeal");
             sinv_sync_other_baselines("Obj_DungeonClearSeal", has);
             LOG("[coop] sharedinv: back from a death's older save: spirit orbs %d -> %d\n", orbs, has);
@@ -1623,7 +1690,7 @@ static void quest_take_frame(Cpu *c) {  // (QUESTTAKE, gate.inc)
 // (ORBCATCH, orbcatch.inc) the orbs of the shrines a partner's catch-up marked as done here
 static void sinv_orbcatch_frame(Cpu *c, uint64_t now) {
     static int on_c = -1;
-    if (!env_on("SAVAGEWIND_COOP_ORBCATCH", &on_c) || !shared_prog_on() || shared_inv_on()) {
+    if (!sw_on_c(ORBCATCH, &on_c) || !shared_prog_on() || shared_inv_on()) {
         orbcatch_drop();
         return;
     }
@@ -1646,15 +1713,16 @@ static void sharedinv_frame(Cpu *c) {
     coop_net_set_shared_story(g_settings.coop_shared_story);  // (111) host options sent with the names
     coop_net_set_player_damage(g_settings.coop_player_damage);
     {  // (117) the host's "Live world in menus" (SAVAGEWIND_COOP_LIVEWORLD=0/1 overrides the setting)
-        const char *e = getenv("SAVAGEWIND_COOP_LIVEWORLD");
+        const char *e = sw_text(LIVEWORLD);
         coop_net_set_liveworld(e && *e ? atoi(e) != 0 : g_settings.coop_liveworld != 0);
         coop_net_set_lwhits(g_settings.coop_lwhits != 0);
     }
     {  // (118, HOSTSAVE) the host's "Host saves for everyone" (SAVAGEWIND_COOP_HOSTSAVE=0/1 overrides the setting)
-        const char *e = getenv("SAVAGEWIND_COOP_HOSTSAVE");
+        const char *e = sw_text(HOSTSAVE);
         coop_net_set_hostsave(e && *e ? atoi(e) != 0 : g_settings.coop_hostsave != 0);
     }
     sinv_dev_frame(c);
+    worn_dev_frame(c);
     quest_take_frame(c);
 
     sinv_reload_watch();
@@ -1699,10 +1767,13 @@ static void sharedinv_frame(Cpu *c) {
         bool new_peer = sinv_peer_sessions(sinv.inv_peer_sess);
         static struct PouchCount cur[POUCH_MAX];
         int cn = sinv_read_filtered(cur);
+        static struct WbSnap wb_cur;
+        if (cn >= 0) wb_snap_read(&wb_cur);
         if (cn >= 0) {
             if (!sinv.inv_was_on || sinv.prev_n < 0) {
                 memcpy(sinv.prev, cur, sizeof *cur * (size_t)cn);
                 sinv.prev_n = cn;
+                wb_sinv = wb_cur;
                 sinv.inv_was_on = true;
                 LOG("[coop] sharedinv: inventory baseline taken (%d tracked kinds)\n", cn);
             } else {
@@ -1726,6 +1797,7 @@ static void sharedinv_frame(Cpu *c) {
                     ev.kind = COOP_SINV_ITEM;
                     ev.delta = d;
                     snprintf(ev.name, sizeof ev.name, "%s", cur[i].name);
+                    wb_note_gain(ev.name, sizeof ev.name, d > 0 ? &wb_cur : &wb_sinv, d > 0 ? &wb_sinv : &wb_cur, false);
                     if (coop_sharedinv_ok(&ev)) {
                         bool sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev);
                         LOG("[coop] sharedinv: local %s %+d (%d -> %d): %s\n", ev.name, d, before, cur[i].count,
@@ -1744,6 +1816,7 @@ static void sharedinv_frame(Cpu *c) {
                     ev.kind = COOP_SINV_ITEM;
                     ev.delta = d;
                     snprintf(ev.name, sizeof ev.name, "%s", sinv.prev[j].name);
+                    wb_note_gain(ev.name, sizeof ev.name, &wb_sinv, &wb_cur, false);
                     if (coop_sharedinv_ok(&ev)) {
                         bool sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev);
                         LOG("[coop] sharedinv: local %s %+d (%d -> 0): %s\n", ev.name, d, sinv.prev[j].count,
@@ -1752,6 +1825,7 @@ static void sharedinv_frame(Cpu *c) {
                 }
                 memcpy(sinv.prev, cur, sizeof *cur * (size_t)cn);
                 sinv.prev_n = cn;
+                wb_sinv = wb_cur;
             }
             if (new_peer) sinv_start_inv_snapshot(now, true);  // (108) once per peer session, not on every stale packet gap
         }
@@ -1789,7 +1863,7 @@ static void sharedinv_frame(Cpu *c) {
                 // drop and the rise are seen on different frames. Orbs lost in the last 60 s count toward the trade.
                 // SAVAGEWIND_COOP_STATUEORBS=0: only a drop on the same frame counts, as before.
                 static int statue_orbs = -1;
-                bool orbs_early = env_on("SAVAGEWIND_COOP_STATUEORBS", &statue_orbs);
+                bool orbs_early = sw_on_c(STATUEORBS, &statue_orbs);
                 if (sinv.orb_drop && now - sinv.orb_drop_ns > 60000000000ull) sinv.orb_drop = 0;
                 if (life != sinv.prev_life || stam != sinv.prev_stam) {
                     int8_t orb_d = 0;

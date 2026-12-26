@@ -45,7 +45,7 @@ static bool dbag_put(Cpu *c, const BagItem *b) {
         StTrade t = dbag_trade(b);
         if (st_put(c, &t)) return true;
     }
-    bool ok = sinv_pouch_add(c, b->name, b->count) == b->count;  // (stacks, armour)
+    bool ok = sinv_pouch_add(c, b->name, b->count, NULL, 0) == b->count;  // (stacks, armour)
     sinv_sync_other_baselines(b->name, pouch_count_of(b->name));
     return ok;
 }
@@ -111,7 +111,7 @@ static bool dbag_owed(void) {  // (G6 puts the loaded save right itself first)
 }
 static void dbag_frame(Cpu *c, uint64_t now) {
     static int on_c = -1;
-    if (!env_on("SAVAGEWIND_COOP_DEATHBAG", &on_c)) return;
+    if (!sw_on_c(DEATHBAG, &on_c)) return;
     if (dbag.state == 0) {
         if (revive.pending) {
             if (dbag.have) dbag.state = 1;

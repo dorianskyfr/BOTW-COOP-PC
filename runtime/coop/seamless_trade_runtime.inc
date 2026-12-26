@@ -8,8 +8,7 @@ static uint8_t st_written_hash[32];
 static char st_paths[HS_SLOTS][1100];
 static int st_loaded_slot = -1;
 static bool st_enabled(void) {
-    const char *v = getenv("SAVAGEWIND_COOP_SEAMLESS_TRADE");
-    return v && !strcmp(v, "1");
+    return sw_on(SEAMLESS_TRADE);
 }
 
 void seamless_trade_open(StWrite *w, const char *path) {

@@ -8,7 +8,7 @@
 #define BEAM_MINI_MID 0.6f  // (its middle over its feet)
 static bool beamstuck_on(void) {
     static int c = -1;
-    return env_on("SAVAGEWIND_COOP_BEAMSTUCK", &c);
+    return sw_on_c(BEAMSTUCK, &c);
 }
 static struct { uint32_t id; float at[3]; uint64_t next_ns; } bstuck[8];
 static void beam_stuck_add(uint64_t a) {

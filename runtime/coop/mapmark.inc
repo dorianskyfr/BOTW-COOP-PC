@@ -107,7 +107,7 @@ static uint64_t maparrow_link_pane(uint64_t layout) {
 }
 static bool maparrow_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_MAPARROW");
+    if (on < 0) on = sw_on(MAPARROW);
     return on;
 }
 // MAPDBG lines: 0 off (SAVAGEWIND_COOP_MAPDBG=0), 1 (default, 2026-12-01) one line per player every MAPDBG_LIGHT_NS
@@ -116,7 +116,7 @@ static bool maparrow_on(void) {
 static int mapdbg_level(void) {
     static int on = -1;
     if (on < 0) {
-        const char *v = getenv("SAVAGEWIND_COOP_MAPDBG");
+        const char *v = sw_text(MAPDBG);
         on = !v ? 1 : !strcmp(v, "0") ? 0 : 2;
     }
     return on;
@@ -129,17 +129,17 @@ static int mapdbg_level(void) {
 #define MAP_K_MAX 1.0f
 static bool mapstar_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_MAPSTAR");
+    if (on < 0) on = sw_on(MAPSTAR);
     return on;
 }
 static bool mapedge_on(void) {  // (the rim pin for a player off the minimap; SAVAGEWIND_COOP_MAPEDGE=0: off)
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_MAPEDGE");
+    if (on < 0) on = sw_on(MAPEDGE);
     return on;
 }
 static bool mapfix2_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_MAPFIX2");
+    if (on < 0) on = sw_on(MAPFIX2);
     return on;
 }
 static float local_link_yaw(bool *ok) {
@@ -169,7 +169,7 @@ static volatile int maptp_tip_ok;  // the game's own tooltip shows the partner (
 static float maptp_cursor[2];
 static bool maptp_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_MAPTP");
+    if (on < 0) on = sw_on(MAPTP);
     return on;
 }
 int coop_tpbuddy_maptp_hover(void) { return __atomic_load_n(&maptp_hover_pid, __ATOMIC_ACQUIRE); }
@@ -303,14 +303,15 @@ static void maparrow_frame(void) {
         maptp_stamp_root = batch;
         uint32_t idx = LD32(o + 0x40);
         uint64_t cnt = LD64(batch + 0x1f0), vis = LD64(batch + 0x1f8);
-        if (cnt == 0 || cnt > 1024 || idx >= cnt || !in_guest(vis)) continue;
+        // (Savage Wind 0.7.2 makes STAMPS_ICONS = 3000 icons, it was 100: the old limit of 1024 here hid every arrow, #167)
+        if (cnt == 0 || cnt > 2 * STAMPS_ICONS || idx >= cnt || !in_guest(vis)) continue;
         // (MAPHIDE, GitHub #118 bug 2: markers vanished from the map) vis[] is shared by every stamp and the game reads a
         // 0 there as "remove this stamp" (FUN_7100dada28); our star is re-placed after menus, so idx could belong to one
         // of the player's own stamps for a moment. Only written while the picture is really our star's: its wrapper
         // points back at our object and uses this batch. SAVAGEWIND_COOP_MAPHIDE=0: the old write.
         static int maphide_c = -1;
         bool our_slot = !detached && LD64(w + 0x18) == o && LD64(w + 0x10) == batch;
-        if (!detached && (our_slot || !env_on("SAVAGEWIND_COOP_MAPHIDE", &maphide_c)))
+        if (!detached && (our_slot || !sw_on_c(MAPHIDE, &maphide_c)))
             ST8(vis + idx, 0);  // the star's own picture off (the arrow is drawn in its place)
         float alpha;
         if (!pane_shown(batch, &alpha) || alpha < 0.02f) continue;
@@ -422,7 +423,7 @@ static void maparrow_frame(void) {
             // carries the minimap's turn, so it turns with the map every frame), smaller and a bit see-through so
             // Link's own arrow still shows. SAVAGEWIND_COOP_MAPTRUE=0: the ring as before.
             static int maptrue_c = -1;
-            bool maptrue = pred && env_on("SAVAGEWIND_COOP_MAPTRUE", &maptrue_c);
+            bool maptrue = pred && sw_on_c(MAPTRUE, &maptrue_c);
             if (maptrue && !rim) {
                 float vx = x - m[3], vy = y - m[7];
                 if (sqrtf(vx * vx + vy * vy) < 17.0f * sc) {
@@ -442,7 +443,7 @@ static void maparrow_frame(void) {
                     static float near_ang[MAPICON_SLOTS];
                     static uint64_t near_ns[MAPICON_SLOTS];
                     static int mapnear_c = -1;
-                    if (pred && env_on("SAVAGEWIND_COOP_MAPNEAR", &mapnear_c)) {
+                    if (pred && sw_on_c(MAPNEAR, &mapnear_c)) {
                         float wx = m[0] * pvx + m[1] * pvy, wy = m[4] * pvx + m[5] * pvy;
                         float want = atan2f(wy, wx);
                         uint64_t tn = plat_now_ns();
@@ -481,7 +482,7 @@ static void maparrow_frame(void) {
         g->x = x, g->y = y, g->angle = theta_deg * 3.14159265f / 180, g->size = (mini ? 14 * looks_arrow_size() : 26) * sc * (near_c ? near_f : 1),
         g->alpha = alpha * (rim ? 0.7f : near_c ? 0.8f : 1);
         g->tint = coop_net_player_tint(pid);
-        g->pid = pid, g->hover = 0;
+        g->pid = pid, g->hover = 0, g->mini = mini;
         g->rim = rim, g->dist = rim ? dist_m : -1, g->lx = lab_x, g->ly = lab_y;
         static int last_mode[MAPICON_SLOTS];
         int mode = rim ? 3 : mini ? 2 : 1;
@@ -524,7 +525,7 @@ static int mm_sent, mm_got;
 
 static bool sharemarks_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_SHAREMARKS");
+    if (on < 0) on = sw_on(SHAREMARKS);
     return on && g_settings.coop_sharemarks > 0;
 }
 static bool mm_near(const float a[3], const float b[3]) { return fabsf(a[0] - b[0]) < 0.5f && fabsf(a[2] - b[2]) < 0.5f; }
@@ -538,7 +539,7 @@ static int mapmark_list(MarkNow *out, int max) {
     for (int pool = 0; pool < 2; pool++) {
         uint64_t arr = LD64(mgr + (pool ? 0x660 : 0x618));
         int cap = (int)LD32(mgr + (pool ? 0x658 : 0x610));
-        if (!in_guest(arr) || cap <= 0 || cap > 1024) continue;
+        if (!in_guest(arr) || cap <= 0 || cap > STAMPS_MAX) continue;
         for (int i = 0; i < cap && n < max; i++) {
             uint64_t o = LD64(arr + 8 * (uint64_t)i);
             if (!in_guest(o) || !in_guest(LD64(o)) || !(LD32(o + 0x3c) & 0x10)) continue;
@@ -619,7 +620,7 @@ static void mapmark_ev(Cpu *c, const uint8_t *data, int len) {
         // pin of that colour away ("my markers disappear"). Our own pin of that colour in use: the partner's not placed.
         // SAVAGEWIND_COOP_PINKEEP=0: placed (ours moves), as before.
         static int pinkeep_c = -1;
-        if (mapmark_is_pin(e.no) && env_on("SAVAGEWIND_COOP_PINKEEP", &pinkeep_c))
+        if (mapmark_is_pin(e.no) && sw_on_c(PINKEEP, &pinkeep_c))
             for (int i = 0; i < mm_known_n; i++)
                 if (mm_known[i].no == e.no && !mm_known[i].got) {
                     LOG("[coop] mapmark: got pin No %d, our own pin of that colour is in use: not moved\n", e.no);
@@ -669,7 +670,7 @@ static void mapmark_poll(Cpu *c) {
         // colour: the game moved it): not a removal, so not sent (it removed the partner's own pin on their map)
         static int pinkeep2_c = -1;
         bool moved_by_ours = false;
-        if (mm_known[k].got && mapmark_is_pin(mm_known[k].no) && env_on("SAVAGEWIND_COOP_PINKEEP", &pinkeep2_c))
+        if (mm_known[k].got && mapmark_is_pin(mm_known[k].no) && sw_on_c(PINKEEP, &pinkeep2_c))
             for (int i = 0; i < n && !moved_by_ours; i++) moved_by_ours = now[i].no == mm_known[k].no;
         if (moved_by_ours)
             LOG("[coop] mapmark: the partner's pin No %d replaced by our own pin of that colour: theirs kept on their map\n",

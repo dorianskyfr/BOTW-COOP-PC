@@ -15,8 +15,8 @@ Windows, Linux and other Mac players running the same co-op protocol version.
 
 ## Quick start
 
-1. Set up normal **Savage Wind 0.7.1-beta.1** for macOS (the
-   [macOS disk image](https://github.com/Revivedx/SavageWindRecomp/releases/tag/v0.7.1-beta.1)): open it, choose your
+1. Set up normal **Savage Wind 0.7.2-beta.1** for macOS (the
+   [macOS disk image](https://github.com/Revivedx/SavageWindRecomp/releases/tag/v0.7.2-beta.1)): open it, choose your
    game files on its start screen, let it finish and check that the game plays.
 2. Download `SavageWind-Coop-macos-arm64.zip` from the
    [co-op releases](https://github.com/Jaumjvrs/SavageWind-Coop/releases/latest), unzip it and move
@@ -45,7 +45,8 @@ Where things are:
 
 Co-op > Split screen > Add player 2. On a Mac each player gets **their own window** (a Mac program can't put another
 program's window inside its own): player 1 takes one half of the screen, player 2 the other (left/right or top/bottom,
-as chosen in the menu). With **Split windows: Two screens** and a second display, player 2 is fullscreen there.
+as chosen in the menu). Together they cover the whole screen: the menu bar and the Dock hide while you play and slide in
+when the pointer touches their edge. With **Split windows: Two screens** and a second display, player 2 is fullscreen there.
 Two players for now (Windows and Linux allow up to 4 in one window).
 
 Each player needs a controller (player 1 can also use keyboard and mouse). The keyboard goes to the window you

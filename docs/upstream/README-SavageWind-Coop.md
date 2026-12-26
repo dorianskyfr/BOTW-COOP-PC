@@ -37,7 +37,7 @@ Kept for reference and credits. This fork is BOTW Seamless Coop (see the main RE
 |   |   |
 |---|---|
 | 🌍 **Online co-op** | Up to 8 players over the internet. One hosts, the others join with the host's address and a private room code. |
-| 🎮 **Split screen** | Up to 4 players on one PC, in one window (halves for two, quarters for three or four, with a live map in the fourth quarter for three), each with their own controller. Player 2 can hear their game on headphones. |
+| 🎮 **Split screen** | Up to 4 players on one PC, in one window (halves for two, quarters for three or four, with a live map in the fourth quarter for three), each with their own controller. A PC that joins an online room can add players too. Each added player can have their own name and hear their game on their own headphones. |
 | 🎙️ **Proximity voice chat** | Optional, off by default. Voices get quieter with distance in the game (push to talk or open mic), with no microphone opened while off. |
 | 🧝 **See each other & mods** | The other Link appears in your world with their gear, armor colors, animations, aim, bow, paraglider, horse and Master Cycle, with a name tag and a marker on your map. Works with mods (Mods tab and SWMM) and per-player looks (e.g. Linkle). |
 | ⚔️ **Fight together** | Enemies are in the same place for everyone, with one shared health bar (and optional extra life per player), and go after whoever is nearer. Bosses work the same way. |
@@ -62,7 +62,7 @@ Kept for reference and credits. This fork is BOTW Seamless Coop (see the main RE
 ## Quick start
 
 **You need:** a Windows PC with [Savage Wind](https://github.com/Revivedx/SavageWindRecomp)
-**0.7.1-beta.1** that already starts and plays normally.
+**0.7.2-beta.1** that already starts and plays normally.
 
 1. Download **`SavageWind-Coop.zip`** from the [latest release](https://github.com/Jaumjvrs/SavageWind-Coop/releases/latest).
    Everyone playing together needs the same version.
@@ -83,7 +83,7 @@ Kept for reference and credits. This fork is BOTW Seamless Coop (see the main RE
 
 The full player guide, with hosting help and fixes for common problems, is **[COOP-HOWTO.md](Co-op/COOP-HOWTO.md)**.
 On **Linux x86-64** (experimental), see **[docs/coop-linux.md](docs/coop-linux.md)**. On a **Mac with Apple Silicon**
-(experimental, not played on a real Mac yet), see **[docs/coop-macos.md](docs/coop-macos.md)**.
+(experimental, tried by a few players), see **[docs/coop-macos.md](docs/coop-macos.md)**.
 
 ### Hosting online
 
@@ -199,9 +199,15 @@ Code contributed through pull requests (thank you!):
   experimental One World, shared cut trees (PRs #66-#68, #106).
 - [@h4ji](https://github.com/h4ji): Simplified and Traditional Chinese menus (PR #127).
 - [@kdsirius](https://github.com/kdsirius): Guardian ownership and lasers, downed and revive fixes, shared rewards
-  given once (PRs #133, #134, #137, #138, #144).
+  given once, enemy/animal AI in local events and pauses, breakables and shrine boulders (PRs #133, #134, #137, #138,
+  #144, #152, #154).
 - [@6576576](https://github.com/6576576): the crash with three or more players, joining a partner in a Divine Beast, Yiga,
-  save and shrine fixes (PRs #139-#142).
+  save and shrine fixes, Game Over reload guard, duplicate Korok seed fix, unstable connections (PRs #139-#142, #155,
+  #156, #165).
+- [@DrHammer79](https://github.com/DrHammer79): the ideas and plans for split screen on a PC that joins a room (#170)
+  and for names and sound of each split-screen player (#172, #173).
+- [@Jesswjj](https://github.com/Jesswjj): carried orbs, ice, snow and skeleton heads, Live world in menus, safer voice
+  and spawning, chained shrine objects, stuck saves, moving ball sockets (PRs #158, #161-#164, #168, #169).
 
 Built on [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) by Revivedx and contributors. MIT license (see
 [LICENSE](LICENSE)). *The Legend of Zelda: Breath of the Wild* is © Nintendo. This project is not affiliated with or

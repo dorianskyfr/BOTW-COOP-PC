@@ -30,6 +30,14 @@ int main(void) {
     top[2] -= 10; margin[0] = margin[1] = margin[2] = margin[3] = 8;
     assert(hud_pause_frame_part(margin, 4000, 800, top) == 0);
 
+    // The album's and the runes' window, and a picture drawn with that window's size left in its constants (#1551).
+    float wt[4] = {1038, 162, -640, 304}, wb[4] = {1038, 162, -398, -142}, wr[4] = {242, 446, 398, 304};
+    float wl[4] = {242, 446, -640, 142}, picture[4] = {214, 120, -107, 60}, icon[4] = {240, 1, 0, 0};
+    assert(hud_window_piece(1280, 608, wt) && hud_window_piece(1280, 608, wb));
+    assert(hud_window_piece(1280, 608, wr) && hud_window_piece(1280, 608, wl));
+    assert(!hud_window_piece(1280, 608, picture) && !hud_window_piece(1500, 608, picture));
+    assert(!hud_window_piece(1280, 608, icon) && !hud_window_piece(0, 0, picture));
+
     // Native action-button cluster, its label and shadow all retain the conversation coordinate band.
     for (int i = 0; i < 3; i++) {
         float edge = (float[]){1, .9f, .75f}[i];
@@ -173,6 +181,11 @@ int main(void) {
     assert(NEAR(hud_edge_scissor_dy(900, 1080, 0.8), 108.0));
     assert(NEAR(hud_edge_scissor_dy(180, 1080, 0.8), -108.0));
     assert(NEAR(hud_edge_scissor_dy(540, 1080, 0.8), 0.0));
+    // Half a side-by-side split screen (1280x1440: shape 0.5; a 760x786 half: 0.544): the minimap's mask, whose middle is
+    // about 0.606 of the 16:9 band under the middle, goes with the minimap (co-op #167)
+    assert(NEAR(hud_edge_scissor_dy(720 * (1 + 0.606 * 0.5), 1440, 0.5), 360.0));
+    assert(NEAR(hud_edge_scissor_dy(540 * (1 + 0.3294), 1080, 0.5439), 540 * (1 - 0.5439)));
+    assert(NEAR(hud_edge_scissor_dy(720 * (1 + 0.3 * 0.5), 1440, 0.5), 0.0));
 
     // HUD at edges: off in a menu, the title and a load; in an event only its top part moves (#599)
     assert(hud_edge_mode(true, 0.9f, false, false, false, false) == 1);

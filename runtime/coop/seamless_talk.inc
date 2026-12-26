@@ -68,7 +68,7 @@ static struct {
 
 static bool talksync_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_TALKSYNC", &on);
+    return sw_on_c(TALKSYNC, &on);
 }
 // Started by walking in, not by speaking: the game asks again every frame while the player stays there.
 // (Riju's thanks are named like a conversation, yet the map starts them.)
@@ -121,7 +121,7 @@ static bool tk_playing(const char *flow, const char *entry) {
 static bool tk_catch(uint64_t req) {
     char flow[64] = "", entry[64] = "";
     static int trace = -1;
-    if (trace < 0) trace = getenv("SAVAGEWIND_COOP_TALKTRACE") != NULL;
+    if (trace < 0) trace = sw_text(TALKTRACE) != NULL;
     uint64_t meta = in_guest(req) ? LD64(req + 0x38) : 0;
     if (!tk_names(meta, flow, entry)) {
         if (trace) {
@@ -350,7 +350,7 @@ static void tk_draw8(Cpu *c) { tk_draw(c, 3); }
 static void tk_choice_hooks(void) {
     static const GuestFn hook[4] = {tk_draw2, tk_draw3, tk_draw4, tk_draw8};
     static int on = -1;
-    if (tk_confirm_orig || !env_on("SAVAGEWIND_COOP_TALKPICK", &on)) return;
+    if (tk_confirm_orig || !sw_on_c(TALKPICK, &on)) return;
     // (all five are only called through the game's tables of methods)
     tk_confirm_orig = (GuestFn)dispatch_lookup(A_MSG_CONFIRM);
     hle_override(A_MSG_CONFIRM, tk_confirm_hook, "coop shared conversation answer");

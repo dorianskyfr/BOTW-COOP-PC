@@ -118,6 +118,7 @@ public static class GameRunner
         env["SAVAGEWIND_SAVE_DIR"] = saveDir;
         env["SAVAGEWIND_COOP_UPNP"] = "0";
         env["SAVAGEWIND_COOP_CODE"] = code;
+        if (rules.Expert is { } hard) env["SAVAGEWIND_COOP_DIFFICULTY"] = hard ? "expert" : "normal";
         if (!rules.Progress)
         {
             // Chacun son histoire (coop_ownstory.h) : ni étapes, ni coffres, ni scènes d'un joueur chez l'autre. Le monde et les ennemis restent communs.

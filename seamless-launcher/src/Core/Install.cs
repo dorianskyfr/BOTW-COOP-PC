@@ -37,6 +37,8 @@ public sealed class GameInstall
 
     public List<string> MissingDlls() => Dlls.Where(d => !File.Exists(Path.Combine(Dir, d))).ToList();
     public bool HasGameFiles => File.Exists(Path.Combine(Extracted, "romfs", "Pack", "TitleBG.pack")) && File.Exists(Path.Combine(Extracted, "swgame.dll"));
+    /// <summary>Le mode Expert vient avec les deux DLC : le jeu n'active leur contenu que si les deux sont là.</summary>
+    public bool HasDlc => new[] { "aoc1", "aoc2" }.All(d => Directory.Exists(Path.Combine(Extracted, d)) && Directory.EnumerateFileSystemEntries(Path.Combine(Extracted, d)).Any());
     public bool ModInstalled => File.Exists(GameExe) && File.Exists(PrepareExe);
 
     static string[] Tokens(string file) => File.Exists(file) ? File.ReadAllText(file).Split((char[])null, StringSplitOptions.RemoveEmptyEntries) : new string[0];

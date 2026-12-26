@@ -867,3 +867,20 @@ Raccourci sur le bureau	Desktop shortcut
 Installer	Install
 Installé. Le lanceur va chercher Savage Wind, puis vous proposer d'installer le mod.	Installed. The launcher will look for Savage Wind, then offer to install the mod.
 Ouvrir le lanceur	Open the launcher
+Ce Savage Wind n'a pas été installé par ce lanceur : ouvrez « Mises à jour » pour accepter sa mise à niveau.	This Savage Wind was not installed by this launcher: open “Updates” to accept its upgrade.
+Cette version utilise un moteur plus récent, Savage Wind {0}.	This version uses a newer engine, Savage Wind {0}.
+Le lanceur va le télécharger chez son auteur, puis adapter le jeu à ce PC : 10 à 40 minutes, une seule fois. Vos aventures et vos sauvegardes ne changent pas.	The launcher will download it from its author, then adapt the game to this PC: 10 to 40 minutes, once only. Your adventures and saves do not change.
+Ce Savage Wind n'a pas été installé par ce lanceur : il sera mis à niveau dans son dossier, y compris pour jouer en solo.	This Savage Wind was not installed by this launcher: it will be upgraded in its folder, for single-player too.
+Continuer maintenant ?	Continue now?
+Mise à jour remise à plus tard. Tous les joueurs doivent avoir la même version.	Update postponed. All players need the same version.
+# Difficulty of an adventure
+Difficulté	Difficulty
+Normale	Normal
+Expert	Master Mode
+Elle vaut pour tous les joueurs et ne se change plus ensuite.	It applies to every player and cannot be changed later.
+Le jeu d'origine. Conseillée pour une première aventure.	The original game. Recommended for a first adventure.
+Ennemis plus forts, qui regagnent leur vie. Les deux DLC chez chacun.	Stronger enemies that regain health. Every player needs both DLC.
+Expert, pour tous les joueurs. Les deux DLC sont nécessaires chez chacun.	Master Mode, for every player. Everyone needs both DLC.
+Normale, pour tous les joueurs.	Normal, for every player.
+Nouvelle partie en mode Expert, pas encore commencée.	New game in Master Mode, not started yet.
+Cette aventure est en mode Expert : il faut les deux DLC dans votre jeu préparé.	This adventure is in Master Mode: your prepared game needs both DLC.

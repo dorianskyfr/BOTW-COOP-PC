@@ -28,7 +28,7 @@ static void fk_drown_hook(Cpu *c) {
 }
 static void foekeep_hooks_init(void) {
     static int on = -1;
-    if (!env_on("SAVAGEWIND_COOP_FOEKEEP", &on)) return;
+    if (!sw_on_c(FOEKEEP, &on)) return;
     if ((fk_drown_orig = dispatch_lookup(A_DROWN_TEST)))
         hle_override(A_DROWN_TEST, fk_drown_hook, "coop following enemy: drowning test");
     LOG("[seamless] foekeep: drowning test %s\n", fk_drown_orig ? "watched" : "not found");

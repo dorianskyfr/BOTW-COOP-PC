@@ -16,7 +16,7 @@
 
 static bool seamless_ending_on(void) {
     static int on = -1;
-    return seamless_prog_on() && castle_on() && env_on("SAVAGEWIND_COOP_SEAMLESS_ENDING", &on);
+    return seamless_prog_on() && castle_on() && sw_on_c(SEAMLESS_ENDING, &on);
 }
 
 // castle.inc castle_missed: a castle entry the partner ran while we were too far away still counts here.

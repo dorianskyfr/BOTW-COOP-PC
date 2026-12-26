@@ -1,5 +1,227 @@
 # Savage Wind Co-op - changelog
 
+## 0.7.6.1 (2026-12-25)
+
+For Savage Wind 0.7.2-beta.1. A small release with two fixes. The co-op protocol stays 129: 0.7.6.1 plays with 0.7.1 to 0.7.6.
+
+#### Fixed
+- **Upgrading armor made a copy when a friend was wearing the same piece** (#178, reported by rvsting). With Shared inventory, the
+  friend kept the old piece on and got the upgraded one as well. Now the friend's worn piece is upgraded too: same dye, still worn.
+  A worn piece that you sell is now gone for your friend too, as with any other shared item. Copies you already have stay.
+
+#### Changed
+- **Clearer message when the Savage Wind version doesn't match** (#177, reported by Pxlmode): it names the version you need, and
+  says that a nightly build doesn't work.
+
+#### Known
+- The player who is wearing the armor needs 0.7.6.1 for the fix. `SAVAGEWIND_COOP_ARMORSWAP=0` turns it off.
+- Tested with two games on one PC and imitated upgrades; not tested at a real Great Fairy, online, or with three or more players.
+
+## 0.7.6 (2026-12-25)
+
+**Merry Christmas, everyone! Thank you for playing, reporting and helping.** 🎄
+
+For Savage Wind 0.7.2-beta.1. The co-op protocol stays 129: 0.7.6 plays with 0.7.1 to 0.7.5.1. Two fixes, a clearer
+launcher message, and the second part of the cleanup inside the code.
+
+#### Fixed
+- **Shared weapons lost their bonus** (#176, reported by rvsting). A weapon, bow or shield with a bonus (attack up, durability up,
+  long throw...) arrived plain at the other players. Now the bonus goes along: from chests and rewards, with Shared inventory, and
+  when you drop one for a friend. Both players need 0.7.6; with an older version it arrives plain, as before.
+- **The other players lost their armor and hair in the Divine Beast boss fights** (#175, reported by CarlosEvCode). The mod hid them
+  on purpose, because of a crash in November. That crash no longer happened in our tests, so they stay dressed now.
+
+#### Changed
+- **The launcher says why it cannot find your game files** (discussion #174, Viktorfire): Savage Wind is not set up yet, the `Co-op`
+  folder is one folder too deep, or it is somewhere else.
+- Inside the code only: what the mod knows about each other player is kept in one place per player, instead of being copied in and
+  out every frame. Nothing should look or play differently.
+
+#### Known
+- If the game crashes in a Divine Beast boss fight, start it with `SAVAGEWIND_COOP_ARMORBOSS=1` (hides armor and hair there again) and
+  please send the log.
+- Tested with two and three games on one PC, with the boss's life lowered; not tested online.
+- A weapon you already got plain stays plain. `SAVAGEWIND_COOP_WEAPONBONUS=0` turns the new bonus sharing off.
+- PRs #153 and #166 are not included.
+
+## 0.7.5.1 (2026-12-24)
+
+For Savage Wind 0.7.2-beta.1. The co-op protocol stays 129: 0.7.5.1 plays with 0.7.1 to 0.7.5. A small release: two fixes found in
+a code review of 0.7.5, and a cleanup inside the code.
+
+#### Fixed
+- **A room that did not work when opened while another was closing**: if co-op started (for example by split screen) at the
+  moment the old session was still stopping, the new room was left without a connection. Now the start waits for the stop.
+- **Old memory used again after "Leave co-op" or "Apply look"**: both restart the game inside the same window, and some co-op
+  parts went on using memory that then belonged to the game. Now all of it is forgotten at the restart.
+
+#### Changed
+- Inside the code only: every `SAVAGEWIND_COOP_` switch is in one list, shared helpers are in one place, and the network tests also
+  run under a thread checker and a memory checker on GitHub. Nothing should look or play differently.
+
+#### Known
+- Both problems were found by reading the code. No player reported them, and no crash was traced to them.
+- Tested with two and three games on one PC; not tested online.
+- PRs #153 and #166 are not included.
+
+## 0.7.5 (2026-12-24)
+
+For Savage Wind 0.7.2-beta.1. The co-op protocol stays 129: 0.7.5 plays with 0.7.1 to 0.7.4, but each fix works in the game of
+the player who has it, so it is best when everyone updates.
+
+#### Fixed (all three reported by Buzzina-dev, #31)
+- **One Korok seed too many at a block puzzle**: when both players' games solved the same Magnesis block puzzle and one
+  player stood more than 8 m from the Korok, that player got a second seed. Now it is one each.
+- **Ore broken by a partner far away was lost for you**: past about 28 m the rock disappeared in your game without dropping
+  anything. Now it waits and breaks, with its drops, when you come near.
+- **Villagers who appear and disappear**: after a load or some scenes a villager can stand far from where the partner's game has
+  them. They then jumped across the village in plain view, or flickered between two places. Now they carry on by themselves and
+  change place only while you are not looking.
+
+#### Known
+- Tested with two games on one PC, with the Korok and the villagers' distance set up by test commands.
+- The report also says some ore rocks do not break at all. That was not found in the logs and may still happen.
+- PRs #153 and #166 are not included.
+
+## 0.7.4 (2026-12-24)
+
+For Savage Wind 0.7.2-beta.1. The co-op protocol stays 129: 0.7.4 plays with 0.7.3, 0.7.2 and 0.7.1. Only a PC with
+split-screen players needs it.
+
+#### New
+- **Names for split-screen players (#172, requested by DrHammer79)**: the **Split screen** tab has a name for each of the
+  players 2-4. It is remembered; empty means the automatic name, as before. A change applies the next time the player is added.
+- **Sound for every split-screen player (#173, requested by DrHammer79)**: players 3 and 4 can now play with sound on their
+  **own device** (before, they were always silent). Shared speakers stay player 2's choice only, so the same sounds do not
+  play twice.
+- **Music on or off for each of them (#173)**: **Auto** is as before (on with an own device, off on shared speakers).
+- Sound and music changes apply at once to a player who is playing.
+
+#### Known
+- Music switched back on while playing can stay silent for tracks the game has already loaded, until it loads them again.
+- PRs #153 and #166 are not included.
+
+## 0.7.3 (2026-12-23)
+
+For Savage Wind 0.7.2-beta.1. The co-op protocol stays 129: 0.7.3 plays with 0.7.2 and 0.7.1.
+
+#### New
+- **Split screen on a PC that joins a room (#170, suggested by DrHammer79, whose plan it follows)**: two PCs with two players
+  each can now share one world. Join the room first, then add players in the **Split screen** tab. Only the PC that adds the
+  players needs 0.7.3. Rooms joined by address and room code only, not over Steam: both games would be the same Steam account.
+- Players added that way are named after player 1 ("Anna 2"), so a room never shows two "Player 2".
+- With shared speakers, player 2's sound goes quiet near player 1 of the same PC there, not near the host.
+
+#### Known
+- Tried with three games on one PC, not on two PCs yet.
+- PRs #153 and #166 are not included.
+
+## 0.7.2 (2026-12-22)
+
+For Savage Wind 0.7.2-beta.1 (the co-op's own number is the same by chance). The co-op protocol stays 129: 0.7.2 plays with
+0.7.1, but these fixes work best when everyone updates.
+
+#### Fixed
+- **Saves that stop working (#126, reported by hj496126528-code; PR #168 by Jesswjj, with follow-ups)**: when the game's saving gets stuck, the co-op
+  notices after about 25 seconds and frees it, so saving works again. Shared progress that arrives while the game is
+  saving now waits for the save to end and is then written, instead of going in halfway through. Tested with a stuck save
+  made by hand: what causes it for players is not known yet, so please keep reporting it.
+- **Ball sockets on moving platforms in shrines (PR #169 by Jesswjj, with follow-ups)**: a ball lying in its socket stays
+  still on the other player's screen instead of shaking up and down.
+- **Shrine objects (PR #169)**: the host decides more clearly who moves a shared object, burning covers are passed on
+  (this part was not tried in a game yet), and seesaws now move by themselves in each player's game.
+- **Your partner's old picture stayed behind** when they teleported far away while standing in your view.
+- **Mac split screen (#132, reported by emiyl)**: no strip of wallpaper beside the camera notch, and no shadow between the
+  two halves. Tested on a Mac without a notch, not on one with it yet.
+
+#### Known
+- PRs #153 and #166 are not included.
+
+## 0.7.1 (2026-12-22)
+
+For Savage Wind 0.7.2-beta.1. **The co-op protocol is now 129: everyone in the room needs 0.7.1** (it does not connect to
+0.7.0 or older). The co-op files are rebuilt once at the next start.
+
+#### New
+- **Hyrule Castle and Ganon (#159, reported by t8-bst)**: Ganon no longer stands still for up to 40 s while the game hands
+  him from player to player; Dark Beast Ganon's glowing weak points open for both players, and he no longer turns flat
+  and red on the other screen; a player who is dead or loading when the partner wins gets the ending scene once back.
+- **With Shared progression on**, a castle Blight is skipped when your partner already freed its Divine Beast. With it
+  off, each player's own progress counts, as before.
+- **Metal mine carts are shared** (castle, Death Mountain): one player can ride while the other pulls with Magnesis.
+- **Your partner is seen carrying the real orb, ice block, snowball or skeleton head** (PR #164 by Jesswjj).
+- **Unstable connections (PR #165 by 6576576, with follow-ups)**: when a VPN or route starts dropping large packets
+  mid-game, the partner comes back within seconds instead of staying gone, and what happened meanwhile still arrives.
+- **Mac split screen covers the whole screen** (#132, reported by emiyl and slrgt). Not tried on a real Mac yet.
+
+#### Fixed
+- **The partner's arrow on the map and minimap was gone in 0.7.0, and Teleport to partner placed a stamp** (#167,
+  reported by mrmraz24): both work again.
+- **No minimap with Fill wide screens + HUD at edges in side-by-side split screen** (#167): it is back. The partner's
+  minimap arrow now also follows HUD size, Minimap size and HUD at edges.
+- **Iron boards, lamps and spike balls on chains in shrines** no longer jump around for the other player (reported by
+  Jesswjj in PR #158, fixed another way).
+- **Magnesis** takes a metal object over from the other player at once.
+- **Live world in menus (PR #161 by Jesswjj, with follow-ups)**: food held from the pouch stays in Link's hands, and a hit
+  while opening a chest no longer presses B several times.
+- A jump attack onto a cart with your partner in it no longer throws everybody metres away.
+- Safer leaving while voice chat is sending (PR #162) and safer spawning (PR #163), both by Jesswjj.
+
+#### Known
+- When your partner teleports far away while standing in your view, their old picture can stay there until you are near
+  each other again (older than this version).
+- PRs #153 and #166 are not included.
+
+## 0.7.0 (2026-12-21)
+
+For Savage Wind 0.7.2-beta.1. Everyone in the room needs co-op 0.7.0 and Savage Wind 0.7.2-beta.1: update normal
+Savage Wind first and start it once; the co-op files are rebuilt once at the next start. Older co-op versions do
+not start on Savage Wind 0.7.2, and 0.7.0 does not start on Savage Wind 0.7.1 (the game code library changed);
+the co-op protocol stays 128.
+
+#### New
+- **Savage Wind 0.7.2-beta.1 support**, with its new settings and fixes: settings search, Save History, code mods
+  and patches, Mirrored world, Finer ambient occlusion, Tilink Beats, inventory durability and Equip Set, and more.
+  The co-op menus follow 0.7.2's new page list (Co-op settings is 18: Save History is 16, Search 17).
+- **Enemies and animals in cutscenes and pause menus (PR #152 by kdsirius, with follow-ups)**: a local cutscene or
+  true pause releases the AI of enemies and animals that side does not run, and the host runs a guest's enemies while
+  the guest is in a menu and gives them back afterwards. A guest pausing no longer loses its enemies for 120 s
+  (HANDFAIL).
+- **Shrine boulders, hazards and breakables (PR #154 by kdsirius, with a follow-up)**: breakables are removed the
+  game's own way and wait out map LOD swaps (no collisionless ghost meshes); rolling-boulder shrines stay in step
+  between the players, and creeping barrels stay claimable from afar.
+- **Game Over and save-load guard (PR #155 by 6576576)**: RELOADGUARD also covers Game Over Continue and
+  save-manager loads, without arming falsely in revive-window mode.
+- **Duplicate Korok seed fix (PR #156 by 6576576)**: a Korok already collected before a partner finds it no longer
+  plays the find again or gives a second seed; newly found partner Koroks still appear.
+- **Stal body reset flag** is now kept and passed to other players.
+
+#### Fixed
+- **Split screen + Fill wide screens (issue #157)**: the stamina wheel and names of items on the ground no longer
+  flicker; fixed by the Savage Wind 0.7.2 base.
+
+#### Notes
+- PR #153 (boss/enemy combat stall recovery) is not included; it needs a rework and live testing.
+- Not verified here: real online sessions, and the duplicate Korok fix on a save with uncollected Koroks.
+
+## 0.6.9.6 (2026-12-21)
+
+For Savage Wind 0.7.1-beta.1. Same co-op protocol as 0.6.9 (128): it plays with 0.6.9 to 0.6.9.5. The co-op files are
+rebuilt once at the next start. Follow-up to #146 (mods that change armor outfits as a look).
+
+#### Fixed
+- **A character mod that changes only armor models, used as a look**: its armor models did not get their loader room
+  grown (the mod has no Pack folder), so equipping that armor crashed the game (`c0000005`). They are grown now.
+
+#### Changed
+- **Armor-only looks on the partner's screen**: the other player's game now uses the look's armor models for a partner
+  whose look changes only armor models, instead of the plain Link armor. Not yet seen rendering in a real session:
+  the game refused to create that armor piece in the minimal test overlay.
+
+#### Checked
+- With Zelda's Ballad as a look, a player who picks Link keeps the game's vanilla armor (two games on one PC). Not
+  reproduced: a Link player seeing the mod's armor on their own character (report #146); see the issue for what to send.
+
 ## 0.6.9.5 (2026-12-20)
 
 For Savage Wind 0.7.1-beta.1. Same co-op protocol as 0.6.9 (128): it plays with 0.6.9 to 0.6.9.4. Both fixes are for rooms

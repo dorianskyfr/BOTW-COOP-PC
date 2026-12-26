@@ -10,7 +10,7 @@
 // SAVAGEWIND_COOP_BEAST=0 turns the beast parts off (flag prefix fix stays: it is just the right name).
 static bool beast_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_BEAST") && !strcmp(getenv("SAVAGEWIND_COOP_BEAST"), "0"));
+    if (on < 0) on = sw_on(BEAST);
     return on;
 }
 static const struct { const char *name; uint32_t term[5]; } beast_tab[] = {
@@ -33,6 +33,36 @@ static bool event_running(void) {
     return in_guest(mgr) && in_guest(LD64(mgr + 0x1d2b8));
 }
 
+// (GDTQ, 2026-12-22, on GitHub PR #168 by Jesswjj, #126) A game flag the co-op writes while the game saves waits here
+// and is written once the save is done (gdtq_frame). Dropping it lost things for good: many callers write once (a tower,
+// the flags given back after a reload, "carrying is forbidden" taken off again). Until then gdt_get_bool / gdt_get_s32
+// answer with the waiting value, so nobody writes or counts twice. Same flag again: the newer value replaces it. Full, or
+// a save longer than coop_save_busy's 15 s: written at once, as before.
+#define GDTQ_MAX 256
+static struct GdtQ { char name[96]; int32_t val; bool s32; } gdtq[GDTQ_MAX];
+static int gdtq_n;
+static bool coop_save_busy(void);  // (hostsave.inc)
+static struct GdtQ *gdtq_find(const char *name, bool s32) {
+    for (int i = 0; i < gdtq_n; i++)
+        if (gdtq[i].s32 == s32 && !strcmp(gdtq[i].name, name)) return &gdtq[i];
+    return NULL;
+}
+static bool gdtq_put(const char *name, bool s32, int32_t val) {  // false: write it now
+    struct GdtQ *q = gdtq_find(name, s32);
+    if (!coop_save_busy()) {
+        if (q) *q = gdtq[--gdtq_n];  // (the direct write is the newer one)
+        return false;
+    }
+    if (!q) {
+        if (gdtq_n >= GDTQ_MAX || strlen(name) >= sizeof gdtq[0].name) return false;
+        q = &gdtq[gdtq_n++];
+        q->s32 = s32;
+        snprintf(q->name, sizeof q->name, "%s", name);
+    }
+    q->val = val;
+    return true;
+}
+
 // A bool flag's value by name (-1: no such flag). Same store as world_flags: mgr+0xc00, bools count +0x08, ptrs +0x10.
 static int gdt_get_bool(const char *name) {
     uint64_t mgr = LD64(A_GDT_MGR), tp = in_guest(mgr) ? LD64(mgr + 0xc00) : 0;
@@ -41,7 +71,10 @@ static int gdt_get_bool(const char *name) {
     uint64_t ptrs = LD64(tp + 0x10);
     for (uint32_t i = 0; i < count && i < FLAG_MAX && in_guest(ptrs); i++) {
         uint64_t f = LD64(ptrs + 8ull * i);
-        if (in_guest(f) && LD32(f + 0xc) == crc) return LD8(f + 0xb) & 1;
+        if (in_guest(f) && LD32(f + 0xc) == crc) {
+            const struct GdtQ *q = gdtq_n ? gdtq_find(name, false) : NULL;
+            return q ? q->val : LD8(f + 0xb) & 1;
+        }
     }
     return -1;
 }
@@ -62,12 +95,15 @@ static uint64_t gdt_s32_obj(const char *name) {
 static bool gdt_get_s32(const char *name, int32_t *out) {
     uint64_t f = gdt_s32_obj(name);
     if (!f) return false;
-    *out = (int32_t)LD32(f + GDT_S32_VALUE);
+    const struct GdtQ *q = gdtq_n ? gdtq_find(name, true) : NULL;
+    *out = q ? q->val : (int32_t)LD32(f + GDT_S32_VALUE);
     return true;
 }
 // GameDataMgr setS32 internal helper (0x7000d3b46c, the s32 twin of A_GDT_SET_BOOL_EX: same arguments).
 #define A_GDT_SET_S32_EX 0x7000d3b46cull
 static bool gdt_set_s32(Cpu *c, const char *name, int32_t val) {
+    // (the wallet and the hearts change by themselves meanwhile: a waiting value would be old, so they are written at once)
+    if (strcmp(name, "CurrentRupee") && strcmp(name, "CurrentHart") && gdt_s32_obj(name) && gdtq_put(name, true, val)) return true;
     uint64_t mgr = LD64(A_GDT_MGR), s = world_safestring(name);
     if (!in_guest(mgr) || !s) return false;
     Cpu saved = *c;
@@ -82,6 +118,18 @@ static bool gdt_set_s32(Cpu *c, const char *name, int32_t val) {
     return ok;
 }
 
+// Every co-op frame: the waiting writes, once the game has finished saving (coop.c, before the other flag work).
+static void gdtq_frame(Cpu *c) {
+    if (!gdtq_n || coop_save_busy()) return;
+    int n = gdtq_n, ok = 0;
+    static struct GdtQ now_q[GDTQ_MAX];
+    memcpy(now_q, gdtq, (size_t)n * sizeof *gdtq);
+    gdtq_n = 0;
+    for (int i = 0; i < n; i++)
+        ok += now_q[i].s32 ? gdt_set_s32(c, now_q[i].name, now_q[i].val) : gdt_set_bool(c, now_q[i].name, now_q[i].val != 0);
+    LOG("[coop] gdtq: the game's save is done: %d of %d waiting flags written (first %s)\n", ok, n, now_q[0].name);
+}
+
 // (PLATEAUKING, 2026-12-10, GitHub #82 / #107) The old man's next scenes wait for Dungeon_Clear_1 and Dungeon_Clear_4
 // (the LinkTags outside the plateau shrines that place Npc_King_Parasail004 / 005). Only a blessing scene sets them, and
 // only when ITS +1 makes the counter exactly 1 or 4. When the partner's shrine is the first or the fourth, our counter
@@ -90,7 +138,7 @@ static bool gdt_set_s32(Cpu *c, const char *name, int32_t val) {
 // first scene, and neither before the quest began. SAVAGEWIND_COOP_PLATEAUKING=0: off.
 static void shrine_king_flags(Cpu *c, int32_t count) {
     static int on_c = -1;
-    if (count < 1 || !env_on("SAVAGEWIND_COOP_PLATEAUKING", &on_c) || gdt_get_bool("FindDungeon_Ready") != 1) return;
+    if (count < 1 || !sw_on_c(PLATEAUKING, &on_c) || gdt_get_bool("FindDungeon_Ready") != 1) return;
     if (gdt_get_bool("Dungeon_Clear_1") == 0) {
         bool ok = gdt_set_bool(c, "Dungeon_Clear_1", true);
         LOG("[coop] shrine count: %d shrines cleared but Dungeon_Clear_1 was off (a partner's shrine): set (%s)\n", count,
@@ -114,7 +162,7 @@ static void shrine_count_frame(Cpu *c) {
     static int on_c = -1;
     static uint32_t crcs[120];
     static int ncrc;
-    if (!env_on("SAVAGEWIND_COOP_SHRINECOUNT", &on_c) || !local_in_world()) { next_ns = 0; return; }
+    if (!sw_on_c(SHRINECOUNT, &on_c) || !local_in_world()) { next_ns = 0; return; }
     char area[96];
     local_area(area, sizeof area);
     if (strcmp(area, "MainField")) { next_ns = 0; return; }  // (run immediately on stepping out of a shrine)
@@ -295,7 +343,7 @@ static void STF(uint64_t a, float f) { memcpy((void *)(uintptr_t)a, &f, 4); }
 #define BEAST_ROT_STEP 0.00698f  // rad per frame (the action's own +0x88)
 static bool beast_rot_on(void) {
     static int on = -1;
-    if (on < 0) on = beast_on() && !(getenv("SAVAGEWIND_COOP_BEASTROT") && !strcmp(getenv("SAVAGEWIND_COOP_BEASTROT"), "0"));
+    if (on < 0) on = beast_on() && sw_on(BEASTROT);
     return on;
 }
 static struct BeastRot {
@@ -460,7 +508,7 @@ static void beast_catchup_frame(void) {
     static uint32_t sent_area, prev_peers, ann_area, ann_peers;
     static uint64_t next_ns;
     static int rounds;
-    if (!env_on("SAVAGEWIND_COOP_BEASTCATCHUP", &on_c) || !beast_on() || !coop_net_on()) return;
+    if (!sw_on_c(BEASTCATCHUP, &on_c) || !beast_on() || !coop_net_on()) return;
     int b = beast_here();
     if (b < 0 || !local_in_world()) { sent_area = 0, prev_peers = 0, ann_area = 0, ann_peers = 0, rounds = 0; return; }
     char area[96];
@@ -604,7 +652,7 @@ static void beast_scene_frame(Cpu *c, bool calm) {
     static bool asked;
     int b = beast_here();
     if (b < 0 || !local_in_world()) { since = 0; if (b < 0) asked = false; return; }
-    if (asked || !env_on("SAVAGEWIND_COOP_BEASTSCENE", &on_c)) return;
+    if (asked || !sw_on_c(BEASTSCENE, &on_c)) return;
     char clear[48], die[48], entry[48];
     snprintf(clear, sizeof clear, "Clear_Remains%s", beast_tab[b].name);
     snprintf(die, sizeof die, "Die_PGanon%s", beast_tab[b].name);

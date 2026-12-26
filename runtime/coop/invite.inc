@@ -79,7 +79,7 @@ static struct {
 
 static bool invite_on(void) {
     static int c = -1;
-    return env_on("SAVAGEWIND_COOP_INVITE", &c);
+    return sw_on_c(INVITE, &c);
 }
 static int inv_me(void) {
     int me = coop_net_my_id();

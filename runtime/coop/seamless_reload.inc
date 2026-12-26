@@ -7,7 +7,7 @@
 static struct { uint32_t hashid, area; uint64_t at_ns; } reload_rm[64];
 static bool reload_rm_put(uint32_t hashid, uint32_t area, uint64_t now) {
     static int on = -1;
-    if (!env_on("SAVAGEWIND_COOP_RELOADGHOST", &on)) return false;
+    if (!sw_on_c(RELOADGHOST, &on)) return false;
     for (int i = 0; i < 64; i++)
         if (!reload_rm[i].at_ns) {
             reload_rm[i].hashid = hashid, reload_rm[i].area = area, reload_rm[i].at_ns = now + RELOAD_RM_NS;

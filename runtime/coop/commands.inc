@@ -77,6 +77,8 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
         control_field_str(r, "menu", argv[2]);
         return;
     }
+    if (argc >= 3 && !strcmp(argv[1], "bonus")) { wb_cmd(argc, argv, r); return; }
+    if (argc >= 3 && !strcmp(argv[1], "worn")) { worn_cmd(argc, argv, r); return; }
     if (argc >= 3 && !strcmp(argv[1], "sharedinv")) { sharedinv_cmd(argc, argv, r); return; }
     if (argc >= 3 && !strcmp(argv[1], "rest")) { rest_cmd(argc, argv, r); return; }
     if (argc >= 2 && !strcmp(argv[1], "trade")) { st_trade_cmd(argc, argv, r); return; }
@@ -228,9 +230,21 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
                     snprintf(name + strlen(name), sizeof name - strlen(name), "%s%s", i > 4 ? " " : "", argv[i]);
                 snprintf(g_settings.split_audio_device, sizeof g_settings.split_audio_device, "%s", name);
             }
-            split_audio_publish();  // (2026-12-04: a player 2 who plays gets it at once)
+            split_audio_publish(1);  // (2026-12-04: a player 2 who plays gets it at once)
             control_field_int(r, "audio", mode);
             control_field_str(r, "audio_device", g_settings.split_audio_device);
+            return;
+        }
+        // (#172, dev) coop split name <2-4> [text...]: the name as the menu's row sets it (nothing: automatic)
+        if (argc >= 4 && !strcmp(argv[2], "name")) {
+            int p = atoi(argv[3]);
+            if (p < 2 || p > 4) { control_fail(r, "Usage: coop split name 2|3|4 [text...]"); return; }
+            char t[96] = "";
+            for (int i = 4; i < argc; i++)
+                snprintf(t + strlen(t), sizeof t - strlen(t), "%s%s", i > 4 ? " " : "", argv[i]);
+            snprintf(g_settings.split_name[p - 2], sizeof g_settings.split_name[0], "%s", t);
+            settings_save();
+            control_field_str(r, "name", g_settings.split_name[p - 2]);
             return;
         }
         // (dev, 2026-12-04) this game quits as its menus' Quit to Desktop does (an SDL quit event)
@@ -348,7 +362,7 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
         return;
     }
     if ((argc == 3 || argc == 4) && !strcmp(argv[1], "armor")) {
-        if (!avatar.actor && !req.actor && argc == 3) { control_fail(r, "Spawn an actor first"); return; }
+        if (!rp->avatar.actor && !req.actor && argc == 3) { control_fail(r, "Spawn an actor first"); return; }
         if (strlen(argv[2]) >= sizeof puppet.armor_name) { control_fail(r, "Name too long"); return; }
         if (argc == 4) {  // `coop armor <name> player|<actor address>`: choose the wearer (test)
             uint64_t pinfo = g_site.player_info ? LD64(g_site.player_info) : 0;
@@ -356,7 +370,7 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
                                                              : strtoull(argv[3], NULL, 0);
             if (!puppet.armor_parent) { control_fail(r, "No such wearer"); return; }
         }
-        if (!puppet.armor_parent) puppet.armor_parent = avatar.actor ? avatar.actor : req.actor;
+        if (!puppet.armor_parent) puppet.armor_parent = rp->avatar.actor ? rp->avatar.actor : req.actor;
         snprintf(puppet.armor_name, sizeof puppet.armor_name, "%s", argv[2]);
         puppet.armor = 1;
         control_field_str(r, "state", "queued");
@@ -724,12 +738,12 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
     if (argc == 3 && !strcmp(argv[1], "asin")) {  // coop asin <actor hex|player|avatar>: its AS input table, to the log
         uint64_t pinfo = player_info_ptr();
         asdev.dump = !strcmp(argv[2], "player") ? (pinfo ? LD64(pinfo + 0x60) : 0)
-                   : !strcmp(argv[2], "avatar") ? avatar.actor : strtoull(argv[2], NULL, 16);
+                   : !strcmp(argv[2], "avatar") ? rp->avatar.actor : strtoull(argv[2], NULL, 16);
         control_field_str(r, "state", "queued (see the log: [coop] asin ...)");
         return;
     }
     if (argc == 5 && !strcmp(argv[1], "asw")) {  // coop asw <actor hex|avatar> <kind> <value>: one input write (dev)
-        asdev.w_actor = !strcmp(argv[2], "avatar") ? avatar.actor : strtoull(argv[2], NULL, 16);
+        asdev.w_actor = !strcmp(argv[2], "avatar") ? rp->avatar.actor : strtoull(argv[2], NULL, 16);
         asdev.w_kind = atoi(argv[3]);
         snprintf(asdev.w_val, sizeof asdev.w_val, "%s", argv[4]);
         asdev.write = 1;
@@ -1123,6 +1137,16 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
         control_field_str(r, "state", "on (see the log: [coop] coltrace ...)");
         return;
     }
+    if (argc == 3 && !strcmp(argv[1], "beastwp")) {  // coop beastwp <0..16> (dev): open that weak point on the Dark Beast we run
+        beastwp.dev_bit = atoi(argv[2]);
+        control_field_str(r, "state", "queued");
+        return;
+    }
+    if (argc == 3 && !strcmp(argv[1], "chained")) {  // coop chained 0|1 (dev): CHAINED live, for A/B tests
+        chained_dev = atoi(argv[2]);
+        control_field_str(r, "state", chained_dev ? "on" : "off");
+        return;
+    }
     if (argc == 4 && !strcmp(argv[1], "objtrace")) {  // coop objtrace <hash> <seconds> (dev): shared object trace
         objtrace_dev.next_ns = 0;
         objtrace_dev.until_ns = plat_now_ns() + (uint64_t)(atof(argv[3]) * 1e9);
@@ -1316,6 +1340,13 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
         control_field_str(r, "state", "queued (see the log: [coop] npcpos ... / npc: N tracked)");
         return;
     }
+    if (argc == 6 && !strcmp(argv[1], "npcmove")) {  // coop npcmove <hash> x y z (dev, npc.inc)
+        for (int i = 0; i < 3; i++) npc_mv.pos[i] = strtof(argv[3 + i], NULL);
+        npc_mv.from_ns = 0;
+        npc_mv.hash = (uint32_t)strtoul(argv[2], NULL, 10);
+        control_field_int(r, "hash", (int64_t)npc_mv.hash);
+        return;
+    }
     if (argc == 3 && !strcmp(argv[1], "enemylook")) {  // coop enemylook 0|1 (dev): ENEMYLOOK off / on
         enemylook_mode = atoi(argv[2]) ? 1 : 0;
         control_field_str(r, "enemylook", enemylook_mode ? "on" : "off");
@@ -1420,7 +1451,7 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
     if ((argc == 2 || argc == 3) && !strcmp(argv[1], "pmprofile")) {
         // Test: make an actor's profile read "PauseMenuPlayer" (the armor code accepts such a wearer,
         // FUN_7101173368). Profile SafeString = *(actor+0x570) + 0x68; its text pointer is at +8.
-        uint64_t a = argc == 3 ? strtoull(argv[2], NULL, 0) : (avatar.actor ? avatar.actor : puppet.armor_parent);
+        uint64_t a = argc == 3 ? strtoull(argv[2], NULL, 0) : (rp->avatar.actor ? rp->avatar.actor : puppet.armor_parent);
         uint64_t param = a ? LD64(a + 0x570) : 0;
         if (!param || !code_matches()) { control_fail(r, "No actor"); return; }
         ST64(param + 0x70, 0x700165ae9bull);  // the game's own "PauseMenuPlayer" string
@@ -1428,7 +1459,7 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
         return;
     }
     if (argc == 2 && !strcmp(argv[1], "outfit")) {
-        if (!avatar.actor && !req.actor) { control_fail(r, "Nothing to dress (spawn an actor first)"); return; }
+        if (!rp->avatar.actor && !req.actor) { control_fail(r, "Nothing to dress (spawn an actor first)"); return; }
         puppet.outfit = 1;
         control_field_str(r, "state", "queued");
         return;
@@ -1438,13 +1469,15 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
         control_field_str(r, "state", "queued (see the log: [coop] refuse / spawn hold)");
         return;
     }
-    if (argc == 3 && !strcmp(argv[1], "brkdel")) {  // coop brkdel <hash> (dev): delete a break-only thing here
+    if ((argc == 3 || (argc == 4 && !strcmp(argv[3], "event"))) && !strcmp(argv[1], "brkdel")) {
+        // coop brkdel <hash> [event] (dev): delete a break-only thing here / as if the other player had broken it
+        brk_ev_dev = argc == 4;
         brk_del_dev = (uint32_t)strtoul(argv[2], NULL, 10);
         control_field_str(r, "state", "queued (see the log: [coop] break: dev delete)");
         return;
     }
     if (argc == 2 && !strcmp(argv[1], "despawn")) {
-        if (!avatar.actor && !req.actor) { control_fail(r, "Nothing to despawn (spawn an actor first)"); return; }
+        if (!rp->avatar.actor && !req.actor) { control_fail(r, "Nothing to despawn (spawn an actor first)"); return; }
         puppet.despawn = 1;
         control_field_str(r, "state", "queued");
         return;
@@ -1458,10 +1491,10 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
         control_field_str(r, "link", a);
         snprintf(a, sizeof a, "0x%llx", (unsigned long long)req.actor);
         control_field_str(r, "actor_ptr", a);
-        snprintf(a, sizeof a, "0x%llx", (unsigned long long)avatar.actor);
+        snprintf(a, sizeof a, "0x%llx", (unsigned long long)rp->avatar.actor);
         control_field_str(r, "avatar", a);
-        control_field_int(r, "avatar_frames", avatar.frames);
-        control_field_int(r, "avatar_area", (int)avatar.area);
+        control_field_int(r, "avatar_frames", rp->avatar.frames);
+        control_field_int(r, "avatar_area", (int)rp->avatar.area);
         if (req.state == COOP_FAILED) control_field_str(r, "why", req.why);
         control_field_int(r, "puppet_mode", puppet.mode);
         control_field_int(r, "puppet_frames", puppet.frames);
@@ -1510,7 +1543,7 @@ void control_coop_init(void) {
 RT_ON_RESET(coop_reset) {
     memset(&req, 0, sizeof req);
     memset(&puppet, 0, sizeof puppet);
-    if (multi_sampled) multi_restore(&multi_pristine);
+    rp_partner = (PlayerState)PLAYER_FRESH;
     for (int p = 0; p < COOP_MAX_PLAYERS; p++) {
         free(multi_ctx[p]);
         multi_ctx[p] = NULL;
@@ -1520,7 +1553,7 @@ RT_ON_RESET(coop_reset) {
     memset(&last_local, 0, sizeof last_local);
     magbeam_local_active = false;
     static int resetclean_c = -1;
-    bool clean_new = env_on("SAVAGEWIND_COOP_RESETCLEAN", &resetclean_c);
+    bool clean_new = sw_on_c(RESETCLEAN, &resetclean_c);
     anim_mem = 0;
     outfit_out = 0;
     create_mem = 0;
@@ -1538,7 +1571,6 @@ RT_ON_RESET(coop_reset) {
     memset(stumps_seen, 0, sizeof stumps_seen);
     stumps_next = 0;
     rb_mem = 0;
-    actlist_mem = 0;
     flinch_mem = 0;
     tgt_link_mem = 0;
     brot_mem = 0;
@@ -1576,6 +1608,8 @@ RT_ON_RESET(coop_reset) {
     memset(yigarep, 0, sizeof yigarep);
     yigarep_w = 0, yigarep_npc = 0, yigarep_inject = 0, yigarep_kill = 0;
     yigarep_give();
+    rguard_had_world = false;
+    memset(kor_shared, 0, sizeof kor_shared), kor_shared_w = 0;
     arrow_fly_reset();
     sharedinv_reset();
     rest_reset();

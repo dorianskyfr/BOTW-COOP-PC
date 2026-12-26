@@ -14,6 +14,9 @@
 #include <string.h>
 
 #include "coop_net.h"
+#include "coop_switch.h"
+#define COOP_COMMON_MATH_ONLY
+#include "coop/coop_common.h"
 
 #define LOG(...) do {} while (0)
 #define FLAG_MAX 20000
@@ -60,11 +63,6 @@ static void ST64(uint64_t a, uint64_t v) { memcpy((void *)(uintptr_t)a, &v, 8); 
 static uint64_t fake_now_ns = 100000000000ull;
 static uint64_t plat_now_ns(void) { return fake_now_ns; }
 
-static bool env_on(const char *name, int *cache) {
-    (void)name;
-    if (*cache < 0) *cache = 1;
-    return *cache != 0;
-}
 
 static bool fake_in_world = true;
 static bool fake_paused = false;
@@ -210,7 +208,8 @@ static bool event_start(Cpu *c, uint64_t actor, const char *flow, const char *en
     return fake_ev_start_ret;
 }
 
-static bool coop_save_busy(void) { return false; }
+static bool fake_save_busy;
+static bool coop_save_busy(void) { return fake_save_busy; }
 #include "../runtime/coop/beast.inc"
 
 static bool sent_has(const char *flag) {
@@ -371,7 +370,36 @@ static void test_story_solo_checks_entry_name(void) {
     printf("PASS test_story_solo_checks_entry_name (#124)\n");
 }
 
+// (GDTQ, PR #168) what the co-op writes while the game saves waits, reads back at once and is written afterwards
+static void test_gdt_queue_during_save(void) {
+    Cpu c = {0};
+    int32_t v = 0;
+    fake_gdt_init();
+    fake_gdt_put_s32("HiddenKorok_Number", 5);
+    fake_gdt_put_bool("MapTower_07", false);
+    fake_save_busy = true;
+    assert(gdt_set_s32(&c, "HiddenKorok_Number", 6));
+    assert(gdt_get_s32("HiddenKorok_Number", &v) && v == 6);  // (a second seed in the same save counts on from 6)
+    assert(gdt_set_s32(&c, "HiddenKorok_Number", v + 1));
+    assert(gdtq_put("MapTower_07", false, 1) && gdt_get_bool("MapTower_07") == 1);
+    assert(gdtq_n == 2);
+    gdtq_frame(&c);  // (still saving: nothing yet)
+    assert(gdtq_n == 2 && (int32_t)LD32(gdt_s32_obj("HiddenKorok_Number") + GDT_S32_VALUE) == 5);
+    fake_save_busy = false;
+    gdtq_frame(&c);
+    assert(gdtq_n == 0 && (int32_t)LD32(gdt_s32_obj("HiddenKorok_Number") + GDT_S32_VALUE) == 7);
+    assert(gdt_get_bool("MapTower_07") == 1);
+    // a direct write after the save replaces an older waiting one
+    fake_save_busy = true;
+    assert(gdt_set_s32(&c, "HiddenKorok_Number", 8));
+    fake_save_busy = false;
+    assert(gdt_set_s32(&c, "HiddenKorok_Number", 9) && gdtq_n == 0);
+    assert(gdt_get_s32("HiddenKorok_Number", &v) && v == 9);
+    puts("PASS: test_gdt_queue_during_save");
+}
+
 int main(void) {
+    test_gdt_queue_during_save();
     test_beast_announce_and_3p_catchup();
     test_beast_join_retry_all_four();
     test_beast_join_waits_far();

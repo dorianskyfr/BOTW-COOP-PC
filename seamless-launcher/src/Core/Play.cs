@@ -54,6 +54,8 @@ public sealed class PlaySession : IDisposable
         // (essais à deux jeux sur un PC : port de pilotage et traces, jamais avec la fenêtre normale)
         if (GameInstall.IgnoreRunning)
             foreach (var kv in (Environment.GetEnvironmentVariable("SEAMLESS_TEST_ENV") ?? "").Split(';').Select(x => x.Split('=')).Where(x => x.Length == 2)) env[kv[0]] = kv[1];
+        if ((Hosting ? Host.Rules : Guest.Rules).Expert == true && !game.HasDlc)
+            throw new UserError("Cette aventure est en mode Expert : il faut les deux DLC dans votre jeu préparé.");
         _e.WriteModIdentity(game);
         Began = DateTime.UtcNow;
         var p = GameRunner.Start(game, env);
@@ -177,6 +179,7 @@ public sealed partial class Engine
         // Le port habituel aide les box déjà réglées ; pris par un autre programme, n'importe quel port convient.
         int port = Net.UdpPortFree(Settings.Port) ? Settings.Port : 0;
         var h = new HostSession(a, Me, name, MyBuild, port, Rendezvous) { Rules = a.Rules ??= Rules.Of(Settings) };
+        a.LearnDifficulty();
         a.Save();
         Settings.LastAdventure = a.Id;
         Settings.Save();

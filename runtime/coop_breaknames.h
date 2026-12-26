@@ -4,17 +4,14 @@
 // floats or swings is a shared physics object. SAVAGEWIND_COOP_BREAKMORE=0: off. Tested by
 // tests/test_seamless_breaknames.c.
 #pragma once
+#include "coop_switch.h"
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
 static inline bool breakmore_on(void) {
     static int on = -1;
-    if (on < 0) {
-        const char *e = getenv("SAVAGEWIND_COOP_BREAKMORE");
-        on = !(e && !strcmp(e, "0"));
-    }
-    return on;
+    return sw_on_c(BREAKMORE, &on);
 }
 static inline bool breakmore_name(const char *n) {
     static const char *const names[] = {
