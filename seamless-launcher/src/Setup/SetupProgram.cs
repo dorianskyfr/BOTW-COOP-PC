@@ -31,6 +31,7 @@ static class SetupProgram
             try { Install(d, !args.Contains("/NOSHORTCUTS"), false, _ => { }); return 0; }
             catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
         }
+        Lang.Set("auto");   // (pas encore de réglages : la langue de Windows)
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new SetupForm());
@@ -97,14 +98,14 @@ static class SetupProgram
             float k;
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) k = g.DpiX / 96f;
             int S(int v) => (int)Math.Round(v * k);
-            Text = "Installation de BOTW Seamless Coop";
+            Text = Lang.T("Installation de BOTW Seamless Coop");
             BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.Font(10f);
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(S(640), S(410));
             Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
             var hero = new Hero { Icon = Logo.Draw(256), Subtitle = "Breath of the Wild à plusieurs, sur PC", Badge = "version " + Version };
             hero.SetBounds(0, 0, ClientSize.Width, S(136));
-            var info = new Label { Text = "Installe le lanceur pour votre compte Windows, sans droits d'administrateur. Savage Wind et votre propre copie du jeu sont nécessaires pour jouer ; aucun fichier du jeu n'est fourni ici.", ForeColor = Theme.Muted };
+            var info = new Label { Text = Lang.T("Installe le lanceur pour votre compte Windows, sans droits d'administrateur. Savage Wind et votre propre copie du jeu sont nécessaires pour jouer ; aucun fichier du jeu n'est fourni ici."), ForeColor = Theme.Muted };
             info.SetBounds(S(28), S(146), S(584), S(44));
             var dir = new InputBox { Text = DefaultDir, Placeholder = "Dossier d'installation" };
             dir.SetBounds(S(28), S(200), S(464), S(38));
@@ -131,10 +132,10 @@ static class SetupProgram
                     bool d = desk.On;
                     await System.Threading.Tasks.Task.Run(() => Install(target, true, d, p => BeginInvoke(new Action(() => bar.Value = p))));
                     done = true;
-                    state.Text = "Installé. Le lanceur va chercher Savage Wind, puis vous proposer d'installer le mod.";
+                    state.Text = Lang.T("Installé. Le lanceur va chercher Savage Wind, puis vous proposer d'installer le mod.");
                     go.Text = "Ouvrir le lanceur";
                 }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) { state.Text = e.Message; }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) { state.Text = Lang.T(e.Message); }
                 go.Enabled = true;
             };
             Controls.AddRange(new Control[] { hero, info, dir, browse, desk, bar, state, go });

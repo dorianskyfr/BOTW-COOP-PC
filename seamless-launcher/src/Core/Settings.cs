@@ -30,6 +30,7 @@ public sealed class LauncherSettings
     public bool CheckUpdates = true;
     public bool MinimizeOnPlay = true, AutoLaunch = true;
     public bool KeepHistory;
+    public string Language = "auto";             // langue du lanceur : auto, fr ou en
     public string InstalledVersion = "";
     public string PreviousVersion = "", InstalledModSha = "";
 
@@ -63,6 +64,7 @@ public sealed class LauncherSettings
         s.MinimizeOnPlay = B("minimize_on_play", true);
         s.KeepHistory = B("keep_history", false);
         s.AutoLaunch = B("auto_launch", true);
+        s.Language = T("language", "auto") switch { "fr" => "fr", "en" => "en", _ => "auto" };
         s.InstalledVersion = T("installed_version", "");
         s.PreviousVersion = T("previous_version", "");
         s.InstalledModSha = T("installed_mod", "");
@@ -95,6 +97,7 @@ public sealed class LauncherSettings
         B("minimize_on_play", MinimizeOnPlay);
         B("keep_history", KeepHistory);
         B("auto_launch", AutoLaunch);
+        ini["language"] = Language;
         ini["installed_version"] = InstalledVersion;
         ini["previous_version"] = PreviousVersion;
         ini["installed_mod"] = InstalledModSha;

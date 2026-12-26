@@ -77,6 +77,29 @@ static class Theme
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 }
 
+/// <summary>
+/// Traduit les contrôles ordinaires de Windows d'une fenêtre (libellés, noms lus à voix haute), y compris quand leur texte
+/// change ; les contrôles dessinés ici traduisent en se dessinant. Les champs de texte ne sont jamais touchés.
+/// </summary>
+static class Localizer
+{
+    /// <summary>Tag d'un libellé qui montre ce qu'un joueur a écrit : jamais traduit.</summary>
+    public static readonly object Raw = new();
+
+    public static void Apply(Control c)
+    {
+        if (!Lang.English) return;
+        if (!string.IsNullOrEmpty(c.AccessibleName)) c.AccessibleName = Lang.T(c.AccessibleName);
+        if (c is Label l && l.Tag != Raw)
+        {
+            void Put() { var t = Lang.T(l.Text); if (t != l.Text) l.Text = t; }
+            l.TextChanged += (_, _) => Put();
+            Put();
+        }
+        foreach (Control child in c.Controls) Apply(child);
+    }
+}
+
 /// <summary>Controle dessine par nos soins, double tampon.</summary>
 abstract class Painted : Control
 {
@@ -92,7 +115,8 @@ sealed class PressAccess : Control.ControlAccessibleObject
 {
     readonly Control _c; readonly Action _press;
     public PressAccess(Control c, Action press) : base(c) { _c = c; _press = press; }
-    public override string DefaultAction => "Appuyer";
+    public override string DefaultAction => Lang.T("Appuyer");
+    public override string Name { get => Lang.T(base.Name); set => base.Name = value; }
     public override void DoDefaultAction() { if (_c.IsHandleCreated) _c.BeginInvoke(_press); }
 }
 
@@ -180,7 +204,7 @@ sealed class FlatButton : Painted
             using var focus = new Pen(Theme.Sheikah, 1.6f);
             g.DrawPath(focus, path);
         }
-        TextRenderer.DrawText(g, Text, Font, ClientRectangle, text,
+        TextRenderer.DrawText(g, Lang.T(Text), Font, ClientRectangle, text,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }
 }
@@ -209,7 +233,7 @@ sealed class InputBox : Painted
     public string Placeholder
     {
         get => _hint;
-        set { _hint = value; Box.AccessibleName = value; if (Box.IsHandleCreated) SendMessage(Box.Handle, 0x1501, (IntPtr)1, value); }
+        set { _hint = value; Box.AccessibleName = Lang.T(value); if (Box.IsHandleCreated) SendMessage(Box.Handle, 0x1501, (IntPtr)1, Lang.T(value)); }
     }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);  // EM_SETCUEBANNER
@@ -308,7 +332,7 @@ sealed class StatusLine : Painted
         using (var b = new SolidBrush(Dot))
             g.FillEllipse(b, d * 0.35f, y, d, d);
         var r = new Rectangle((int)(d * 2.4f), 0, Width - (int)(d * 2.4f), Height);
-        TextRenderer.DrawText(g, Text, Font, r, Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(g, Lang.T(Text), Font, r, Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }
 }
 
@@ -374,21 +398,22 @@ sealed class Hero : Painted
         using var titleFont = Theme.Font(24f, FontStyle.Bold);
         using var subFont = Theme.Font(10.5f);
         using var badgeFont = Theme.Font(9f, semibold: true);
-        var titleSize = TextRenderer.MeasureText(g, Title, titleFont);
+        string title = Lang.T(Title), subtitle = Lang.T(Subtitle), badge = Lang.T(Badge);
+        var titleSize = TextRenderer.MeasureText(g, title, titleFont);
         var titleY = card.Y - card.Height * 0.02f;
-        TextRenderer.DrawText(g, Title, titleFont, new Point((int)textX - 4, (int)titleY), Theme.Text);
+        TextRenderer.DrawText(g, title, titleFont, new Point((int)textX - 4, (int)titleY), Theme.Text);
         var subY = titleY + titleSize.Height + 2;
-        TextRenderer.DrawText(g, Subtitle, subFont, new Point((int)textX, (int)subY), Color.FromArgb(200, 214, 226));
-        if (!string.IsNullOrEmpty(Badge))
+        TextRenderer.DrawText(g, subtitle, subFont, new Point((int)textX, (int)subY), Color.FromArgb(200, 214, 226));
+        if (!string.IsNullOrEmpty(badge))
         {
-            var bs = TextRenderer.MeasureText(g, Badge, badgeFont);
+            var bs = TextRenderer.MeasureText(g, badge, badgeFont);
             var br = new RectangleF(textX, subY + TextRenderer.MeasureText(g, "Ag", subFont).Height + 8, bs.Width + 18, bs.Height + 8);
             using var bp = Theme.Round(br, br.Height / 2);
             using var bb = new SolidBrush(Color.FromArgb(60, Theme.Sheikah));
             g.FillPath(bb, bp);
             using var bpen = new Pen(Color.FromArgb(140, Theme.Sheikah));
             g.DrawPath(bpen, bp);
-            TextRenderer.DrawText(g, Badge, badgeFont, Rectangle.Round(br), Color.FromArgb(200, 236, 250),
+            TextRenderer.DrawText(g, badge, badgeFont, Rectangle.Round(br), Color.FromArgb(200, 236, 250),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
     }
@@ -404,7 +429,7 @@ sealed class Toggle : Painted
     public bool On
     {
         get => _on;
-        set { if (_on == value) return; _on = value; AccessibleDescription = value ? "activé" : "désactivé"; Invalidate(); Changed?.Invoke(this, EventArgs.Empty); }
+        set { if (_on == value) return; _on = value; AccessibleDescription = Lang.T(value ? "activé" : "désactivé"); Invalidate(); Changed?.Invoke(this, EventArgs.Empty); }
     }
 
     public Toggle()
@@ -441,7 +466,7 @@ sealed class Toggle : Painted
         float d = h * 0.7f, x = _on ? 1 + w - d - h * 0.15f : 1 + h * 0.15f;
         using (var k = new SolidBrush(Theme.Text)) g.FillEllipse(k, x, y + (h - d) / 2, d, d);
         int tx = (int)(w + h * 0.6f);
-        TextRenderer.DrawText(g, Text, Font, new Rectangle(tx, 0, Width - tx, Height), Enabled ? Theme.Text : Theme.Muted,
+        TextRenderer.DrawText(g, Lang.T(Text), Font, new Rectangle(tx, 0, Width - tx, Height), Enabled ? Theme.Text : Theme.Muted,
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }
 }

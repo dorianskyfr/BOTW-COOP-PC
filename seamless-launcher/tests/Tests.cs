@@ -19,7 +19,7 @@ static class Tests
     static string _root;
     static readonly CancellationToken None = CancellationToken.None;
 
-    static void Check(string name, bool ok) { if (ok) _pass++; else _fail++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
+    internal static void Check(string name, bool ok) { if (ok) _pass++; else _fail++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 
     static void Refuses(string name, Action a, string contains = "")
     {
@@ -120,6 +120,7 @@ static class Tests
                 Basics();
                 Bundles();
                 NewsPage();
+        LangTests.Run();
                 Settings();
                 Codes();
                 Install();

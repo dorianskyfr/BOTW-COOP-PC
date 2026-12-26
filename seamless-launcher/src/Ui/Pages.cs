@@ -28,7 +28,7 @@ public sealed partial class MainForm
     readonly InputBox _joinPass = new() { Placeholder = "Seulement si l'hôte en a mis un" };
     List<Adventure> _choices = new();
 
-    readonly Label _lobbyTitle = new() { AutoSize = false, Font = Theme.Font(15f, semibold: true), ForeColor = Theme.Text, UseMnemonic = false, AutoEllipsis = true };
+    readonly Label _lobbyTitle = new() { Tag = Localizer.Raw, AutoSize = false, Font = Theme.Font(15f, semibold: true), ForeColor = Theme.Text, UseMnemonic = false, AutoEllipsis = true };
     readonly StatusLine _lobbyState = new();
     readonly TextBox _lobbyCode = new() { ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Theme.Surface, ForeColor = Theme.Accent, Font = new Font("Consolas", 19f, FontStyle.Bold), TextAlign = HorizontalAlignment.Center, AccessibleName = "Code de session" };
     readonly FlatButton _copy = new() { Text = "Copier le code" };
@@ -62,7 +62,7 @@ public sealed partial class MainForm
         Button(left, "Nouvelle…", 268, 36, 112, () => { if (CreateAdventure() is { } a) { LoadPlayPicker(a.Id); } }, 34);
         Put(left, _pickInfo, 22, 78, 358, 74);
         Caption(left, "JOUEURS AU PLUS", 22, 164, 160);
-        for (int i = 2; i <= 8; i++) _max.Items.Add(i + " joueurs");
+        for (int i = 2; i <= 8; i++) _max.Items.Add(Lang.T(i + " joueurs"));
         Put(left, _max, 22, 186, 150, 28);
         Put(left, _open, 184, 184, 208, 30);
         Caption(left, "MOT DE PASSE", 22, 230);
@@ -76,7 +76,7 @@ public sealed partial class MainForm
 
         var right = NewCard(page, 440, 72, 452, 560);
         Caption(right, "MODE DE COOPÉRATION", 22, 18);
-        foreach (CoopMode m in Enum.GetValues(typeof(CoopMode))) _mode.Items.Add(Rules.NameOf(m) + (m == CoopMode.Seamless ? " (conseillé)" : ""));
+        foreach (CoopMode m in Enum.GetValues(typeof(CoopMode))) _mode.Items.Add(Lang.T(Rules.NameOf(m) + (m == CoopMode.Seamless ? " (conseillé)" : "")));
         Put(right, _mode, 22, 40, 236, 28);
         Put(right, _more, 268, 36, 164, 34).Click += (_, _) => ShowAdvanced(!_advanced.Visible);
         Put(right, _pitch, 22, 80, 410, 44);
@@ -295,7 +295,7 @@ public sealed partial class MainForm
     {
         var s = _e.Session;
         if (s == null) return;
-        if (s.Game != null) { MessageBox.Show(this, "Le jeu est encore ouvert. Sauvegardez et fermez-le d'abord : rien ne sera perdu.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (s.Game != null) { MessageBox.Show(this, Lang.T("Le jeu est encore ouvert. Sauvegardez et fermez-le d'abord : rien ne sera perdu."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         if (s.Hosting && s.Members.Count > 1 && !Ask("Fermer la partie pour tout le monde ?")) return;
         _e.LeaveSession();
         _line.Text = "Partie quittée.";
@@ -328,7 +328,7 @@ public sealed partial class MainForm
         _lobbyState.Invalidate();
         _memberList.Fill(members.Select(m => new Row
         {
-            Key = m.Id, Title = m.Name + (m.Host ? " (hôte)" : m.Id == _e.Me.Id ? " (vous)" : ""), Detail = m.State,
+            Key = m.Id, Raw = true, Title = m.Name + (m.Host ? Lang.T(" (hôte)") : m.Id == _e.Me.Id ? Lang.T(" (vous)") : ""), Detail = m.State,
             Right = m.Host || !m.Online ? "" : (m.Rtt >= 0 ? m.Rtt + " ms, " : "") + (m.Relayed ? "par le relais" : "direct"),
             Dot = m.State == "déconnecté" ? Theme.Danger : m.State == "en jeu" ? Theme.Sheikah : m.State.StartsWith("prêt", StringComparison.Ordinal) || m.Host ? Theme.Ok : Theme.Warn,
         }));
@@ -359,7 +359,7 @@ public sealed partial class MainForm
     // ---- Mes aventures ----
 
     readonly RowList _advList, _playerList;
-    readonly Label _advName = new() { AutoSize = false, Font = Theme.Font(14f, semibold: true), ForeColor = Theme.Text, UseMnemonic = false, AutoEllipsis = true };
+    readonly Label _advName = new() { Tag = Localizer.Raw, AutoSize = false, Font = Theme.Font(14f, semibold: true), ForeColor = Theme.Text, UseMnemonic = false, AutoEllipsis = true };
     readonly Label _advInfo = Muted(9.5f), _playerInfo = Muted(8.5f);
     readonly List<Control> _advActions = new(), _playerActions = new();
     FlatButton _playerBlock;
@@ -380,7 +380,7 @@ public sealed partial class MainForm
     {
         if (utc == DateTime.MinValue) return "jamais";
         var t = DateTime.UtcNow - utc;
-        return t.TotalMinutes < 2 ? "à l'instant" : t.TotalHours < 1 ? $"il y a {(int)t.TotalMinutes} min" : t.TotalHours < 24 && utc.ToLocalTime().Date == DateTime.Today ? $"aujourd'hui à {utc.ToLocalTime():HH:mm}" : "le " + utc.ToLocalTime().ToString("dd/MM/yyyy à HH:mm");
+        return t.TotalMinutes < 2 ? "à l'instant" : t.TotalHours < 1 ? $"il y a {(int)t.TotalMinutes} min" : t.TotalHours < 24 && utc.ToLocalTime().Date == DateTime.Today ? $"aujourd'hui à {utc.ToLocalTime():HH:mm}" : "le " + (Lang.English ? Lang.Day(utc.ToLocalTime()) + utc.ToLocalTime().ToString(" à HH:mm") : utc.ToLocalTime().ToString("dd/MM/yyyy à HH:mm"));
     }
 
     static string Hours(long s) => s < 60 ? "moins d'une minute" : s < 3600 ? s / 60 + " min" : $"{s / 3600} h {s % 3600 / 60:00}";
@@ -431,7 +431,7 @@ public sealed partial class MainForm
 
     void LoadAdventures(string select)
     {
-        _advList.Fill(Adventure.All().Select(a => new Row { Key = a.Id, Title = a.Name, Detail = a.Played == DateTime.MinValue ? "jamais ouverte" : Ago(a.Played), Dot = _e.Session?.Host?.Adventure.Id == a.Id ? Theme.Sheikah : Color.Empty }), select);
+        _advList.Fill(Adventure.All().Select(a => new Row { Key = a.Id, Raw = true, Title = a.Name, Detail = a.Played == DateTime.MinValue ? "jamais ouverte" : Ago(a.Played), Dot = _e.Session?.Host?.Adventure.Id == a.Id ? Theme.Sheikah : Color.Empty }), select);
         ShowAdventure();
     }
 
@@ -439,14 +439,14 @@ public sealed partial class MainForm
     {
         bool any = _advList.Current != null;
         foreach (var c in _advActions) c.Enabled = any;
-        if (!any) { _advName.Text = "Aucune aventure"; _advInfo.Text = ""; _playerList.Fill(new Row[0]); ShowPlayer(); return; }
+        if (!any) { _advName.Text = Lang.T("Aucune aventure"); _advInfo.Text = ""; _playerList.Fill(new Row[0]); ShowPlayer(); return; }
         Adventure a;
         try { a = Picked(); } catch (Exception e) when (e is IOException || e is FormatException) { _advInfo.Text = "Aventure illisible : " + e.Message; return; }
         var s = Summary(a.World);
         _advName.Text = a.Name;
-        _advInfo.Text = Describe(a) + (s == null ? "" : "\nDernière sauvegarde du jeu : " + s.When.ToString("dd/MM/yyyy à HH:mm"))
+        _advInfo.Text = Describe(a) + (s == null ? "" : "\nDernière sauvegarde du jeu : " + Lang.When(s.When))
             + $" · mod {(a.ModVersion == "" ? "?" : a.ModVersion)} · {a.BackupList().Count} copie(s)" + (a.Password != "" ? " · mot de passe" : "") + (a.Closed ? " · fermée aux nouveaux" : "");
-        _playerList.Fill(a.Players.Values.OrderByDescending(p => p.Last).Select(p => new Row { Key = p.Id, Title = p.Name, Detail = "identité " + Identity.Short(p.Id) + ", version " + p.Rev, Right = p.Blocked ? "bloqué" : Ago(p.Last), Dot = p.Blocked ? Theme.Danger : Theme.Ok }));
+        _playerList.Fill(a.Players.Values.OrderByDescending(p => p.Last).Select(p => new Row { Key = p.Id, Raw = true, Title = p.Name, Detail = "identité " + Identity.Short(p.Id) + ", version " + p.Rev, Right = p.Blocked ? "bloqué" : Ago(p.Last), Dot = p.Blocked ? Theme.Danger : Theme.Ok }));
         ShowPlayer();
     }
 
@@ -465,7 +465,7 @@ public sealed partial class MainForm
 
     Adventure CreateAdventure()
     {
-        var r = Prompt.Ask(this, _k, "Nouvelle aventure", "Vous partez d'une nouvelle partie. Pour continuer une partie existante, utilisez « Importer » dans Mes aventures.", ("NOM DE L'AVENTURE", "Aventure de " + (_e.Settings.Nickname == "" ? "Link" : _e.Settings.Nickname), false));
+        var r = Prompt.Ask(this, _k, "Nouvelle aventure", "Vous partez d'une nouvelle partie. Pour continuer une partie existante, utilisez « Importer » dans Mes aventures.", ("NOM DE L'AVENTURE", string.Format(Lang.English ? "{0}'s adventure" : "Aventure de {0}", _e.Settings.Nickname == "" ? "Link" : _e.Settings.Nickname), false));
         if (r == null) return null;
         var a = Adventure.Create(r[0]);
         LoadAdventures(a.Id);
@@ -475,7 +475,7 @@ public sealed partial class MainForm
 
     async Task ImportAsync()
     {
-        var rows = (await Task.Run(() => _e.OldSaves())).Select((o, i) => new Row { Key = "s" + o.Dir, Title = i == 0 && o.Dir.Contains(AppPaths.ModFolder) ? "Ma partie co-op des versions précédentes" : o.Dir.EndsWith(@"Co-op\play\save", StringComparison.OrdinalIgnoreCase) ? "Partie Savage Wind Co-op" : "Partie solo Savage Wind", Detail = o.Save.Text, Right = o.Save.When.ToString("dd/MM/yyyy") }).ToList();
+        var rows = (await Task.Run(() => _e.OldSaves())).Select((o, i) => new Row { Key = "s" + o.Dir, Title = i == 0 && o.Dir.Contains(AppPaths.ModFolder) ? "Ma partie co-op des versions précédentes" : o.Dir.EndsWith(@"Co-op\play\save", StringComparison.OrdinalIgnoreCase) ? "Partie Savage Wind Co-op" : "Partie solo Savage Wind", Detail = o.Save.Text, Right = Lang.Day(o.Save.When) }).ToList();
         rows.Add(new Row { Key = "zip", Title = "Une aventure exportée…", Detail = "archive .zip faite par « Exporter », ou copie d'une aventure" });
         rows.Add(new Row { Key = "dir", Title = "Un dossier de sauvegarde…", Detail = "celui qui contient « save_0 » (par exemple votre copie de la console)" });
         var c = Prompt.Choose(this, _k, "Importer une aventure", "L'original n'est que lu : il reste intact, quoi qu'il arrive.", rows);
@@ -483,7 +483,7 @@ public sealed partial class MainForm
         Adventure a;
         if (c.Key == "zip")
         {
-            using var d = new OpenFileDialog { Title = "Archive d'aventure", Filter = "Aventures (*.zip)|*.zip" };
+            using var d = new OpenFileDialog { Title = Lang.T("Archive d'aventure"), Filter = Lang.T("Aventures (*.zip)|*.zip") };
             if (d.ShowDialog(this) != DialogResult.OK) return;
             a = await Task.Run(() => Adventure.Import(d.FileName));
         }
@@ -492,11 +492,11 @@ public sealed partial class MainForm
             string dir = c.Key.Substring(1);
             if (c.Key == "dir")
             {
-                using var d = new FolderBrowserDialog { Description = "Dossier qui contient « save_0 »", ShowNewFolderButton = false };
+                using var d = new FolderBrowserDialog { Description = Lang.T("Dossier qui contient « save_0 »"), ShowNewFolderButton = false };
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 dir = Path.GetFileName(d.SelectedPath).Equals("save_0", StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(d.SelectedPath) : d.SelectedPath;
             }
-            var name = Prompt.Ask(this, _k, "Importer une aventure", "", ("NOM DE L'AVENTURE", c.Key == "dir" ? "Mon aventure" : c.Title.StartsWith("Ma partie", StringComparison.Ordinal) ? "Notre aventure" : "Mon aventure", false));
+            var name = Prompt.Ask(this, _k, "Importer une aventure", "", ("NOM DE L'AVENTURE", Lang.T(c.Key == "dir" ? "Mon aventure" : c.Title.StartsWith("Ma partie", StringComparison.Ordinal) ? "Notre aventure" : "Mon aventure"), false));
             if (name == null) return;
             a = await Task.Run(() => Adventure.FromSave(name[0], dir));
         }
@@ -514,7 +514,7 @@ public sealed partial class MainForm
     async Task ExportAsync()
     {
         var a = Picked();
-        using var d = new SaveFileDialog { Title = "Exporter l'aventure", Filter = "Aventure (*.zip)|*.zip", FileName = string.Concat(a.Name.Where(c => Path.GetInvalidFileNameChars().All(x => x != c))) + $" {DateTime.Now:yyyy-MM-dd}.zip" };
+        using var d = new SaveFileDialog { Title = Lang.T("Exporter l'aventure"), Filter = Lang.T("Aventure (*.zip)|*.zip"), FileName = string.Concat(a.Name.Where(c => Path.GetInvalidFileNameChars().All(x => x != c))) + $" {DateTime.Now:yyyy-MM-dd}.zip" };
         if (d.ShowDialog(this) != DialogResult.OK) return;
         Progress(40, "Export de l'aventure");
         await Task.Run(() => a.Export(d.FileName));
@@ -537,7 +537,7 @@ public sealed partial class MainForm
         NotLive(a);
         string Why(string f) { var n = Path.GetFileNameWithoutExtension(f); return n.Contains("auto-debut") ? "au début d'une partie" : n.Contains("auto-fin") ? "à la fin d'une partie" : n.Contains("auto") ? "pendant une partie" : n.Contains("avant-restauration") ? "avant un retour en arrière" : n.Contains("import") ? "à l'import" : "à votre demande"; }
         var c = Prompt.Choose(this, _k, "Revenir à une copie", "Le monde et tous les personnages reviennent ensemble à ce moment. L'état actuel est d'abord copié.",
-            a.BackupList().Select(f => new Row { Key = f, Title = File.GetLastWriteTime(f).ToString("dddd d MMMM yyyy, HH:mm"), Detail = "faite " + Why(f), Right = Files.Size(new FileInfo(f).Length) }));
+            a.BackupList().Select(f => new Row { Key = f, Title = File.GetLastWriteTime(f).ToString("dddd d MMMM yyyy, HH:mm", Lang.English ? Lang.Culture : System.Globalization.CultureInfo.CurrentCulture), Detail = "faite " + Why(f), Right = Files.Size(new FileInfo(f).Length) }));
         if (c == null) return;
         Progress(40, "Retour à la copie");
         await Task.Run(() => a.Restore(c.Key));
@@ -551,7 +551,7 @@ public sealed partial class MainForm
         var p = a.Known(_playerList.Current?.Key ?? throw new UserError("Choisissez d'abord un joueur."));
         if (_e.Session?.Host is { } h && h.Members().Any(m => m.Id == p.Id && m.Online)) throw new UserError($"{p.Name} est connecté. Attendez qu'il ait quitté la partie.");
         var c = Prompt.Choose(this, _k, "Versions de " + p.Name, "Le joueur recevra cette version à sa prochaine connexion. L'actuelle reste dans la liste.",
-            a.Revisions(p.Id).Select(f => new Row { Key = f, Title = "Version " + long.Parse(Path.GetFileNameWithoutExtension(f)), Detail = "remplacée le " + File.GetLastWriteTime(f).ToString("dd/MM/yyyy à HH:mm") }));
+            a.Revisions(p.Id).Select(f => new Row { Key = f, Title = "Version " + long.Parse(Path.GetFileNameWithoutExtension(f)), Detail = "remplacée le " + (Lang.English ? Lang.Day(File.GetLastWriteTime(f)) + File.GetLastWriteTime(f).ToString(" à HH:mm") : File.GetLastWriteTime(f).ToString("dd/MM/yyyy à HH:mm")) }));
         if (c == null) return;
         await Task.Run(() => a.RestorePlayer(p.Id, c.Key));
         ShowAdventure();
@@ -573,7 +573,7 @@ public sealed partial class MainForm
     // ---- Mon profil ----
 
     readonly InputBox _nick = new() { Placeholder = "Le nom que verront les autres" };
-    readonly Label _idText = new() { AutoSize = false, Font = new Font("Consolas", 16f, FontStyle.Bold), ForeColor = Theme.Accent };
+    readonly Label _idText = new() { Tag = Localizer.Raw, AutoSize = false, Font = new Font("Consolas", 16f, FontStyle.Bold), ForeColor = Theme.Accent };
     readonly Label _nickNote = Muted(8.5f);
 
     void BuildProfile()
@@ -602,7 +602,7 @@ public sealed partial class MainForm
     void RefreshProfile()
     {
         if (!_pages[Profile].Page.Visible) return;
-        try { _idText.Text = Identity.Short(_e.Me.Id); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { _idText.Text = "illisible"; }
+        try { _idText.Text = Identity.Short(_e.Me.Id); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { _idText.Text = Lang.T("illisible"); }
         _nickNote.Text = _e.Settings.Nickname == "" ? "Obligatoire pour jouer. 23 lettres au plus." : "Affiché au-dessus de votre personnage, dans le salon, les notifications et les invitations.";
     }
 
@@ -612,7 +612,7 @@ public sealed partial class MainForm
         if (r == null) return;
         if (r[0] != r[1]) throw new UserError("Les deux mots de passe sont différents.");
         if (r[0].Length < 8) throw new UserError("Choisissez au moins 8 caractères.");
-        using var d = new SaveFileDialog { Title = "Fichier d'identité", Filter = "Identité (*.seamless-id)|*.seamless-id", FileName = "Mon identité BOTW.seamless-id" };
+        using var d = new SaveFileDialog { Title = Lang.T("Fichier d'identité"), Filter = Lang.T("Identité (*.seamless-id)|*.seamless-id"), FileName = Lang.T("Mon identité BOTW.seamless-id") };
         if (d.ShowDialog(this) != DialogResult.OK) return;
         _e.Me.Export(d.FileName, r[0]);
         _line.Text = "Identité exportée. Rangez ce fichier en lieu sûr.";
@@ -621,7 +621,7 @@ public sealed partial class MainForm
     void ImportIdentity()
     {
         if (_e.Session != null) throw new UserError("Quittez la partie avant de changer d'identité.");
-        using var d = new OpenFileDialog { Title = "Fichier d'identité", Filter = "Identité (*.seamless-id)|*.seamless-id" };
+        using var d = new OpenFileDialog { Title = Lang.T("Fichier d'identité"), Filter = Lang.T("Identité (*.seamless-id)|*.seamless-id") };
         if (d.ShowDialog(this) != DialogResult.OK) return;
         var r = Prompt.Ask(this, _k, "Importer une identité", "", ("MOT DE PASSE DU FICHIER", "", true));
         if (r == null) return;
@@ -694,19 +694,19 @@ public sealed partial class MainForm
 
     async Task PickFilesAsync()
     {
-        using var d = new OpenFileDialog { Title = "Votre jeu, sa mise à jour et ses DLC", Filter = "Fichiers de jeu (*.nsp;*.xci)|*.nsp;*.xci|Tous les fichiers|*.*", Multiselect = true };
+        using var d = new OpenFileDialog { Title = Lang.T("Votre jeu, sa mise à jour et ses DLC"), Filter = Lang.T("Fichiers de jeu (*.nsp;*.xci)|*.nsp;*.xci|Tous les fichiers|*.*"), Multiselect = true };
         if (d.ShowDialog(this) == DialogResult.OK) await AddAsync(d.FileNames);
     }
 
     async Task PickFolderAsync()
     {
-        using var d = new FolderBrowserDialog { Description = "Dossier qui contient vos fichiers NSP ou XCI", ShowNewFolderButton = false };
+        using var d = new FolderBrowserDialog { Description = Lang.T("Dossier qui contient vos fichiers NSP ou XCI"), ShowNewFolderButton = false };
         if (d.ShowDialog(this) == DialogResult.OK) await AddAsync(new[] { d.SelectedPath });
     }
 
     async Task PickKeysAsync()
     {
-        using var d = new OpenFileDialog { Title = "Votre fichier prod.keys", Filter = "Clés (*.keys)|*.keys|Tous les fichiers|*.*" };
+        using var d = new OpenFileDialog { Title = Lang.T("Votre fichier prod.keys"), Filter = Lang.T("Clés (*.keys)|*.keys|Tous les fichiers|*.*") };
         if (d.ShowDialog(this) != DialogResult.OK) return;
         _keys.Text = d.FileName;
         if (_sources.Length > 0) await InspectAsync(); else RefreshSetup();
@@ -714,7 +714,7 @@ public sealed partial class MainForm
 
     void PickTarget()
     {
-        using var d = new FolderBrowserDialog { Description = "Dossier où installer le jeu (vide ou nouveau)", ShowNewFolderButton = true };
+        using var d = new FolderBrowserDialog { Description = Lang.T("Dossier où installer le jeu (vide ou nouveau)"), ShowNewFolderButton = true };
         if (d.ShowDialog(this) != DialogResult.OK) return;
         _to.Text = Directory.EnumerateFileSystemEntries(d.SelectedPath).Any() && !GameInstall.LooksLike(d.SelectedPath) ? Path.Combine(d.SelectedPath, "BOTW Seamless Coop") : d.SelectedPath;
     }
@@ -737,7 +737,7 @@ public sealed partial class MainForm
         if (files.Count == 0) { _packList.Fill(new Row[0]); Note_(Theme.Warn, "Aucun fichier NSP ou XCI trouvé ici."); return; }
         if (_seenKeys == "")
         {
-            _packList.Fill(files.Select(f => new Row { Key = f, Title = Path.GetFileName(f), Dot = Theme.Muted }));
+            _packList.Fill(files.Select(f => new Row { Key = f, Raw = true, Title = Path.GetFileName(f), Dot = Theme.Muted }));
             Note_(Theme.Warn, "Indiquez maintenant votre fichier prod.keys : sans lui, vos NSP ne peuvent pas être ouverts.");
             return;
         }
@@ -752,7 +752,7 @@ public sealed partial class MainForm
             var dlc = set[PackKind.Dlc1] != null && set[PackKind.Dlc2] != null ? "\n\nLe DLC sera installé. Jouer ses quêtes à plusieurs est encore expérimental." : set[PackKind.Dlc1] == null && set[PackKind.Dlc2] == null ? "\n\nPas de DLC : le jeu marche sans." : "";
             Note_(why == null ? Theme.Ok : Theme.Danger, why ?? ("Tous les fichiers nécessaires sont là." + dlc + (set.Warning() is { } w ? "\n\n" + w : "")));
         }
-        catch (UserError e) { _packList.Fill(files.Select(f => new Row { Key = f, Title = Path.GetFileName(f), Dot = Theme.Danger })); Note_(Theme.Danger, e.Message); }
+        catch (UserError e) { _packList.Fill(files.Select(f => new Row { Key = f, Raw = true, Title = Path.GetFileName(f), Dot = Theme.Danger })); Note_(Theme.Danger, e.Message); }
         void Note_(Color c, string t) { _checkNote.Text = t; _checkNote.ForeColor = c; RefreshSetup(); }
     }
 
@@ -797,7 +797,7 @@ public sealed partial class MainForm
         _sources = new string[0];
         _filesOk = false;
         var note = setup.Warning();
-        MessageBox.Show(this, "Le jeu est prêt.\n\n" + (note == null ? "" : note + "\n\n") + (_e.Settings.Nickname == "" ? "Il ne reste qu'à choisir votre pseudo." : "Vous pouvez héberger ou rejoindre une partie."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(this, Lang.T("Le jeu est prêt.\n\n" + (note == null ? "" : note + "\n\n") + (_e.Settings.Nickname == "" ? "Il ne reste qu'à choisir votre pseudo." : "Vous pouvez héberger ou rejoindre une partie.")), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         ShowPage(_e.Settings.Nickname == "" ? Profile : Home);
     }
 
@@ -806,14 +806,14 @@ public sealed partial class MainForm
         Progress(20, "Recherche de Savage Wind");
         var found = await Task.Run(() => GameInstall.Find(_work.Token));
         var rows = found.Select(d => new GameInstall(d)).Select(g => (g, Why: g.Problem() ?? (SavageWind.GameLibs.Contains(g.GameLibId) ? null : "version non compatible (il faut la " + SavageWind.Version + ")")))
-            .Select(x => new Row { Key = x.g.Dir, Title = x.g.Dir, Detail = x.Why ?? "prêt à l'emploi", Dot = x.Why == null ? Theme.Ok : Theme.Danger }).ToList();
+            .Select(x => new Row { Key = x.g.Dir, Raw = true, Title = x.g.Dir, Detail = x.Why ?? "prêt à l'emploi", Dot = x.Why == null ? Theme.Ok : Theme.Danger }).ToList();
         rows.Add(new Row { Key = "", Title = "Un autre dossier…", Detail = "celui qui contient savagewind.exe" });
         var c = Prompt.Choose(this, _k, "Utiliser un Savage Wind existant", "Le mod s'installe à côté, dans son propre dossier. Vos sauvegardes solo ne changent pas.", rows);
         if (c == null) return;
         var dir = c.Key;
         if (dir == "")
         {
-            using var d = new FolderBrowserDialog { Description = "Dossier qui contient savagewind.exe", ShowNewFolderButton = false };
+            using var d = new FolderBrowserDialog { Description = Lang.T("Dossier qui contient savagewind.exe"), ShowNewFolderButton = false };
             if (d.ShowDialog(this) != DialogResult.OK) return;
             dir = d.SelectedPath;
         }

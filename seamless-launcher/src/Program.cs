@@ -39,8 +39,12 @@ public static class Program
         if (args.Length == 2 && args[0] == "--update-helper") return SelfUpdate.Help(args[1]);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        if (args.Contains("--uninstall")) return Uninstall.Ask();
+        // (la ligne de commande reste en français)
         if (Opt("--cli") is { } command) return Cli(command, Opt("--feed"), args);
+        // Avant tout message : la langue choisie, ou celle de Windows si les réglages sont illisibles.
+        try { Lang.Set(IniFile.Load(AppPaths.SettingsFile)["language"]); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Lang.Set("auto"); }
+        if (args.Contains("--uninstall")) return Uninstall.Ask();
 
         bool test = Opt("--selftest") != null;
         if (!test)
@@ -48,7 +52,7 @@ public static class Program
             _single = new Mutex(true, @"Local\BOTW-Seamless-Coop-Launcher", out var first);
             if (!first)
             {
-                MessageBox.Show("Le lanceur est déjà ouvert.", AppPaths.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(Lang.T("Le lanceur est déjà ouvert."), AppPaths.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 1;
             }
         }
@@ -58,7 +62,7 @@ public static class Program
         try { settings = LauncherSettings.Load(); }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {
-            MessageBox.Show("Le lanceur ne peut pas écrire ses réglages dans :\n" + (AppPaths.Portable ? AppPaths.ExeDir : "AppData") + "\n\n" + e.Message, AppPaths.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(Lang.T("Le lanceur ne peut pas écrire ses réglages dans :") + "\n" + (AppPaths.Portable ? AppPaths.ExeDir : "AppData") + "\n\n" + e.Message, AppPaths.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
         Log.Write("lanceur " + Version + " ouvert");
@@ -74,7 +78,7 @@ public static class Program
     static void Crash(Exception e)
     {
         Log.Write("ERREUR " + e);
-        MessageBox.Show("Le lanceur a rencontré une erreur :\n\n" + e?.Message + "\n\nLe détail est dans launcher.log.", AppPaths.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show(Lang.T("Le lanceur a rencontré une erreur :") + "\n\n" + Lang.T(e?.Message) + "\n\n" + Lang.T("Le détail est dans launcher.log."), AppPaths.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -226,7 +230,7 @@ static class Uninstall
 
     public static int Ask()
     {
-        if (MessageBox.Show("Désinstaller le lanceur BOTW Seamless Coop ?\n\nLe mod et vos sauvegardes co-op, dans le dossier de Savage Wind, sont gardés. Pour retirer aussi le mod, utilisez d'abord « Retirer le mod » dans Maintenance.", AppPaths.AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return 1;
+        if (MessageBox.Show(Lang.T("Désinstaller le lanceur BOTW Seamless Coop ?\n\nLe mod et vos sauvegardes co-op, dans le dossier de Savage Wind, sont gardés. Pour retirer aussi le mod, utilisez d'abord « Retirer le mod » dans Maintenance."), AppPaths.AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return 1;
         // Un programme ne peut pas s'effacer lui-même : une copie temporaire finit le travail.
         var copy = Path.Combine(Path.GetTempPath(), "BOTW-Seamless-Coop-uninstall.exe");
         File.Copy(AppPaths.Exe, copy, true);
