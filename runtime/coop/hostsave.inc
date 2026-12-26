@@ -507,6 +507,7 @@ static void hostsave_frame(Cpu *c) {
         hsv.load_seen = true;
         kslot = (int)LD32(gsm + HS_GSM_SLOT);
         sj_load_started(); // Seamless G1-G5
+        shares_save_loaded(); // Seamless SHAREPARK
         st_game_load(kslot); // Seamless G6
         uint32_t id = hs_slot_id(kslot);
         LOG("[coop] hostsave: this game loads slot %d (id %u)\n", kslot, id);

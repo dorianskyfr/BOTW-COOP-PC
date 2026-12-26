@@ -18,6 +18,14 @@ static struct {
 } dbag;
 
 static bool dbag_returning(void) { return dbag.state != 0; }  // (a death: the pouch comes back from here, not from the journal)
+// Things there is one of, given by a scene or a chest whose flag comes back with the world's after a death: the game would
+// not give them again (the paraglider, the Master Sword, the Thunder Helm to bring back, Hestu's maracas and thanks).
+static bool dbag_single(const char *name) {
+    static const char *const one[] = {"PlayerStole2", "Weapon_Sword_070", "Obj_Armor_115_Head", "Obj_Maracas", "Obj_ProofKorok"};
+    for (int i = 0; i < (int)(sizeof one / sizeof *one); i++)
+        if (!strcmp(name, one[i])) return true;
+    return false;
+}
 static int dbag_read(BagItem *out) {
     uint64_t mgr = LD64(A_POUCH_MGR);
     if (!in_guest(mgr)) return -1;
@@ -26,12 +34,11 @@ static int dbag_read(BagItem *out) {
     for (int step = 0; step < 1000 && in_guest(node) && node != head; step++, node = LD64(node + 8)) {
         uint64_t item = node - (int32_t)LD32(head + 0x14);
         StTrade t;
-        // (the paraglider: its flag comes back with the world's after a death, so the king would not give it again)
-        if (!st_read(item, &t, NULL) || !(sharedinv_handles_name(t.item) || !strcmp(t.item, "PlayerStole2"))) continue;
+        if (!st_read(item, &t, NULL) || !(sharedinv_handles_name(t.item) || dbag_single(t.item))) continue;
         if (n == BAG_MAX) return -1;
         out[n] = (BagItem){.type = t.type, .value = t.value, .mod = t.mod, .modval = t.modval};
         snprintf(out[n].name, sizeof out[n].name, "%s", t.item);
-        out[n].count = bag_equipment(&out[n]) || !strcmp(t.item, "PlayerStole2") ? 1 : t.value;
+        out[n].count = bag_equipment(&out[n]) || dbag_single(t.item) ? 1 : t.value;
         n++;
     }
     return n;
@@ -62,13 +69,20 @@ static bool dbag_take(Cpu *c, const BagItem *b) {
 static void dbag_restore(Cpu *c) {
     static BagItem cur[BAG_MAX], add[BAG_MAX], del[BAG_MAX];
     int an = 0, dn = 0, bad = 0;
-    if (!shared_inv_on()) {
-        int cn = dbag_read(cur);
+    {
+        int cn = dbag_read(cur), dead = dbag.n;
+        if (shared_inv_on() && cn >= 0) {  // (one pouch for all comes back from the partners, SINVRELOAD: not these)
+            int w = 0;
+            for (int i = 0; i < cn; i++) if (dbag_single(cur[i].name)) cur[w++] = cur[i];
+            cn = w, w = 0;
+            for (int i = 0; i < dead; i++) if (dbag_single(dbag.item[i].name)) dbag.item[w++] = dbag.item[i];
+            dead = w;
+        }
         if (cn < 0) {
             LOG("[seamless] deathbag: the pouch cannot be read: left as the save has it\n");
             return;
         }
-        bag_diff(dbag.item, dbag.n, cur, cn, add, &an, del, &dn);
+        bag_diff(dbag.item, dead, cur, cn, add, &an, del, &dn);
         for (int i = 0; i < dn; i++) {  // (first: room for the rest)
             bool ok = dbag_take(c, &del[i]);
             bad += !ok;
