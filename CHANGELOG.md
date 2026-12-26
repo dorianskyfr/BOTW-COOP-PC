@@ -4,6 +4,12 @@
 
 ### Unreleased (protocol 246)
 
+- Challenges that take our things away (Eventide Island, the Trial of the Sword, the DLC's Blights): a death there no longer
+  empties the pouch (19 kinds of 24 were lost), and nothing of it reaches the shared pouch. `SAVAGEWIND_COOP_TRIALBAG=0`: off.
+- Deaths: what was bought, given or received once since the save is still so (the house, the great fairies, villagers'
+  thanks, Kilton's medals and money, horse gear). It was to be paid again, or given again.
+- Deaths: orbs and Korok seeds paid for an upgrade the save does not have come back. With Shared progression, Hestu's slots do.
+- Deaths: a fight that used a bit of everything is not taken for a challenge; a save chosen right after a death is left as it is.
 - Chests: a partner's chest and what it gave arrive together, once we are out of the menu, the scene, the ground or a death.
   A save made in between had the chest open and its item missing.
 - Chests: a save loaded by choice, a restart or a game alone between two sessions forgets the session's chests. A later death

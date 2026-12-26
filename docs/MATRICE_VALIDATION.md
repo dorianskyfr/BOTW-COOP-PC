@@ -112,3 +112,5 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Coffre et contenu reçus ensemble : menu, mort, ancienne sauvegarde, ouverture simultanée, coupure de 31 s | A, E (2 instances) | [coffres](evidence/2026-12-26_coffres-et-duplications.md) | Points préparés |
 | Un seul emblème par joueur au sanctuaire | A, E (2 instances) | [coffres](evidence/2026-12-26_coffres-et-duplications.md) | Un sanctuaire, invité en menu |
 | Inventaire partagé : coffre ouvert à deux ou de loin ; petites clés | A | [coffres](evidence/2026-12-26_coffres-et-duplications.md) | Pas en jeu |
+| Mort sur l'Île Finalis : sac gardé, sac de l'ami intact | A, E (2 instances) | [épreuves](evidence/2026-12-26_epreuves-et-achats.md) | Épreuve pas menée au bout ; Épée de légende et DLC pas joués |
+| Après une mort : achats et cadeaux uniques, emblèmes et noix dépensés | A, E (2 instances) | [épreuves](evidence/2026-12-26_epreuves-et-achats.md) | Une vraie prière, le reste posé par commande |
