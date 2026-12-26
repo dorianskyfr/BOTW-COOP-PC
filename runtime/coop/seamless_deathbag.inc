@@ -17,6 +17,8 @@ static struct {
     uint64_t next_ns;
 } dbag;
 
+static void dbag_forget(void) { dbag.state = 0, dbag.have = false, dbag.next_ns = 0; }
+static void dbag_soon(void) { dbag.next_ns = 0; }  // (a share was taken: copied again before we can die)
 static bool dbag_returning(void) { return dbag.state != 0; }  // (a death: the pouch comes back from here, not from the journal)
 // Things there is one of, given by a scene or a chest whose flag comes back with the world's after a death: the game would
 // not give them again (the paraglider, the Master Sword, the Thunder Helm to bring back, Hestu's maracas and thanks).
@@ -76,7 +78,7 @@ static void dbag_restore(Cpu *c) {
             for (int i = 0; i < cn; i++) if (dbag_single(cur[i].name)) cur[w++] = cur[i];
             cn = w, w = 0;
             for (int i = 0; i < dead; i++) if (dbag_single(dbag.item[i].name)) dbag.item[w++] = dbag.item[i];
-            dead = w;
+            dead = dbag.n = w;  // (the copy may serve again: a second death on the way back)
         }
         if (cn < 0) {
             LOG("[seamless] deathbag: the pouch cannot be read: left as the save has it\n");
@@ -151,6 +153,31 @@ static void dbag_frame(Cpu *c, uint64_t now) {
     // as "used since". The copy is kept until then: a second death on the way loses nothing either.)
     if (!last_local.world_since_ns || !last_local.placed_since_ns || !sj_free() || spawn_hold() || !sj_restore_checked() ||
         now - last_local.placed_since_ns < 1000000000ull || dbag_owed()) return;
+    dbag.state = 0;
+    dbag_restore(c);
+}
+
+// Every frame co-op is not running. A save loaded alone is another game: no chest flag, pouch or waiting share of the
+// session is put over it once co-op is back. And a pouch that was on its way back after a death when the connection went
+// is given back now, with the flags it goes with: an hour later it would undo that hour.
+static void shares_idle(Cpu *c) {
+    static bool seen;
+    static uint64_t calm_ns;
+    uint64_t gsm = LD64(SV_GSM_PTR), now = plat_now_ns();
+    if (!in_guest(gsm)) return;
+    bool scene = LD32(HS_SCENE_STATE) != 0;
+    if (!scene) seen = false;
+    else if (!seen && LD32(gsm + HS_GSM_STATE) == 5) {
+        seen = true;
+        shares_forget();
+    }
+    if (dbag.state != 2 || scene || !local_in_world() || local_paused() || event_running() || spawn_hold()) { calm_ns = 0; return; }
+    if (!calm_ns) calm_ns = now;
+    if (now - calm_ns < 3000000000ull) return;
+    calm_ns = 0;
+    LOG("[seamless] deathbag: co-op ended while we came back from a death: finished now\n");
+    revive.pending = false;
+    reloadsync_apply(c, now);
     dbag.state = 0;
     dbag_restore(c);
 }

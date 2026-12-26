@@ -528,7 +528,9 @@ static void hostsave_frame(Cpu *c) {
 }
 
 // Every frame co-op is not running: a SaveProhibition we set is cleared (the player left co-op).
+static void shares_idle(Cpu *c);  // (Seamless, seamless_deathbag.inc)
 static void hostsave_idle(Cpu *c) {
+    if (c && code_matches()) shares_idle(c);  // (Seamless)
     if (!hsv.we_set || !c || !code_matches()) return;
     hsv.we_set = false, hsv.req_kind = 0, hsv.saving = false;
     if (gdt_get_bool("SaveProhibition") == 1) hs_prohib_set(c, false);

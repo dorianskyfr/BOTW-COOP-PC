@@ -356,7 +356,8 @@ static bool story_own(const char *f) { (void)f; return false; }
 static bool monk_share_on(void) { return true; }
 static bool revive_on(void) { return false; }
 static bool downed_active(void) { return false; }
-static bool downed_is_alive(void) { return true; }
+static bool fake_downed, fake_live_item;
+static bool downed_is_alive(void) { return !fake_downed; }
 static int respawn_mode(void) { return 2; }
 static bool looks_world_ray(Cpu *c, const float f[3], const float t[3], float h[3]) { (void)c, (void)f, (void)t, (void)h; return false; }
 uint64_t control_cell_addr(const ControlCell *cell) { (void)cell; return 0; }
@@ -452,6 +453,9 @@ static void guest_call(Cpu *c, uint64_t fn) {
 static bool korok_share_hold_real(Cpu *c, const EvWorld *w) { (void)c, (void)w; return false; }
 static bool korok_hold_item_real(const EvItem *it) { (void)it; return false; }
 
+static bool hostsave_on(void) { return false; }
+static void dbag_forget(void) {}
+static void dbag_soon(void) {}
 static bool hostsave_prohib_ours(void) { return false; }  // (Seamless: hostsave.inc is not part of this test)
 // Stand-ins for weaponbonus.inc (included by gate.inc)
 #include "control.h"
@@ -470,7 +474,7 @@ static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem 
     (void)flag, (void)hashid, (void)items, (void)n, (void)rupees;
 }
 static bool seamless_live_hold(const EvWorld *w, int origin) { (void)w, (void)origin; return false; }
-static bool seamless_live_item(const EvItem *it, int origin) { (void)it, (void)origin; return false; }
+static bool seamless_live_item(const EvItem *it, int origin) { (void)it, (void)origin; return fake_live_item; }
 static void korok_hold_of(int o, bool keep) { (void)o, (void)keep; }
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin) { (void)flag, (void)hashid, (void)origin; }
 static void seamless_note_peer_item(const char *name, int32_t count, int origin) { (void)name, (void)count, (void)origin; }
@@ -914,12 +918,12 @@ static void test_s2_flag_and_item_together(void) {
             reset_env();
             Cpu cpu = {0};
             fake_gdt_set(CHEST, false);
-            fake_paused = busy == 0, fake_spawn_hold = busy == 1, fake_dbag = busy == 2;
+            fake_paused = busy == 0, fake_spawn_hold = fake_in_event = busy == 1, fake_dbag = busy == 2;
             send_peer_world_item(&cpu, 0, CHEST, 77, loot[i], 1);
             shares_frames(&cpu);
             assert(gdt_get_bool(CHEST) == 0 && fake_pouch_get(loot[i]) == 0);
             send_peer_world_item(&cpu, 1, CHEST, 77, loot[i], 1);  // (another partner's copy of the same chest)
-            fake_paused = fake_spawn_hold = fake_dbag = false;
+            fake_paused = fake_spawn_hold = fake_in_event = fake_dbag = false;
             shares_frames(&cpu);
             assert(gdt_get_bool(CHEST) == 1 && fake_pouch_get(loot[i]) == 1);
             send_peer_world_item(&cpu, 0, CHEST, 77, loot[i], 1);
@@ -937,7 +941,7 @@ static void test_s2_flag_and_item_together(void) {
     assert(gdt_get_bool(CHEST) == 1 && fake_rupees == 600);
     printf("PASS test_s2_flag_and_item_together\n");
 }
-// s3: a save loaded while something waits. The chest's share comes whole after it; a quest's queued reward does not (the
+// s3: a save loaded while something waits. The chest's share is dropped whole (it can still be opened); a quest's queued reward too (the
 // journal gives the step back with it); the flags of before are not put over that save after a later death.
 static void test_s3_save_loaded(void) {
     reset_env();
@@ -951,8 +955,10 @@ static void test_s3_save_loaded(void) {
     fake_gdt_set("Gerudo_Ch_Helmet_Finish", false);
     fake_paused = false;
     shares_frames(&cpu);
-    assert(gdt_get_bool(CHEST) == 1 && fake_pouch_get("Item_Ore_A") == 1);
+    assert(gdt_get_bool(CHEST) == 0 && fake_pouch_get("Item_Ore_A") == 0 && sp_n == 0);
     assert(fake_pouch_get("Armor_022_Head") == 0);
+    send_peer_world_item(&cpu, 0, CHEST, 77, "Item_Ore_A", 1);
+    assert(gdt_get_bool(CHEST) == 1 && fake_pouch_get("Item_Ore_A") == 1);
     // (now loaded: a save from before the chest; then a death)
     shares_save_loaded();
     fake_gdt_set(CHEST, false);
@@ -965,8 +971,11 @@ static void test_s3_save_loaded(void) {
     shares_save_loaded();
     fake_gdt_set(CHEST, false);
     reloadsync_apply(&cpu, fake_now_ns);
-    revive.pending = false;
     assert(gdt_get_bool(CHEST) == 1);
+    revive.since_ns = 1;  // (back from it, not next to the partner yet: a load now is one we chose)
+    shares_save_loaded();
+    assert(session_world_flag_n == 0);
+    revive.pending = false, revive.since_ns = 0;
     printf("PASS test_s3_save_loaded\n");
 }
 // s4: more things taken in one session than the old list held: after a death every chest is still open.
@@ -1011,7 +1020,9 @@ static void test_s5_small_key(void) {
 }
 // s6: a shrine cleared by a partner while we are in it: clear and orb together when we leave, one orb in all.
 static void test_s6_shrine_orb(void) {
-    for (int how = 0; how < 3; how++) {  // 0: we never did it, 1: our own scene too, 2: only the flag came another way
+    // 0: we never did it, 1: our own scene too, 2: only the flag came another way, 3: two partners cleared it,
+    // 4: our own scene, after a trade at a statue, 5: more orbs than at first, not from this shrine
+    for (int how = 0; how < 6; how++) {
         reset_env();
         Cpu cpu = {0};
         fake_pouch_set("Obj_DungeonClearSeal", 3);
@@ -1022,11 +1033,21 @@ static void test_s6_shrine_orb(void) {
         send_peer_world_item(&cpu, 0, "Clear_Dungeon005", 0, "Obj_DungeonClearSeal", 1);
         shares_frames(&cpu);
         assert(gdt_get_bool("Clear_Dungeon005") == 0 && fake_pouch_get("Obj_DungeonClearSeal") == 3);
-        if (how) fake_gdt_set("Clear_Dungeon005", true);
+        assert(sp_waits("Clear_Dungeon005"));
+        if (how == 3) send_peer_world_item(&cpu, 1, "Clear_Dungeon005", 0, "Obj_DungeonClearSeal", 1);
+        if (how == 4) {
+            fake_pouch_set("Obj_DungeonClearSeal", 0);
+            fake_now_ns += 1000000000ull;
+            world_frame(&cpu);
+            fake_pouch_set("Obj_DungeonClearSeal", 1);
+        }
+        if (how == 1 || how == 2 || how == 4) fake_gdt_set("Clear_Dungeon005", true);
         if (how == 1) fake_pouch_set("Obj_DungeonClearSeal", 4);
+        if (how == 5) fake_pouch_set("Obj_DungeonClearSeal", 6);
         snprintf(fake_area_name, sizeof fake_area_name, "MainField");
         shares_frames(&cpu);
-        assert(gdt_get_bool("Clear_Dungeon005") == 1 && fake_pouch_get("Obj_DungeonClearSeal") == 4);
+        assert(gdt_get_bool("Clear_Dungeon005") == 1 && sp_n == 0);
+        assert(fake_pouch_get("Obj_DungeonClearSeal") == (how == 4 ? 1 : how == 5 ? 7 : 4));
     }
     printf("PASS test_s6_shrine_orb\n");
 }
@@ -1069,7 +1090,63 @@ static void test_s8_one_pouch(void) {
         shares_frames(&cpu);
         assert(fake_pouch_get("Item_Ore_A") == (origin < 2 ? 1 : 2));
     }
+    reset_env();  // (what we picked up beside our chest stays ours)
+    fake_shared_inv = true;
+    fake_pouch_set("Item_Ore_A", 2), fake_pouch_set("Item_Fruit_A", 1);
+    fake_gdt_set(CHEST, true);
+    float me[3] = {0};
+    world_flag_open_acq(CHEST, 77, fake_now_ns, me);
+    acq.n = 2, acq.items[0] = (EvItem){1, "Item_Fruit_A"}, acq.items[1] = (EvItem){1, "Item_Ore_A"};
+    acq_send();
+    send_peer_world_item(&cpu, 0, CHEST, 77, "Item_Ore_A", 1);
+    shares_frames(&cpu);
+    assert(fake_pouch_get("Item_Ore_A") == 1 && fake_pouch_get("Item_Fruit_A") == 1);
     printf("PASS test_s8_one_pouch\n");
+}
+// s9: a chest's share that waited is not taken for the reward of a quest step that waits too; what comes while we lie on
+// the ground waits; an event of our own (a Korok put back, nobody's) does not cut player 7's share; and another game
+// begins (a restart, a save loaded with co-op off): nothing of the session is left.
+static void test_s9_second_review(void) {
+    reset_env();
+    Cpu cpu = {0};
+    fake_gdt_set(CHEST, false);
+    fake_paused = true;
+    send_peer_world_item(&cpu, 1, CHEST, 77, "Item_Ore_A", 1);
+    fake_paused = false, fake_live_item = true;
+    shares_frames(&cpu);
+    fake_live_item = false;
+    assert(gdt_get_bool(CHEST) == 1 && fake_pouch_get("Item_Ore_A") == 1);
+    reset_env();
+    fake_gdt_set(CHEST, false);
+    fake_downed = true;
+    send_peer_world_item(&cpu, 1, CHEST, 77, "Item_Ore_A", 1);
+    shares_frames(&cpu);
+    assert(gdt_get_bool(CHEST) == 0 && fake_pouch_get("Item_Ore_A") == 0);
+    fake_downed = false;
+    shares_frames(&cpu);
+    assert(gdt_get_bool(CHEST) == 1 && fake_pouch_get("Item_Ore_A") == 1);
+    reset_env();
+    fake_gdt_set(CHEST, false);
+    fake_paused = true;
+    EvWorld w = {{0, 0, 0}, 77, CHEST, 0};
+    w.area = crc_of("MainField");
+    world_event_from(&cpu, EV_WORLD, (const uint8_t *)&w, (int)sizeof w, 7);
+    EvWorld k = {{0, 0, 0}, 78, "MainField_Npc_HiddenKorok_78", 0};
+    k.area = w.area;
+    world_event(&cpu, EV_WORLD, (const uint8_t *)&k, (int)sizeof k);  // (as korok.inc puts it back)
+    EvItem it = {1, "Item_Ore_A"};
+    world_event_from(&cpu, EV_ITEM, (const uint8_t *)&it, (int)sizeof it, 7);
+    fake_paused = false;
+    shares_frames(&cpu);
+    assert(gdt_get_bool(CHEST) == 1 && fake_pouch_get("Item_Ore_A") == 1);
+    revive.pending = true;  // (left co-op at the Game Over screen)
+    fake_paused = true;
+    fake_shared_inv = true;
+    send_peer_world_item(&cpu, 1, "MainField_TBox_Field_Iron_0000000079", 79, "Item_Ore_A", 1);
+    shares_forget();
+    assert(!revive.pending && !session_world_flag_n && !sp_n && !menu_share_n);
+    reset_env();
+    printf("PASS test_s9_second_review\n");
 }
 
 int main(void) {
@@ -1077,15 +1154,16 @@ int main(void) {
     test_s3_save_loaded();
     test_s4_long_session();
     test_s5_small_key();
-    test_s6_shrine_orb();
     test_s7_refused_drop();
     test_s8_one_pouch();
+    test_s9_second_review();
     test_s1_mixed_senders();
     test_w1_bonus_tail();
     test_a1_generic_flag_idempotency();
     test_a2_menu_share_event_dedup();
     test_a3_sender_flag_priority_and_orb_binding();
     test_a4_orb_context_and_eager_entry();
+    test_s6_shrine_orb();  // (last: world_frame's own clock stays ahead of the next test's)
     printf("PASS all share idempotency tests\n");
     return 0;
 }
