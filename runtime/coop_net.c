@@ -549,7 +549,8 @@ static uint32_t voice_rx_r, voice_rx_w;
 #define MAX_DATAGRAM MAX2(sizeof(CoopPacket), MAX2(sizeof(CoopEnemyPacket), sizeof(CoopEventPacket)))
 _Static_assert(MAX_DATAGRAM >= sizeof(CoopPacket), "the receive buffer holds a state packet");
 _Static_assert(MAX_DATAGRAM >= sizeof(CoopFaunaPacket), "the receive buffer holds a fauna packet");
-#define EVENT_QUEUE 128
+#define EVENT_QUEUE 4096  // received events waiting for the game thread at most (Seamless: was 128)
+#include "coop/seamless_evqueue.h"
 
 static uint64_t local_session, peer_session;
 static uint64_t challenge_key[2], guest_challenge;
@@ -1133,7 +1134,9 @@ typedef struct {
     uint32_t flags_seq[REMOTE_ENEMIES];  // packet seq of the flags kept in en[].flags
     uint32_t dmg_floor[REMOTE_ENEMIES];      // (#80 SAVELOADHP) the total when we loaded a save: only damage past it counts here
     int n;
-    CoopEvent out[EVENT_QUEUE];  // unacknowledged, oldest first
+    CoopEvent *out;              // unacknowledged, oldest first (Seamless: in out_mem, seamless_evqueue.h)
+    EvStore out_mem;
+    uint64_t rtt_ns;             // (Seamless) how long an answer takes, smoothed (0: not known yet)
     int out_count;
     uint32_t out_next_id;        // restarts at 1 for every new session of the link
     uint32_t in_last;            // the last event id taken in order from the link
@@ -1141,15 +1144,19 @@ typedef struct {
 } WorldLink;
 static WorldLink wl[COOP_MAX_PLAYERS];
 // Reliable events received in order, not yet taken by the game thread (from every link; type's high byte = origin).
-static CoopEvent in_events[EVENT_QUEUE];
+static CoopEvent *in_events;
+static EvStore in_mem;                  // (Seamless: seamless_evqueue.h)
+static EvHold in_hold[COOP_MAX_PLAYERS];  // (Seamless) events that arrived before an earlier one of the same link
 static int in_count;
-static uint32_t relay_dropped;  // (58, host) relayed events another guest's full queue could not take
+static uint32_t relay_dropped;  // (58, host) short-lived effects another guest's long queue did not take
 
 static void ol_reset(int L);
 static void link_reset(int L) {  // (lock held) a new session of the link: its world data starts again
     if (L < 0 || L >= COOP_MAX_PLAYERS) return;
     WorldLink *w = &wl[L];
-    w->n = 0, w->out_count = 0, w->out_next_id = 1, w->in_last = 0, w->ack_until_ns = 0;
+    evq_clear(&w->out_mem, &w->out, &w->out_count);
+    memset(in_hold[L].used, 0, sizeof in_hold[L].used);
+    w->n = 0, w->out_next_id = 1, w->in_last = 0, w->ack_until_ns = w->rtt_ns = 0;
     ol_reset(L);
 }
 // host (lock held): does guest g share the world with us?
@@ -1185,8 +1192,9 @@ static bool ev_pairwise(uint16_t type, const uint8_t *data, int len) {
 // (lock held) queue an event on one link; origin: who it comes from (0: us / the host)
 static bool link_push(int L, uint16_t type, const void *data, int len, int origin) {
     WorldLink *w = &wl[L];
-    if (w->out_count >= EVENT_QUEUE) return false;
+    if (!evq_room(&w->out_mem, &w->out, w->out_count, evq_effect(type) ? EVQ_SOFT : EVQ_HARD, true)) return false;
     if (!w->out_next_id) w->out_next_id = 1;
+    w->out_mem.sent[w->out_mem.head + w->out_count] = (EvSent){0};
     CoopEvent *e = &w->out[w->out_count++];
     memset(e, 0, sizeof *e);
     e->id = w->out_next_id++, e->type = (uint16_t)((type & 0xff) | (origin << 8)), e->len = (uint16_t)len;
@@ -1328,6 +1336,23 @@ static bool dish_recv_ok(int origin, uint16_t type, const void *data, int len) {
     return to == local_session && to_pid == my_id && from_pid == origin && (!from_s || from == from_s);
 }
 
+// (Seamless; host, lock held) An event did not fit on guest g's link. An effect: nothing to do. Anything else: that guest
+// has been silent for so long that EVQ_HARD events wait for it. It would come back with a hole in its world: its place is
+// freed, like a guest silent for 30 s in a full room, and it returns as a new session, which starts from a full catch-up.
+static void retire(uint64_t session);
+static void names_forget(int pid);
+static void evq_full_player(int g, uint16_t type) {
+    if (evq_effect(type)) {
+        if (!(relay_dropped++ % 1024)) LOG("[coop] player %d is behind: short-lived effects not sent to it (%u so far)\n", g, relay_dropped);
+        return;
+    }
+    LOG("[coop] player %d is %d events behind: its place is freed, it has to join again\n", g, wl[g].out_count);
+    retire(conn[g].session);
+    conn[g].used = false;
+    view_reset(g);
+    link_reset(g), names_forget(g);
+    if (g == partner_pid) partner_pid = -1, have_peer = false, peer_session = 0;
+}
 bool coop_net_send_event(uint16_t type, const void *data, int len) {
     if (len < 0 || len > COOP_EVENT_DATA || type > 0xff) return false;
     if (dish_type(type) || shrine_type(type)) return false;  // addressed to one player
@@ -1345,6 +1370,7 @@ bool coop_net_send_event(uint16_t type, const void *data, int len) {
             if (!link_kept(g) || (pair && g != partner_pid)) continue;
             if (g == partner_pid && !(have_peer && peer_session)) continue;
             if (link_push(g, type, data, len, 0)) ok = true;
+            else evq_full_player(g, type);
         }
     }
     pthread_mutex_unlock(&lock);
@@ -1369,6 +1395,7 @@ bool coop_net_send_event_to(int pid, uint16_t type, const void *data, int len) {
         ok = pid != my_id && have_peer && peer_session && guest_partner && link_push(0, type, data, len, pid);
     } else if (pid > 0 && link_kept(pid) && (pid != partner_pid || (have_peer && peer_session))) {
         ok = link_push(pid, type, data, len, 0);
+        if (!ok) evq_full_player(pid, type);
     }
     pthread_mutex_unlock(&lock);
     return ok;
@@ -1381,7 +1408,7 @@ bool coop_net_next_event_from(uint16_t *type, void *data, int *len, int *origin)
         *type = in_events[0].type & 0xff, *len = in_events[0].len;
         if (origin) *origin = in_events[0].type >> 8;
         memcpy(data, in_events[0].data, COOP_EVENT_DATA);
-        memmove(in_events, in_events + 1, sizeof *in_events * (size_t)--in_count);
+        evq_drop(&in_mem, &in_events, &in_count, 1);
     }
     pthread_mutex_unlock(&lock);
     return ok;
@@ -1390,51 +1417,76 @@ bool coop_net_next_event(uint16_t *type, void *data, int *len) { return coop_net
 
 // (lock held) Link L's ack drops our delivered events; its events are taken in order (a gap waits for the resend).
 // Host: an event from guest L is ours to apply (origin L) and, unless pairwise, goes on to every other world guest.
+static bool take_event(int L, const CoopEvent *e) {  // the next event in order; false: no room, it comes again
+    WorldLink *w = &wl[L];
+    if (!evq_room(&in_mem, &in_events, in_count, EVENT_QUEUE, false)) return false;  // (full: not acknowledged)
+    w->in_last = e->id;
+    uint16_t type = e->type & 0xff;
+    int target = host_mode ? e->type >> 8 : 0;  // (60) a guest's event for another player only: passed on
+    const uint8_t *payload = e->data;
+    uint8_t stamped[COOP_EVENT_DATA];  // (DISHINV) a dish offer passed on, the receiver's session filled in
+    if (dish_type(type)) {
+        if (target) {
+            memcpy(stamped, e->data, COOP_EVENT_DATA);
+            if (!dish_relay_ok(L, target, type, stamped, e->len)) return true;
+            payload = stamped;
+        } else if (!dish_recv_ok(host_mode ? L : e->type >> 8, type, e->data, e->len)) return true;
+    }
+    if (type == COOP_EV_LIGHTNING && (e->type >> 8 || !lightning_payload_ok(e->data, e->len)))  // (GUESTBOLT: host takes a guest's)
+        return true;
+    if (shrine_type(type) && !shrine_payload_ok(type, e->data, e->len)) return true;
+    if (target) {
+        if (target < COOP_MAX_PLAYERS && target != L && link_kept(target) && !link_push(target, type, payload, e->len, L))
+            evq_full_player(target, type);
+        return true;
+    }
+    int origin = host_mode ? L : e->type >> 8;  // (a guest: the host names the player it relays)
+    if (origin >= COOP_MAX_PLAYERS || (!host_mode && origin == my_id && my_id > 0)) return true;
+    if (host_mode && L != partner_pid && type == EV_NUM_OBJ && !multiworld_on()) return true;  // (objects: the partner's only)
+    in_events[in_count] = *e;
+    in_events[in_count++].type = (uint16_t)(type | (origin << 8));
+    if (host_mode && !ev_pairwise(type, e->data, e->len))
+        for (int g = 1; g < COOP_MAX_PLAYERS; g++)
+            if (g != L && link_kept(g) && !link_push(g, type, e->data, e->len, L)) evq_full_player(g, type);
+    return true;
+}
 static void take_events(int L, const CoopEventPacket *p) {
     WorldLink *w = &wl[L];
+    uint64_t now = plat_now_ns();
     int drop = 0;
-    while (drop < w->out_count && (int32_t)(p->ack - w->out[drop].id) >= 0) drop++;
-    if (drop) memmove(w->out, w->out + drop, sizeof *w->out * (size_t)(w->out_count -= drop));
+    while (drop < w->out_count && (int32_t)(p->ack - w->out[drop].id) >= 0) {
+        EvSent t = w->out_mem.sent[w->out_mem.head + drop++];
+        if (t.tries == 1) w->rtt_ns = w->rtt_ns ? (w->rtt_ns * 7 + (now - t.at)) / 8 : now - t.at;
+    }
+    if (drop) evq_drop(&w->out_mem, &w->out, &w->out_count, drop);
+    EvHold *h = &in_hold[L];
     for (int i = 0; i < p->count && i < EVENTS_PER_PACKET; i++) {
         const CoopEvent *e = &p->e[i];
-        if (e->id != w->in_last + 1 || e->len > COOP_EVENT_DATA) continue;  // (old resend, or a gap)
-        if (in_count == EVENT_QUEUE) break;                                 // (full: not acknowledged, comes again)
-        w->in_last = e->id;
-        uint16_t type = e->type & 0xff;
-        int target = host_mode ? e->type >> 8 : 0;  // (60) a guest's event for another player only: passed on
-        const uint8_t *payload = e->data;
-        uint8_t stamped[COOP_EVENT_DATA];  // (DISHINV) a dish offer passed on, the receiver's session filled in
-        if (dish_type(type)) {
-            if (target) {
-                memcpy(stamped, e->data, COOP_EVENT_DATA);
-                if (!dish_relay_ok(L, target, type, stamped, e->len)) continue;
-                payload = stamped;
-            } else if (!dish_recv_ok(host_mode ? L : e->type >> 8, type, e->data, e->len)) continue;
-        }
-        if (type == COOP_EV_LIGHTNING && (e->type >> 8 || !lightning_payload_ok(e->data, e->len)))  // (GUESTBOLT: host takes a guest's)
-            continue;
-        if (shrine_type(type) && !shrine_payload_ok(type, e->data, e->len)) continue;
-        if (target) {
-            if (in_count == EVENT_QUEUE) break;  // (keeps the order with the events below: comes again)
-            w->in_last = e->id;
-            if (target < COOP_MAX_PLAYERS && target != L && link_kept(target) && !link_push(target, type, payload, e->len, L) &&
-                !(relay_dropped++ % 64))
-                LOG("[coop] player %d's event queue is full: an event of player %d for it not passed on (%u so far)\n",
-                    target, L, relay_dropped);
-            continue;
-        }
-        int origin = host_mode ? L : e->type >> 8;  // (a guest: the host names the player it relays)
-        if (origin >= COOP_MAX_PLAYERS || (!host_mode && origin == my_id && my_id > 0)) continue;
-        if (host_mode && L != partner_pid && type == EV_NUM_OBJ && !multiworld_on()) continue;  // (objects: the partner's only)
-        in_events[in_count] = *e;
-        in_events[in_count++].type = (uint16_t)(type | (origin << 8));
-        if (host_mode && !ev_pairwise(type, e->data, e->len))
-            for (int g = 1; g < COOP_MAX_PLAYERS; g++)
-                if (g != L && link_kept(g) && !link_push(g, type, e->data, e->len, L) && !(relay_dropped++ % 64))
-                    LOG("[coop] player %d's event queue is full: an event of player %d not passed on (%u so far)\n", g, L,
-                        relay_dropped);
+        uint32_t ahead = e->id - w->in_last;  // (0 or "negative": taken already)
+        if (!ahead || ahead > EVQ_WINDOW || e->len > COOP_EVENT_DATA) continue;
+        if (ahead > 1) { h->e[e->id % EVQ_WINDOW] = *e, h->used[e->id % EVQ_WINDOW] = true; continue; }
+        if (!take_event(L, e)) break;
     }
-    if (p->count) w->ack_until_ns = plat_now_ns() + 2000000000ull;  // (answer with our ack for a while)
+    for (;;) {  // those that were waiting for one of these
+        uint32_t k = (w->in_last + 1) % EVQ_WINDOW;
+        if (!h->used[k]) break;
+        if (h->e[k].id == w->in_last + 1 && !take_event(L, &h->e[k])) break;
+        h->used[k] = false;
+        if (h->e[k].id != w->in_last) break;  // (an old one: its place is free again)
+    }
+    if (p->count) w->ack_until_ns = now + 2000000000ull;  // (answer with our ack for a while)
+}
+// (lock held) One event packet of link L: the events due now. False: nothing to say.
+static bool link_events(int L, CoopEventPacket *v, uint64_t echo, uint64_t now) {
+    WorldLink *w = &wl[L];
+    uint64_t rto = w->rtt_ns ? w->rtt_ns + w->rtt_ns / 2 + 30000000ull : 150000000ull;
+    if (rto < 100000000ull) rto = 100000000ull;
+    if (rto > 1000000000ull) rto = 1000000000ull;
+    memset(v, 0, sizeof *v);
+    v->magic = COOP_EVENT_MAGIC, v->version = COOP_VERSION, v->ack = w->in_last;
+    v->session = local_session, v->echo = echo;
+    v->count = (uint8_t)evq_pick(&w->out_mem, w->out, w->out_count, v->e, EVENTS_PER_PACKET, now, rto);
+    return v->count > 0;
 }
 
 void coop_net_set_spawn_names(const CoopSpawnName *n, int count) {
@@ -3065,17 +3117,22 @@ static void names_forget(int pid) {
 }
 // All world data (enemies, objects, run-time names, events): a guest's new host session or role; the host's new
 // partner without MULTIWORLD (as with two players).
-static void world_reset(void) {
+static void world_reset_links(void) {
     for (int L = 0; L < COOP_MAX_PLAYERS; L++) link_reset(L);  // (a restarted peer starts its totals from 0)
     for (int L = 0; L < COOP_MAX_PLAYERS; L++) ol[L].n = 0;
     names_forget(-1);
-    in_count = 0;  // (event ids start again at 1 for each pair of sessions)
+}
+static void world_reset(void) {
+    world_reset_links();
+    evq_clear(&in_mem, &in_events, &in_count);  // (event ids start again at 1 for each pair of sessions)
 }
 // host: guest pid is new or restarted: its world data starts again (two players: everything, as before)
 static void link_new_session(int pid) {
     bool others = false;
     for (int g = 1; g < COOP_MAX_PLAYERS; g++) others |= g != pid && link_world(g);
-    if (!others) { world_reset(); return; }
+    // (Seamless) What the guest had sent and we had acknowledged stays, waiting for the game thread, as with other guests
+    // around: the guest will not send it again (it was lost when it came back during our loading screen).
+    if (!others) { world_reset_links(); return; }
     link_reset(pid);
     names_forget(pid);
     ol[pid].n = 0;  // (59: every world guest's objects, its own table)
@@ -4142,15 +4199,12 @@ static void send_local(uint32_t *seq) {
     memcpy(ep.names, local_names, sizeof ep.names);
     if (host_mode && partner_pid > 0) build_enemies_for(partner_pid, &ep, now_ns);  // (58: the others' damage added...)
     else for (int i = 0; i < ep.count; i++) ep.e[i].flags &= ~((COOP_ENEMY_OWNER_MASK & ~COOP_ENEMY_BUSY) | COOP_ENEMY_COPY);
-    CoopEventPacket vp = {0};
-    bool send_events = false;
+    static CoopEventPacket vp[EVQ_BURST];  // (net thread) (Seamless: up to EVQ_BURST packets, seamless_evqueue.h)
+    int send_events = 0;
     if (self_link >= 0) {
-        WorldLink *w = &wl[self_link];
-        vp.magic = COOP_EVENT_MAGIC; vp.version = COOP_VERSION; vp.ack = w->in_last;
-        vp.session = local_session; vp.echo = peer_session;
-        vp.count = (uint8_t)(w->out_count < EVENTS_PER_PACKET ? w->out_count : EVENTS_PER_PACKET);
-        memcpy(vp.e, w->out, sizeof *vp.e * vp.count);
-        send_events = peer_session && (vp.count || now_ns < w->ack_until_ns);
+        if (peer_session && send && world && !send_light)
+            while (send_events < EVQ_BURST && link_events(self_link, &vp[send_events], peer_session, now_ns)) send_events++;
+        if (!send_events && peer_session && now_ns < wl[self_link].ack_until_ns) send_events = 1;  // (vp[0]: our ack alone)
     }
     // (59) objects: a guest sends its own; the host sends each world guest its merged view (build_objects_for), in
     // up to two datagrams
@@ -4197,7 +4251,7 @@ static void send_local(uint32_t *seq) {
     }
     // (56) host: the other guests (not the partner) get our state, tree, pose and the hour (an empty enemy packet);
     // (58) with MULTIWORLD each also gets its own enemy packet and its events
-    static struct { struct sockaddr_in to; uint64_t echo; uint8_t pid; bool world, events, fauna; CoopEnemyPacket e; CoopEventPacket v; CoopObjPacket o[2]; CoopFaunaPacket f; } extra[COOP_MAX_PLAYERS];
+    static struct { struct sockaddr_in to; uint64_t echo; uint8_t pid; bool world, fauna; int events; CoopEnemyPacket e; CoopEventPacket v[EVQ_BURST]; CoopObjPacket o[2]; CoopFaunaPacket f; } extra[COOP_MAX_PLAYERS];
     int extras = 0;
     uint8_t players = 0;
     if (host_mode) {
@@ -4210,7 +4264,7 @@ static void send_local(uint32_t *seq) {
             x->e.magic = COOP_ENEMY_MAGIC; x->e.version = COOP_VERSION; x->e.seq = *seq;
             x->e.session = local_session; x->e.echo = x->echo; x->e.hour = ep.hour;
             x->e.generation = ep.generation;
-            x->events = x->fauna = false;
+            x->events = 0, x->fauna = false;
             if (!x->world) continue;
             if (local_fauna_pending[g] && coop_fauna_ok(&local_fauna[g])) {  // (80) its own small-animal set
                 memset(&x->f, 0, sizeof x->f);
@@ -4221,13 +4275,8 @@ static void send_local(uint32_t *seq) {
             }
             memcpy(x->e.names, local_names, sizeof x->e.names);
             build_enemies_for(g, &x->e, now_ns);
-            WorldLink *w = &wl[g];
-            memset(&x->v, 0, sizeof x->v);
-            x->v.magic = COOP_EVENT_MAGIC; x->v.version = COOP_VERSION; x->v.ack = w->in_last;
-            x->v.session = local_session; x->v.echo = x->echo;
-            x->v.count = (uint8_t)(w->out_count < EVENTS_PER_PACKET ? w->out_count : EVENTS_PER_PACKET);
-            memcpy(x->v.e, w->out, sizeof *x->v.e * x->v.count);
-            x->events = x->v.count || now_ns < w->ack_until_ns;
+            while (!send_light && x->events < EVQ_BURST && link_events(g, &x->v[x->events], x->echo, now_ns)) x->events++;
+            if (!x->events && now_ns < wl[g].ack_until_ns) x->events = 1;  // (v[0]: our ack alone)
             CoopObject all[2 * COOP_OBJ_MAX];  // (59) its objects: ours and the other guests', merged
             int n = build_objects_for(g, all, 2 * COOP_OBJ_MAX, now_ns);
             for (int k = 0; k < 2; k++) {
@@ -4247,7 +4296,7 @@ static void send_local(uint32_t *seq) {
         if (coop_sendto(sock, &q, (int)sizeof q, &extra[i].to) == (int)sizeof q) state_sent = true;
         if (send_light) goto extra_light;
         if (extra[i].e.count || ep.hour >= 0) coop_sendto(sock, &extra[i].e, (int)sizeof extra[i].e, &extra[i].to);
-        if (extra[i].events) coop_sendto(sock, &extra[i].v, (int)sizeof extra[i].v, &extra[i].to);
+        for (int k = 0; k < extra[i].events; k++) coop_sendto(sock, &extra[i].v[k], (int)sizeof extra[i].v[k], &extra[i].to);
         if (extra[i].fauna) coop_sendto(sock, &extra[i].f, (int)sizeof extra[i].f, &extra[i].to);
         for (int k = 0; k < 2 && extra[i].world; k++)
             if (extra[i].o[k].count) coop_sendto(sock, &extra[i].o[k], (int)sizeof extra[i].o[k], &extra[i].to);
@@ -4282,7 +4331,7 @@ static void send_local(uint32_t *seq) {
         sent_weather = p.weather, sent_moon_day = p.moon_day;
     }
     if (send && world && (ep.count || ep.hour >= 0) && !send_light) coop_sendto(sock, &ep, (int)sizeof ep, &to);
-    if (send && world && send_events && !send_light) coop_sendto(sock, &vp, (int)sizeof vp, &to);
+    for (int k = 0; k < send_events && send && world && !send_light; k++) coop_sendto(sock, &vp[k], (int)sizeof vp[k], &to);
     for (int k = 0; k < 2; k++)
         if (send && world && op[k].count && !send_light) coop_sendto(sock, &op[k], (int)sizeof op[k], &to);
     if (send && send_astree) coop_sendto(sock, &ap, (int)sizeof ap, &to);

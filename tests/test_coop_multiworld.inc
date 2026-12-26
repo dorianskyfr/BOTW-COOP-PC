@@ -160,6 +160,9 @@ static int multiworld_main(void) {
       fa.center[0]=10; fa.a[0]=(CoopFaunaAnimal){.id=1,.species=1,.pos={11,0,0}};
       fb.center[0]=90; fb.a[0]=(CoopFaunaAnimal){.id=2,.species=2,.pos={91,0,0}};
       fc.center[0]=300; fc.a[0]=(CoopFaunaAnimal){.id=3,.species=3,.pos={301,0,0}};
+      // (each set is sent once: a socket nobody has read for a while may be full of older packets and lose it)
+      { SOCKET all[3]={ga,gb,gc}; for (int i=0;i<3;i++) { unsigned char w[MAX_DATAGRAM+COOP_TAG+1]; unsigned long nb=1;
+          ioctlsocket(all[i],FIONBIO,&nb); while (recv(all[i],(char *)w,sizeof w,0)>0) {} nb=0; ioctlsocket(all[i],FIONBIO,&nb); } }
       coop_net_set_fauna(&fa); coop_net_set_fauna_for(2,&fb); coop_net_set_fauna_for(3,&fc);
       CoopFaunaPacket fp;
       assert(recv_kind(ga,&fp,sizeof fp,COOP_FAUNA_MAGIC,NULL) && fp.f.a[0].id==1 && fp.echo==501);
