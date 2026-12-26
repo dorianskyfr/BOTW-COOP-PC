@@ -22,7 +22,7 @@ static bool castle_blight_spent(const char *kind) {
     return false;
 }
 static const char *const sc_beast[4] = {"Wind", "Fire", "Electric", "Water"};  // (their scenes: Demo141_0 to Demo141_3)
-static const char *const sc_kind[4] = {"Bow", "Sword", "Lsword", "Spear"};
+static const char *const sc_kind[4] = {"Bow", "Lsword", "Sword", "Spear"};  // (the greatsword is Fireblight, the sword Thunderblight)
 static bool sc_half[4];  // our own fight went past that Blight's half-life scene (Demo712_<i>, entry Demo712_<i>_Castle)
 
 // story.inc: the scene of a Blight that is over, or past its half, here. A player who came back after a death goes through
