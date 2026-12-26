@@ -40,7 +40,6 @@ Une revue indépendante a relu ce travail deux fois. La première version était
 
 ## Pas couvert
 
-- L'essai à trois jeux date d'avant les dernières corrections.
 - Un joueur revenu dont les amis restent en menu compte comme membre du groupe après 10 secondes, avant d'avoir reçu le sac.
 
 - Quatre vrais jeux et plus, avec ce réglage ; plats mangés entre les deux ; bonus d'armes différents.
