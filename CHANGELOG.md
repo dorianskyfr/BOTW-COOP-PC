@@ -2,7 +2,7 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
-### Unreleased (protocol 246)
+### 0.9.0-beta.12 (pre-release, 2026-12-26; protocol 246)
 
 - Challenges that take our things away (Eventide Island, the Trial of the Sword, the DLC's Blights): a death there no longer
   empties the pouch (19 kinds of 24 were lost), and nothing of it reaches the shared pouch. `SAVAGEWIND_COOP_TRIALBAG=0`: off.
