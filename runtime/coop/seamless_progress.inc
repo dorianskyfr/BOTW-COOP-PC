@@ -15,6 +15,7 @@
 // Flags are set with the game's own GameDataMgr setBool (gdt_set_bool), items with the pouch's own add / remove.
 // SAVAGEWIND_COOP_SEAMLESS_PROGRESS=0: off (upstream behaviour).
 #include "seamless_journal.h"
+#include "seamless_store.h"
 #include "seamless_steps.inc"
 
 #define COOP_EV_SEAMLESS_ENTRY 200  // SjWireEntry: a journal entry (live step or catch-up)
@@ -71,47 +72,81 @@ static bool seamless_ending_entry(const char *flag);  // (seamless_ending.inc)
 static void seamless_ending_owed(const char *why);
 
 static void sj_catchup_restart(void);
+static void sj_restore_again(void);
+static bool sj_unread;    // the file is there but could not be read: lines may be added, never the whole file written
+static bool sj_unsaved;   // an entry could not be added: the whole file is to be written again
+static bool sj_unflushed; // lines added since the file was last written out to the disk
+static uint64_t sj_file_next_ns;
+static bool sj_flushing;  // (atomic) sj_flush_thread runs
 // Opens the journal of the playthrough just placed (splay_select): <save root>/seamless/<mode>/journal.tsv.
 static void sj_journal_open(void) {
     memset(&sj, 0, sizeof sj);
+    sj_unread = sj_unsaved = sj_unflushed = false;
     snprintf(sj_path, sizeof sj_path, "%s/journal.tsv", splay.dir);
-    FILE *f = fopen(sj_path, "rb");
-    if (!f && splay.mode == 0) {
+    SsRead r;
+    bool ok = ss_journal_open(&sj, sj_path, sj_crc, &r);
+    if (!r.found && !r.unreadable && splay.mode == 0) {
         // (a journal from before G7, one per data root: it becomes this Normal playthrough's, once)
-        char legacy[620], moved[660];
+        char legacy[620];
         snprintf(legacy, sizeof legacy, "%s/journal.tsv", sid.dir);
         if (rename(legacy, sj_path) == 0) {
             LOG("[seamless] progress journal: the old journal (%s) is now this playthrough's\n", legacy);
-            f = fopen(sj_path, "rb");
-        } else (void)moved;
+            ok = ss_journal_open(&sj, sj_path, sj_crc, &r);
+        }
     }
     sj_catchup_restart();
-    if (!f) {
-        LOG("[seamless] progress journal: new (%s)\n", sj_path);
-        return;
-    }
-    char line[640];
-    int lines = 0, bad = 0;
-    while (fgets(line, sizeof line, f)) {
-        SjEntry e;
-        if (line[0] == '#' || line[0] == '\n') continue;
-        lines++;
-        if (!sj_parse(line, &e, sj_crc)) { bad++; continue; }
-        int k = sj_add(&sj, e.kind, e.flag, e.items, e.n_items, e.origin, e.time, sj_crc, NULL);
-        sj_set_who(&sj, k, e.who);
-    }
-    fclose(f);
-    LOG("[seamless] progress journal: %d entries from %d lines (%d unreadable)\n", sj.n, lines, bad);
+    if (r.unreadable) sj_unread = true, LOG("[seamless] progress journal: %s cannot be read now: tried again\n", sj_path);
+    else if (!r.found) LOG("[seamless] progress journal: new (%s)\n", sj_path);
+    else LOG("[seamless] progress journal: %d entries from %d lines (%d unreadable%s)%s\n", sj.n, r.lines, r.bad,
+             r.cut ? ", the last one cut" : "", !r.bad && !r.cut ? "" : ok ? ": repaired, the old file kept as .damaged"
+                                                                             : ": could NOT be repaired yet");
+    if (!ok && !r.unreadable) sj_unsaved = true;
 }
 
 static void sj_file_append(int k) {
     if (!sj_path[0] || k < 0 || k >= sj.n) return;
-    FILE *f = fopen(sj_path, "ab");
-    if (!f) return;
-    char line[640];
-    sj_format(&sj.e[k], line, sizeof line);
-    fputs(line, f);
-    fclose(f);
+    if (!sj_unsaved && ss_journal_append(sj_path, &sj.e[k], sj_crc)) {
+        sj_unflushed = true;
+        return;
+    }
+    if (!sj_unsaved) LOG("[seamless] progress journal: could NOT write %s: tried again until it works\n", sj_path);
+    sj_unsaved = true;
+}
+static void *sj_flush_thread(void *path) {  // (writing out to the disk may take long: not on the game thread)
+    if (!plat_file_flush(path)) LOG("[seamless] progress journal: not written out to the disk yet\n");
+    free(path);
+    __atomic_store_n(&sj_flushing, false, __ATOMIC_RELEASE);
+    return NULL;
+}
+static void sj_file_frame(uint64_t now) {
+    if (now < sj_file_next_ns || !sj_path[0] || !(sj_unread || sj_unsaved || sj_unflushed)) return;
+    if (__atomic_load_n(&sj_flushing, __ATOMIC_ACQUIRE)) return;
+    sj_file_next_ns = now + (sj_unread || sj_unsaved ? 5000000000ull : 1000000000ull);
+    if (sj_unread) {
+        int had = sj.n;
+        SsRead r = ss_journal_read(&sj, sj_path, sj_crc);
+        if (r.unreadable) return;
+        sj_unread = false, sj_unsaved |= r.bad || r.cut;
+        if (sj.n != had) sj_catchup_restart(), sj_restore_again();
+        LOG("[seamless] progress journal: read at last: %d entries\n", sj.n);
+    }
+    if (sj_unsaved) {
+        if (!ss_journal_write(sj_path, &sj, sj_crc)) return;
+        sj_unsaved = sj_unflushed = false;
+        LOG("[seamless] progress journal: written again whole (%d entries)\n", sj.n);
+        return;
+    }
+    char *path = strdup(sj_path);
+    pthread_t t;
+    if (!path) return;
+    __atomic_store_n(&sj_flushing, true, __ATOMIC_RELEASE);
+    if (pthread_create(&t, NULL, sj_flush_thread, path)) {
+        free(path);
+        __atomic_store_n(&sj_flushing, false, __ATOMIC_RELEASE);
+        return;
+    }
+    pthread_detach(t);
+    sj_unflushed = false;
 }
 
 // Records an entry (and its items) and writes it to the file when it is new or gained items.
@@ -121,6 +156,8 @@ static int sj_record_who(uint8_t kind, const char *flag, const SjItem *items, in
     if (k0 >= 0) before = sj.e[k0].n_items;
     bool added;
     int k = sj_add(&sj, kind, flag, items, n, origin, (int64_t)time(NULL), sj_crc, &added);
+    static bool said;
+    if (k < 0 && sj.n >= SJ_MAX && !said) said = true, LOG("[seamless] progress journal: FULL (%d entries)\n", sj.n);
     if (k >= 0 && added) sj_set_who(&sj, k, who && who[0] ? who : sid_uid_of(origin));
     if (k >= 0 && (added || sj.e[k].n_items != before)) sj_file_append(k);
     return k;
@@ -161,7 +198,7 @@ static void seamless_note_peer_item(const char *name, int32_t count, int origin)
 }
 
 // ---- received entries wait here until our game is calm (in the world, no scene, not saving)
-#define SJ_PENDING 1024
+#define SJ_PENDING SJ_MAX  // (a whole journal: it was 1024, and the rest of a long game was lost to who joined while busy)
 static struct SjPending {
     SjEntry e;
     int origin;
@@ -169,6 +206,9 @@ static struct SjPending {
     uint64_t at_ns;
     bool said;
     char who[SJ_UID_LEN];  // (G7) who did it, as the sender knows it
+    SsFrom from;           // whose items these are, and how many are still to come (seamless_store.h)
+    uint8_t tries;
+    bool gone;             // (done: taken out at the end of the frame)
 } sj_pend[SJ_PENDING];
 static int sj_pend_n;
 static int sj_rx_last[8] = {-1, -1, -1, -1, -1, -1, -1, -1};  // (the pending entry each player's items go to)
@@ -180,15 +220,20 @@ static int sj_step_index(const char *trigger) {
 }
 
 static int sj_pend_add(uint8_t kind, const char *flag, int origin, bool catchup, bool restore) {
+    uint32_t crc = crc_of(flag);
     for (int i = 0; i < sj_pend_n; i++)
-        if (!strcmp(sj_pend[i].e.flag, flag)) {  // (already waiting: one copy; a restore stays a restore)
+        if (sj_pend[i].e.crc == crc && !strcmp(sj_pend[i].e.flag, flag)) {  // (already waiting: one copy; a restore stays a restore)
             if (restore) sj_pend[i].restore = true;
             return i;
         }
-    if (sj_pend_n >= SJ_PENDING) return -1;
+    if (sj_pend_n >= SJ_PENDING) {
+        static bool said;
+        if (!said) said = true, LOG("[seamless] progress: %d entries wait already: %s and more NOT taken\n", sj_pend_n, flag);
+        return -1;
+    }
     struct SjPending *p = &sj_pend[sj_pend_n];
     memset(p, 0, sizeof *p);
-    p->e.kind = kind, p->e.crc = crc_of(flag);
+    p->e.kind = kind, p->e.crc = crc;
     snprintf(p->e.flag, sizeof p->e.flag, "%s", flag);
     p->origin = origin, p->catchup = catchup, p->restore = restore, p->at_ns = plat_now_ns();
     return sj_pend_n++;
@@ -244,8 +289,11 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
             LOG("[seamless] entry refused from player %d: kind %u '%.40s'\n", origin, w.kind, w.flag);
             return true;
         }
-        int k = sj_pend_add(w.kind, w.flag, origin, w.catchup != 0, false);
-        sj_rx_last[o] = k;
+        int had = sj_pend_n, k = sj_pend_add(w.kind, w.flag, origin, w.catchup != 0, false);
+        if (k >= 0 && k == had) {
+            sj_pend[k].from = (SsFrom){origin, coop_net_player_session(origin), w.n_items < SJ_ITEMS ? w.n_items : SJ_ITEMS, 0};
+            sj_rx_last[o] = k;
+        } else sj_rx_last[o] = -1;  // (waiting already, from somebody else: its items are not added a second time)
         if (k >= 0 && !sj_pend[k].who[0]) sj_who_unpack(w.who, sj_pend[k].who);
         return true;
     }
@@ -254,12 +302,7 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     memcpy(&it, data, sizeof it);
     it.name[sizeof it.name - 1] = 0;
     int k = sj_rx_last[o];
-    if (k < 0 || k >= sj_pend_n || !sj_name_ok(it.name, sizeof it.name) || it.count <= 0 || it.count > 999) return true;
-    SjEntry *e = &sj_pend[k].e;
-    if (e->n_items < SJ_ITEMS) {
-        snprintf(e->items[e->n_items].name, SJ_ITEM_LEN, "%s", it.name);
-        e->items[e->n_items++].count = it.count;
-    }
+    if (k >= 0 && k < sj_pend_n) ss_item_take(&sj_pend[k].e, &sj_pend[k].from, it.name, it.count);
     return true;
 }
 
@@ -320,17 +363,24 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
     // waited for ever; the victory alone does not wait for that)
     bool nosave = save_forbidden_by_game();
     int done = 0;
-    for (int i = 0; i < sj_pend_n && done < 4;) {
+    bool any_gone = false;
+    for (int i = 0; i < sj_pend_n && done < 4; i++) {
         struct SjPending *p = &sj_pend[i];
         bool remove = true;
-        if (now - p->at_ns < 1000000000ull) break;  // (its items may still be on their way; the later ones wait too)
-        if (nosave && !seamless_ending_entry(p->e.flag)) { i++; continue; }
+        if (now - p->at_ns < 1000000000ull) break;  // (the later ones wait too)
+        int items = p->restore ? SS_READY : ss_items_state(&p->from, coop_net_player_session(p->from.origin), now - p->at_ns);
+        if (items == SS_WAIT) break;  // (its items are still on their way)
+        if (items == SS_DROP) {
+            LOG("[seamless] %s from player %d: they left before its items came: they send it again when they are back\n",
+                p->e.flag, p->origin);
+            p->gone = any_gone = true;
+            continue;
+        }
+        if (nosave && !seamless_ending_entry(p->e.flag)) continue;
         if (!p->restore && !sid_trusted(p->origin)) {  // (G7: the other mode, or a duplicated id)
             LOG("[seamless] %s from player %d dropped: that player's progress is not taken here (mode / id)\n",
                 p->e.flag, p->origin);
-            memmove(&sj_pend[i], &sj_pend[i + 1], (size_t)(sj_pend_n - i - 1) * sizeof sj_pend[0]);
-            sj_pend_n--;
-            for (int q = 0; q < 8; q++) sj_rx_last[q] = sj_rx_last[q] == i ? -1 : sj_rx_last[q] > i ? sj_rx_last[q] - 1 : sj_rx_last[q];
+            p->gone = any_gone = true;
             continue;
         }
         // (a step in our journal whose trigger is off here: this save is older than it; written again whole. Also
@@ -377,7 +427,7 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                                  (int)p->e.items[k].count);
                     }
                     sj_record_who(SJ_KIND_FLAG, p->e.flag, p->e.items, p->e.n_items, p->origin, p->who);
-                }
+                } else if (++p->tries < 10) remove = false;  // (again at the next turn)
                 LOG("[seamless] %s %s from player %d: %s%s%s\n", p->restore ? "restored" : p->catchup ? "caught up" : "step",
                     p->e.flag, p->origin, ok ? "set" : "could NOT be set", list[0] ? ", items:" : "", list);
                 done++;
@@ -385,12 +435,19 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                 sj_record_who(SJ_KIND_FLAG, p->e.flag, NULL, 0, p->origin, p->who);  // (done here already: no item twice)
             }
         }
-        if (remove) {  // (kept in order: a quest's steps are set in the order they were done)
-            memmove(&sj_pend[i], &sj_pend[i + 1], (size_t)(sj_pend_n - i - 1) * sizeof sj_pend[0]);
-            sj_pend_n--;
-            for (int o = 0; o < 8; o++) sj_rx_last[o] = sj_rx_last[o] == i ? -1 : sj_rx_last[o] > i ? sj_rx_last[o] - 1 : sj_rx_last[o];
-        } else i++;
+        if (remove) p->gone = any_gone = true;
     }
+    if (!any_gone) return;
+    int at[8], w = 0;  // (kept in order: a quest's steps are set in the order they were done)
+    for (int o = 0; o < 8; o++) at[o] = -1;
+    for (int i = 0; i < sj_pend_n; i++) {
+        if (sj_pend[i].gone) continue;
+        for (int o = 0; o < 8; o++) if (sj_rx_last[o] == i) at[o] = w;
+        if (w != i) sj_pend[w] = sj_pend[i];
+        w++;
+    }
+    sj_pend_n = w;
+    memcpy(sj_rx_last, at, sizeof at);
 }
 
 // ---- our steps: a collective step's trigger that turned on here
@@ -500,6 +557,7 @@ static void sj_seed_story(void) {
             sj_record(SJ_KIND_FLAG, beasts[b], NULL, 0, coop_net_my_id()) >= 0)
             LOG("[seamless] journal: %s (in our save, not in the journal yet)\n", beasts[b]);
 }
+static bool dbag_returning(void);  // (seamless_deathbag.inc)
 static bool sj_restore_checked(void) {
     return last_local.placed_since_ns && last_local.placed_since_ns == sj_restored_placed;
 }
@@ -546,15 +604,24 @@ static void sj_restore_frame(uint64_t now) {
     }
     sj_seed_story();
     if (!sj.n) return;
-    int missing = 0;
+    int missing = 0, items = 0;
+    bool own_pouch = !shared_inv_on() && !dbag_returning();
     for (int i = 0; i < sj.n; i++) {
         if (gdt_get_bool(sj.e[i].flag) != 0) continue;
         // (journal order: a step's earlier steps come back first)
-        sj_pend_add(sj.e[i].kind, sj.e[i].flag, sj.e[i].origin, false, true);
+        int had = sj_pend_n, k = sj_pend_add(sj.e[i].kind, sj.e[i].flag, sj.e[i].origin, false, true);
         missing++;
+        // Its reward with it: this save is from before both. Not after a death (the deathbag gives the pouch back) nor with
+        // a shared pouch (the partners' is the right one). A small key only counts in its own shrine.
+        if (k < 0 || k != had || !own_pouch) continue;
+        for (int m = 0; m < sj.e[i].n_items; m++)
+            if (strcmp(sj.e[i].items[m].name, FOUND_KEY_NAME) &&
+                !(shared_rupees_on() && !strcmp(sj.e[i].items[m].name, FOUND_RUPEE_NAME)))
+                sj_pend[k].e.items[sj_pend[k].e.n_items++] = sj.e[i].items[m], items++;
     }
-    if (missing) LOG("[seamless] loaded save: %d journal steps missing here: set again\n", missing);
+    if (missing) LOG("[seamless] loaded save: %d journal steps missing here: set again (%d rewards with them)\n", missing, items);
 }
+static void sj_restore_again(void) { sj_restored_placed = 0; }  // (the journal was read late: compared with the save again)
 
 static void sr_frame(Cpu *c, uint64_t now);  // (seamless_rewards.inc)
 static void se_frame(uint64_t now);           // (seamless_ending.inc)
@@ -598,6 +665,7 @@ static void st_profile_frame(void) {
 static void seamless_frame(Cpu *c) {
     if (!(seamless_prog_on() || sj_own_on()) || !coop_net_on()) return;
     uint64_t now = plat_now_ns();
+    sj_file_frame(now);
     if (sj_own_on()) {
         sj_restore_frame(now);
         dbag_frame(c, now);

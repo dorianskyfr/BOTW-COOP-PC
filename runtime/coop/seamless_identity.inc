@@ -48,17 +48,13 @@ static void sid_clean_name(char *out, size_t cap, const char *in) {
     if (!n) snprintf(out, cap, "Joueur");
 }
 
+static void sid_wait_ms(int ms) { nanosleep(&(struct timespec){0, ms * 1000000L}, NULL); }
 static void sid_write(void) {
-    char p[620];
+    char p[620], text[200];
     snprintf(p, sizeof p, "%s/identity.txt", sid.dir);
-    FILE *f = fopen(p, "wb");
-    if (!f) {
-        LOG("[seamless] identity: could NOT write %s\n", p);
-        return;
-    }
-    fprintf(f, "# BOTW Seamless Coop: this installation's player id. Keep it; do not copy it to another PC.\nuid=%s\n",
-            sid.uid);
-    fclose(f);
+    int n = snprintf(text, sizeof text, "# BOTW Seamless Coop: this installation's player id. Keep it; do not copy it to another PC.\nuid=%s\n",
+                     sid.uid);
+    if (!ss_write_file(p, text, (size_t)n)) LOG("[seamless] identity: could NOT write %s\n", p);
 }
 
 static void sid_load(void) {
@@ -68,23 +64,21 @@ static void sid_load(void) {
     snprintf(sid.dir, sizeof sid.dir, "%s/seamless", root && *root ? root : ".");
     mkdir(sid.dir, 0755);
     sid_clean_name(sid.name, sizeof sid.name, sw_text(NAME));
-    char p[620], line[160];
+    char p[620];
     snprintf(p, sizeof p, "%s/identity.txt", sid.dir);
-    FILE *f = fopen(p, "rb");
-    if (f) {
-        while (fgets(line, sizeof line, f)) {
-            line[strcspn(line, "\r\n")] = 0;
-            if (!strncmp(line, "uid=", 4) && sj_uid_ok(line + 4)) snprintf(sid.uid, sizeof sid.uid, "%s", line + 4);
-        }
-        fclose(f);
-    }
+    int got = ss_id_file(p, "uid", sid.uid, sid_wait_ms);
     if (sid.uid[0]) {
         LOG("[seamless] identity: %s (%s)\n", sid.uid, sid.name);
         return;
     }
     sj_uid_make(sid_seed(), crc_of(sid.dir) ^ ((uint64_t)crc_of(sid.name) << 32), sid.uid);
+    if (got == SS_ID_HELD) {  // (the real id is in there: not written over, used again at the next start)
+        LOG("[seamless] identity: %s cannot be read now: a passing id for this session (%s)\n", p, sid.name);
+        return;
+    }
     sid_write();
-    LOG("[seamless] identity: new player id %s (%s)\n", sid.uid, sid.name);
+    LOG("[seamless] identity: new player id %s (%s)%s\n", sid.uid, sid.name,
+        got == SS_ID_BAD ? " (the file held none: kept as .damaged)" : "");
 }
 
 // ---- the roster file: the players met (bounded; rewritten whole)
@@ -133,17 +127,14 @@ static void sid_roster_met(const char *uid, const char *name) {
     }
     snprintf(sid_met[k].name, sizeof sid_met[k].name, "%s", name);
     sid_met[k].last = now, sid_met[k].times++;
-    char p[620], tmp[630];
+    char p[620];
+    static char all[SID_ROSTER_MAX * 160];
+    size_t n = 0;
     snprintf(p, sizeof p, "%s/roster.tsv", sid.dir);
-    snprintf(tmp, sizeof tmp, "%s.tmp", p);
-    FILE *f = fopen(tmp, "wb");
-    if (!f) return;
     for (int i = 0; i < sid_met_n; i++)
-        fprintf(f, "%s\t%s\t%lld\t%lld\t%d\n", sid_met[i].uid, sid_met[i].name, sid_met[i].first, sid_met[i].last,
-                sid_met[i].times);
-    fclose(f);
-    remove(p);
-    rename(tmp, p);
+        n += (size_t)snprintf(all + n, sizeof all - n, "%s\t%s\t%lld\t%lld\t%d\n", sid_met[i].uid, sid_met[i].name,
+                              sid_met[i].first, sid_met[i].last, sid_met[i].times);
+    ss_write_file(p, all, n);
 }
 
 // ---- the playthrough: chosen when a save is placed (its mode is known then)
@@ -165,27 +156,18 @@ static bool splay_select(void) {
     splay.mode = mode;
     snprintf(splay.dir, sizeof splay.dir, "%s", dir);
     splay.id[0] = 0;
-    char p[640], line[160];
+    char p[640];
     snprintf(p, sizeof p, "%s/playthrough.txt", dir);
-    FILE *f = fopen(p, "rb");
-    if (f) {
-        while (fgets(line, sizeof line, f)) {
-            line[strcspn(line, "\r\n")] = 0;
-            if (!strncmp(line, "playthrough=", 12) && sj_uid_ok(line + 12))
-                snprintf(splay.id, sizeof splay.id, "%s", line + 12);
-        }
-        fclose(f);
-    }
+    int got = ss_id_file(p, "playthrough", splay.id, sid_wait_ms);
     if (!splay.id[0]) {
         sj_uid_make(sid_seed(), crc_of(dir), splay.id);
-        f = fopen(p, "wb");
-        if (f) {
-            fprintf(f, "# BOTW Seamless Coop: the playthrough of this save profile (%s)\nplaythrough=%s\nmode=%s\n"
-                       "created_by=%s\ncreated=%lld\n",
-                    mode == 1 ? "Expert" : "Normal", splay.id, mode == 1 ? "expert" : "normal", sid.uid,
-                    (long long)time(NULL));
-            fclose(f);
-        }
+        char text[400];
+        int n = snprintf(text, sizeof text,
+                         "# BOTW Seamless Coop: the playthrough of this save profile (%s)\nplaythrough=%s\nmode=%s\n"
+                         "created_by=%s\ncreated=%lld\n",
+                         mode == 1 ? "Expert" : "Normal", splay.id, mode == 1 ? "expert" : "normal", sid.uid, (long long)time(NULL));
+        if (got == SS_ID_HELD) LOG("[seamless] playthrough: %s cannot be read now: not written over\n", p);
+        else if (!ss_write_file(p, text, (size_t)n)) LOG("[seamless] playthrough: could NOT write %s\n", p);
         LOG("[seamless] playthrough: new id %s (%s) in %s\n", splay.id, mode == 1 ? "Expert" : "Normal", dir);
     } else
         LOG("[seamless] playthrough: %s (%s)\n", splay.id, mode == 1 ? "Expert" : "Normal");
