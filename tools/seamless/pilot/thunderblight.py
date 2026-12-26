@@ -9,7 +9,7 @@ from ctl import send
 port, run, secs = int(sys.argv[1]), sys.argv[2], float(sys.argv[3])
 low = float(sys.argv[4]) if len(sys.argv) > 4 else 7
 LOG = os.path.join(run, "savagewind.log")
-ENE = re.compile(r"\[coop\] enemy Enemy_SiteBoss_Sword\s+hash\s+\d+\s+life (-?\d+)/(\d+).*?\bAS (\S+)")
+ENE = re.compile(r"\[coop\] enemy Enemy_SiteBoss_Sword(?:_Castle)?\s+hash\s+\d+\s+life (-?\d+)/(\d+).*?\bAS (\S+)")
 POS = re.compile(r"actor \w+ at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)")
 def me(): return json.loads(send(port, "pos"))["data"]
 def quick():
@@ -40,6 +40,8 @@ def eat(n):
 OPEN = ("Rebound", "Stagger", "Damage", "SmallDamage", "BigDamage", "Down", "Faint", "Piyo", "Shock", "Miss")
 HOLD = os.environ.get("BLIGHT_HOLD", "auto")   # 1: never strikes; auto: only while its copy follows the friend's (the owner's blows raise its shield)
 follows = False
+CASTLE = bool(os.environ.get("BLIGHT_CASTLE"))   # (the Sanctum instead of Naboris: another arena)
+CX, CZ = (-254.0, -1060.0) if CASTLE else (0.0, -2.0)
 PARRY = bool(os.environ.get("BLIGHT_PARRY"))   # (A as the attack starts: a perfect guard stuns it)
 DODGE = bool(os.environ.get("BLIGHT_DODGE"))   # (jump back instead of blocking: a missed attack leaves it open for 2 s)
 def main():
@@ -80,9 +82,9 @@ def main():
                 if n and not n[1].startswith(OPEN): break
             continue
         m = me()
-        if m["z"] < -11 or m["z"] > 10:   # (out of its arena, the boss goes home and waits)
+        if (math.hypot(m["x"] - CX, m["z"] - CZ) > 15 if CASTLE else m["z"] < -11 or m["z"] > 10):   # (out of its arena, the boss goes home and waits)
             send(port, "release all"); held = False
-            send(port, "look %.1f 0" % math.degrees(math.atan2(-m["x"], -2 - m["z"]))); time.sleep(.3); send(port, "stick l 0 1 60"); time.sleep(1.1); continue
+            send(port, "look %.1f 0" % math.degrees(math.atan2(CX - m["x"], CZ - m["z"]))); time.sleep(.3); send(port, "stick l 0 1 60"); time.sleep(1.1); continue
         d = aim(p, 1.0)
         if not held: send(port, "hold zl"); held = True   # (the shield up, always turned to it)
         if d > 9 and act.startswith("Wait"): send(port, "stick l 0 1 12"); time.sleep(.1)

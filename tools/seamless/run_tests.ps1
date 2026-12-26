@@ -22,6 +22,8 @@ if ($LASTEXITCODE) { "FAIL build test_coop_net"; $fail++ } else {
         Invoke-Exe $n "build\tests\test_coop_net.exe" $a
     }
 }
+& clang -O2 -Iruntime tests/test_coop_netload.c -lws2_32 -liphlpapi -lpsapi -o build/tests/test_coop_netload.exe
+if ($LASTEXITCODE) { "FAIL build test_coop_netload"; $fail++ } else { Invoke-Exe "netload" "build\tests\test_coop_netload.exe" @() }
 $targeted = "guardian", "downed", "downed_die", "multi", "beast", "yiga_reload", "shrine_korok", "share_idempotency",
             "orbcatch", "enemy_event", "reload", "korok_dedup", "objects", "zelda", "talk"
 foreach ($t in $targeted) {

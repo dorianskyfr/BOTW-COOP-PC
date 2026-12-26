@@ -4,6 +4,13 @@
 
 ### Unreleased
 
+- Network: events that matter (progress, items, world state) are no longer lost when a queue fills up. With 3 players or
+  more, an event passed on by the host to a guest whose queue was full was lost without anyone knowing. Queues now grow,
+  up to 128 events are under way at a time (8 before), and only short-lived effects are refused when a player is behind.
+  Measured with real copies of the network code on one PC (simulated delay and losses): 8 players went from about 75% of
+  the other guests' events lost to none.
+- Network: what a guest had sent stays when it reconnects during the host's loading screen, with two players too.
+- Tests: every Seamless test and the new load test now run on GitHub.
 - Castle: beating Fireblight there skipped Thunderblight (and the other way round). Present in beta 8 and 9. Fixed, with a
   test; in game, Thunderblight now comes after Fireblight, and both players come back to it after a death.
 - Launcher: a check for updates left without an answer is made again once before it is reported.

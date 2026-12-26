@@ -41,6 +41,19 @@ jobs:
       - run: clang -O1 -Wall -Wno-unused-function -Iruntime tests/test_coop_objects.c -o test_coop_objects.exe && ./test_coop_objects.exe
       - run: clang -O1 -Wall -Wno-unused-function -Iruntime tests/test_coop_share_idempotency.c -o test_coop_share_idempotency.exe && ./test_coop_share_idempotency.exe
       - run: clang -O1 -Wall -Wno-unused-function -Iruntime tests/test_coop_orbcatch.c -o test_coop_orbcatch.exe && ./test_coop_orbcatch.exe
+      - name: Talk test
+        run: clang -O1 -Wall -Wno-unused-function -Iruntime tests/test_coop_talk.c -o test_coop_talk.exe && ./test_coop_talk.exe
+      - name: Reliable events under load, 2 to 8 processes (delay, losses, a frozen player)
+        run: clang -O2 -Iruntime tests/test_coop_netload.c -lws2_32 -liphlpapi -lpsapi -o test_coop_netload.exe && ./test_coop_netload.exe
+      - name: Every Seamless test
+        run: |
+          for f in tests/test_seamless_*.c; do
+            n=$(basename "$f" .c); extra=""
+            [ "$n" = test_seamless_trade ] && extra="runtime/update_crypto.c"
+            [ "$n" = test_seamless_log ] && extra="-march=haswell runtime/seamless_log.c -lpthread"
+            echo "== $n"
+            clang -O1 -Wall -Wno-unused-function -Iruntime "$f" $extra -o "$n.exe" && "./$n.exe" || exit 1
+          done
 
   # The same network tests under clang's checkers: "thread" finds two threads using the same data without a lock,
   # "address,undefined" finds reads and writes outside a buffer. Any report fails the job.
@@ -55,3 +68,5 @@ jobs:
       - uses: actions/checkout@v7
       - run: clang -O1 -g -fsanitize=${{ matrix.check }} -fno-sanitize=function -fno-sanitize-recover=undefined -Iruntime -D_GNU_SOURCE tests/test_coop_net.c -o test_coop_net -lpthread -lm -ldl
       - run: for m in "" guest sim events upnp multi multi-guest multi-world multi-world-guest multi-target multi-target-guest multi-handover multi-farhost multi-objects multi-objects-guest multi-dish multi-dish-guest names rejoin startstop utf8; do echo "== $m"; setarch -R ./test_coop_net $m || exit 1; done
+      - name: Reliable events under load, 2 to 8 processes
+        run: clang -O1 -g -fsanitize=${{ matrix.check }} -fno-sanitize=function -fno-sanitize-recover=undefined -Iruntime -D_GNU_SOURCE tests/test_coop_netload.c -o test_coop_netload -lpthread -lm -ldl && setarch -R ./test_coop_netload
