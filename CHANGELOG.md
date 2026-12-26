@@ -4,6 +4,8 @@
 
 ### Unreleased
 
+- Castle: beating Fireblight there skipped Thunderblight (and the other way round). Present in beta 8 and 9. Fixed, with a
+  test; in game, Thunderblight now comes after Fireblight, and both players come back to it after a death.
 - Launcher: a check for updates left without an answer is made again once before it is reported.
 
 ### 0.9.0-beta.9 (pre-release, 2026-12-26; protocol 246)
