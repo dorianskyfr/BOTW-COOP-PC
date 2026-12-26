@@ -7,6 +7,8 @@
 //     item COUNT NAME                what came with it
 //     drop NAME                      an item laid down there, shared
 //     race                           from now on: whatever another player picks up, this one did at the same moment
+//     entry N CATCHUP NAME           a step of its journal (CATCHUP 1) that says N rewards follow, or one just done (0)
+//     given COUNT NAME               one of those rewards
 //     wait MS | quit
 // A dish given to it is never answered (a player lost before the answer).
 #define _GNU_SOURCE
@@ -35,6 +37,7 @@ uint64_t plat_now_ns(void) {
 }
 typedef struct { float pos[3]; uint32_t hashid; char flag[96]; uint32_t area; } Flag;  // (world.inc EvWorld)
 typedef struct { int32_t count; char name[64]; } Item;                                 // (world.inc EvItem)
+typedef struct { uint8_t kind, n_items, catchup, pad; char flag[80]; uint8_t who[16]; } Entry;  // (seamless_progress.inc)
 
 static CoopState st;
 static bool race;
@@ -90,6 +93,7 @@ int main(int argc, char **argv) {
         __atomic_store_n(&next_ready, 0, __ATOMIC_RELEASE);
         Flag f = {.area = (uint32_t)crc32(0, (const Bytef *)"MainField", 9)};
         Item it = {0};
+        Entry j = {0};
         int ms;
         bool sent = true;
         if (!strncmp(l, "quit", 4)) break;
@@ -101,6 +105,10 @@ int main(int argc, char **argv) {
             memcpy(f.pos, st.pos, sizeof f.pos);
             sent = coop_net_send_event(1, &f, sizeof f);
         } else if (sscanf(l, "item %d %63s", &it.count, it.name) == 2) sent = coop_net_send_event(2, &it, sizeof it);
+        else if (sscanf(l, "entry %d %d %79s", &ms, &r, j.flag) == 3) {
+            j.kind = 1, j.n_items = (uint8_t)ms, j.catchup = (uint8_t)r;
+            sent = coop_net_send_event(200, &j, sizeof j);
+        } else if (sscanf(l, "given %d %63s", &it.count, it.name) == 2) sent = coop_net_send_event(201, &it, sizeof it);
         else if (!strncmp(l, "race", 4)) race = true;
         else if (sscanf(l, "drop %47s", d.name) == 1) {
             d.id = COOP_DROP_ID | coop_net_id_tag() | ++made;

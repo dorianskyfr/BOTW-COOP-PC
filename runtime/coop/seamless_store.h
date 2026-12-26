@@ -50,7 +50,7 @@ static bool ss_copy_file(const char *from, const char *to) {
     char buf[4096];
     for (size_t n; ok && (n = fread(buf, 1, sizeof buf, a)) > 0;) ok = fwrite(buf, 1, n, b) == n;
     if (a) ok = !ferror(a) && ok, fclose(a);
-    if (b) ok = !fclose(b) && ok;
+    if (b) ok = ss_flush(b) && ok, ok = !fclose(b) && ok;
     return ok;
 }
 
@@ -175,6 +175,7 @@ typedef struct {
     int origin;
     uint64_t session;
     uint8_t want, got;
+    bool ended;  // the sender went on to another entry: the missing items do not come any more
 } SsFrom;
 static bool ss_item_take(SjEntry *e, SsFrom *from, const char *name, int32_t count) {
     if (from->got >= from->want) return false;
@@ -186,13 +187,25 @@ static bool ss_item_take(SjEntry *e, SsFrom *from, const char *name, int32_t cou
     e->items[e->n_items++].count = count;
     return true;
 }
-enum { SS_READY, SS_WAIT, SS_DROP };
+enum { SS_READY, SS_WAIT, SS_LATE, SS_DROP };
 // session_now: the sender's connection now (0: gone). An entry whose sender left before its items is dropped: the sender
-// starts its whole journal again when it comes back.
+// starts its whole journal again when it comes back. One still without them is never applied, however long it takes
+// (after 60 s it was, and the reward was lost for good): SS_WAIT: the later entries wait behind it (the order of the
+// steps); SS_LATE: this one alone goes on waiting.
 static int ss_items_state(const SsFrom *from, uint64_t session_now, uint64_t waited_ns) {
     if (from->got >= from->want) return SS_READY;
-    if (from->session && session_now != from->session) return SS_DROP;
-    return waited_ns < 60000000000ull ? SS_WAIT : SS_READY;
+    if (from->ended || (from->session && session_now != from->session)) return SS_DROP;
+    return waited_ns < 60000000000ull ? SS_WAIT : SS_LATE;
+}
+// The same entry comes while one waits already. SS_SAME: that one will do (whole, or our own journal's). SS_AGAIN: the
+// same sender starts it again: its items from the first one on. SS_OTHER: the one waiting may never be applied (its items
+// are not here, or its sender is not trusted): this copy is kept beside it, and the first one applied ends the others.
+enum { SS_SAME, SS_AGAIN, SS_OTHER };
+static int ss_copy_of(const SsFrom *waiting, bool restore, bool trusted, int origin) {
+    if (restore) return SS_SAME;
+    bool whole = waiting->got >= waiting->want;
+    if (waiting->origin == origin) return whole ? SS_SAME : SS_AGAIN;
+    return whole && trusted ? SS_SAME : SS_OTHER;
 }
 // An item the game holds once. Two steps finished together may both name it in the journal (the Zora armour with
 // Water_Relic_ArmorSend and ZoraMini_DiveChallenge_Ready): the second one gives nothing. Orbs, seeds, arrows... add up.

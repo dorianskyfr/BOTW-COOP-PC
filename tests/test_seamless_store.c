@@ -3,10 +3,11 @@
 //   S2: a damaged byte is noticed; files of earlier versions (no checksum) are read; earlier versions read the new lines
 //   S3: a process killed while it writes: every entry it had reported written is there (Windows and Linux, a real kill)
 //   S4: the same entry from two partners gives its items once; items late, sender gone
+//   S6: a write that fails (disk full, file held) is tried again until it works; a journal left behind loses nothing
 //   S5: ids: a missing file, a damaged one, one that cannot be read
 #include <stdio.h>
 #include <stdlib.h>
-#include "coop/seamless_store.h"
+#include "coop/seamless_keep.h"
 #ifdef _WIN32
 #include <direct.h>
 #include <process.h>
@@ -150,6 +151,8 @@ static void s4(void) {
     SjEntry e = {0};
     SsFrom a = {.origin = 0, .session = 5, .want = 2};
     CHECK(ss_items_state(&a, 5, 2000000000ull) == SS_WAIT);      // (one second was enough to be applied without them)
+    CHECK(ss_items_state(&a, 5, 61000000000ull) == SS_LATE);     // (after a minute it was applied without its reward)
+    CHECK(ss_items_state(&a, 5, ~0ull) == SS_LATE);
     CHECK(ss_items_state(&a, 0, 0) == SS_DROP && ss_items_state(&a, 6, 0) == SS_DROP);
     CHECK(ss_item_take(&e, &a, "Item_A", 3) && ss_items_state(&a, 5, 0) == SS_WAIT);
     CHECK(!ss_item_take(&e, &a, "Item_A", 3) && e.n_items == 1 && ss_items_state(&a, 5, 0) == SS_READY);
@@ -159,6 +162,16 @@ static void s4(void) {
     CHECK(!ss_item_take(&g, &b, "bad name", 1) && !g.n_items && ss_items_state(&b, 9, 0) == SS_READY);
     CHECK(ss_item_single("Armor_006_Upper") && ss_item_single("PlayerStole2") && !ss_item_single("Obj_DungeonClearSeal") &&
           !ss_item_single("Obj_KorokNuts") && !ss_item_single("Item_Fruit_A") && !ss_item_single("Weapon_Sword_001"));
+    // the sender goes on without the rest; the same entry comes again, from them or from somebody else
+    SsFrom c = {.origin = 2, .session = 5, .want = 3, .got = 2};
+    CHECK(ss_copy_of(&c, false, true, 2) == SS_AGAIN && ss_copy_of(&c, false, true, 3) == SS_OTHER);
+    CHECK(ss_copy_of(&c, true, true, 3) == SS_SAME);  // (our own journal's)
+    c.ended = true;
+    CHECK(ss_items_state(&c, 5, 0) == SS_DROP);
+    c.got = 3;
+    CHECK(ss_items_state(&c, 5, 0) == SS_READY && ss_items_state(&c, 0, 0) == SS_READY);
+    CHECK(ss_copy_of(&c, false, true, 3) == SS_SAME && ss_copy_of(&c, false, true, 2) == SS_SAME);
+    CHECK(ss_copy_of(&c, false, false, 3) == SS_OTHER);  // (never applied: its sender is not trusted)
     SsFrom none = {0};
     CHECK(ss_items_state(&none, 0, 0) == SS_READY);
 }
@@ -180,9 +193,69 @@ static void s5(void) {
     CloseHandle(h);
 #endif
 }
+static int flush_err;
+static bool flush_as_told(const char *path) { (void)path; errno = flush_err; return !flush_err; }
+static void s6(void) {
+    clean();
+    // writing out to the disk: a failure is owed again, lines added meanwhile too
+    SkFlush f = {.owed = true};
+    sk_flush_begin(&f, P);
+    CHECK(!f.owed && sk_flush_pending(&f) && sk_flush_result(&f, P) == SK_BUSY);
+    flush_err = EIO, sk_flush_run(&f, flush_as_told);
+    CHECK(sk_flush_pending(&f) && sk_flush_result(&f, P) == SK_FAILED && f.owed && f.state == SK_IDLE);
+    sk_flush_begin(&f, P);
+    f.owed = true;  // (a line added while it runs)
+    flush_err = 0, sk_flush_run(&f, flush_as_told);
+    CHECK(sk_flush_result(&f, P) == SK_DONE && f.owed && sk_flush_pending(&f));
+    sk_flush_begin(&f, P);
+    flush_err = ENOENT, sk_flush_run(&f, flush_as_told);
+    CHECK(sk_flush_result(&f, P) == SK_GONE && !f.owed && !sk_flush_pending(&f));
+    sk_flush_begin(&f, "another"), flush_err = EIO, sk_flush_run(&f, flush_as_told);
+    CHECK(sk_flush_result(&f, P) == SK_IDLE && !f.owed);
+    // a small file that cannot be written: its folder is not there yet; the latest contents win
+    char dir[] = P ".dir", in[] = P ".dir/x";
+    CHECK(!sk_write(in, "one", 3) && !sk_write(in, "two", 3) && sk_turn(crc) == 1 && sk_first && !sk_first->next);
+    // a journal left behind: three entries in memory, one of them in the file, which has another one besides
+    char jn[] = P ".dir/j";
+    memset(&k, 0, sizeof k);
+    SjItem it = {"Item_A", 2};
+    sj_add(&k, SJ_KIND_FLAG, "F1", &it, 1, 0, 1, crc, NULL), sj_add(&k, SJ_KIND_FLAG, "F2", &it, 1, 0, 2, crc, NULL);
+    CHECK(sk_journal(jn, &k, crc));
+    sj_add(&k, SJ_KIND_FLAG, "F3", NULL, 0, 0, 3, crc, NULL);
+    CHECK(sk_journal(jn, &k, crc) && sk_turn(crc) == 2);
+#ifdef _WIN32
+    _mkdir(dir);
+#else
+    mkdir(dir, 0755);
+#endif
+    SjJournal *file = calloc(1, sizeof *file);
+    sj_add(file, SJ_KIND_FLAG, "F0", NULL, 0, 0, 0, crc, NULL), sj_add(file, SJ_KIND_FLAG, "F1", &it, 1, 0, 1, crc, NULL);
+    CHECK(ss_journal_write(jn, file, crc));
+#ifdef _WIN32
+    HANDLE h = CreateFileA(jn, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);  // (held: never written over)
+    CHECK(sk_turn(crc) == 1);
+    CloseHandle(h);
+#endif
+    CHECK(sk_turn(crc) == 0 && !sk_first && size_of(in) == 3);
+    memset(file, 0, sizeof *file);
+    SsRead r;
+    CHECK(ss_journal_open(file, jn, crc, &r) && file->n == 4 && !strcmp(file->e[0].flag, "F0") && !strcmp(file->e[3].flag, "F3") &&
+          file->e[1].n_items == 1 && file->e[2].n_items == 1);
+    // opened again before it could be written: what was owed joins it
+    CHECK(sk_journal(jn, &k, crc));
+    memset(file, 0, sizeof *file);
+    CHECK(sk_reopen(jn, file, crc) && file->n == 3 && !sk_first && !sk_reopen(jn, file, crc));
+    free(file);
+    remove(in), remove(jn);
+#ifdef _WIN32
+    _rmdir(dir);
+#else
+    rmdir(dir);
+#endif
+}
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "writer")) return writer();
-    s1(), s2(), s3(argv[0]), s4(), s5();
+    s1(), s2(), s3(argv[0]), s4(), s5(), s6();
     clean();
     puts(fails ? "seamless store: FAILED" : "seamless store: ok");
     return fails != 0;
