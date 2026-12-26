@@ -126,7 +126,7 @@ static bool enemy_alive(const struct Enemy *e) { (void)e; return false; }
 static uint64_t enemy_body(uint64_t a) { (void)a; return 0; }
 
 // Synthetic GDT bool store
-#define FAKE_BOOLS_MAX 128
+#define FAKE_BOOLS_MAX 2048
 static struct { char name[96]; uint32_t crc; uint8_t val; } fake_bools[FAKE_BOOLS_MAX];
 static int fake_bool_n;
 
@@ -456,6 +456,11 @@ static bool korok_hold_item_real(const EvItem *it) { (void)it; return false; }
 static bool hostsave_on(void) { return false; }
 static void dbag_forget(void) {}
 static void dbag_soon(void) {}
+static bool fake_group_load;
+static bool op_save_chosen(void) { return fake_group_load; }  // (seamless_onepouch.inc)
+static void op_new_pouch(void) {}
+static void op_forget(void) {}
+static bool reload_guard(void) { return false; }
 static int gdt_get_bool_at(uint32_t *at, uint32_t crc, const char *name) { (void)at, (void)crc; return gdt_get_bool(name); }
 static bool hostsave_prohib_ours(void) { return false; }  // (Seamless: hostsave.inc is not part of this test)
 // Stand-ins for weaponbonus.inc (included by gate.inc)
@@ -1156,6 +1161,110 @@ static void test_s9_second_review(void) {
 static void trial_frames(uint64_t seconds) {
     for (uint64_t i = 0; i < seconds * 10; i++) fake_now_ns += 100000000ull, trial_frame(fake_now_ns);
 }
+// One wallet for all: a chest of rupees two (or three) open at once is paid once. Each game adds its own and tells the
+// others (sharedinv.inc): the wallet here holds all of them already.
+static void test_s11_one_wallet(void) {
+    Cpu cpu = {0};
+    float me[3] = {0};
+    for (int others = 0; others <= 2; others++) {  // (we are player 2; 0: alone at it; players 0 and 1 beside us)
+        reset_env();
+        fake_shared_inv = fake_shared_rupees = true;
+        fake_gdt_set(CHEST, true);
+        fake_rupees = 500 + 100 * (1 + others);
+        world_flag_open_acq(CHEST, 77, fake_now_ns, me);
+        acq.rupees = 100;
+        acq_send();
+        assert(sent_ev_n == 2);  // (the chest, and its rupees so that the others can tell)
+        for (int o = 0; o < others; o++) {
+            send_peer_world_item(&cpu, o, CHEST, 77, FOUND_RUPEE_NAME, 100);
+            send_peer_world_item(&cpu, o, CHEST, 77, FOUND_RUPEE_NAME, 100);
+        }
+        shares_frames(&cpu);
+        assert(fake_rupees == 500 + 100 * others + (others ? 0 : 100));
+        shares_frames(&cpu);
+        assert(fake_rupees == 500 + 100 * others + (others ? 0 : 100));
+    }
+    reset_env();  // (the player with the higher number: they put theirs back, not we)
+    fake_shared_inv = fake_shared_rupees = true;
+    fake_gdt_set(CHEST, true);
+    fake_rupees = 700;
+    world_flag_open_acq(CHEST, 77, fake_now_ns, me);
+    acq.rupees = 100;
+    acq_send();
+    send_peer_world_item(&cpu, 3, CHEST, 77, FOUND_RUPEE_NAME, 100);
+    shares_frames(&cpu);
+    assert(fake_rupees == 700);
+    reset_env();  // (a quest's pay is not named: no chest to compare)
+    fake_shared_inv = fake_shared_rupees = true;
+    world_flag_open_acq("Some_Quest_Finish", 0, fake_now_ns, me);
+    acq.rupees = 100;
+    acq_send();
+    assert(sent_ev_n == 1);
+    reset_env();  // (what a partner earned while our chest opened is not our find)
+    rupee_prev = 500, rupee_buf_ns = 1, rupee_buf_base = 480;
+    wallet_moved(100);
+    assert(rupee_prev == 600 && rupee_buf_base == 580);
+    printf("PASS test_s11_one_wallet\n");
+}
+// A long stay in a menu while seven partners play: all of it waits, all of it comes, each once.
+static void test_s12_long_menu(void) {
+    reset_env();
+    Cpu cpu = {0};
+    char name[64];
+    fake_paused = true;
+    for (int i = 0; i < 1000; i++) {
+        snprintf(name, sizeof name, "MainField_TBox_Field_Stone_%d", 1000 + i);
+        fake_gdt_set(name, false);
+        send_peer_world_item(&cpu, i % 2, name, 1000 + (uint32_t)i, "Item_Ore_A", 1);
+        assert(gdt_get_bool(name) == 0);
+    }
+    assert(sp_n == 1000 && fake_pouch_get("Item_Ore_A") == 0);
+    fake_paused = false;
+    for (int i = 0; i < 70; i++) shares_frames(&cpu);
+    int open = 0;
+    for (int i = 0; i < 1000; i++) {
+        snprintf(name, sizeof name, "MainField_TBox_Field_Stone_%d", 1000 + i);
+        open += gdt_get_bool(name) == 1;
+    }
+    assert(sp_n == 0 && open == 1000 && fake_pouch_get("Item_Ore_A") == 1000);
+    for (int i = 0; i < 300; i++) menu_share_push("Item_Fruit_A", 1, false, false, -1, fake_now_ns, NULL, 0);
+    assert(menu_share_n == 300);
+    for (int i = 0; i < 3; i++) menu_share_frame(&cpu, fake_now_ns), fake_now_ns += 300000000ull;
+    assert(menu_share_n == 0 && fake_pouch_get("Item_Fruit_A") == 300);
+    reset_env();
+    printf("PASS test_s12_long_menu\n");
+}
+
+// One pouch for all: a save chosen from the menu keeps the group's chests, and a player who comes back after a crash gets
+// them from those who stayed (their content is in the pouch already: opened again it would be there twice).
+static void test_s13_one_pouch_back(void) {
+    reset_env();
+    Cpu cpu = {0};
+    fake_shared_inv = true;
+    fake_gdt_set(CHEST, false);
+    send_peer_world_item(&cpu, 0, CHEST, 77, "Item_Ore_A", 1);
+    assert(gdt_get_bool(CHEST) == 1);
+    fake_group_load = true;
+    shares_save_loaded();
+    fake_gdt_set(CHEST, false);  // (the save has it shut)
+    last_local.placed_since_ns = 1;
+    for (int i = 0; i < 4; i++) shares_frames(&cpu);
+    assert(gdt_get_bool(CHEST) == 1);
+    fake_group_load = false;
+    reset_env();
+    EvWorld w = {{SP_DONE_POS, 0, 0}, 77, CHEST, 0};
+    w.area = crc_of("MainField");
+    for (int one = 0; one < 2; one++) {  // (each their own things: nothing of it)
+        fake_shared_inv = one;
+        fake_gdt_set(CHEST, false);
+        world_event_from(&cpu, EV_WORLD, (const uint8_t *)&w, (int)sizeof w, 0);
+        for (int i = 0; i < 4; i++) shares_frames(&cpu);
+        assert(gdt_get_bool(CHEST) == one && fake_pouch_get("Item_Ore_A") == 0);
+    }
+    reset_env();
+    printf("PASS test_s13_one_pouch_back\n");
+}
+
 static void test_s10_trial(void) {
     reset_env();
     Cpu cpu = {0};
@@ -1212,6 +1321,9 @@ int main(void) {
     test_s8_one_pouch();
     test_s9_second_review();
     test_s10_trial();
+    test_s11_one_wallet();
+    test_s12_long_menu();
+    test_s13_one_pouch_back();
     test_s1_mixed_senders();
     test_w1_bonus_tail();
     test_a1_generic_flag_idempotency();

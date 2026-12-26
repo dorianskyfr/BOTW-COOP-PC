@@ -1,0 +1,399 @@
+// Shared inventory, who comes back with an older save (ONEPOUCH).
+// 1. the rules of runtime/coop_onepouch.h and the check of its messages (coop_net.c);
+// 2. runtime/coop/seamless_onepouch.inc itself, played by up to 4 players around a small model of sharedinv.inc (counts,
+//    floors, polls) and of the network (each link in order, a guest's messages go through the host, "to the host" is
+//    seen by everybody, a guest does not know another guest's session). A simulation: no game.
+#include "coop_net.c"
+#include "coop_steam.c"
+#include "coop_onepouch.h"
+uint64_t rt_log_bytes;
+void rt_log_capped(void) {}
+void coop_upnp_start(int port) { (void)port; }
+void coop_upnp_stop(void) {}
+void coop_upnp_shutdown(void) {}
+void coop_upnp_status(CoopUpnpStatus *out) { memset(out, 0, sizeof *out); }
+static uint64_t T = 900000000000000ull;  // (the PC has been on for days)
+uint64_t plat_now_ns(void) { return T; }
+
+static int fails;
+#define CHECK(c) do { if (!(c)) printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c), fails++; } while (0)
+
+static void rules(void) {
+    OpSeen s = {0};
+    CHECK(!op_seen_back(&s, 7, 10, 9));  // first time here
+    CHECK(!op_seen_back(&s, 7, 10, 9));  // the connection alone was lost: it kept playing
+    CHECK(op_seen_back(&s, 7, 11, 9));   // its game was started again
+    CHECK(!op_seen_back(&s, 7, 11, 9) && !op_seen_back(&s, 8, 11, 9));
+    for (uint64_t i = 100; i < 200; i++) CHECK(!op_seen_back(&s, i, 5, 9));
+    CHECK(s.n == OP_SEEN_MAX && op_seen_back(&s, 199, 6, 9));
+    CHECK(!op_seen_back(&s, 199, 7, 9 + OP_AWAY_NS) && op_seen_back(&s, 199, 8, 10 + OP_AWAY_NS));  // away for long: not "behind"
+    CHECK(op_id("a") != op_id("b") && op_id("a") == op_id("a"));
+
+    CHECK(op_flag("MainField_TBox_Field_Stone_1") && op_flag("CDungeon_TBox_Dungeon_Wood_2"));
+    CHECK(op_flag("MainField_Npc_HiddenKorokGround_3") && op_flag("MainField_Weapon_Sword_001_4"));
+    CHECK(!op_flag("MainField_Enemy_Bokoblin_Junior_5") && !op_flag("MainField_Item_Fruit_A_6") && !op_flag("Clear_Dungeon001"));
+
+    static const struct { int what; int32_t v; const char *name; bool ok; } m[] = {
+        {OP_BEGIN, 200, "0123456789abcdef", true}, {OP_BEGIN, 200, "", false}, {OP_BEGIN, 200, "0123456789abcdeg", false},
+        {OP_BEGIN, 1000, "0123456789abcdef", false}, {OP_BEGIN, 1, "0123456789abcdef0", false},
+        {OP_HERE, 1, "0123456789abcdef0123456789abcdef", true}, {OP_HERE, 3, "0123456789abcdef0123456789abcdef", true}, {OP_HERE, 4, "0123456789abcdef0123456789abcdef", false},
+        {OP_HERE, 1, "0123456789abcdef", false}, {OP_DONE, 0, "0123456789abcdef", true}, {OP_AGAIN, 1, "0123456789abcdef", false},
+        {OP_ITEM, 3, "Item_Ore_A", true}, {OP_ITEM, 3, "", false}, {OP_ITEM, 0, "Item_Ore_A", false}, {OP_ITEM, 1000, "Item_Ore_A", false},
+        {OP_END, 3, "", true}, {OP_END, 3, "Item_Ore_A", false}, {OP_RUPEES, 999999, "", true}, {OP_RUPEES, 1000000, "", false},
+        {OP_RUPEES, -1, "", false}, {0, 0, "", false}, {OP_AGAIN + 1, 0, "", false}, {-1, 0, "", false},
+    };
+    for (int i = 0; i < (int)(sizeof m / sizeof *m); i++) {
+        CoopSharedInv e = {.kind = COOP_SINV_GROUP, .orb_delta = (int8_t)m[i].what, .delta = m[i].v};
+        snprintf(e.name, sizeof e.name, "%s", m[i].name);
+        if (coop_sharedinv_ok(&e) != m[i].ok) printf("message %d\n", i), fails++;
+    }
+}
+
+// ---- 2. the game around it
+#undef LOG
+#define LOG(...) ((void)0)
+#define POUCH_MAX 512
+#define WB_MAX 8
+#define WB_SNAP_MAX 64
+#define COOP_DISH_MAX 60
+struct PouchCount { char name[64]; int32_t count; };
+struct WBonus { int32_t a, b; };
+struct WbSnap { int n; struct { char name[48]; struct WBonus b; } e[WB_SNAP_MAX]; };
+static void wb_note_gain(char *n, size_t cap, const struct WbSnap *a, const struct WbSnap *b, bool x) { (void)n, (void)cap, (void)a, (void)b, (void)x; }
+static int wb_unpack(char *n, size_t cap, struct WBonus *b) { (void)n, (void)cap, (void)b; return 0; }
+static bool wb_weapon(const char *n) { return !strncmp(n, "Weapon_", 7); }
+static void wb_name_set(char *o, size_t cap, const char *n) { snprintf(o, cap, "%s", n); }
+#undef sw_on_c
+#define sw_on_c(name, p) (*(p) = 1, true)
+#define EV_WORLD 1
+typedef struct { float pos[3]; uint32_t area; char flag[80]; uint32_t hashid; int32_t pad; } EvWorld;
+static struct SessionFlag { char flag[80]; uint32_t crc, hashid, area; bool keys, money; } session_world_flags[64];
+static int session_world_flag_n;
+static bool sharing = true, rupees_shared = true, guard;
+static bool shared_inv_on(void) { return sharing; }
+static bool shared_rupees_on(void) { return sharing && rupees_shared; }
+static bool shared_dish_on(void) { return sharing; }
+static bool hostsave_on(void) { return false; }
+static bool reload_guard(void) { return guard; }
+static int sinv_reload;
+static bool sinv_restored;
+static bool op_keep;
+static struct WbSnap wb_sinv;
+static struct {
+    bool inv_was_on, rupees_was_on, dish_base_have, want_snap, sync_req;
+    int prev_n, in_n, dish_q_n, dish_base_n;
+    int32_t prev_rupees;
+    uint64_t inv_peer_sess[COOP_MAX_PLAYERS], rupee_peer_sess[COOP_MAX_PLAYERS], dish_peer_sess[COOP_MAX_PLAYERS];
+    int snap_n, snap_pos;
+    struct PouchCount snap[8];
+    struct PouchCount prev[POUCH_MAX];
+    CoopSharedInv in_q[256];
+    CoopDish dish_base[COOP_DISH_MAX];
+} sinv;
+
+// who is here, and the links
+#define PLAYERS 4
+static int me;
+static uint64_t sess[PLAYERS], seed = 1;
+static const char *const uids[PLAYERS] = {"host", "ann", "bob", "cid"};
+static const char *sid_uid_of(int slot) { return slot == me ? uids[me] : ""; }
+static void sid_load(void) {}
+static uint64_t sid_seed(void) { return seed += 0x9e3779b97f4a7c15ull; }
+struct Msg { uint8_t type, from; CoopSharedInv e; EvWorld w; };
+static struct Msg link_q[PLAYERS][4096];
+static int link_n[PLAYERS], drop_end;
+static uint64_t sim_session(int p) { return p == me || p == 0 || me == 0 ? sess[p] : 0; }
+static int sim_id(void) { return me; }
+static uint64_t heard[PLAYERS][PLAYERS];
+static uint32_t sim_players(double age) { 
+    uint32_t m = 0;
+    for (int p = 0; p < PLAYERS; p++) if (p != me && heard[me][p] && T - heard[me][p] <= (uint64_t)(age * 1e9)) m |= 1u << p;
+    return m;
+ }
+static bool sim_to(int to, int type, const void *data) {
+    if (me && !sess[0]) return false;  // (everything goes through the host)
+    struct Msg m = {.type = (uint8_t)type, .from = (uint8_t)me};
+    if (type == EV_WORLD) memcpy(&m.w, data, sizeof m.w);
+    else memcpy(&m.e, data, sizeof m.e);
+    bool all = to < 0 || (to == 0 && me);  // (a guest's message "to the host" cannot be told from one to everybody)
+    for (int p = 0; p < PLAYERS; p++)
+        if (p != me && sess[p] && (all || p == to)) link_q[p][link_n[p]++] = m;
+    return true;
+}
+#define coop_net_player_session sim_session
+#define coop_net_my_id sim_id
+#define coop_net_players sim_players
+#define coop_net_send_event(t, d, n) sim_to(-1, t, d)
+#define coop_net_send_event_to(p, t, d, n) sim_to(p, t, d)
+static bool sinv_peer_sessions(uint64_t s[COOP_MAX_PLAYERS]) {
+    bool changed = false;
+    for (int p = 0; p < PLAYERS; p++) {
+        uint64_t v = sim_session(p);
+        if (!v || s[p] == v) continue;
+        changed |= p != me || s[p];
+        s[p] = v;
+    }
+    return changed;
+}
+#include "coop/seamless_onepouch.inc"
+static int began, chose;
+static void dbag_load_begins(void) { began++; }
+static void dbag_load_chosen(void) { chose++; }
+
+// each player's own copy of all that
+static const char *const things[] = {"Item_Fruit_A", "Item_Ore_A", "Item_Ore_B", "Item_Ore_C"};
+static int32_t bag[4], wallet;
+#define STATE(X) X(sinv) X(op_seen) X(op_peer) X(op_out) X(op_in) X(op_me) X(op_load) X(op_keep) X(wb_sinv) X(sinv_reload) X(sinv_restored) \
+    X(bag) X(wallet) X(session_world_flags) X(session_world_flag_n) X(guard)
+#define SIZE(v) + sizeof(v)
+static uint8_t kept[PLAYERS][0 STATE(SIZE)];
+static void be(int p) {
+    if (p == me) return;
+    uint8_t *k = kept[me];
+#undef OUT
+#undef IN
+#define OUT(v) memcpy(k, &v, sizeof v), k += sizeof v;
+    STATE(OUT)
+    k = kept[p];
+#define IN(v) memcpy(&v, k, sizeof v), k += sizeof v;
+    STATE(IN)
+    me = p;
+}
+static void start(int p, const int32_t b[4], int32_t w) {  // its game starts, from a save
+    be(p);
+    static uint64_t s = 100;
+    sess[p] = ++s;
+    link_n[p] = 0;
+    memset(&sinv, 0, sizeof sinv);
+    sinv.prev_n = -1, sinv.prev_rupees = -1;
+    session_world_flag_n = sinv_reload = 0, guard = false;
+    op_forget();
+    op_me.born_ns = 0, T += 1;  // (a new process; its save is read once it is connected)
+    guard = true, op_save_chosen(), guard = false;
+    memcpy(bag, b, sizeof bag), wallet = w;
+}
+static void leave(int p) { be(p); sess[p] = 0; link_n[p] = 0; }
+static int32_t *thing(const char *n) { for (int i = 0; i < 4; i++) if (!strcmp(things[i], n)) return &bag[i]; return NULL; }
+static void prev_set(const char *n, int32_t v) {
+    for (int i = 0; i < sinv.prev_n; i++) if (!strcmp(sinv.prev[i].name, n)) { sinv.prev[i].count = v; return; }
+    if (sinv.prev_n >= 0) snprintf(sinv.prev[sinv.prev_n].name, 64, "%s", n), sinv.prev[sinv.prev_n++].count = v;
+}
+static int32_t prev_of(const char *n) { for (int i = 0; i < sinv.prev_n; i++) if (!strcmp(sinv.prev[i].name, n)) return sinv.prev[i].count; return 0; }
+static void say(int kind, const char *n, int32_t d) {
+    CoopSharedInv e = {.kind = (uint8_t)kind, .delta = d};
+    if (n) snprintf(e.name, sizeof e.name, "%s", n);
+    sim_to(-1, COOP_EV_SHAREDINV, &e);
+}
+static int frame_n[PLAYERS];
+static void frame(void) {  // (sharedinv_frame, in short; one frame is 50 ms)
+    for (int i = 0; i < link_n[me]; i++) {
+        struct Msg m = link_q[me][i];
+        if (m.type == EV_WORLD) {
+            bool has = false;
+            for (int k = 0; k < session_world_flag_n; k++) has |= !strcmp(session_world_flags[k].flag, m.w.flag);
+            if (!has) snprintf(session_world_flags[session_world_flag_n].flag, 80, "%s", m.w.flag), session_world_flags[session_world_flag_n++].hashid = m.w.hashid;
+            continue;
+        }
+        if (drop_end && m.e.kind == COOP_SINV_GROUP && m.e.orb_delta == OP_ITEM) { drop_end--; continue; }
+        CHECK(coop_sharedinv_ok(&m.e));
+        if (op_event(&m.e, m.from)) continue;
+        if (m.e.kind == COOP_SINV_SYNC_REQ) sinv.want_snap = true;
+        else sinv.in_q[sinv.in_n++] = m.e;
+    }
+    link_n[me] = 0;
+    op_watch();
+    if (op_loading() || op_waiting(T)) return;
+    if (sinv_reload == 2) {
+        sinv_reload = 0;
+        bool keep = op_keep;
+        op_keep = false;
+        if (!keep && !sim_players(30)) op_new_pouch();
+        else if (sinv.prev_n >= 0) {
+            for (int i = 0; i < 4; i++) bag[i] = prev_of(things[i]);
+            if (sinv.prev_rupees >= 0) wallet = sinv.prev_rupees;
+        }
+    }
+    if (op_on() && (!op_told(T) || op_frame(T))) return;
+    for (int i = 0; i < sinv.in_n; i++) {
+        const CoopSharedInv *e = &sinv.in_q[i];
+        bool money = e->kind == COOP_SINV_RUPEE_DELTA || e->kind == COOP_SINV_RUPEE_FLOOR;
+        int32_t *v = money ? &wallet : thing(e->name);
+        if (e->kind == COOP_SINV_ITEM || e->kind == COOP_SINV_RUPEE_DELTA) *v += e->delta;
+        else if (*v < e->delta) *v = e->delta;
+        if (*v < 0) *v = 0;
+        if (money) sinv.prev_rupees = wallet;
+        else prev_set(e->name, *v);
+    }
+    sinv.in_n = 0;
+    if (!shared_inv_on()) { sinv.inv_was_on = false, sinv.prev_n = -1, sinv.prev_rupees = -1; memset(sinv.inv_peer_sess, 0, sizeof sinv.inv_peer_sess); memset(sinv.rupee_peer_sess, 0, sizeof sinv.rupee_peer_sess); return; }
+    if (sinv.sync_req) say(COOP_SINV_SYNC_REQ, NULL, 1), sinv.sync_req = false;
+    if (sinv.want_snap) {
+        sinv.want_snap = false, sinv.snap_n = 4, sinv.snap_pos = 0;
+        for (int i = 0; i < 4; i++) snprintf(sinv.snap[i].name, 64, "%s", things[i]), sinv.snap[i].count = bag[i];
+    }
+    if (sinv.snap_pos < sinv.snap_n && frame_n[me]++ % 8 == 0) {  // (slowly: the group's list is there before the end of it)
+        const struct PouchCount *it = &sinv.snap[sinv.snap_pos++];
+        if (it->count) say(COOP_SINV_ITEM_FLOOR, it->name, it->count);
+    }
+    if (sinv.prev_n < 0) {
+        sinv.prev_n = 0, sinv.inv_was_on = true;
+        for (int i = 0; i < 4; i++) prev_set(things[i], bag[i]);
+    }
+    for (int i = 0; i < 4; i++) {
+        int32_t d = bag[i] - prev_of(things[i]);
+        if (d) say(COOP_SINV_ITEM, things[i], d), prev_set(things[i], bag[i]);
+    }
+    if (sinv.prev_rupees < 0) sinv.prev_rupees = wallet, sinv.rupees_was_on = true;
+    else if (wallet != sinv.prev_rupees) say(COOP_SINV_RUPEE_DELTA, NULL, wallet - sinv.prev_rupees), sinv.prev_rupees = wallet;
+    if (sinv_peer_sessions(sinv.inv_peer_sess)) sinv.sync_req = sinv.want_snap = true;  // (asked a frame later, as the game does)
+    if (sinv_peer_sessions(sinv.rupee_peer_sess)) say(COOP_SINV_RUPEE_FLOOR, NULL, wallet);
+}
+static void run(double s) {
+    for (double t = 0; t < s; t += 0.05) {
+        T += 50000000ull;
+        for (int a = 0; a < PLAYERS; a++) for (int b = 0; b < PLAYERS; b++) if (sess[a] && sess[b] && (sess[0] || !a == !b)) if (sess[0]) heard[a][b] = T;
+        for (int p = 0; p < PLAYERS; p++) if (sess[p]) be(p), frame();
+    }
+}
+static void chest(int p, const char *flag) {
+    be(p);
+    snprintf(session_world_flags[session_world_flag_n].flag, 80, "%s", flag), session_world_flags[session_world_flag_n++].hashid = 5;
+}
+static bool opened(int p, const char *flag) { be(p); for (int i = 0; i < session_world_flag_n; i++) if (!strcmp(session_world_flags[i].flag, flag)) return true; return false; }
+static void all_have(int line, int32_t a, int32_t b, int32_t c, int32_t d, int32_t w) {
+    for (int p = 0; p < PLAYERS; p++) {
+        if (!sess[p]) continue;
+        be(p);
+        if (bag[0] == a && bag[1] == b && bag[2] == c && bag[3] == d && wallet == w) continue;
+        printf("FAIL line %d player %d: %d %d %d %d, %d rupees\n", line, p, bag[0], bag[1], bag[2], bag[3], wallet), fails++;
+    }
+}
+#define ALL(...) all_have(__LINE__, __VA_ARGS__)
+static const int32_t save0[4] = {20, 5, 0, 0};
+static void meet(int n) {  // n players, the pouch of save0 and 100 rupees; then 8 apples are eaten, an ore sold, two found
+    memset(kept, 0, sizeof kept), memset(sess, 0, sizeof sess), memset(heard, 0, sizeof heard);
+    for (int p = 0; p < n; p++) start(p, save0, 100);
+    run(20);
+    ALL(20, 5, 0, 0, 100);
+    be(n - 1), bag[0] -= 8;
+    be(0), bag[1] = 0, wallet += 50;
+    run(1);
+    be(n - 1), bag[2] += 2;
+    run(1);
+    ALL(12, 0, 2, 0, 150);
+}
+static void players(void) {
+    const char *C = "MainField_TBox_Field_Stone_1";
+    for (int n = 2; n <= PLAYERS; n++)
+        for (int who = 0; who < n; who++) {  // whoever's game crashes, the host's too
+            meet(n);
+            chest((who + 1) % n, C);
+            leave(who);
+            run(6);
+            be((who + 1) % n), bag[3] = 1;
+            if (!who) for (int p = 1; p < n; p++) be(p), bag[3] = 1;  // (no host: nothing goes between them)
+            run(1);
+            start(who, save0, 100);
+            run(20);
+            ALL(12, 0, 2, 1, 150);
+            CHECK(opened(who, C));
+            be(who), bag[0] -= 2, wallet -= 30;  // and it plays on as anybody
+            run(15);
+            ALL(10, 0, 2, 1, 120);
+        }
+    meet(3);  // the connection alone was lost: both kept playing, nobody's finds are lost
+    be(1), sess[1] = 0;
+    run(1);
+    be(0), bag[2] = 5;
+    run(5);
+    be(1), bag[3] = 4, sess[1] = 999, link_n[1] = 0;
+    run(20);
+    be(0); CHECK(bag[2] == 5 && bag[3] == 4);
+    be(1); CHECK(bag[2] == 5 && bag[3] == 4);
+
+    meet(3);  // the list does not come through whole: asked again
+    leave(1), run(6);
+    start(1, save0, 100);
+    drop_end = 1;
+    run(30);
+    CHECK(!drop_end);
+    ALL(12, 0, 2, 0, 150);
+
+    meet(2);  // somebody new, with more of some things: the pouches are put together as before
+    start(2, (const int32_t[4]){1, 9, 0, 3}, 400);
+    run(20);
+    ALL(12, 9, 2, 3, 400);
+
+    meet(2);  // the place of the one who crashed goes to somebody else at once
+    leave(1), run(6);
+    start(1, save0, 100);
+    be(0), op_frame(T);
+    leave(1);
+    start(2, (const int32_t[4]){1, 9, 0, 3}, 400);
+    run(20);
+    be(2); CHECK(bag[1] == 9 && bag[3] == 3 && wallet == 400);
+
+    meet(3);  // a save chosen from the menu: the group's pouch stays
+    be(1), guard = true;
+    run(0.5);
+    be(1); CHECK(began && op_save_chosen() && chose);
+    memcpy(bag, save0, sizeof bag), wallet = 100;
+    run(3);
+    be(0), bag[3] = 2;
+    run(3);
+    be(1), guard = false;
+    run(3);
+    ALL(12, 0, 2, 2, 150);
+
+    // nobody there while it loads: the save counts, then the group's when it is back; the session may be the same one
+    for (int same = 0; same < 2; same++) {
+        meet(2);
+        be(1);
+        uint64_t mine = sess[1], tag = op_me.tag;
+        sess[1] = 0, T += 31000000000ull;
+        memcpy(bag, save0, sizeof bag), wallet = 100, sinv_reload = 2;
+        frame();
+        CHECK(bag[0] == 20 && op_me.tag != tag);
+        sess[1] = same ? mine : 1234;
+        run(20);
+        ALL(12, 0, 2, 0, 150);
+    }
+    // a load begun with somebody there, over when they are gone: the group's pouch all the same (its chests stay open)
+    meet(2);
+    be(1), guard = true;
+    run(0.5);
+    be(1), chose = op_save_chosen();
+    CHECK(chose);
+    memcpy(bag, save0, sizeof bag), wallet = 100, sess[0] = 0, T += 40000000000ull;
+    guard = false;
+    frame();
+    CHECK(bag[0] == 12 && wallet == 150);
+    // played on alone after it, for long or for a few minutes, then together again: nobody's finds are lost
+    for (int k = 0; k < 2; k++) {
+        meet(2);
+        leave(1);
+        run(6);
+        start(1, save0, 100);
+        be(1), sess[1] = 0, bag[3] = 7, wallet = 900;
+        T += k ? 7200000000000ull : 200000000000ull;
+        sess[1] = 777;
+        run(20);
+        ALL(20, 5, 2, 7, 900);
+    }
+
+    meet(2);  // sharing off, then on again: each has played on their own, nobody is behind
+    sharing = false;
+    run(10);
+    leave(1), start(1, (const int32_t[4]){30, 0, 0, 0}, 10);
+    run(10);
+    sharing = true;
+    run(20);
+    ALL(30, 0, 2, 0, 150);
+}
+
+int main(void) {
+    rules();
+    players();
+    puts(fails ? "onepouch FAILED" : "onepouch ok");
+    return fails != 0;
+}

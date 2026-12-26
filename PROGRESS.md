@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-26 — après la bêta 12 : un seul sac, une seule fois
+
+[Relevé complet](docs/evidence/2026-12-26_un-seul-sac.md). Inventaire et rubis partagés : un coffre de rubis ouvert à deux ne paie qu'une fois, et une vieille sauvegarde (choisie, ou après un plantage) ne vide ni ne regarnit plus le sac du groupe. Plus de limite aux récompenses en attente. Vérifié avec deux et trois jeux sur un PC, et en simulation jusqu'à quatre joueurs.
+
 ## 2026-12-26 — 0.9.0-beta.12 : épreuves et achats uniques
 
 [Relevé complet](docs/evidence/2026-12-26_epreuves-et-achats.md). Mourir sur l'Île Finalis ne vide plus le sac (défaut présent dans la bêta 11). Après une mort, la maison, les grandes fées, les cadeaux des habitants, les médailles et l'argent de Kilton restent acquis. Vérifié à deux jeux sur un PC, avec des achats posés par les outils de test. Épreuves de l'Épée de légende et du DLC : pas jouées.

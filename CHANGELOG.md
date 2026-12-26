@@ -2,6 +2,16 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### Unreleased (protocol 246)
+
+- Share rupees: a chest of rupees two players open at the same moment pays once.
+- Rewards: there is no limit any more to what waits for the end of a menu or a scene (it was 256).
+- Shared inventory: a save chosen from the menu no longer takes from the group what it found since, nor gives back what it
+  used. The group's pouch stays, the session's chests stay open, what was bought once stays bought.
+- Shared inventory: a player whose game crashed and starts from an older save gets the group's pouch. Things sold or eaten
+  came back for everybody, and the session's chests gave their content again. After a lost connection the pouches are put
+  together as before. `SAVAGEWIND_COOP_ONEPOUCH=0`: off. Tests: `tests/test_seamless_onepouch.c`.
+
 ### 0.9.0-beta.12 (pre-release, 2026-12-26; protocol 246)
 
 - Challenges that take our things away (Eventide Island, the Trial of the Sword, the DLC's Blights): a death there no longer
