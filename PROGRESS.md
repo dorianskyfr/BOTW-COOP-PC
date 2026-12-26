@@ -2,6 +2,12 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-26 — 0.9.0-beta.9 : mode Expert, lanceur en anglais, Savage Wind 0.7.2
+
+Niveau E assisté, deux instances sur un PC, points préparés. Une aventure Expert neuve commence et reprend en Expert chez les deux joueurs ([relevé](docs/evidence/2026-12-26_mode-expert.md)). Au château, une Ombre vaincue ensemble le reste après une mort ([relevé](docs/evidence/2026-12-26_chateau-ombres.md)). Le fork suit Savage Wind 0.7.2 et Savage Wind Co-op 0.7.6. Rejoués sur cette version : remerciements du roi zora, Ombre de Ruta avec tenues, mort et rechargement, sauvegarde de l'hôte en plein air. Protocole 246.
+
+Reste avant la 1.0 : essai entre deux maisons, Ombres d'eau, de feu et de foudre du château jusqu'au bout, PV de départ de Ganon, assaut extérieur de Naboris, régénération et boss en Expert, registre des récompenses, DLC, plus de quatre joueurs, longues parties.
+
 ## 2026-12-26 — 0.9.0-beta.8 : plantage au rechargement corrigé, dialogues à quatre
 
 Niveau E assisté, deux à quatre instances sur un PC, points préparés. Le plantage des bêtas 5 et 6 au rechargement en plein air est reproduit, expliqué et corrigé ([relevé](docs/evidence/2026-12-26_plantage-rechargement.md)). Un joueur en attente peut répondre quand celui qui choisit ne répond pas ([relevé](docs/evidence/2026-12-25_dialogues-lances-par-la-carte.md)). Protocole 245.
