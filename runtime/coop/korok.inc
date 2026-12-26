@@ -605,6 +605,14 @@ static bool korok_hold_item(const EvItem *it) {
     if (kor_hold[kor_hold_last].n < ACQ_ITEMS) kor_hold[kor_hold_last].it[kor_hold[kor_hold_last].n++] = *it;
     return true;
 }
+// (Seamless) The held share is each player's own: another player's flag in between does not take its seed away from it.
+static void korok_hold_of(int o, bool keep) {
+    static struct { int s; uint64_t at_ns; } of[8];
+    if (keep) {
+        of[o].s = kor_hold_last;
+        of[o].at_ns = kor_hold_last >= 0 ? kor_hold[kor_hold_last].at_ns : 0;
+    } else kor_hold_last = of[o].at_ns && kor_hold[of[o].s].at_ns == of[o].at_ns ? of[o].s : -1;
+}
 static void korok_hold_frame(Cpu *c, uint64_t now) {
     for (int s = 0; s < KOR_HOLD_MAX; s++) {
         if (!kor_hold[s].at_ns) continue;

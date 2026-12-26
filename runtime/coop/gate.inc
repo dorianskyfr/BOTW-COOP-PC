@@ -33,9 +33,11 @@ static bool shared_prog_on(void);  // (106, Issue #9: sharedinv.inc)
 // (BOTW Seamless Coop: runtime/coop/seamless_progress.inc, the collective progression journal)
 static bool seamless_prog_on(void);
 static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin);
-static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n);
+static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n, int32_t rupees);
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin);
 static void seamless_note_peer_item(const char *name, int32_t count, int origin);
+static bool seamless_live_hold(const EvWorld *w, int origin);
+static bool seamless_live_item(const EvItem *it, int origin);
 static bool seamless_flag_private(const char *actor);  // (seamless_rewards.inc: each player's own heart container)
 static int seamless_ev_origin = -1;  // (the player the world event being handled comes from)
 // (TOWERSOLO, 2026-12-11, user: GitHub #110) With Shared progression a tower starts with the partner far away: they
@@ -208,7 +210,7 @@ static void acq_send(void) {
     if (!acq.open) return;
     acq.open = false;
     session_flag_record(acq.w.flag, acq.w.hashid, acq.w.area);
-    seamless_note_local(acq.w.flag, acq.w.hashid, acq.items, acq.n);  // (Seamless: journal)
+    seamless_note_local(acq.w.flag, acq.w.hashid, acq.items, acq.n, acq.rupees);  // (Seamless: journal)
     bool ok = coop_net_send_event(EV_WORLD, &acq.w, sizeof acq.w);
     for (int i = 0; i < acq.n && ok; i++) ok = coop_net_send_event(EV_ITEM, &acq.items[i], sizeof acq.items[i]);
     char list[256] = "";
@@ -272,7 +274,7 @@ static void world_flag_open_acq(const char *flag, uint32_t hashid, uint64_t now,
         w.area = here;
         snprintf(w.flag, sizeof w.flag, "%s", flag);
         session_flag_record(w.flag, w.hashid, w.area);
-        seamless_note_local(w.flag, w.hashid, NULL, 0);  // (Seamless: journal)
+        seamless_note_local(w.flag, w.hashid, NULL, 0, 0);  // (Seamless: journal)
         bool ok = coop_net_send_event(EV_WORLD, &w, sizeof w);
         (void)ok;
         LOG("[coop] share: %s turned on here (same tick as %s: sent as flag only%s)\n",
@@ -340,6 +342,7 @@ static bool sinv_travel_peer(const char *flag, const float pos[3], const float m
 static bool ownplayed_hold(const char *flag);  // (OWNPLAYED: below)
 static bool questbusy_hold(const char *flag);  // (QUESTBUSY: below)
 static int kor_hold_last = -1;  // (KOROKOWN, korok.inc: the held share the following EV_ITEMs belong to)
+static void korok_hold_of(int o, bool keep);  // (Seamless: that share, for each player)
 static bool korok_share_hold(Cpu *c, const EvWorld *w);
 static bool korok_hold_item(const EvItem *it);
 static void korok_note_shared(uint32_t hash);  // (korok.inc: #31 flag turned 0->1 by partner share this session)
@@ -600,7 +603,7 @@ static struct { int count, other; int32_t had; uint64_t until_ns; } orb_wait;  /
 // menu open (local_paused()) or during spawn_hold() are queued and granted once back in normal gameplay, so an open
 // PauseMenuDataMgr UI never drops or overwrites them. Distance is still checked when EV_WORLD arrives.
 // SAVAGEWIND_COOP_MENUSHARE=0: off (grant immediately as before).
-#define MENU_SHARE_MAX 32
+#define MENU_SHARE_MAX 128  // (Seamless: was 32, the 33rd item was lost)
 #define MENU_SHARE_SETTLE_NS 250000000ull
 #define MENU_SHARE_TTL_NS 300000000000ull
 struct MenuShareEntry {
@@ -614,7 +617,7 @@ struct MenuShareEntry {
 static struct MenuShareEntry menu_share_q[MENU_SHARE_MAX];
 static int menu_share_n;
 static uint64_t menu_share_calm_ns;
-static bool peer_ev_taken[8], peer_ev_chest[8], peer_ev_clear_done[8];
+static bool peer_ev_taken[8], peer_ev_chest[8], peer_ev_clear_done[8], peer_ev_map[8];  // (_map: Seamless)
 static char peer_ev_clear_name[8][16];
 static bool menushare_on(void) {
     static int on = -1;
@@ -645,6 +648,7 @@ static void share_boot_reset(void) {
     memset(peer_ev_taken, 0, sizeof peer_ev_taken);
     memset(peer_ev_chest, 0, sizeof peer_ev_chest);
     memset(peer_ev_clear_done, 0, sizeof peer_ev_clear_done);
+    memset(peer_ev_map, 0, sizeof peer_ev_map);
     memset(peer_ev_clear_name, 0, sizeof peer_ev_clear_name);
 }
 static void menu_share_push(const char *name, int32_t count, bool from_chest, bool dedup_event, int32_t had, uint64_t now,
@@ -675,7 +679,7 @@ static void menu_share_frame(Cpu *c, uint64_t now) {
     menu_share_n = 0;
     menu_share_calm_ns = 0;
     for (int i = 0; i < n; i++) {
-        if (now - batch[i].queued_ns > MENU_SHARE_TTL_NS) {
+        if (now - batch[i].queued_ns > MENU_SHARE_TTL_NS && !seamless_prog_on()) {  // (Seamless: a long pause loses nothing)
             LOG("[coop] share from the other player: queued %s x%d expired\n", batch[i].name, batch[i].count);
             continue;
         }
@@ -938,6 +942,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         peer_world_chest = false, peer_world_map = false;
         peer_clear_name[0] = 0, peer_clear_done_before = false;
         kor_hold_last = -1;
+        seamless_live_hold(NULL, seamless_ev_origin);  // (Seamless: the items to come are this flag's)
         if (ownstory_on() && ownstory_theirs(w.flag)) { peer_world_taken = false; return; }  // (Seamless: free co-op)
         // (BEASTCATCHUP, beast.inc) the partner's boss fight is on: never set raw here, our own start is played
         if (beast_appear_from_partner(w.flag, w.area)) { peer_world_taken = false; return; }
@@ -1130,6 +1135,8 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             peer_world_taken = false;
             return;
         }
+        // (Seamless: a quest step while we are in a menu or a fight waits with its reward, in the journal's queue)
+        if (global_prog && !w.hashid && seamless_live_hold(&w, seamless_ev_origin)) return;
         // (QUESTBUSY, #118 bug 3) our own minigame of a quest runs (saving is off): its timer is only taken down by
         // our own Failed / Finish scene, so the partner's step waits until it has ended
         if (global_prog && !w.hashid && far_quest_flag(w.flag) && questbusy_hold(w.flag)) {
@@ -1289,6 +1296,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         it.name[sizeof it.name - 1] = 0;
         if (korok_hold_item(&it)) return;  // (KOROKOWN: kept with its held flag)
         if (!peer_world_taken || it.count <= 0 || it.count > 999) return;
+        if (seamless_live_item(&it, seamless_ev_origin)) return;  // (Seamless: kept with its step)
         seamless_note_peer_item(it.name, it.count, seamless_ev_origin);  // (Seamless: journal)
         if (!strcmp(it.name, FOUND_RUPEE_NAME) && !foundrupees_on()) {
             LOG("[coop] share from the other player: rupees x%d not added (%s)\n", it.count,
@@ -1421,6 +1429,9 @@ static void world_event_from(Cpu *c, uint16_t type, const uint8_t *data, int len
     int o = origin & 7;
     bool other = origin >= 0 && origin != coop_net_partner_id();
     peer_world_taken = peer_ev_taken[o], peer_world_chest = peer_ev_chest[o], peer_clear_done_before = peer_ev_clear_done[o];
+    // (Seamless: two players' shares arrive mixed: a chest's item is not taken for the reward of the other's quest)
+    peer_world_map = peer_ev_map[o];
+    korok_hold_of(o, false);
     memcpy(peer_clear_name, peer_ev_clear_name[o], sizeof peer_clear_name);
     if (other) coop_net_view(origin);
     world_ev_origin = origin, seamless_ev_origin = origin;
@@ -1428,6 +1439,8 @@ static void world_event_from(Cpu *c, uint16_t type, const uint8_t *data, int len
     world_ev_origin = -1, seamless_ev_origin = -1;
     if (other) coop_net_view(-1);
     peer_ev_taken[o] = peer_world_taken, peer_ev_chest[o] = peer_world_chest, peer_ev_clear_done[o] = peer_clear_done_before;
+    peer_ev_map[o] = peer_world_map;  // (Seamless)
+    korok_hold_of(o, true);
     memcpy(peer_ev_clear_name[o], peer_clear_name, sizeof peer_clear_name);
 }
 

@@ -23,6 +23,12 @@ static int dish_ui_lock;  // spin lock around dish_ui_list
 // one the dish window named). dish_out_pid: who our outgoing dish is for; dish_in_pid: who the incoming one is from.
 static CoopDishOffer dish_out, dish_in;
 static int dish_out_pid = -1, dish_in_pid = -1;
+// (Seamless) The player left before the answer: after a while the dish comes back (it was gone from both pouches). Should
+// their "taken" still come later, ours is taken out again.
+#define DISH_LEFT_NS 30000000000ull
+static uint64_t dish_left_ns;
+static CoopDishOffer dish_back;
+static bool dish_back_taken;
 static CoopDishResult dish_last_result[COOP_MAX_PLAYERS];  // per giver: our last answer (sent again for a repeat)
 static bool dish_reply[COOP_MAX_PLAYERS];
 static bool dish_queued, dish_returning;
@@ -293,13 +299,15 @@ static void dish_event(uint16_t type, const uint8_t *data, int len, int origin) 
     } else if (type == COOP_EV_DISH_RESULT && len == sizeof(CoopDishResult)) {
         CoopDishResult result;
         memcpy(&result, data, sizeof result);
+        if (dish_back.id && result.id == dish_back.id && result.to == dish_back.from && result.to == us &&
+            result.to_pid == me && result.accepted && coop_dish_result_ok(&result)) dish_back_taken = true;  // (Seamless)
         if (!dish_out.id || dish_queued || origin != dish_out_pid || result.id != dish_out.id ||
             result.to != dish_out.from || result.to != us || result.to_pid != me || result.from_pid != origin ||
             (dish_out.to && result.from != dish_out.to) || (them && result.from != them) || !coop_dish_result_ok(&result))
             return;
         LOG("[coop] dishgive: partner %s %s (player %d)\n", result.accepted ? "took" : "refused", dish_out.dish.name, origin);
         if (result.accepted) {
-            dish_out.id = 0;
+            dish_out.id = dish_back.id = 0, dish_returning = dish_back_taken = false;  // (Seamless: it was coming back)
             dish_status_set(DISH_SENT);
         } else {
             dish_returning = true;
@@ -383,6 +391,12 @@ static void dish_frame(Cpu *c) {
     for (int g = 0; g < COOP_MAX_PLAYERS; g++)
         if (dish_reply[g] && coop_net_send_event_to(g, COOP_EV_DISH_RESULT, &dish_last_result[g], sizeof dish_last_result[g]))
             dish_reply[g] = false;
+    if (dish_back_taken && can_change_pouch) {  // (Seamless)
+        bool out = dish_remove(c, mgr, &dish_back.dish);
+        if (out) sharedinv_dish_resync();
+        LOG("[coop] dishgive: %s was taken after all: %s\n", dish_back.dish.name, out ? "ours removed" : "ours is used already");
+        dish_back_taken = false, dish_back.id = 0, dish_next_scan = 0;
+    }
     if (!dish_out.id) return;
     int g = dish_out_pid;
     bool same_peer = g >= 0 && coop_net_dish_session(g, &us, &them) && dish_out.from == us &&
@@ -403,6 +417,14 @@ static void dish_frame(Cpu *c) {
         LOG("[coop] dishgive: removed %s to give\n", dish_out.dish.name);
         dish_next_scan = dish_next_send = 0;
         dish_status_set(DISH_SENDING);
+    }
+    bool here = same_peer && (coop_net_players(5.0) >> g & 1);  // (Seamless: the host keeps a silent player's place)
+    if (dish_queued || dish_returning || here) dish_left_ns = 0;
+    else if (!dish_left_ns) dish_left_ns = now;
+    else if (now - dish_left_ns > DISH_LEFT_NS) {
+        LOG("[coop] dishgive: player %d left before the answer: %s comes back\n", g, dish_out.dish.name);
+        dish_left_ns = 0, dish_returning = true, dish_back = dish_out;
+        dish_status_set(DISH_RETURNING);
     }
     if (dish_returning) {
         if (can_change_pouch && dish_add(c, mgr, &dish_out.dish)) {
@@ -425,7 +447,8 @@ RT_ON_RESET(coop_dish_reset) {
     dish_out_pid = dish_in_pid = -1;
     memset(dish_last_result, 0, sizeof dish_last_result);
     memset(dish_reply, 0, sizeof dish_reply);
-    dish_queued = dish_returning = false;
+    dish_queued = dish_returning = dish_back_taken = false;
+    dish_left_ns = 0, dish_back.id = 0;
     __atomic_store_n(&dish_dev_action, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&dish_req_pending, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&dish_dev_make_pending, 0, __ATOMIC_RELEASE);
