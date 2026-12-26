@@ -103,6 +103,7 @@ static bool fik_ground(Cpu *c, float x, float y0, float y1, float z, float *gy) 
     }
     return false;
 }
+#include "seamless_footground.inc"
 
 // 3x3 rotation about unit axis u by angle t (rows)
 static void fik_axis_rot(const float u[3], float t, float r[9]) {
@@ -191,6 +192,7 @@ static void footik_frame(Cpu *c, const CoopState *rs, bool have) {
         fik_release_all();
         memset(rp->fik.n, 0, sizeof rp->fik.n);
         memset(rp->fik.pup, 0, sizeof rp->fik.pup);
+        memset(rp->fik.kept, 0, sizeof rp->fik.kept);
         rp->fik.actor = rp->avatar.actor, rp->fik.w = 0, rp->fik.o[0] = rp->fik.o[1] = rp->fik.tilt[0] = rp->fik.tilt[1] = 0, rp->fik.have_last = false;
     }
     uint64_t now = plat_now_ns();
@@ -251,10 +253,10 @@ static void footik_frame(Cpu *c, const CoopState *rs, bool have) {
         mtx_mul(an, relt[s], toe);
         o_t[s] = 0, tilt_t[s] = 0;
         float top = fmaxf(an[7], base) + 0.6f, bot = fminf(an[7], base) - 0.7f;
-        if (!fik_ground(c, an[3], top, bot, an[11], &g) || fabsf(g - base) > FIK_MAX_O) continue;
+        if (!fik_ground_kept(c, 2 * s, an[3], top, bot, an[11], base, now, &g) || fabsf(g - base) > FIK_MAX_O) continue;
         o_t[s] = g - base;
         float dx = toe[3] - an[3], dz = toe[11] - an[11], hd = sqrtf(dx * dx + dz * dz);
-        if (hd > 0.05f && fik_ground(c, toe[3], top, bot, toe[11], &gt) && fabsf(gt - g) < 0.4f) {
+        if (hd > 0.05f && fik_ground_kept(c, 2 * s + 1, toe[3], top, bot, toe[11], base, now, &gt) && fabsf(gt - g) < 0.4f) {
             tilt_t[s] = atan2f(gt - g, hd);
             tilt_t[s] = tilt_t[s] > FIK_TILT_MAX ? FIK_TILT_MAX : tilt_t[s] < -FIK_TILT_MAX ? -FIK_TILT_MAX : tilt_t[s];
         }

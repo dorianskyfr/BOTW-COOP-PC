@@ -848,7 +848,7 @@ static void forget_actor(uint64_t actor) {
 static const char *const coop_bone_name[COOP_BONE_COUNT] = {"", "Weapon_R", "Weapon_L", "Pod_A", "Pod_B", "Spine_2",
                                                              "Skl_Root", "Arm_2_R"};
 
-static bool pack_exists(const char *actor) {
+static bool pack_on_disk(const char *actor) {
     const char *dir = getenv("SAVAGEWIND_ROMFS_OVERLAY");
     if (!dir || !*dir) return false;
     char path[600];
@@ -857,6 +857,11 @@ static bool pack_exists(const char *actor) {
     if (!f) return false;
     fclose(f);
     return true;
+}
+#include "seamless_packs.h"
+static bool pack_exists(const char *actor) {  // (Seamless: remembered, seamless_packs.h)
+    static SpCache packs = {.lock = PTHREAD_MUTEX_INITIALIZER};
+    return sp_have(&packs, actor, plat_now_ns(), pack_on_disk);
 }
 
 // (2026-12-01 hairglider) A look that brings its own paraglider (Zelda's Ballad) has its own glider puppet

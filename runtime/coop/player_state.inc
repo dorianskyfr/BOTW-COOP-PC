@@ -278,6 +278,7 @@ typedef struct PlayerState {
         bool have_last;
         uint64_t last_ns, log_ns;
         uint64_t ray_mem;
+        struct { float x, z, base, g; uint64_t at_ns; bool hit; } kept[4];  // (Seamless, seamless_footground.inc)
     } fik;
 
     // coop/ragdoll.inc
