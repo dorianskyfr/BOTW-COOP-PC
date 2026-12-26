@@ -1,19 +1,23 @@
-Bêta 9 : nouveau moteur, plus fluide. À installer par tous les joueurs.
+Bêta 10 : fiabilité. À installer par tous les joueurs.
 
-À la première installation
-- Cette version utilise Savage Wind 0.7.2. Le lanceur demande votre accord, le télécharge chez son auteur et adapte le jeu à votre PC : comptez 10 à 40 minutes, une seule fois. Vos aventures et vos sauvegardes ne changent pas.
+Récompenses et objets
+- Une quête finie par un ami pendant que vous étiez dans un menu, face à un boss ou en plein chargement arrive avec sa récompense : elle était perdue.
+- Une récompense n'est plus jamais validée à moitié : l'étape attend que tous ses objets soient arrivés.
+- Une récompense n'est plus donnée deux fois quand deux joueurs envoient la même étape.
+- Deux invités ramassent le même objet en même temps : l'un des deux le garde (il disparaissait).
+- Un plat donné à un ami qui se déconnecte avant de répondre vous revient au bout de 30 secondes.
+- À trois joueurs ou plus, les objets partagés au même moment ne se mélangent plus.
 
-Nouveau
-- Mode Expert : la difficulté se choisit à la création d'une aventure et vaut pour tous les joueurs. Il faut les deux DLC chez chacun. La partie commence directement dans le bon mode et y reste quand vous la reprenez.
-- Le lanceur existe en français et en anglais (Paramètres).
-- Château d'Hyrule : une Ombre de Ganon vaincue ensemble ne se refait plus après une mort. Vous reprenez à l'Ombre en cours, avec les autres joueurs.
-- Toutes les améliorations de Savage Wind Co-op jusqu'à la 0.7.6.1 : château plus fluide, armes partagées avec leur bonus, objets déplacés et boules de sanctuaire plus fiables, sauvegardes bloquées réparées.
+Progression
+- Votre journal de progression résiste mieux aux plantages et aux coupures de courant. Une écriture refusée par Windows (disque plein, antivirus) est retentée jusqu'à ce qu'elle réussisse.
+- Un joueur qui rejoint une longue partie reçoit toutes les étapes.
+- Château d'Hyrule : battre l'Ombre de feu faisait sauter l'Ombre de foudre, et inversement. Corrigé.
 
-Corrigé
-- « Réparer » sans connexion pouvait remettre une vieille version du mod.
-- Le mod suit toujours le lanceur après une mise à jour.
+Réseau
+- Environ cinq fois moins de données envoyées à deux joueurs.
+- À plusieurs, avec une mauvaise connexion, les événements importants ne se perdent plus.
 
 À savoir
-- Tous les joueurs doivent avoir la bêta 9 : elle ne rejoint pas la bêta 8.
-- Essais faits avec deux copies du jeu sur un seul PC, à partir de points préparés. Le jeu entre deux maisons reste à valider.
-- Mode Expert : le début de partie et la reprise ont été essayés à deux. Les boss et la régénération des ennemis ne l'ont pas été.
+- Tous les joueurs doivent installer la bêta 10 pour profiter des corrections.
+- Essais faits sur un seul PC : deux vrais jeux, et jusqu'à six joueurs simulés en plus. Le jeu entre deux maisons et huit vrais jeux restent à valider.
+- L'Ombre de foudre du château apparaît bien, mais nous ne l'avons pas encore battue pendant nos essais.

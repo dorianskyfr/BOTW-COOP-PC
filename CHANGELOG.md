@@ -2,8 +2,15 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
-### Unreleased
+### 0.9.0-beta.10 (pre-release, 2026-12-26; protocol 246)
 
+- Rewards: a step whose items have not all arrived is never applied without them (it was after 60 seconds, and the reward was
+  lost). A partner's step done in the middle of a catch-up no longer takes the place of the reward being sent. When the
+  sender leaves half way, another player's whole copy of the same step is used.
+- Progress journal: lines the disk did not take (full, or the file held by another program) are written out again until it
+  works, also when another adventure is opened meanwhile. Same for the player id, the playthrough and the players met.
+- Progress: steps of another playthrough waiting to be put back are no longer applied to the save just loaded, and a partner
+  who opens another playthrough in the same session gets our journal again.
 - Network: packets are sent without their empty places. Two players in the real game: 81 -> 17 KB/s each way. They also fit in one
   piece on VPN and PPPoE connections. A game that does not know this (beta 9) still gets the old packets; the protocol stays 246.
 - Network: the game no longer waits while the host passes players' states on; more room for the packets of eight players.

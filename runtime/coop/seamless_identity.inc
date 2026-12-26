@@ -54,7 +54,7 @@ static void sid_write(void) {
     snprintf(p, sizeof p, "%s/identity.txt", sid.dir);
     int n = snprintf(text, sizeof text, "# BOTW Seamless Coop: this installation's player id. Keep it; do not copy it to another PC.\nuid=%s\n",
                      sid.uid);
-    if (!ss_write_file(p, text, (size_t)n)) LOG("[seamless] identity: could NOT write %s\n", p);
+    if (!sk_write(p, text, (size_t)n)) LOG("[seamless] identity: could NOT write %s: tried again until it works\n", p);
 }
 
 static void sid_load(void) {
@@ -134,7 +134,7 @@ static void sid_roster_met(const char *uid, const char *name) {
     for (int i = 0; i < sid_met_n; i++)
         n += (size_t)snprintf(all + n, sizeof all - n, "%s\t%s\t%lld\t%lld\t%d\n", sid_met[i].uid, sid_met[i].name,
                               sid_met[i].first, sid_met[i].last, sid_met[i].times);
-    ss_write_file(p, all, n);
+    if (!sk_write(p, all, n)) LOG("[seamless] roster: could NOT write %s: tried again until it works\n", p);
 }
 
 // ---- the playthrough: chosen when a save is placed (its mode is known then)
@@ -167,7 +167,7 @@ static bool splay_select(void) {
                          "created_by=%s\ncreated=%lld\n",
                          mode == 1 ? "Expert" : "Normal", splay.id, mode == 1 ? "expert" : "normal", sid.uid, (long long)time(NULL));
         if (got == SS_ID_HELD) LOG("[seamless] playthrough: %s cannot be read now: not written over\n", p);
-        else if (!ss_write_file(p, text, (size_t)n)) LOG("[seamless] playthrough: could NOT write %s\n", p);
+        else if (!sk_write(p, text, (size_t)n)) LOG("[seamless] playthrough: could NOT write %s: tried again until it works\n", p);
         LOG("[seamless] playthrough: new id %s (%s) in %s\n", splay.id, mode == 1 ? "Expert" : "Normal", dir);
     } else
         LOG("[seamless] playthrough: %s (%s)\n", splay.id, mode == 1 ? "Expert" : "Normal");
@@ -199,6 +199,8 @@ static void sid_hello_rx(const uint8_t *data, int len, int origin) {
     sid_load();
     SjPeer *pe = &sid_peer[origin];
     bool fresh = strcmp(pe->uid, h.uid) != 0 || pe->session != coop_net_player_session(origin);
+    // (they loaded a save of another playthrough or mode in the same session: it lacks what we sent for the other one)
+    if (!fresh && pe->play[0] && sj_uid_ok(h.play) && strcmp(pe->play, h.play)) sj_catchup_again(origin);
     int chk = sj_id_check(sid_peer, COOP_MAX_PLAYERS, origin, h.uid, sid.uid);
     snprintf(pe->uid, sizeof pe->uid, "%s", h.uid);
     snprintf(pe->play, sizeof pe->play, "%s", sj_uid_ok(h.play) ? h.play : "");
