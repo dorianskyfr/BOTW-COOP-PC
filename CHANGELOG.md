@@ -4,6 +4,10 @@
 
 ### Unreleased
 
+- Progress journal: a line cut by a crash no longer takes the next one with it, a failed write is tried again, and ids are
+  never left half written. Damaged files are repaired, and the old one is kept beside them.
+- Progress: a player who joins a long game while busy gets every step (only the first 1,024 before).
+- Rewards: no longer doubled when two players send the same step, nor lost when the items come late or an older save is loaded.
 - Network: events that matter (progress, items, world state) are no longer lost when a queue fills up. With 3 players or
   more, an event passed on by the host to a guest whose queue was full was lost without anyone knowing. Queues now grow,
   up to 128 events are under way at a time (8 before), and only short-lived effects are refused when a player is behind.

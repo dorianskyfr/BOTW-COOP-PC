@@ -17,6 +17,7 @@ static struct {
     uint64_t next_ns;
 } dbag;
 
+static bool dbag_returning(void) { return dbag.state != 0; }  // (a death: the pouch comes back from here, not from the journal)
 static int dbag_read(BagItem *out) {
     uint64_t mgr = LD64(A_POUCH_MGR);
     if (!in_guest(mgr)) return -1;
