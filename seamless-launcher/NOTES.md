@@ -16,3 +16,4 @@ Corrigé
 À savoir
 - Tous les joueurs doivent avoir la bêta 9 : elle ne rejoint pas la bêta 8.
 - Essais faits avec deux copies du jeu sur un seul PC, à partir de points préparés. Le jeu entre deux maisons reste à valider.
+- Mode Expert : le début de partie et la reprise ont été essayés à deux. Les boss et la régénération des ennemis ne l'ont pas été.
