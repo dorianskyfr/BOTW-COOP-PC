@@ -1,6 +1,6 @@
 # 2026-12-26 — Fiabilité vers la 1.0
 
-Travail fait après la bêta 9. Les récompenses incomplètes et les écritures reprises sont dans la bêta 10 ; le reste n'est pas publié. Protocole 246 inchangé. Tout a tourné sur un seul PC.
+Travail fait après la bêta 9. Les récompenses incomplètes et les écritures reprises sont dans la bêta 10 ; le reste est dans la bêta 11. Protocole 246 inchangé. Tout a tourné sur un seul PC.
 
 Trois sortes d'essais, à ne pas confondre :
 

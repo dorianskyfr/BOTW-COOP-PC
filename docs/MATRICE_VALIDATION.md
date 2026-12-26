@@ -93,7 +93,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Règles du lanceur activées et désactivées | E assisté, 2 instances | idem |
 | Dialogues à trois joueurs et plus | A | `test_coop_talk` |
 
-## Fiabilité (2026-12-26, non publié)
+## Fiabilité (2026-12-26, bêtas 10 et 11)
 | Fonction | Niveau | Preuve | Remarques |
 |---|---|---|---|
 | Événements durables sans perte, 2 à 8 joueurs, pertes et gel | S | [audit](evidence/2026-12-26_audit-fiabilite.md) | Un PC, latence et pertes ajoutées |

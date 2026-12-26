@@ -2,7 +2,7 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
-### Unreleased
+### 0.9.0-beta.11 (pre-release, 2026-12-26; protocol 246)
 
 - Network: a player whose place the host had given away (30 seconds of silence in a full room, or too far behind) comes back
   by itself, with what it had still to send. It was ignored until its game was closed. Tests: `tests/test_seamless_rejoin.c`.
