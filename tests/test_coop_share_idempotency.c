@@ -460,9 +460,12 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     (void)c, (void)type, (void)data, (void)len, (void)origin;
     return false;
 }
-static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n) {
-    (void)flag, (void)hashid, (void)items, (void)n;
+static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n, int32_t rupees) {
+    (void)flag, (void)hashid, (void)items, (void)n, (void)rupees;
 }
+static bool seamless_live_hold(const EvWorld *w, int origin) { (void)w, (void)origin; return false; }
+static bool seamless_live_item(const EvItem *it, int origin) { (void)it, (void)origin; return false; }
+static void korok_hold_of(int o, bool keep) { (void)o, (void)keep; }
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin) { (void)flag, (void)hashid, (void)origin; }
 static void seamless_note_peer_item(const char *name, int32_t count, int origin) { (void)name, (void)count, (void)origin; }
 static bool seamless_flag_private(const char *actor) { (void)actor; return false; }
@@ -855,7 +858,29 @@ static void test_w1_bonus_tail(void) {
     printf("W1 weapon bonus tail: PASS\n");
 }
 
+// (Seamless) Two partners' shares mixed on the way, one world for all: a chest's loot stays with who opened it, a quest's
+// reward reaches us, whichever flag came last.
+static void test_s1_mixed_senders(void) {
+    Cpu cpu = {0};
+    for (int order = 0; order < 2; order++) {
+        reset_env();
+        fake_oneworld = true;
+        fake_gdt_set("MainField_TBox_Field_Iron_0000000001", false);
+        fake_gdt_set("Gerudo_Ch_Helmet_Finish", false);
+        if (order) send_peer_world_item(&cpu, 2, "Gerudo_Ch_Helmet_Finish", 0, NULL, 0);
+        send_peer_world_item(&cpu, 1, "MainField_TBox_Field_Iron_0000000001", 1, NULL, 0);
+        if (!order) send_peer_world_item(&cpu, 2, "Gerudo_Ch_Helmet_Finish", 0, NULL, 0);
+        EvItem loot = {1, "Weapon_Sword_044"}, reward = {7, "Item_Fruit_B"};
+        world_event_from(&cpu, EV_ITEM, (const uint8_t *)&loot, (int)sizeof loot, 1);
+        world_event_from(&cpu, EV_ITEM, (const uint8_t *)&reward, (int)sizeof reward, 2);
+        assert(fake_pouch_get("Weapon_Sword_044") == 0);
+        assert(fake_pouch_get("Item_Fruit_B") == 7);
+    }
+    printf("PASS test_s1_mixed_senders\n");
+}
+
 int main(void) {
+    test_s1_mixed_senders();
     test_w1_bonus_tail();
     test_a1_generic_flag_idempotency();
     test_a2_menu_share_event_dedup();

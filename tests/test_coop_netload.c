@@ -73,6 +73,8 @@ static int player(int argc, char **argv) {
     if (!coop_net_start(&c)) return 3;
     CoopState st = {0};
     st.flags = COOP_FLAG_IN_WORLD, st.pos[0] = (float)(me + 1);
+    snprintf(st.weapon, sizeof st.weapon, "Weapon_Sword_044");
+    for (int i = 0; i < 3 && i < COOP_ARMOR_SLOTS; i++) snprintf(st.armor[i], 31, "Armor_00%d_Upper", i + 1);
     uint64_t t0 = plat_now_ns(), ready = 0, frozen = 0, done_at = 0;
     static uint8_t seen[COOP_MAX_PLAYERS][20001];
     uint32_t got[COOP_MAX_PLAYERS] = {0}, last[COOP_MAX_PLAYERS] = {0}, order = 0, eff_got = 0, eff_refused = 0, refused = 0;
@@ -80,11 +82,16 @@ static int player(int argc, char **argv) {
     static float lat[COOP_MAX_PLAYERS * 20000];
     int nlat = 0;
     double cpu0 = 0;
+    uint64_t wait_sum = 0, wait_max = 0, wait_n = 0, tx0 = 0, rx0 = 0;
     while (plat_now_ns() - t0 < (uint64_t)secs * 1000000000ull) {
+        uint64_t w0 = plat_now_ns();
         coop_net_set_local(&st);
+        uint64_t held = plat_now_ns() - w0;  // (what the game waits for the network thread)
+        wait_sum += held, wait_n++;
+        if (held > wait_max) wait_max = held;
         uint32_t with = coop_net_players(5.0);
         id = coop_net_my_id();
-        if (!ready && id >= 0 && __builtin_popcount(with) >= n - 1) ready = plat_now_ns(), cpu0 = cpu_s();
+        if (!ready && id >= 0 && __builtin_popcount(with) >= n - 1) ready = plat_now_ns(), cpu0 = cpu_s(), tx0 = net_tx_bytes, rx0 = net_rx_bytes;
         if (ready && plat_now_ns() - ready > 1500000000ull) {
             if (freeze && me == n - 1 && !frozen && next >= events / 4) {
                 pthread_mutex_lock(&lock);  // (the network thread waits for it: nothing sent, nothing read)
@@ -128,8 +135,10 @@ static int player(int argc, char **argv) {
     bool known;
     coop_net_stats(&s, &r, &known);
     printf("P%d id %d: sent %d (refused %u) missing %u wrong %u | effects %u refused %u | done %.1f s | delay ms median %.0f p99 %.0f"
-           " | cpu %.2f s\n", me, id, next, refused, lost, order, eff_got, eff_refused,
-           done_at ? (double)(done_at - ready) / 1e9 - 1.5 : -1.0, nlat ? lat[nlat / 2] : 0.0f, nlat ? lat[nlat * 99 / 100] : 0.0f, cpu);
+           " | cpu %.2f s | net KB/s out %.0f in %.0f | game waits us %.1f max %.0f\n", me, id, next, refused, lost, order, eff_got, eff_refused,
+           done_at ? (double)(done_at - ready) / 1e9 - 1.5 : -1.0, nlat ? lat[nlat / 2] : 0.0f, nlat ? lat[nlat * 99 / 100] : 0.0f, cpu,
+           (double)(net_tx_bytes - tx0) * 1e6 / (double)(plat_now_ns() - ready), (double)(net_rx_bytes - rx0) * 1e6 / (double)(plat_now_ns() - ready),
+           (double)wait_sum / 1e3 / (double)(wait_n ? wait_n : 1), (double)wait_max / 1e3);
     fflush(stdout);
     _Exit(lost || order || next < events);
 }

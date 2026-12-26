@@ -551,6 +551,7 @@ _Static_assert(MAX_DATAGRAM >= sizeof(CoopPacket), "the receive buffer holds a s
 _Static_assert(MAX_DATAGRAM >= sizeof(CoopFaunaPacket), "the receive buffer holds a fauna packet");
 #define EVENT_QUEUE 4096  // received events waiting for the game thread at most (Seamless: was 128)
 #include "coop/seamless_evqueue.h"
+#include "coop/seamless_zip.h"
 
 static uint64_t local_session, peer_session;
 static uint64_t challenge_key[2], guest_challenge;
@@ -611,7 +612,7 @@ static _Atomic bool steam_on;
 #define COOP_FRAG_MAGIC 0x4b435753u  // "SWCK"
 #define COOP_MTU_PAYLOAD 1160        // 16 hdr + 1160 payload + 8 tag = 1184 B UDP (1212 B IPv4)
 #define COOP_MTU_PEERS 16
-#define COOP_FRAG_SLOTS 8
+#define COOP_FRAG_SLOTS 64  // (Seamless: was 8, too few for the packets of eight players in two pieces)
 typedef struct {
     uint32_t magic;
     uint8_t version, part_idx, part_cnt, pad;
@@ -625,6 +626,7 @@ static struct {
     uint16_t port;
     bool used, chunk_on, peer_chunked, logged;
     uint64_t first_big_tx_ns, last_big_tx_ns, last_big_rx_ns, big_stall_ns, last_use_ns;
+    uint64_t zip_until_ns;  // (Seamless) it reads packed datagrams (it says so twice a second)
 } mtu_peers[COOP_MTU_PEERS];
 static uint32_t mtu_msg_seq;
 static pthread_mutex_t mtu_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -734,9 +736,11 @@ static bool mtu_want_chunk(const struct sockaddr_in *to, int len) {
     }
     return chunk;
 }
+static _Atomic uint64_t net_tx_bytes, net_rx_bytes, net_tx_n, net_rx_n;  // (Seamless: datagrams, for the log and the tests)
 static int coop_sendto_raw(CoopSocket s, const void *buf, int len, const struct sockaddr_in *to) {
     unsigned char w[2048];
     if (len < 0 || len + COOP_TAG > (int)sizeof w) return -1;
+    net_tx_bytes += (uint64_t)len + COOP_TAG, net_tx_n++;
     memcpy(w, buf, (size_t)len);
     tag_put(w + len, siphash24(code_k0, code_k1, w, (size_t)len));
     if (steam_on && coop_steam_is_fake(ntohl(to->sin_addr.s_addr))) {
@@ -766,8 +770,31 @@ static int coop_sendto_chunked(CoopSocket s, const void *buf, int len, const str
     }
     return len;
 }
+// (Seamless) Whether that player's game reads packed datagrams (seamless_zip.h).
+static bool zip_reader(const struct sockaddr_in *to) {
+    static _Atomic int on = -1;
+    if (on < 0) on = sw_on(SEAMLESS_ZIP);
+    if (!on) return false;
+    uint64_t now = plat_now_ns();
+    pthread_mutex_lock(&mtu_lock);
+    bool yes = now < mtu_peers[mtu_slot_locked(to, now)].zip_until_ns;
+    pthread_mutex_unlock(&mtu_lock);
+    return yes;
+}
+static void zip_hello_rx(const struct sockaddr_in *from) {
+    uint64_t now = plat_now_ns();
+    pthread_mutex_lock(&mtu_lock);
+    mtu_peers[mtu_slot_locked(from, now)].zip_until_ns = now + 10000000000ull;
+    pthread_mutex_unlock(&mtu_lock);
+}
 // Send one datagram with its tag (the size seen by the receiver: len + COOP_TAG).
+static int coop_sendto_whole(CoopSocket s, const void *buf, int len, const struct sockaddr_in *to);
 static int coop_sendto(CoopSocket s, const void *buf, int len, const struct sockaddr_in *to) {
+    unsigned char z[MAX_DATAGRAM];
+    int packed = len >= 128 && zip_reader(to) ? sz_pack(buf, len, z, sizeof z) : 0;  // (Seamless)
+    return packed ? (coop_sendto_whole(s, z, packed, to) == packed ? len : -1) : coop_sendto_whole(s, buf, len, to);
+}
+static int coop_sendto_whole(CoopSocket s, const void *buf, int len, const struct sockaddr_in *to) {
     if (len > COOP_MTU_PAYLOAD && !(steam_on && coop_steam_is_fake(ntohl(to->sin_addr.s_addr)))) {
         if (mtu_want_chunk(to, len)) return coop_sendto_chunked(s, buf, len, to);
         int r = coop_sendto_raw(s, buf, len, to);
@@ -2942,6 +2969,7 @@ static void sim_release(void) {
 
 // One received datagram (UDP or Steam), n bytes with its tag: checked, then handled (or held by the simulation)
 static void take_wire(unsigned char *wire, int n, struct sockaddr_in from) {
+    if (n > 0) net_rx_bytes += (uint64_t)n, net_rx_n++;
     int m = n > 0 ? tag_check(wire, n) : -1;
     if (n > 0 && m < 0) {
         // (protocol 53) not our join code: dropped. An older build (no tag) is still told apart by its
@@ -3071,6 +3099,11 @@ static void log_status(uint64_t now) {
     uint32_t s = sent, r = received, rej = code_rejected, rd = relay_dropped;
     int me = my_id;
     pthread_mutex_unlock(&lock);
+    static uint64_t tx_was, rx_was, at_was;
+    uint64_t tx = net_tx_bytes, rx = net_rx_bytes;
+    if (at_was) LOG("[coop] network: %.1f KB/s sent, %.1f KB/s received\n", (double)(tx - tx_was) * 1e6 / (double)(now - at_was),
+                    (double)(rx - rx_was) * 1e6 / (double)(now - at_was));
+    tx_was = tx, rx_was = rx, at_was = now;
     LOG("[coop] status: we are player %d (%s), %d other player%s%s; when a player dies %d, enemy life +%d%%; "
         "state packets sent %u, received %u, wrong room code %u, relay drops %u\n", me, host_mode ? "host" : "guest", count,
         count == 1 ? "" : "s", who, revive, ehp, s, r, rej, rd);
@@ -3553,7 +3586,11 @@ static void send_names(uint64_t now) {
         to[0] = peer, n = 1;
     }
     pthread_mutex_unlock(&lock);
-    for (int i = 0; i < n; i++) coop_sendto(sock, &q[i], (int)sizeof q[i], &to[i]);
+    for (int i = 0; i < n; i++) {
+        coop_sendto(sock, &q[i], (int)sizeof q[i], &to[i]);
+        CoopZipHello z = {SZ_HELLO_MAGIC, COOP_VERSION, q[i].session};  // (Seamless: we read packed datagrams)
+        coop_sendto(sock, &z, (int)sizeof z, &to[i]);
+    }
 }
 
 void coop_net_set_name(const char *name) {
@@ -3847,6 +3884,20 @@ static bool handle_frag_chunk(const unsigned char *wire, int n, struct sockaddr_
 
 static void handle_datagram(const unsigned char *wire, int n, struct sockaddr_in from) {
     if (handle_frag_chunk(wire, n, from)) return;
+    if (sz_is(wire, n)) {  // (Seamless) its zeros packed: as it was, then like any other
+        unsigned char full[MAX_DATAGRAM];
+        n = sz_unpack(wire, n, full, sizeof full);
+        if (n > 0 && !sz_is(full, n)) handle_datagram(full, n, from);
+        return;
+    }
+    if (n == (int)sizeof(CoopZipHello)) {
+        CoopZipHello h;
+        memcpy(&h, wire, sizeof h);
+        if (h.magic == SZ_HELLO_MAGIC) {
+            if (h.version == COOP_VERSION) zip_hello_rx(&from);
+            return;
+        }
+    }
     if (n > COOP_MTU_PAYLOAD) mtu_note_rx(&from, n, false);
     // A co-op packet of another protocol version (the other PC runs an older or newer build): say so in the log,
     // every 10 s at most - otherwise nothing at all happens and the players cannot tell why.
@@ -4083,6 +4134,9 @@ static void handle_datagram(const unsigned char *wire, int n, struct sockaddr_in
                 pid = p.origin != my_id ? p.origin : -1;
             }
         }
+        static CoopPacket relay_q[COOP_MAX_PLAYERS];  // (net thread)
+        struct sockaddr_in relay_to[COOP_MAX_PLAYERS];
+        int relay_n = 0;
         PlayerView *v = pid >= 0 && pid < COOP_MAX_PLAYERS ? &views[pid] : NULL;
         if (v && p.session == (host_mode ? conn[pid].session : peer_session) && p.echo == local_session &&
             (v->at_ns == 0 || (int32_t)(p.seq - v->seq) > 0 || (!host_mode && now - v->at_ns > 1000000000ull))) {
@@ -4117,11 +4171,12 @@ static void handle_datagram(const unsigned char *wire, int n, struct sockaddr_in
                     q.session = local_session, q.echo = conn[g].session, q.challenge = 0;
                     q.weather = q.moon_day = 0;
                     q.bloodmoon = 0;
-                    coop_sendto(sock, &q, (int)sizeof q, &conn[g].addr);
+                    relay_to[relay_n] = conn[g].addr, relay_q[relay_n++] = q;
                 }
             }
         }
         pthread_mutex_unlock(&lock);
+        for (int i = 0; i < relay_n; i++) coop_sendto(sock, &relay_q[i], (int)sizeof relay_q[i], &relay_to[i]);  // (Seamless: not under the lock)
     }
 }
 
@@ -4579,6 +4634,10 @@ static bool net_start(const CoopNetConfig *cfg) {
         sock = COOP_BAD_SOCKET;
         return false;
     }
+    // (Seamless) Room for the packets of eight players while this thread is busy (Windows gives 64 KB: about 45 packets)
+    int room = 1 << 20;
+    setsockopt(sock, SOL_SOCKET, SO_RCVBUF, (const char *)&room, sizeof room);
+    setsockopt(sock, SOL_SOCKET, SO_SNDBUF, (const char *)&room, sizeof room);
     socklen_t addr_len = sizeof a;
     if (!getsockname(sock, (struct sockaddr *)&a, &addr_len)) port = ntohs(a.sin_port);
     local_join_port = host_mode && (a.sin_addr.s_addr == htonl(INADDR_ANY) ||

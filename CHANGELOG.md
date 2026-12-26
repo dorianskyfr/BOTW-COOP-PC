@@ -4,6 +4,9 @@
 
 ### Unreleased
 
+- Network: packets are sent without their empty places. Two players in the real game: 81 -> 17 KB/s each way. They also fit in one
+  piece on VPN and PPPoE connections. A game that does not know this (beta 9) still gets the old packets; the protocol stays 246.
+- Network: the game no longer waits while the host passes players' states on; more room for the packets of eight players.
 - Items: when two guests picked up the same item at once, both gave it back and it was lost: one of them keeps it now.
 - Dishes: a dish given to a friend who drops out before answering comes back after 30 seconds (it was lost).
 - Rewards: a quest finished by a friend while you were in a menu, in a boss fight or just loaded in waits with its reward
