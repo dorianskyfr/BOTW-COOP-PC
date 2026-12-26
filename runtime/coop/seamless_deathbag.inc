@@ -78,7 +78,7 @@ static void dbag_paid_watch(uint64_t now) {
     int32_t orbs = pouch_count_of("Obj_DungeonClearSeal"), seeds = pouch_count_of("Obj_KorokNuts");
     int32_t ol = paid_level(false), sl = paid_level(true);
     if (orbs < 0 || seeds < 0 || ol < 0 || sl < 0) return;
-    bag_paid_note(paid.orb, &paid.orb_n, &paid.orbs, orbs, ol, 4, !shared_inv_on(), now);
+    bag_paid_note(paid.orb, &paid.orb_n, &paid.orbs, orbs, ol, 4, true, now);  // (a partner's payment too: never more than the price)
     bag_paid_note(paid.seed, &paid.seed_n, &paid.seeds, seeds, sl, 0, !shared_inv_on(), now);
 }
 static void dbag_paid_died(void) {
@@ -103,8 +103,9 @@ static void dbag_paid_back(Cpu *c) {
 // one, the others are told as of anything we find.
 static void dbag_paid_refund(Cpu *c, const char *name, BagPaid *p, int *pn, bool seed) {
     int32_t level = paid_level(seed), back = *pn && level >= 0 ? bag_paid_back(p, pn, level) : 0;
-    if (!back) return;
-    if (shared_inv_on()) sinv_pouch_add(c, name, back, NULL, 0);
+    BagRefund to = bag_refund(shared_inv_on(), sinv_restored, seed ? sinv_pouch_on() : shared_prog_on(), coop_net_players(5.0) > 0);
+    if (!back || to == BAG_REFUND_NONE) return;
+    if (to == BAG_REFUND_SHARED) sinv_pouch_add(c, name, back, NULL, 0);
     else {
         int i = 0;
         while (i < dbag.n && strcmp(dbag.item[i].name, name)) i++;
@@ -176,9 +177,8 @@ static void dbag_restore(Cpu *c) {
     static BagItem cur[BAG_MAX], add[BAG_MAX], del[BAG_MAX];
     int an = 0, dn = 0, bad = 0;
     dbag_paid_back(c);
-    // (Shared progression: the upgrades themselves are back already, sinv_reload_restore)
-    if (!shared_prog_on()) dbag_paid_refund(c, "Obj_DungeonClearSeal", paid.orb, &paid.orb_n, false);
-    if (!sinv_pouch_on()) dbag_paid_refund(c, "Obj_KorokNuts", paid.seed, &paid.seed_n, true);
+    dbag_paid_refund(c, "Obj_DungeonClearSeal", paid.orb, &paid.orb_n, false);
+    dbag_paid_refund(c, "Obj_KorokNuts", paid.seed, &paid.seed_n, true);
     paid.orbs = paid.seeds = (BagPaidSeen){.count = -1};  // (counted from the pouch as it is after this)
     {
         int cn = dbag_read(cur), dead = dbag.n;
@@ -267,7 +267,8 @@ static void dbag_frame(Cpu *c, uint64_t now) {
     // (not after revive.pending: the way back to the partner takes ten seconds, and what is picked up meanwhile would count
     // as "used since". The copy is kept until then: a second death on the way loses nothing either.)
     if (!last_local.world_since_ns || !last_local.placed_since_ns || !sj_free() || spawn_hold() || !sj_restore_checked() ||
-        now - last_local.placed_since_ns < 1000000000ull || dbag_owed() || sinv_reload) return;
+        now - last_local.placed_since_ns < 1000000000ull || dbag_owed() ||
+        (sinv_reload && shared_inv_on())) return;  // (one pouch for all comes back first)
     dbag.state = 0;
     dbag_restore(c);
 }

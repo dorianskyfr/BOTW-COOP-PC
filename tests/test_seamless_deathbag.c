@@ -100,6 +100,9 @@ int main(void) {
         }
         CHECK(n == BAG_PAID_MAX && p[n - 1].level == BAG_PAID_MAX + 3);
     }
+    CHECK(bag_refund(false, false, false, true) == BAG_REFUND_OWN && bag_refund(false, false, true, false) == BAG_REFUND_OWN);
+    CHECK(bag_refund(false, false, true, true) == BAG_REFUND_NONE && bag_refund(true, true, true, true) == BAG_REFUND_NONE);
+    CHECK(bag_refund(true, true, false, true) == BAG_REFUND_SHARED && bag_refund(true, false, false, false) == BAG_REFUND_NONE);
     puts(fails ? "deathbag FAILED" : "deathbag ok");
     return fails != 0;
 }

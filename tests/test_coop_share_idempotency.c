@@ -974,8 +974,9 @@ static void test_s3_save_loaded(void) {
     reloadsync_apply(&cpu, fake_now_ns);
     assert(gdt_get_bool(CHEST) == 1);
     revive.since_ns = 1;  // (back from it, not next to the partner yet: a load now is one we chose)
+    sinv_reload = 2;
     shares_save_loaded();
-    assert(session_world_flag_n == 0);
+    assert(session_world_flag_n == 0 && sinv_reload == 0 && !revive.pending);
     revive.pending = false, revive.since_ns = 0;
     printf("PASS test_s3_save_loaded\n");
 }

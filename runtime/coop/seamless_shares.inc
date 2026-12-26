@@ -8,6 +8,7 @@
 // SAVAGEWIND_COOP_SHAREPARK=0: off, as before.
 #define SP_MAX 256
 static bool dbag_returning(void);  // (seamless_deathbag.inc: the pouch of before a death is not back yet)
+static int sinv_reload;  // (sharedinv.inc)
 static void dbag_forget(void), dbag_soon(void);
 static bool hostsave_on(void);  // (hostsave.inc)
 static void sp_twin_item(const EvItem *it, int origin);
@@ -219,6 +220,7 @@ static void shares_save_loaded(void) {
             menu_share_n);
     session_world_flag_n = 0, session_korok_max = -1, session_beast_loc = 0;
     dbag_forget();  // (a pouch still on its way back from a death is not for this save)
+    sinv_reload = 0, revive.pending = false;  // (nor the shared one, nor the way back to the partner)
     menu_share_n = 0;
     memset(&orb_wait, 0, sizeof orb_wait);
     orb_enter.area = 0;

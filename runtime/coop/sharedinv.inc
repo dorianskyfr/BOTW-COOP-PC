@@ -1587,12 +1587,13 @@ static void sinv_dev_frame(Cpu *c) {
 // loader's pouch is brought back to what it was: each kind, the rupees and the cooked dishes; nothing is sent. A load
 // the player chose (the pause menu) still goes as before. SAVAGEWIND_COOP_SINVRELOAD=0: off.
 // A Game Over's load runs no Demo025_2, so reload_guard() never sees it: a death (revive.pending) whose world went away.
+static bool sinv_restored;  // (Seamless: the last death's shared pouch did come back: a partner was there)
 static int sinv_reload;  // 1: a death's load is running, 2: over, restore at the next frame in the world
 static void sinv_reload_watch(void) {
     static int on_c = -1;
     if (!last_local.world_since_ns) {
         if (revive.pending && sinv_reload != 1 && sw_on_c(SINVRELOAD, &on_c)) {
-            sinv_reload = 1;
+            sinv_reload = 1, sinv_restored = false;
             LOG("[coop] sharedinv: a death's load begins: our pouch comes back to the shared one after it\n");
         }
     } else if (sinv_reload == 1 && local_in_world()) sinv_reload = 2;
@@ -1603,6 +1604,7 @@ static bool sinv_reload_restore(Cpu *c) {
     if (sinv_reload == 1 || local_paused() || spawn_hold() || framepace_in_event()) return true;
     sinv_reload = 0;
     if (!coop_net_players(5.0)) return false;  // (nobody else here: the save is what counts)
+    sinv_restored = shared_inv_on() && sinv.inv_was_on && sinv.prev_n >= 0;
     if (sinv_pouch_on() && sinv.prev_pouch[0]) {  // (Seamless: Hestu's slots too, first: room for what comes back)
         CoopSharedInv ev;
         int32_t seeds = sinv.prev_seeds, has = pouch_count_of("Obj_KorokNuts");

@@ -116,6 +116,13 @@ static inline int32_t bag_paid_back(BagPaid *p, int *n, int32_t level) {
     *n = w;
     return back;
 }
+// Where that goes. The shared settings bring back what the partners have, but only if one of them is here.
+typedef enum { BAG_REFUND_OWN, BAG_REFUND_SHARED, BAG_REFUND_NONE } BagRefund;
+static inline BagRefund bag_refund(bool shared_pouch, bool pouch_back, bool shared_upgrade, bool partner) {
+    if (shared_upgrade && partner) return BAG_REFUND_NONE;  // (the upgrade itself comes back)
+    if (!shared_pouch) return BAG_REFUND_OWN;
+    return pouch_back ? BAG_REFUND_SHARED : BAG_REFUND_NONE;  // (alone: the pouch is the save's, from before the payment)
+}
 // Nobody uses up nearly every kind they carry, to the last one, between two saves: the copy is not our pouch, then.
 // Nothing is taken for it.
 static inline bool bag_doubtful(const BagItem *want, int wn, const BagItem *have, int hn) {
