@@ -11,7 +11,9 @@
 // the receiver keeps those that arrive before a missing one (EvHold). The packets are the same as before.
 #pragma once
 #define EVQ_SOFT 128     // events waiting on a link above which short-lived effects are refused
+#ifndef EVQ_HARD
 #define EVQ_HARD 8192    // events waiting on a link at most (1 MB)
+#endif
 #define EVQ_WINDOW 128   // events under way at most
 #define EVQ_BURST 4      // event packets per link and send turn at most
 

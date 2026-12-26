@@ -252,6 +252,10 @@ static const char *sid_uid_of(int slot) {
         return "";
     return sid_peer[slot].uid;
 }
+static bool sid_known(int slot) {  // its hello came in this very session
+    return slot >= 0 && slot < COOP_MAX_PLAYERS && sid_peer[slot].uid[0] && sid_peer[slot].session &&
+           sid_peer[slot].session == coop_net_player_session(slot);
+}
 static bool sid_trusted(int slot) {
     if (slot < 0 || slot >= COOP_MAX_PLAYERS || slot == coop_net_my_id()) return true;
     const SjPeer *pe = &sid_peer[slot];

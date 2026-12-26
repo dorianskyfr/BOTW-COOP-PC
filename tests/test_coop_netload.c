@@ -3,7 +3,9 @@
 // checks that each other player's arrive once each, in order. A simulation on one PC, not a test over the internet.
 //   test_coop_netload                       the short set (CI)
 //   test_coop_netload PLAYERS EVENTS PER_FRAME SIM SECONDS [FREEZE_S] [EFFECTS_PER_FRAME]
-//     FREEZE_S: the last guest stops completely (network thread too) for that long while the others go on
+//     FREEZE_S: the last guest stops completely (network thread too) for that long while the others go on;
+//       SxN: every guest does, N times each, not all at the same moment
+//     SIM: delay ms, jitter ms (packets overtake each other), lost %, received twice %
 //     EFFECTS_PER_FRAME: short-lived effects sent on top (they may be refused, never at the cost of the others)
 #define _GNU_SOURCE
 #include <stdint.h>
@@ -64,6 +66,7 @@ static int lat_cmp(const void *a, const void *b) {
 static int player(int argc, char **argv) {
     if (argc < 11) return 2;
     int me = atoi(argv[2]), n = atoi(argv[3]), port = atoi(argv[4]), events = atoi(argv[5]), per = atoi(argv[6]);
+    int times = strchr(argv[9], 'x') ? atoi(strchr(argv[9], 'x') + 1) : 0, stops = 0;
     int secs = atoi(argv[8]), freeze = atoi(argv[9]), effects = atoi(argv[10]);
     set_env("SAVAGEWIND_COOP_SIM", argv[7]);
     set_env("SAVAGEWIND_COOP_BIND", "127.0.0.1");
@@ -93,11 +96,14 @@ static int player(int argc, char **argv) {
         id = coop_net_my_id();
         if (!ready && id >= 0 && __builtin_popcount(with) >= n - 1) ready = plat_now_ns(), cpu0 = cpu_s(), tx0 = net_tx_bytes, rx0 = net_rx_bytes;
         if (ready && plat_now_ns() - ready > 1500000000ull) {
-            if (freeze && me == n - 1 && !frozen && next >= events / 4) {
+            // (each stop of each guest at its own point of the events it sends)
+            bool stop = times ? me && stops < times && next >= events * (stops * (n - 1) + me) / ((n - 1) * times + 1)
+                              : me == n - 1 && !frozen && next >= events / 4;
+            if (freeze && stop) {
                 pthread_mutex_lock(&lock);  // (the network thread waits for it: nothing sent, nothing read)
                 nap(freeze * 1000);
                 pthread_mutex_unlock(&lock);
-                frozen = 1;
+                frozen = 1, stops++;
             }
             for (int k = 0; k < effects && next < events; k++) {
                 Load e = {(uint32_t)id, 0, 0};
@@ -190,5 +196,6 @@ int main(int argc, char **argv) {
     bad += run(exe, 2, "600", "4", "60,20,10", "20", "0", "2");
     bad += run(exe, 4, "400", "2", "60,20,5", "25", "6", "2");
     bad += run(exe, 8, "150", "1", "40,10,3", "25", "0", "1");
+    bad += run(exe, 5, "300", "1", "80,80,10,10", "40", "2x3", "1");  // (packets out of order, lost, twice; every guest away 3 times)
     return bad != 0;
 }

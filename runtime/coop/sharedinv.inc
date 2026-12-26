@@ -66,8 +66,12 @@ static bool sinv_peer_sessions(uint64_t sess[COOP_MAX_PLAYERS]) {
     bool changed = false;
     int me = coop_net_my_id();
     for (int p = 0; p < COOP_MAX_PLAYERS; p++) {
-        if (p == me) continue;
         uint64_t s = coop_net_player_session(p);
+        if (p == me) {  // (Seamless: ours is new when the host had given our place away, seamless_rejoin.inc)
+            changed |= sess[p] && s && sess[p] != s;
+            if (s) sess[p] = s;
+            continue;
+        }
         if (!s || sess[p] == s) continue;
         sess[p] = s;
         changed = true;

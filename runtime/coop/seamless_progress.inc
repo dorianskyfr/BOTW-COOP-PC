@@ -369,6 +369,10 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
         bool ok = sj_name_ok(w.flag, sizeof w.flag) && w.n_items <= SJ_ITEMS &&
                   ((w.kind == SJ_KIND_STEP && sj_step_index(w.flag) >= 0) ||
                    (w.kind == SJ_KIND_FLAG && seamless_story_flag(w.flag)));
+        if (ok && !sid_known(origin)) {  // (every game says hello first, on the same ordered link)
+            LOG("[seamless] entry refused from player %d: they did not say who they are\n", origin);
+            return true;
+        }
         if (!ok) {
             LOG("[seamless] entry refused from player %d: kind %u '%.40s'\n", origin, w.kind, w.flag);
             return true;
@@ -634,6 +638,13 @@ static void sj_catchup_frame(uint64_t now) {
     (void)now;
     int me = coop_net_my_id();
     if (me < 0) return;
+    // (we joined again under a new session, seamless_rejoin.inc: for the others we are somebody new, hello and all)
+    static uint64_t ours;
+    uint64_t mine = coop_net_player_session(me);
+    if (mine && mine != ours) {
+        if (ours) for (int p = 0; p < COOP_MAX_PLAYERS; p++) sj_out[p].sess = 0;
+        ours = mine;
+    }
     for (int p = 0; p < COOP_MAX_PLAYERS; p++) {
         if (p == me) continue;
         uint64_t s = coop_net_player_session(p);

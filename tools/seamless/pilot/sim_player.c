@@ -38,6 +38,7 @@ uint64_t plat_now_ns(void) {
 typedef struct { float pos[3]; uint32_t hashid; char flag[96]; uint32_t area; } Flag;  // (world.inc EvWorld)
 typedef struct { int32_t count; char name[64]; } Item;                                 // (world.inc EvItem)
 typedef struct { uint8_t kind, n_items, catchup, pad; char flag[80]; uint8_t who[16]; } Entry;  // (seamless_progress.inc)
+typedef struct { uint8_t ver, mode, pad[2]; char uid[33], play[33], name[32]; } Hello;        // (seamless_identity.inc)
 
 static CoopState st;
 static bool race;
@@ -82,6 +83,11 @@ int main(int argc, char **argv) {
     st.flags = COOP_FLAG_IN_WORLD, st.area = (uint32_t)crc32(0, (const Bytef *)"MainField", 9);
     for (int i = 0; i < 100 && (coop_net_my_id() < 0 || !coop_net_players(3.0)); i++) run_for(100);
     printf("%s: slot %d, players %x\n", argv[2], coop_net_my_id(), coop_net_players(3.0)), fflush(stdout);
+    Hello h = {.ver = 1, .mode = 0xff};
+    uint64_t id[2] = {plat_now_ns(), (uint64_t)crc32(0, (const Bytef *)argv[2], (uInt)strlen(argv[2]))};
+    snprintf(h.uid, sizeof h.uid, "%016llx%016llx", (unsigned long long)id[0], (unsigned long long)id[1]);
+    snprintf(h.name, sizeof h.name, "%s", argv[2]);
+    if (!getenv("SIM_NO_HELLO")) coop_net_send_event(202, &h, sizeof h);
     char l[256];
     pthread_t rd;
     if (pthread_create(&rd, NULL, reader, NULL)) return 4;

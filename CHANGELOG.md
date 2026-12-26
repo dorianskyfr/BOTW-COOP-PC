@@ -2,6 +2,12 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### Unreleased
+
+- Network: a player whose place the host had given away (30 seconds of silence in a full room, or too far behind) comes back
+  by itself, with what it had still to send. It was ignored until its game was closed. Tests: `tests/test_seamless_rejoin.c`.
+- Network: session numbers are drawn at random. Journal entries are taken only from a player who said who they are.
+
 ### 0.9.0-beta.10 (pre-release, 2026-12-26; protocol 246)
 
 - Rewards: a step whose items have not all arrived is never applied without them (it was after 60 seconds, and the reward was
