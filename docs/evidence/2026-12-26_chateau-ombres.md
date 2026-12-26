@@ -36,3 +36,15 @@ masque. Corrigé et revu chez les deux joueurs.
 
 L'Ombre d'eau n'a pas été vaincue : le pilote visait trop bas en deuxième phase et a fini ses flèches. Les Ombres de feu et de
 foudre du château, puis Ganon avec sa vie de départ, restent à jouer.
+
+## Suite du matin (version publiée en bêta 9)
+
+Deux instances sur un PC, points préparés, manette pilotée. Aucune des deux Ombres n'a été vaincue : ce ne sont pas des victoires.
+
+| Ombre | PV | Constat |
+| --- | --- | --- |
+| Eau | 2000 → 925 | deux ou trois morts chacun, dégâts et phase 2 communs. Le pilote touche peu l'Ombre en vol |
+| Feu | 2000 → environ 1000 | les dégâts des deux s'additionnent, l'invité reprend le combat quand l'hôte tombe. En phase 2, les bombes du pilote n'ont pas brisé le bouclier |
+
+Six morts pour l'hôte et trois pour l'invité contre l'Ombre de feu, sans plantage. Restent les fins de ces deux Ombres, l'Ombre de foudre et les PV
+de départ de Ganon.
