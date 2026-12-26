@@ -40,22 +40,50 @@ static void hw_hook(Cpu *c) {
         (unsigned long long)hw_u64(heap + 0x110), from);
 }
 
+// the same for the heaps the game makes inside another one: a name here is a heap that could not be made
+#define A_HEAP_TRYCREATE 0x7000003f10ull  // (size, &name, parent, alignment, direction, adjust)
+static HwFn hc_orig;
+static void hc_hook(Cpu *c) {
+    uint64_t size = c->x[0], name_at = hw_u64(c->x[1] + 8), parent = c->x[2];
+    char big[24] = "";  // (the lights' heap, 7 MB, made last in a stage: what is left there tells how full the stage is)
+    if (name_at && control_mem_peek(name_at, big, sizeof big - 1) && !memcmp(big, "act::ClusteredRenderer", 22) && parent)
+        heap_line(c, "for the lights", "stage", parent);
+    hc_orig(c);
+    if (c->x[0] || __atomic_fetch_add(&hw_n, 1, __ATOMIC_RELAXED) >= HW_LINES) return;
+    char name[49] = "?", up[49] = "?";
+    uint64_t ps = parent ? hw_u64(parent + 0x28) : 0;
+    if (!name_at || !control_mem_peek(name_at, name, sizeof name - 1)) snprintf(name, sizeof name, "?");
+    if (!ps || !control_mem_peek(ps, up, sizeof up - 1)) snprintf(up, sizeof up, "?");
+    name[48] = up[48] = 0;
+    LOG("[coop] heapwatch: no room to make \"%s\" (%llu bytes) in \"%s\" (%llu KB)\n", name, (unsigned long long)size, up,
+        (unsigned long long)hw_u64(parent + 0x40) >> 10);
+}
+
 #define A_EXPHEAP_CREATE 0x7001402b58ull  // sead::ExpHeap::create(size, &name, parent, alignment, direction, adjust)
 #define PARAM_HEAP_GAME 0x300000ull
-#define PARAM_HEAP 0x1800000ull
+// (Not more than needed: this heap and the stage's come out of the same memory. At 24 MB the stage of Ganon's room was
+// 4 MB short for its lights' heap, and the game crashed there on the next loading, a Game Over for example, seen 2026-12-26.
+// At 10 MB 10 MB are left over in the same place.)
+#define PARAM_HEAP 0xa00000ull
 static HwFn ph_orig;
 static uint64_t param_heap;
 static void ph_hook(Cpu *c) {
+    static uint64_t want;
+    if (!want) {
+        const char *e = getenv("SAVAGEWIND_COOP_PARAMHEAP_MB");  // (developer: another size)
+        int mb = e ? atoi(e) : 0;
+        want = mb >= 3 && mb <= 64 ? (uint64_t)mb << 20 : PARAM_HEAP;
+    }
     char name[17] = "";
     uint64_t s = c->x[0] == PARAM_HEAP_GAME ? hw_u64(c->x[1] + 8) : 0;
     if (!s || !control_mem_peek(s, name, sizeof name) || memcmp(name, "TmpActorParamMgr", 17)) { ph_orig(c); return; }
     Cpu saved = *c;
-    c->x[0] = PARAM_HEAP;
+    c->x[0] = want;
     ph_orig(c);
     bool grown = c->x[0] != 0;
     if (!grown) { *c = saved; ph_orig(c); }
     param_heap = c->x[0];
-    LOG("[coop] heaps: actor parameters: %llu MB%s\n", (unsigned long long)(grown ? PARAM_HEAP : PARAM_HEAP_GAME) >> 20,
+    LOG("[coop] heaps: actor parameters: %llu MB%s\n", (unsigned long long)(grown ? want : PARAM_HEAP_GAME) >> 20,
         grown ? " (the game's own: 3 MB)" : ", no room for more");
 }
 static void param_heap_line(Cpu *c, const char *why) {
@@ -65,6 +93,8 @@ static void heaps_init(void) {
     const char *e = getenv("SAVAGEWIND_COOP_HEAPWATCH");
     if (e && !strcmp(e, "1") && !hw_orig) {
         hw_orig = (HwFn)coop_detour((void *)dispatch_lookup(A_EXPHEAP_TRYALLOC), (void *)hw_hook);
+        hc_orig = (HwFn)coop_detour((void *)dispatch_lookup(A_HEAP_TRYCREATE), (void *)hc_hook);
+        if (!hc_orig) LOG("[coop] heapwatch: heap creation is not watched\n");
         LOG("[coop] heapwatch: %s\n", hw_orig ? "on" : "not possible with this game code");
     }
     if (look_on("SAVAGEWIND_COOP_PARAMHEAP") && !ph_orig) {

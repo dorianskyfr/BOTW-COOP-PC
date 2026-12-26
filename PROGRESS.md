@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-26 — 0.9.0-beta.8 : plantage au rechargement corrigé, dialogues à quatre
+
+Niveau E assisté, deux à quatre instances sur un PC, points préparés. Le plantage des bêtas 5 et 6 au rechargement en plein air est reproduit, expliqué et corrigé ([relevé](docs/evidence/2026-12-26_plantage-rechargement.md)). Un joueur en attente peut répondre quand celui qui choisit ne répond pas ([relevé](docs/evidence/2026-12-25_dialogues-lances-par-la-carte.md)). Protocole 245.
+
 ## 2026-12-25 — 0.9.0-beta.6 : Sidon, roi Zora, Impa et Riju à deux
 
 Niveau E assisté, deux instances sur un PC, points préparés. Les scènes lancées par la carte attendent l'accord de tous et vont au bout chez les deux joueurs ([relevé](docs/evidence/2026-12-25_dialogues-lances-par-la-carte.md)). Protocole 245.

@@ -17,7 +17,7 @@ pas été reproduit sur PC. Le second plantage a été reproduit, avec la réser
 
 ## Corrections
 - Chaque vêtement reçoit assez de mémoire à lui (`Co-op/build_overlay.py`) : 0 Ko pris dans le secours.
-- La réserve des fiches passe à 24 Mo (`SAVAGEWIND_COOP_PARAMHEAP=0` : taille d'origine).
+- La réserve des fiches passe à 24 Mo (`SAVAGEWIND_COOP_PARAMHEAP=0` : taille d'origine). **Trop grand : ramené à 10 Mo le 26 décembre**, voir [le plantage au rechargement](2026-12-26_plantage-rechargement.md).
 - Les vêtements restent pendant les combats (`SAVAGEWIND_COOP_ARMORBOSS=1` : comme avant).
 - Un partenaire qui arrive n'est montré qu'une fois habillé et coiffé (`SAVAGEWIND_COOP_DRESS=0` : comme avant).
 

@@ -2,8 +2,11 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
-### Unreleased
+### 0.9.0-beta.8 (pre-release, 2026-12-26; protocol 245)
 
+- Crash fixed (betas 5 and 6): loading a save, or a Game Over, in the open world closed the game. The heap given to the
+  actors' parameters (24 MB) left the open world's stage without room for its lights; it is now 10 MB, enough for every
+  piece of clothing and held object of the partners.
 - Launcher: a launcher update stopped for a passing reason (the game open, a full disk) is offered again; only a version
   that does not open on this PC is set aside.
 - Shared conversations: when the player who picks the answers says nothing for 45 seconds, a player who is waiting can hold
