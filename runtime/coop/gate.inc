@@ -172,14 +172,16 @@ static bool gdt_set_bool(Cpu *c, const char *name, bool val) {
 // (whether triggered locally or shared by a partner), plus high-water HiddenKorok_Number. When a player dies and
 // reloads an older disk save, BOTW rolls those flags back to 0; reloadsync_apply() restores them after the reload
 // without re-broadcasting them. SAVAGEWIND_COOP_RELOADSYNC=0 turns it off.
-#define SESSION_FLAGS_MAX 512
-static struct {
+// (Seamless: it was 512, less than a long session picks up: after a death the later chests were shut again, their items kept)
+#define SESSION_FLAGS_MAX 16384
+static struct SessionFlag {
     char flag[80];
     uint32_t crc;
     uint32_t hashid;
     uint32_t area;
-} session_world_flags[SESSION_FLAGS_MAX];
-static int session_world_flag_n;
+    bool keys;  // (Seamless: it gave a small key)
+} *session_world_flags;
+static int session_world_flag_n, session_world_flag_cap;
 static int32_t session_korok_max = -1;
 static uint8_t session_beast_loc;  // (#114: bit b = Location_Remains<beast_tab[b]> restored on death reload)
 static bool reloadsync_on(void) {
@@ -197,19 +199,32 @@ static void session_flag_record(const char *flag, uint32_t hashid, uint32_t area
             return;
         }
     }
-    if (session_world_flag_n >= SESSION_FLAGS_MAX) return;
+    if (session_world_flag_n >= session_world_flag_cap) {
+        int cap = session_world_flag_cap ? 2 * session_world_flag_cap : 512;
+        struct SessionFlag *p = cap <= SESSION_FLAGS_MAX ? realloc(session_world_flags, sizeof *p * (size_t)cap) : NULL;
+        if (!p) return;
+        session_world_flags = p, session_world_flag_cap = cap;
+    }
     snprintf(session_world_flags[session_world_flag_n].flag, sizeof session_world_flags[session_world_flag_n].flag, "%s", flag);
     session_world_flags[session_world_flag_n].crc = crc;
     session_world_flags[session_world_flag_n].hashid = hashid;
     session_world_flags[session_world_flag_n].area = area;
+    session_world_flags[session_world_flag_n].keys = false;
     session_world_flag_n++;
+}
+static void session_flag_keys(const char *flag) {  // (Seamless: small keys are the save's: after a death their chest is too)
+    for (int i = 0; i < session_world_flag_n; i++)
+        if (!strcmp(session_world_flags[i].flag, flag)) session_world_flags[i].keys = true;
 }
 
 static void korok_found(const char *flag, uint32_t hid, const float me[3]);  // (korok.inc, KOROKSTAND)
+static void sp_chest_ours(const EvWorld *w, const EvItem *items, int n);  // (seamless_shares.inc)
 static void acq_send(void) {
     if (!acq.open) return;
     acq.open = false;
     session_flag_record(acq.w.flag, acq.w.hashid, acq.w.area);
+    if (acq.keys > 0) session_flag_keys(acq.w.flag);
+    sp_chest_ours(&acq.w, acq.items, acq.n);
     seamless_note_local(acq.w.flag, acq.w.hashid, acq.items, acq.n, acq.rupees);  // (Seamless: journal)
     bool ok = coop_net_send_event(EV_WORLD, &acq.w, sizeof acq.w);
     for (int i = 0; i < acq.n && ok; i++) ok = coop_net_send_event(EV_ITEM, &acq.items[i], sizeof acq.items[i]);
@@ -624,6 +639,7 @@ static bool menushare_on(void) {
     if (on < 0) on = sw_on(MENUSHARE);
     return on;
 }
+static bool dbag_returning(void);  // (Seamless: the pouch of before a death is not back yet: what came now would be taken)
 static int32_t share_item_count(Cpu *c, const char *name) {
     if (!strcmp(name, FOUND_KEY_NAME)) {
         int32_t k = -1;
@@ -636,6 +652,7 @@ static int32_t share_item_count(Cpu *c, const char *name) {
     return pouch_count_of(name);
 }
 #include "orbcatch.inc"  // (ORBCATCH) the orbs of shrines caught up with Shared progression
+static void shares_forget(void);  // (seamless_shares.inc)
 static void share_boot_reset(void) {
     orbcatch_reset();
     memset(&orb_enter, 0, sizeof orb_enter);
@@ -650,6 +667,7 @@ static void share_boot_reset(void) {
     memset(peer_ev_clear_done, 0, sizeof peer_ev_clear_done);
     memset(peer_ev_map, 0, sizeof peer_ev_map);
     memset(peer_ev_clear_name, 0, sizeof peer_ev_clear_name);
+    shares_forget();  // (Seamless)
 }
 static void menu_share_push(const char *name, int32_t count, bool from_chest, bool dedup_event, int32_t had, uint64_t now,
                             const struct WBonus *b, int bn) {
@@ -670,7 +688,7 @@ static void menu_share_push(const char *name, int32_t count, bool from_chest, bo
 }
 static void menu_share_frame(Cpu *c, uint64_t now) {
     if (!menu_share_n) { menu_share_calm_ns = 0; return; }
-    if (!local_in_world() || local_paused() || spawn_hold()) { menu_share_calm_ns = 0; return; }
+    if (!local_in_world() || local_paused() || spawn_hold() || dbag_returning()) { menu_share_calm_ns = 0; return; }
     if (!menu_share_calm_ns) { menu_share_calm_ns = now; return; }
     if (now - menu_share_calm_ns < MENU_SHARE_SETTLE_NS) return;
     int n = menu_share_n;
@@ -888,6 +906,12 @@ static void sk_clear(const char *why) {
     if (sk_n) LOG("[coop] session kills: %d forgotten (%s)\n", sk_n, why);
     sk_n = 0, sk_send_i = -1;
     memset(sk_slot, 0, sizeof sk_slot);
+    // (Seamless: the moon brings placed weapons and items back too: not taken away again after a later death)
+    int w = 0;
+    for (int i = 0; i < session_world_flag_n; i++)
+        if (strncmp(session_world_flags[i].flag, "MainField_Weapon_", 17) && strncmp(session_world_flags[i].flag, "MainField_Item_", 15))
+            session_world_flags[w++] = session_world_flags[i];
+    session_world_flag_n = w;
 }
 // (enemies_frame.inc) an enemy set up and alive here that the session knows is dead and whose flag is on: it dies
 static bool sk_dead(uint32_t h) { return sk_on() && sk_has(h); }
@@ -931,6 +955,7 @@ static void sk_frame(Cpu *c) {
 }
 
 #include "../coop_ownstory.h"  // (Seamless)
+#include "seamless_shares.inc"  // (Seamless, SHAREPARK)
 // A peer's event (game thread).
 static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
     float me[3];
@@ -942,7 +967,8 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         peer_world_chest = false, peer_world_map = false;
         peer_clear_name[0] = 0, peer_clear_done_before = false;
         kor_hold_last = -1;
-        seamless_live_hold(NULL, seamless_ev_origin);  // (Seamless: the items to come are this flag's)
+        sp_next_share(seamless_ev_origin);  // (Seamless)
+        if (!sp_replaying) seamless_live_hold(NULL, seamless_ev_origin);  // (Seamless: the items to come are this flag's)
         if (ownstory_on() && ownstory_theirs(w.flag)) { peer_world_taken = false; return; }  // (Seamless: free co-op)
         // (BEASTCATCHUP, beast.inc) the partner's boss fight is on: never set raw here, our own start is played
         if (beast_appear_from_partner(w.flag, w.area)) { peer_world_taken = false; return; }
@@ -1059,8 +1085,12 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         static int kr_c = -1;
         bool korok = strstr(w.flag, "_Npc_HiddenKorok") != NULL && sw_on_c(KOROKRADIUS, &kr_c);
         float eff_radius = (enemy_chest || korok) && share_radius() < 120.0f ? 120.0f : share_radius();
+        // (Seamless: with one pouch for all, a chest's content is in ours at any distance: opened here again, everyone had it
+        // twice. Another shrine's stays shut: a small key counts only there.)
+        bool pooled = shared_inv_on() && w.hashid && strstr(w.flag, "_TBox_") && sw_on(CHESTFAR) &&
+                      (same_area || w.area == crc_of("MainField"));
         peer_world_taken = local_in_world() &&
-                           (global_prog || (same_area && (dist_check < eff_radius || whole_shrine || whole_beast || whole_castle)));
+                           (sp_replaying || pooled || global_prog || (same_area && (dist_check < eff_radius || whole_shrine || whole_beast || whole_castle)));
         if (!peer_world_taken) {
             // Leave far chests closed here when items are not given so the partner can still open them upon arrival.
             // (2026-11-17, play report: "the other players must not be able to open the chest once one player opened
@@ -1070,6 +1100,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             if (w.hashid && strstr(w.flag, "_TBox_") && same_area && local_in_world() &&
                 enemyloot_on() && sw_on(CHESTFAR) && gdt_get_bool(w.flag) == 0) {
                 gdt_set_bool(c, w.flag, true);
+                session_flag_record(w.flag, w.hashid, w.area);
                 applied[applied_next].crc = crc_of(w.flag), applied[applied_next].at_ns = plat_now_ns();
                 applied_next = (applied_next + 1) % 64;
                 struct HashHit hit = {w.hashid, 0};
@@ -1086,6 +1117,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             if (w.hashid && !strstr(w.flag, "_TBox_") && same_area && local_in_world() && enemyloot_on() &&
                 gdt_get_bool(w.flag) == 0) {
                 gdt_set_bool(c, w.flag, true);
+                session_flag_record(w.flag, w.hashid, w.area);  // (Seamless)
                 applied[applied_next].crc = crc_of(w.flag), applied[applied_next].at_ns = plat_now_ns();
                 applied_next = (applied_next + 1) % 64;
                 struct HashHit hit = {w.hashid, 0};
@@ -1126,6 +1158,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         // whether hashid is set or Shared progression is on (e.g. Water_Relic_ArmorSend giving two Zora Armors).
         if (gdt_get_bool(w.flag) == 1) {
             peer_world_taken = false;
+            sp_chest_theirs(&w, seamless_ev_origin);
             LOG("[coop] share from the other player: %s - already %s here: items not given twice\n",
                 w.flag, w.hashid ? "taken" : "done");
             return;
@@ -1136,7 +1169,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             return;
         }
         // (Seamless: a quest step while we are in a menu or a fight waits with its reward, in the journal's queue)
-        if (global_prog && !w.hashid && seamless_live_hold(&w, seamless_ev_origin)) return;
+        if (global_prog && !w.hashid && !sp_replaying && seamless_live_hold(&w, seamless_ev_origin)) return;
         // (QUESTBUSY, #118 bug 3) our own minigame of a quest runs (saving is off): its timer is only taken down by
         // our own Failed / Finish scene, so the partner's step waits until it has ended
         if (global_prog && !w.hashid && far_quest_flag(w.flag) && questbusy_hold(w.flag)) {
@@ -1155,10 +1188,15 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             float cx = LDF32(chest.a + ACTOR_MTX + 12) - me[0], cz = LDF32(chest.a + ACTOR_MTX + 44) - me[2];
             if (cx * cx + cz * cz < 16.0f && chest_is_ours_now(chest.a, w.hashid)) {
                 peer_world_taken = false;
+                sp_chest_theirs(&w, seamless_ev_origin);
                 LOG("[coop] share from the other player: %s - we are opening it ourselves right now: chest left "
                 "alone, their items not given\n", w.flag);
                 return;
             }
+        }
+        if (sp_hold(&w, seamless_ev_origin, area)) {  // (Seamless: the flag and its items together, once we are free)
+            peer_world_taken = false;
+            return;
         }
         peer_world_chest = w.hashid && strstr(w.flag, "_TBox_");
         peer_world_map = w.hashid != 0;
@@ -1179,6 +1217,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         if (global_prog) orbcatch_flag(w.flag, area, plat_now_ns());
         if (!w.hashid) quest_take_note(w.flag);  // (QUESTTAKE)
         session_flag_record(w.flag, w.hashid, w.area);
+        sp_note_flag(w.flag, seamless_ev_origin);
         seamless_note_peer(w.flag, w.hashid, seamless_ev_origin);  // (Seamless: journal)
         applied[applied_next].crc = crc_of(w.flag), applied[applied_next].at_ns = plat_now_ns();
         applied_next = (applied_next + 1) % 64;
@@ -1291,13 +1330,15 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
     } else if (type == EV_ITEM && len == (int)sizeof(EvItem)) {
         EvItem it;
         memcpy(&it, data, sizeof it);
+        if (sp_item(&it, seamless_ev_origin)) return;  // (Seamless: kept with its share)
         struct WBonus bonus[WB_MAX];
         int bonus_n = wb_unpack(it.name, sizeof it.name, bonus);  // (WEAPONBONUS)
         it.name[sizeof it.name - 1] = 0;
         if (korok_hold_item(&it)) return;  // (KOROKOWN: kept with its held flag)
         if (!peer_world_taken || it.count <= 0 || it.count > 999) return;
-        if (seamless_live_item(&it, seamless_ev_origin)) return;  // (Seamless: kept with its step)
+        if (!sp_replaying && seamless_live_item(&it, seamless_ev_origin)) return;  // (Seamless: kept with its step)
         seamless_note_peer_item(it.name, it.count, seamless_ev_origin);  // (Seamless: journal)
+        if (!strcmp(it.name, FOUND_KEY_NAME)) sp_keys_from(seamless_ev_origin);  // (Seamless)
         if (!strcmp(it.name, FOUND_RUPEE_NAME) && !foundrupees_on()) {
             LOG("[coop] share from the other player: rupees x%d not added (%s)\n", it.count,
                 shared_rupees_on() ? "Share rupees is on: one wallet" : "SAVAGEWIND_COOP_FOUNDRUPEES=0");
@@ -1339,7 +1380,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             LOG("[coop] share from the other player: %s x%d stays theirs (one world)\n", it.name, it.count);
             return;
         }
-        if (menushare_on() && (local_paused() || spawn_hold())) {
+        if (menushare_on() && (sp_busy() || (spawn_hold() && !sp_on()))) {
             bool dedup_ev = !peer_world_map && (spawn_hold() || framepace_in_event());
             int32_t base = dedup_ev ? share_item_count(c, it.name) : -1;
             menu_share_push(it.name, it.count, peer_world_chest, dedup_ev, base, plat_now_ns(), bonus, bonus_n);
@@ -1500,6 +1541,7 @@ static void give_shared_item_bonus(Cpu *c, const char *name, int count, const st
             if (k < pouch_prev_n) pouch_prev[k].count += gained;
         }
         sharedinv_note_applied(it.name, gained);
+        dbag_soon();  // (Seamless)
         LOG("[coop] share from the other player: got %s x%d (pouch %d -> %d)\n", it.name, it.count, had, now_has);
         // (2026-11-21, 11-20 evening play: the host opened a chest, the partner's weapon pouch was full, she got
         // nothing.) A weapon / shield / bow that did not fit is put on the ground at our Link instead, as the game
@@ -1512,6 +1554,7 @@ static void give_shared_item_bonus(Cpu *c, const char *name, int count, const st
                 uint64_t a = spawn_now(c, it.name, p);
                 LOG("[coop] share from the other player: %s did not fit in the pouch: put on the ground here (%s)\n",
                     it.name, a ? "made" : "refused");
+                if (!a) menu_share_push(it.name, count, false, false, -1, plat_now_ns(), b, bn);  // (Seamless: tried again)
             }
         }
     }
@@ -1772,7 +1815,7 @@ static void world_frame(Cpu *c) {
     chest_early_frame(c);
     chest_lid_frame(c);
     getdemo_frame(c);
-    if ((orb_wait.count || orb_wait.other) && local_in_world() && !(menushare_on() && (local_paused() || spawn_hold()))) {  // (a shared spirit orb held while we were in the shrine)
+    if ((orb_wait.count || orb_wait.other) && local_in_world() && !(menushare_on() && (local_paused() || spawn_hold() || dbag_returning()))) {  // (a shared spirit orb held while we were in the shrine)
         char area[96];
         local_area(area, sizeof area);
         if (strncmp(area, "CDungeon", 8) || plat_now_ns() > orb_wait.until_ns) {
@@ -1831,6 +1874,7 @@ static void world_frame(Cpu *c) {
         }
     }
     menu_share_frame(c, now);
+    sp_frame(c, now), sp_twin_frame(c);  // (Seamless)
     {
         uint16_t type;
         int len;
@@ -1899,6 +1943,7 @@ static void world_frame(Cpu *c) {
         if (strncmp(oa, "CDungeon/", 9)) orb_enter.area = 0;
         else if (orb_enter.area != here || orbs < orb_enter.had) {  // (fewer: an older save was loaded)
             orb_enter.area = here, orb_enter.had = orbs;
+            sp_orbs_now(orbs);  // (Seamless)
             snprintf(orb_enter.name, sizeof orb_enter.name, "%.15s", oa + 9);
         }
     }
@@ -2836,7 +2881,7 @@ static void leave_follow(Cpu *c) {
         uint64_t pi = player_info_ptr();
         if (pi) memcpy(me, (const void *)(uintptr_t)(pi + 0x88), 12);
         struct PedestalCtx x = {{me[0], me[1], me[2]}, 1e9f, 0};
-        if (gdt_get_bool(clear) == 1) {
+        if (gdt_get_bool(clear) == 1 || sp_waits(clear)) {  // (Seamless: or its clear waits with its orb)
             walk_actors(c, goal_exit_name, shrine_pedestal_seen, &x);
             if (!x.actor) {
                 LOG("[coop] gate: the other player left %s (cleared here): its exit platform is not loaded; stay\n", area);
@@ -2898,7 +2943,7 @@ static void reloadsync_apply(Cpu *c, uint64_t now) {
     int restored = 0, locked = 0, removed = 0;
     for (int i = 0; i < session_world_flag_n; i++) {
         const char *flag = session_world_flags[i].flag;
-        if (gdt_get_bool(flag) != 0) continue;
+        if (gdt_get_bool(flag) != 0 || session_world_flags[i].keys) continue;  // (Seamless: a small key's chest: opened again)
         if (!gdt_set_bool(c, flag, true)) continue;
         restored++;
         applied[applied_next].crc = session_world_flags[i].crc, applied[applied_next].at_ns = now;

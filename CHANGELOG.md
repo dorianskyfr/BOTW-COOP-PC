@@ -2,6 +2,18 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### Unreleased (protocol 246)
+
+- Chests: a partner's chest and what it gave arrive together, once we are out of the menu, the scene, the ground or a death.
+  A save made in between had the chest open and its item missing.
+- Chests: a save loaded by choice, a restart or a game alone between two sessions forgets the session's chests. A later death
+  set them open on a save that did not have their items.
+- Chests: more than 512 chests and steps in one session are all kept over a death.
+- Shrines: one spirit orb each, also when several partners clear the same shrine or when we are in a menu meanwhile.
+- Deaths: the paraglider, the Master Sword, the Thunder Helm and Hestu's maracas received since the save are given back once.
+- Shared inventory: a chest two players open at the same moment gives its content once, and one opened far away is shut for all.
+- Tests: `tests/test_coop_share_idempotency.c`. `SAVAGEWIND_COOP_SHAREPARK=0` turns the waiting off.
+
 ### 0.9.0-beta.11 (pre-release, 2026-12-26; protocol 246)
 
 - Network: a player whose place the host had given away (30 seconds of silence in a full room, or too far behind) comes back

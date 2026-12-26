@@ -109,3 +109,6 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Plat donné pendant une reconnexion | A | idem | En jeu : dons normaux et croisés seulement |
 | Endurance, 8 joueurs, 25 min | S | idem | Aucun vrai jeu |
 | Sauvegardes après 7 arrêts forcés | E | idem | Coupure de courant non couverte |
+| Coffre et contenu reçus ensemble : menu, mort, ancienne sauvegarde, ouverture simultanée, coupure de 31 s | A, E (2 instances) | [coffres](evidence/2026-12-26_coffres-et-duplications.md) | Points préparés |
+| Un seul emblème par joueur au sanctuaire | A, E (2 instances) | [coffres](evidence/2026-12-26_coffres-et-duplications.md) | Un sanctuaire, invité en menu |
+| Inventaire partagé : coffre ouvert à deux ou de loin ; petites clés | A | [coffres](evidence/2026-12-26_coffres-et-duplications.md) | Pas en jeu |
