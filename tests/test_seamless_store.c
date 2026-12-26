@@ -164,14 +164,19 @@ static void s4(void) {
           !ss_item_single("Obj_KorokNuts") && !ss_item_single("Item_Fruit_A") && !ss_item_single("Weapon_Sword_001"));
     // the sender goes on without the rest; the same entry comes again, from them or from somebody else
     SsFrom c = {.origin = 2, .session = 5, .want = 3, .got = 2};
-    CHECK(ss_copy_of(&c, false, true, 2) == SS_AGAIN && ss_copy_of(&c, false, true, 3) == SS_OTHER);
-    CHECK(ss_copy_of(&c, true, true, 3) == SS_SAME);  // (our own journal's)
+    CHECK(ss_copy_of(&c, false, true, 2, 2, 3) == SS_AGAIN && ss_copy_of(&c, false, true, 3, 2, 3) == SS_OTHER);
+    CHECK(ss_copy_of(&c, true, true, 3, 0, 3) == SS_SAME);  // (our own journal's)
     c.ended = true;
     CHECK(ss_items_state(&c, 5, 0) == SS_DROP);
     c.got = 3;
     CHECK(ss_items_state(&c, 5, 0) == SS_READY && ss_items_state(&c, 0, 0) == SS_READY);
-    CHECK(ss_copy_of(&c, false, true, 3) == SS_SAME && ss_copy_of(&c, false, true, 2) == SS_SAME);
-    CHECK(ss_copy_of(&c, false, false, 3) == SS_OTHER);  // (never applied: its sender is not trusted)
+    CHECK(ss_copy_of(&c, false, true, 3, 3, 3) == SS_SAME && ss_copy_of(&c, false, true, 2, 3, 3) == SS_SAME);
+    CHECK(ss_copy_of(&c, false, false, 3, 3, 3) == SS_OTHER);  // (never applied: its sender is not trusted)
+    CHECK(ss_copy_of(&c, false, true, 3, 2, 3) == SS_SAME);  // (one item was refused here: it would be with this copy too)
+    // a step held live, its sender gone before the reward; then somebody's journal has it whole (its reward was lost)
+    SsFrom live = {.origin = 2};
+    CHECK(ss_copy_of(&live, false, true, 3, 0, 2) == SS_OTHER && ss_copy_of(&live, false, true, 2, 0, 2) == SS_AGAIN);
+    CHECK(ss_copy_of(&live, false, true, 3, 2, 2) == SS_SAME && ss_copy_of(&live, false, true, 3, 0, 0) == SS_SAME);
     SsFrom none = {0};
     CHECK(ss_items_state(&none, 0, 0) == SS_READY);
 }

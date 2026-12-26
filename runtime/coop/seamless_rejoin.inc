@@ -1,4 +1,4 @@
-// Part of runtime/coop_net.c (network thread, `lock` held). BOTW Seamless Coop: a guest whose place the host gave away
+// Part of runtime/coop_net.c (network thread, `lock` held unless said). BOTW Seamless Coop: a guest whose place the host gave away
 // comes back without closing the game.
 //
 // The host frees the place of a guest silent for 30 s when somebody else needs it, or one so far behind that what waits
@@ -12,6 +12,14 @@
 static struct { uint64_t session; uint32_t in_last; } over[16];  // (host) the last places given away
 static int over_next;
 
+// (network thread, lock not held) That guest's game knows the answer below: only such a one loses its place for what waits.
+static bool same_addr(const struct sockaddr_in *a, const struct sockaddr_in *b);
+static void rejoin_hello_rx(const struct sockaddr_in *from) {
+    pthread_mutex_lock(&lock);
+    for (int g = 1; host_mode && g < COOP_MAX_PLAYERS; g++)
+        if (conn[g].used && same_addr(from, &conn[g].addr)) conn[g].rejoins = true;
+    pthread_mutex_unlock(&lock);
+}
 static void rejoin_note(int g) {  // before the link of guest g is reset
     over[over_next].session = conn[g].session, over[over_next].in_last = wl[g].in_last;
     over_next = (over_next + 1) % 16;

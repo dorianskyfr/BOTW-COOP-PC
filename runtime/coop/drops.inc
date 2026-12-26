@@ -253,6 +253,12 @@ static struct {
 static int drop_pending_n;
 // our recent pick-ups of shared drops (id: the drop's id when we told the other game, 0 = not told / race settled)
 static struct { char name[COOP_DROP_NAME]; uint64_t at_ns; uint32_t id; } drop_picked[16];  // (Seamless: was 4)
+static void drop_picked_note(const char *name, uint32_t id, uint64_t now) {
+    int k = 0;
+    for (int j = 1; j < 16; j++) if (drop_picked[j].at_ns < drop_picked[k].at_ns) k = j;
+    snprintf(drop_picked[k].name, sizeof drop_picked[k].name, "%s", name), drop_picked[k].at_ns = now;
+    drop_picked[k].id = id;
+}
 #include "seamless_race.h"
 static bool drop_race_ours(void) { return ss_race_keep(coop_net_my_id(), world_ev_origin, coop_net_is_host()); }  // (Seamless)
 // ---- (2026-11-12, play-test 4: picking up a dropped item at the same moment duplicated it)
@@ -1019,6 +1025,7 @@ static void drops_race_frame(Cpu *c, uint64_t now, bool paused) {
             snprintf(tmp.name, sizeof tmp.name, "%s", drop_race[i].name);
             LOG("[coop] drops: %s (id %08x) picked up in both games at once: we keep it\n", tmp.name, tmp.id);
             drop_gone_send(&tmp, COOP_DROP_PICKED);
+            drop_picked_note(tmp.name, tmp.id, now);  // (Seamless: a third player's pick-up may still come)
         }
         drop_race[i--] = drop_race[--drop_race_n];
     }
@@ -1070,6 +1077,9 @@ static void drops_ev(Cpu *c, uint16_t type, const uint8_t *data, int len) {
                 return;
             }
         }
+        if (g.reason == COOP_DROP_PICKED && !drop_race_ours())  // (Seamless: a third player took it too while we watch our pouch)
+            for (int k = 0; k < drop_race_n; k++)
+                if (drop_race[k].id == g.id) drop_race[k].give = true;
         treedrop_gone_add(g.id);  // (TREEDROP: picked up / gone there: never made again here)
         struct Drop *d = drop_by_id(g.id);
         int fk = d ? -1 : drop_far_find(g.id);
@@ -1735,10 +1745,7 @@ static void drops_frame(Cpu *c) {
                 else LOG("[coop] drops: we picked up our %s again (id %08x, never shared)\n", d->name, d->id);
                 LOG("[coop] drops: picked up %s: pouch %d -> %d (its durability was %d)\n", d->name, d->base, now_has,
                     d->life);
-                int k = 0;
-                for (int j = 1; j < 16; j++) if (drop_picked[j].at_ns < drop_picked[k].at_ns) k = j;
-                snprintf(drop_picked[k].name, sizeof drop_picked[k].name, "%s", d->name), drop_picked[k].at_ns = now;
-                drop_picked[k].id = d->sent && one ? d->id : 0;
+                drop_picked_note(d->name, d->sent && one ? d->id : 0, now);
                 drop_forget(d), i--;
                 continue;
             }

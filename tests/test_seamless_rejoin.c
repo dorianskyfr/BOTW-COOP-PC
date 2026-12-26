@@ -2,13 +2,17 @@
 // runtime/coop_net.c over loopback UDP. Shorter delays than the game's, so that it ends. A simulation on one PC.
 //   full:  silent while the room is full: somebody else takes its place, then leaves
 //   queue: silent for so long that the host cannot keep what waits for it (evq_full_player)
-// In both it must be a player again, under a new session (the journal is then sent to it again), what it had sent must
+//   old:   the same, with a guest of a version that does not know how to come back: it keeps its place and its session
+//          (it was ignored until its game was closed), and only misses some of what the host sent
+// In the first two it must be a player again, under a new session (the journal is then sent to it again), what it had sent must
 // reach the host once each, in order, and what the host sends after that must reach it.
 #define _GNU_SOURCE
 #include <stdint.h>
 #define CONN_LIVE_NS 1500000000ull
 #define CONN_FORGET_NS 3000000000ull
 #define EVQ_HARD 300
+static unsigned hello_bit = 0x100;
+#define SZ_HELLO_REJOINS hello_bit
 #include "coop_net.c"
 #include "coop_steam.c"
 #ifndef _WIN32
@@ -78,7 +82,8 @@ static void frame(int who) {
     nap(16);
 }
 static int player(const char *role, const char *mode, int port) {
-    bool host = !strcmp(role, "host"), full = !strcmp(mode, "full");
+    bool host = !strcmp(role, "host"), full = !strcmp(mode, "full"), old = !strcmp(mode, "old");
+    if (old && !host) hello_bit = 0x300;
     set_env("SAVAGEWIND_COOP_BIND", "127.0.0.1");
     if (full) set_env("SAVAGEWIND_COOP_MAX_PLAYERS", "2");
     CoopNetConfig c = {.mode = host ? COOP_MODE_HOST : COOP_MODE_JOIN, .port = host ? port : 0};
@@ -108,7 +113,7 @@ static int player(const char *role, const char *mode, int port) {
             } else if (first && t() < 17) say((uint32_t)++next_seq);
             if (t() > 17 && !ended) ended = say(LAST);
         }
-        bool ok = got == N_GUEST && !wrong && !gaps && now != first;
+        bool ok = got == N_GUEST && !wrong && !gaps && (now != first) == !old;
         printf("host: %u of the guest's %d events, %u wrong, %u missing, session %s\n", got, N_GUEST, wrong, gaps,
                now != first ? "new" : "the SAME"), fflush(stdout);
         _Exit(!ok);
@@ -133,7 +138,7 @@ static int player(const char *role, const char *mode, int port) {
     bool renewed = coop_net_player_session(coop_net_my_id()) != mine;
     printf("guest: %u events, %u wrong, %s, the host's last one %s, slot %d\n", got, wrong, renewed ? "new session" : "SAME session",
            ended ? "came" : "NEVER came", coop_net_my_id()), fflush(stdout);
-    _Exit(!(ended && !wrong && renewed));
+    _Exit(!(ended && !wrong && renewed == !old));
 }
 static int run(const char *exe, const char *mode) {
     static int port;
@@ -181,5 +186,6 @@ int main(int argc, char **argv) {
     int bad = 0;
     bad += run(exe, "full");
     bad += run(exe, "queue");
+    bad += run(exe, "old");
     return bad != 0;
 }

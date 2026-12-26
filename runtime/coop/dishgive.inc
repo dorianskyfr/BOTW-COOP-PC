@@ -32,6 +32,7 @@ static bool dish_back_taken;
 static CoopDishResult dish_last_result[COOP_MAX_PLAYERS];  // per giver: our last answer (sent again for a repeat)
 static bool dish_reply[COOP_MAX_PLAYERS];
 static bool dish_queued, dish_returning;
+#include "seamless_dish.h"
 static uint64_t dish_id, dish_next_send, dish_next_scan, dish_mem;
 // The menu (render thread) only hands a request over (dish_req + dish_req_pending) and reads dish_can_give; the pouch
 // and the transfer state stay on the game thread.
@@ -131,6 +132,7 @@ static bool dish_start(const CoopDish *dish, int pid) {
     if (pid < 0) pid = dish_nearest(o.area, false);
     if (me < 0 || pid < 0 || !dish_player_near(pid, o.area) || !coop_net_dish_session(pid, &o.from, &o.to)) return false;
     o.from_pid = (uint8_t)me, o.to_pid = (uint8_t)pid;
+    if (!dish_id) dish_id = sdi_first(o.from);  // (Seamless: our session, drawn at random)
     o.id = dish_id + 1;
     if (!coop_dish_offer_ok(&o)) return false;
     dish_id++;
@@ -289,6 +291,10 @@ static void dish_event(uint16_t type, const uint8_t *data, int len, int origin) 
         memcpy(&offer, data, sizeof offer);
         if (offer.to != us || offer.to_pid != me || offer.from_pid != origin || (them && offer.from != them) ||
             !coop_dish_offer_ok(&offer)) return;
+        if (sdi_answered(dish_last_result, COOP_MAX_PLAYERS, &offer) >= 0) {  // (Seamless)
+            dish_reply[origin] = true;
+            return;
+        }
         CoopDishResult *last = &dish_last_result[origin];
         if (last->id && last->to == offer.from) {
             if (offer.id == last->id) dish_reply[origin] = true;
@@ -299,11 +305,10 @@ static void dish_event(uint16_t type, const uint8_t *data, int len, int origin) 
     } else if (type == COOP_EV_DISH_RESULT && len == sizeof(CoopDishResult)) {
         CoopDishResult result;
         memcpy(&result, data, sizeof result);
-        if (dish_back.id && result.id == dish_back.id && result.to == dish_back.from && result.to == us &&
+        if (sdi_answer_for(&dish_back, &result) && result.to == us &&
             result.to_pid == me && result.accepted && coop_dish_result_ok(&result)) dish_back_taken = true;  // (Seamless)
-        if (!dish_out.id || dish_queued || origin != dish_out_pid || result.id != dish_out.id ||
-            result.to != dish_out.from || result.to != us || result.to_pid != me || result.from_pid != origin ||
-            (dish_out.to && result.from != dish_out.to) || (them && result.from != them) || !coop_dish_result_ok(&result))
+        if (dish_queued || !sdi_answer_for(&dish_out, &result) || result.to != us || result.to_pid != me ||
+            result.from_pid != origin || (them && result.from != them) || !coop_dish_result_ok(&result))
             return;
         LOG("[coop] dishgive: partner %s %s (player %d)\n", result.accepted ? "took" : "refused", dish_out.dish.name, origin);
         if (result.accepted) {
@@ -388,6 +393,9 @@ static void dish_frame(Cpu *c) {
             }
         }
     }
+    for (int g = 0; g < COOP_MAX_PLAYERS; g++)  // (Seamless: we joined again)
+        if (dish_last_result[g].id && coop_net_dish_session(g, &us, &them) && sdi_result_renew(&dish_last_result[g], us, me))
+            dish_reply[g] = true;
     for (int g = 0; g < COOP_MAX_PLAYERS; g++)
         if (dish_reply[g] && coop_net_send_event_to(g, COOP_EV_DISH_RESULT, &dish_last_result[g], sizeof dish_last_result[g]))
             dish_reply[g] = false;
@@ -399,6 +407,8 @@ static void dish_frame(Cpu *c) {
     }
     if (!dish_out.id) return;
     int g = dish_out_pid;
+    if (g >= 0 && !dish_returning && coop_net_dish_session(g, &us, &them) && sdi_offer_renew(&dish_out, us, me))  // (Seamless)
+        LOG("[coop] dishgive: we joined again: %s is still on its way to player %d\n", dish_out.dish.name, g);
     bool same_peer = g >= 0 && coop_net_dish_session(g, &us, &them) && dish_out.from == us &&
                      (!dish_out.to || !them || dish_out.to == them);
     if (dish_queued && can_change_pouch) {

@@ -104,3 +104,8 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Objet ramassé à deux, plat donné à un joueur parti | E | idem | Avec un joueur simulé |
 | Hôte avec huit joueurs | S | idem | Deux vrais jeux et six simulés, 60 images/s |
 | Château : Ombre de feu, puis foudre qui apparaît | E | [château](evidence/2026-12-26_chateau-feu-foudre.md) | Foudre pas vaincue |
+| Retour d'un joueur dont la place a été rendue | A, E | [1.0](evidence/2026-12-26_production-1.0.md) | Un vrai invité figé, un joueur simulé à sa place |
+| Copie d'étape sans récompense remplacée par la copie entière | A, E | idem | 2 vrais jeux, 2 joueurs simulés |
+| Plat donné pendant une reconnexion | A | idem | En jeu : dons normaux et croisés seulement |
+| Endurance, 8 joueurs, 25 min | S | idem | Aucun vrai jeu |
+| Sauvegardes après 7 arrêts forcés | E | idem | Coupure de courant non couverte |

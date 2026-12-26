@@ -2,7 +2,11 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
-## 2026-12-26 — non publié : audit de fiabilité
+## 2026-12-26 — non publié : reconnexions, récompenses à plusieurs, vitesse
+
+[Relevé complet](docs/evidence/2026-12-26_production-1.0.md). Un joueur dont la place a été rendue revient sans fermer son jeu. Une étape connue avec et sans sa récompense garde la récompense. Un plat ou un objet partagé au moment d'une coupure n'est plus doublé. La part du mod à huit joueurs passe de 2,28 à 1,11 ms par image. Jeu à deux et joueurs simulés, un seul PC.
+
+## 2026-12-26 — 0.9.0-beta.10 : audit de fiabilité
 
 [Relevé complet](docs/evidence/2026-12-26_audit-fiabilite.md). Niveaux E assisté (deux vrais jeux sur un PC) et S (joueurs simulés). Corrigé : événements perdus quand une file réseau est pleine ; journal abîmé par une panne ; récompenses perdues en menu, en combat ou juste après un chargement, ou données deux fois ; partages mélangés à trois joueurs ; objet perdu quand deux invités le ramassent ensemble ; plat perdu quand l'ami part. Trafic divisé par quatre à cinq. Protocole 246 inchangé.
 

@@ -200,10 +200,13 @@ static int ss_items_state(const SsFrom *from, uint64_t session_now, uint64_t wai
 // The same entry comes while one waits already. SS_SAME: that one will do (whole, or our own journal's). SS_AGAIN: the
 // same sender starts it again: its items from the first one on. SS_OTHER: the one waiting may never be applied (its items
 // are not here, or its sender is not trusted): this copy is kept beside it, and the first one applied ends the others.
+// have: the items the waiting one holds; want: how many this copy announces. A copy with more of them is never SS_SAME: a
+// step held live whose sender crashed before its reward, or one from a journal that lost it (ss_poorer).
 enum { SS_SAME, SS_AGAIN, SS_OTHER };
-static int ss_copy_of(const SsFrom *waiting, bool restore, bool trusted, int origin) {
+static bool ss_poorer(const SsFrom *a, int have, int want) { return have < want && a->want < want; }
+static int ss_copy_of(const SsFrom *waiting, bool restore, bool trusted, int origin, int have, int want) {
     if (restore) return SS_SAME;
-    bool whole = waiting->got >= waiting->want;
+    bool whole = waiting->got >= waiting->want && !ss_poorer(waiting, have, want);
     if (waiting->origin == origin) return whole ? SS_SAME : SS_AGAIN;
     return whole && trusted ? SS_SAME : SS_OTHER;
 }

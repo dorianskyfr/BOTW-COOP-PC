@@ -957,6 +957,7 @@ static struct {
     bool used;
     struct sockaddr_in addr;
     uint64_t session, last_ns, restarted_ns;
+    bool rejoins;  // (Seamless) its game knows how to come back when its place was given away (seamless_rejoin.inc)
 } conn[COOP_MAX_PLAYERS];
 static int view_pid = -1;  // (game thread) coop_net_view
 
@@ -1372,6 +1373,10 @@ static void names_forget(int pid);
 static void evq_full_player(int g, uint16_t type) {
     if (evq_effect(type)) {
         if (!(relay_dropped++ % 1024)) LOG("[coop] player %d is behind: short-lived effects not sent to it (%u so far)\n", g, relay_dropped);
+        return;
+    }
+    if (!conn[g].rejoins) {  // (an older version would be ignored until its game is closed: as before, this event only is lost)
+        if (!(relay_dropped++ % 1024)) LOG("[coop] player %d is %d events behind: some are lost to it (an older version)\n", g, wl[g].out_count);
         return;
     }
     LOG("[coop] player %d is %d events behind: its place is freed, it has to join again\n", g, wl[g].out_count);
@@ -3299,14 +3304,14 @@ static int host_admit(const struct sockaddr_in *from, const CoopPacket *p, uint6
             return -1;
         }
         conn[pid].used = true, conn[pid].addr = *from, conn[pid].session = session, conn[pid].last_ns = now;
-        conn[pid].restarted_ns = 0;
+        conn[pid].restarted_ns = 0, conn[pid].rejoins = false;
         view_reset(pid);
         link_reset(pid), names_forget(pid);  // (58: a new guest's world data starts empty)
         LOG("[coop] player %d joined from %s:%d\n", pid, ip_masked(&from->sin_addr, (char[INET_ADDRSTRLEN]){0}), ntohs(from->sin_port));
     } else if (conn[pid].session != session) {  // (the guest restarted: same address, new session)
         if (conn[pid].restarted_ns && now - conn[pid].restarted_ns < 2000000000ull) return -1;
         retire(conn[pid].session);
-        conn[pid].session = session, conn[pid].last_ns = conn[pid].restarted_ns = now;
+        conn[pid].session = session, conn[pid].last_ns = conn[pid].restarted_ns = now, conn[pid].rejoins = false;
         view_reset(pid);
         if (pid == partner_pid) peer_session = session;
         if (link_world(pid)) link_new_session(pid);  // (58: two players: world_reset, as before)
@@ -3597,6 +3602,8 @@ static void send_names(uint64_t now) {
     for (int i = 0; i < n; i++) {
         coop_sendto(sock, &q[i], (int)sizeof q[i], &to[i]);
         CoopZipHello z = {SZ_HELLO_MAGIC, COOP_VERSION, q[i].session};  // (Seamless: we read packed datagrams)
+        coop_sendto(sock, &z, (int)sizeof z, &to[i]);
+        z.version |= SZ_HELLO_REJOINS;  // (an older version ignores this one)
         coop_sendto(sock, &z, (int)sizeof z, &to[i]);
     }
 }
@@ -3903,6 +3910,7 @@ static void handle_datagram(const unsigned char *wire, int n, struct sockaddr_in
         memcpy(&h, wire, sizeof h);
         if (h.magic == SZ_HELLO_MAGIC) {
             if (h.version == COOP_VERSION) zip_hello_rx(&from);
+            else if (h.version == (COOP_VERSION | SZ_HELLO_REJOINS)) rejoin_hello_rx(&from);
             return;
         }
     }

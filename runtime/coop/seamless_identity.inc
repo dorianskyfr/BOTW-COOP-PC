@@ -234,6 +234,12 @@ static void sid_hello_rx(const uint8_t *data, int len, int origin) {
                     "copy): player %d's entries are not trusted any more\n", origin, pe->name, h.uid, k, k);
             }
     }
+    // (between two guests: what a guest tells the host reaches the others there, not who joins later. They hear it from
+    // us in answer; once in 5 s, so two games do not answer each other for ever)
+    static uint64_t told_ns[COOP_MAX_PLAYERS];
+    uint64_t now = plat_now_ns();
+    if (origin && !coop_net_is_host() && (!told_ns[origin] || now - told_ns[origin] > 5000000000ull) && sid_hello_to(origin))
+        told_ns[origin] = now;
     if (fresh) {
         sid_roster_met(h.uid, pe->name);
         LOG("[seamless] player %d is %s (%s), playthrough %s, %s\n", origin, h.uid, pe->name,
@@ -260,5 +266,5 @@ static bool sid_trusted(int slot) {
     if (slot < 0 || slot >= COOP_MAX_PLAYERS || slot == coop_net_my_id()) return true;
     const SjPeer *pe = &sid_peer[slot];
     if (pe->dup && pe->session == coop_net_player_session(slot)) return false;
-    return sj_mode_compatible(splay.mode, pe->session == coop_net_player_session(slot) ? pe->mode : -1);
+    return sj_mode_compatible(splay.mode, pe->uid[0] && pe->session == coop_net_player_session(slot) ? pe->mode : -1);
 }
