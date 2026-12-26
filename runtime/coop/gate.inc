@@ -133,6 +133,7 @@ static int32_t pouch_count_of(const char *name) {  // (as pouch_read counts it; 
         if (!strcmp(all[i].name, name)) return all[i].count;
     return 0;
 }
+static bool trial_on(void);  // (seamless_trial.inc)
 
 static uint64_t world_safestring(const char *text) {
     if (!world_mem) world_mem = (uint64_t)(uintptr_t)hle_alloc(0x100);
@@ -688,7 +689,7 @@ static void menu_share_push(const char *name, int32_t count, bool from_chest, bo
 }
 static void menu_share_frame(Cpu *c, uint64_t now) {
     if (!menu_share_n) { menu_share_calm_ns = 0; return; }
-    if (!local_in_world() || local_paused() || spawn_hold() || dbag_returning()) { menu_share_calm_ns = 0; return; }
+    if (!local_in_world() || local_paused() || spawn_hold() || dbag_returning() || trial_on()) { menu_share_calm_ns = 0; return; }
     if (!menu_share_calm_ns) { menu_share_calm_ns = now; return; }
     if (now - menu_share_calm_ns < MENU_SHARE_SETTLE_NS) return;
     int n = menu_share_n;
@@ -955,6 +956,7 @@ static void sk_frame(Cpu *c) {
 }
 
 #include "../coop_ownstory.h"  // (Seamless)
+#include "seamless_trial.inc"  // (Seamless, TRIALBAG)
 #include "seamless_shares.inc"  // (Seamless, SHAREPARK)
 // A peer's event (game thread).
 static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {

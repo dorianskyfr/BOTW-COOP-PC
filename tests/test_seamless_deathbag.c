@@ -51,6 +51,58 @@ int main(void) {
         bag_diff(b, 2, b, 2, add, &an, del, &dn);
         CHECK(an == 0 && dn == 0);
     }
+    {  // Eventide: the pouch we died with was the challenge's, the save has all our things. None of them is taken
+        BagItem trial[] = {S("Obj_DRStone_Get", 1)};
+        BagItem save[] = {W("Weapon_Sword_043", 1, 0), W("Weapon_Bow_014", 1, 0), W("Armor_106_Head", 1, 0), S("NormalArrow", 30),
+                          S("Item_Fruit_A", 28), S("BombArrow_A", 35), S("Obj_DRStone_Get", 1)};
+        bag_diff(trial, 1, save, 7, add, &an, del, &dn);
+        CHECK(dn == 6 && bag_doubtful(trial, 1, save, 7));
+        bag_diff(save, 4, save, 7, add, &an, del, &dn);  // (three kinds eaten and shot since the save: as before)
+        CHECK(dn == 3 && !bag_doubtful(save, 4, save, 7));
+        BagItem used[] = {W("Weapon_Sword_043", 1, 0), S("NormalArrow", 3), S("Item_Fruit_A", 2), S("BombArrow_A", 1),
+                          S("Item_Ore_A", 1), S("Item_Meat_01", 1)};
+        BagItem full[] = {W("Weapon_Sword_043", 1, 0), S("NormalArrow", 30), S("Item_Fruit_A", 28), S("BombArrow_A", 35),
+                          S("Item_Ore_A", 9), S("Item_Meat_01", 9)};
+        CHECK(!bag_doubtful(used, 6, full, 6));  // (a bit of nearly everything used: that is a fight, not a challenge)
+        BagKind had[] = {{"Weapon_Sword_043"}, {"Weapon_Bow_014"}, {"Armor_106_Head"}, {"NormalArrow"}}, set[] = {{"NormalArrow"}, {"Weapon_Sword_052"}};
+        CHECK(bag_put_aside(had, 4, set, 0) && bag_put_aside(had, 4, set, 2));
+        CHECK(!bag_put_aside(had, 4, had, 3) && !bag_put_aside(had, 4, had, 2) && !bag_put_aside(had, 0, set, 0));
+        CHECK(!bag_taken_kind("Obj_KorokNuts") && !bag_taken_kind("PlayerStole2") && bag_taken_kind("Item_Fruit_A"));
+    }
+    {  // orbs: a shrine since the save (4 -> 5), four paid for a heart, then a death. The save has 4 and not the heart
+        BagPaid p[BAG_PAID_MAX];
+        BagPaidSeen s = {.count = -1};
+        int n = 0;
+        const uint64_t S1 = 1000000000ull;
+        bag_paid_note(p, &n, &s, 4, 8, 4, true, S1), bag_paid_note(p, &n, &s, 5, 8, 4, true, S1);
+        bag_paid_note(p, &n, &s, 1, 9, 4, true, S1);
+        CHECK(n == 1 && bag_paid_back(p, &n, 8) == 4 && n == 0);  // 1 + 4 = 5: the save's 4 and the new one
+        bag_paid_note(p, &n, &s, 8, 9, 4, true, S1), bag_paid_note(p, &n, &s, 4, 10, 4, true, S1);
+        bag_paid_note(p, &n, &s, 0, 11, 4, true, S1);
+        CHECK(bag_paid_back(p, &n, 10) == 4 && n == 1);  // (saved between the two)
+        CHECK(bag_paid_back(p, &n, 10) == 0);
+        n = 0, s = (BagPaidSeen){.count = 4, .level = 9};
+        bag_paid_note(p, &n, &s, 0, 9, 4, true, S1);  // (the orbs go first, the heart comes a moment later)
+        CHECK(n == 0);
+        bag_paid_note(p, &n, &s, 0, 10, 4, true, 5 * S1);
+        CHECK(n == 1 && p[0].amount == 4 && p[0].level == 10 && s.drop == 0);
+        bag_paid_note(p, &n, &s, 0, 9, 4, true, 6 * S1);  // (sold back, saved, then a death)
+        CHECK(n == 1 && bag_paid_back(p, &n, 9) == 0);
+        n = 0, s = (BagPaidSeen){.count = 4, .level = 9};
+        bag_paid_note(p, &n, &s, 0, 9, 4, true, S1), bag_paid_note(p, &n, &s, 0, 10, 4, true, 70 * S1);
+        CHECK(n == 0);  // (gone for something else)
+        s = (BagPaidSeen){.count = 9, .level = 9};  // (one pouch for all: a partner paid too)
+        bag_paid_note(p, &n, &s, 5, 9, 4, false, S1), bag_paid_note(p, &n, &s, 0, 10, 4, false, 2 * S1);
+        CHECK(n == 1 && p[0].amount == 4);
+        n = 0, s = (BagPaidSeen){.count = 0};
+        for (int i = 0; i < BAG_PAID_MAX + 3; i++) {
+            bag_paid_note(p, &n, &s, 1, i, 0, true, S1), bag_paid_note(p, &n, &s, 0, i + 1, 0, true, S1);
+        }
+        CHECK(n == BAG_PAID_MAX && p[n - 1].level == BAG_PAID_MAX + 3);
+    }
+    CHECK(bag_refund(false, false, false, true) == BAG_REFUND_OWN && bag_refund(false, false, true, false) == BAG_REFUND_OWN);
+    CHECK(bag_refund(false, false, true, true) == BAG_REFUND_NONE && bag_refund(true, true, true, true) == BAG_REFUND_NONE);
+    CHECK(bag_refund(true, true, false, true) == BAG_REFUND_SHARED && bag_refund(true, false, false, false) == BAG_REFUND_NONE);
     puts(fails ? "deathbag FAILED" : "deathbag ok");
     return fails != 0;
 }

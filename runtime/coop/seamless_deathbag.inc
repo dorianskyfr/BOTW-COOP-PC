@@ -17,17 +17,122 @@ static struct {
     uint64_t next_ns;
 } dbag;
 
-static void dbag_forget(void) { dbag.state = 0, dbag.have = false, dbag.next_ns = 0; }
+// What the pouch and the rupees went into, or came from, once: a house's furniture, the great fairies, a villager's thanks.
+// The save forgets it at a death: paid again, or given again. (Personal: the quests' own flags come back with RELOADSYNC.)
+#include "seamless_paid.inc"
+#define PAID_N ((int)(sizeof paid_flags / sizeof *paid_flags))
+static struct {
+    bool on[PAID_N];
+    uint32_t crc[PAID_N], at[PAID_N];
+    int32_t num[4];  // paid_num at the death (-1: not readable)
+    BagPaid orb[BAG_PAID_MAX], seed[BAG_PAID_MAX];
+    int orb_n, seed_n;
+    BagPaidSeen orbs, seeds;
+} paid = {.orbs = {.count = -1}, .seeds = {.count = -1}};
+// Kilton's own money, the horse gear bought from him; the great fairies: how many, and what the next one asks.
+static const char *const paid_num[4] = {"CurrentMamo", "Npc_MamonoShop_GameRomHorseReins_04", "Npc_MamonoShop_GameRomHorseSaddle_04",
+                                        "FairyRevivalNum"};
+static int32_t paid_fairy_price;
+static void dbag_paid_forget(void) { paid.orb_n = paid.seed_n = 0, paid.orbs = paid.seeds = (BagPaidSeen){.count = -1}; }
+
+// A bool flag whose place in the game's list (42 000 long) is remembered: gdt_get_bool looks through all of it.
+static int gdt_get_bool_at(uint32_t *at, uint32_t crc, const char *name) {
+    uint64_t mgr = LD64(A_GDT_MGR), tp = in_guest(mgr) ? LD64(mgr + 0xc00) : 0;
+    uint64_t ptrs = in_guest(tp) ? LD64(tp + 0x10) : 0;
+    if (!in_guest(ptrs)) return -1;
+    uint32_t count = LD32(tp + 0x08);
+    if (count > FLAG_MAX) count = FLAG_MAX;
+    uint64_t f = *at < count ? LD64(ptrs + 8ull * *at) : 0;
+    if (!in_guest(f) || LD32(f + 0xc) != crc) {
+        uint32_t i = 0;
+        for (; i < count; i++)
+            if (in_guest(f = LD64(ptrs + 8ull * i)) && LD32(f + 0xc) == crc) break;
+        if (i == count) return -1;
+        *at = i;
+    }
+    const struct GdtQ *q = gdtq_n ? gdtq_find(name, false) : NULL;
+    return q ? q->val : LD8(f + 0xb) & 1;
+}
+static void dbag_paid_find(void) {  // all of them in one look
+    static uint8_t some[8192];
+    uint64_t mgr = LD64(A_GDT_MGR), tp = in_guest(mgr) ? LD64(mgr + 0xc00) : 0;
+    uint64_t ptrs = in_guest(tp) ? LD64(tp + 0x10) : 0;
+    if (paid.crc[0] || !in_guest(ptrs)) return;
+    for (int k = 0; k < PAID_N; k++) paid.crc[k] = crc_of(paid_flags[k]), some[paid.crc[k] & 8191] = 1;
+    uint32_t count = LD32(tp + 0x08);
+    for (uint32_t i = 0; i < count && i < FLAG_MAX; i++) {
+        uint64_t f = LD64(ptrs + 8ull * i);
+        uint32_t crc = in_guest(f) ? LD32(f + 0xc) : 0;
+        if (!some[crc & 8191]) continue;
+        for (int k = 0; k < PAID_N; k++) if (paid.crc[k] == crc) { paid.at[k] = i; break; }
+    }
+}
+static int32_t paid_level(bool seed) {  // hearts and stamina wheels' fifths, or pouch slots; -1: not readable
+    int32_t a = 0, b = 0, d = 0;
+    if (seed) return gdt_get_s32("WeaponPorchStockNum", &a) && gdt_get_s32("BowPorchStockNum", &b) &&
+                     gdt_get_s32("ShieldPorchStockNum", &d) ? a + b + d : -1;
+    float stam = 0;
+    return gdt_get_s32("MaxHartValue", &a) && sinv_gdt_get_f32("StaminaMax", &stam) ? a / 4 + (int32_t)lroundf(stam / 200) : -1;
+}
+static void dbag_paid_watch(uint64_t now) {
+    int32_t orbs = pouch_count_of("Obj_DungeonClearSeal"), seeds = pouch_count_of("Obj_KorokNuts");
+    int32_t ol = paid_level(false), sl = paid_level(true);
+    if (orbs < 0 || seeds < 0 || ol < 0 || sl < 0) return;
+    bag_paid_note(paid.orb, &paid.orb_n, &paid.orbs, orbs, ol, 4, true, now);  // (a partner's payment too: never more than the price)
+    bag_paid_note(paid.seed, &paid.seed_n, &paid.seeds, seeds, sl, 0, !shared_inv_on(), now);
+}
+static void dbag_paid_died(void) {
+    dbag_paid_find();
+    for (int i = 0; i < PAID_N; i++) paid.on[i] = gdt_get_bool_at(&paid.at[i], paid.crc[i], paid_flags[i]) == 1;
+    for (int i = 0; i < 4; i++) if (!gdt_get_s32(paid_num[i], &paid.num[i])) paid.num[i] = -1;
+    if (!gdt_get_s32("AmountRupeeForNextRevivalFountain", &paid_fairy_price)) paid_fairy_price = -1;
+}
+static void dbag_paid_back(Cpu *c) {
+    int n = 0;
+    int32_t v = 0;
+    for (int i = 0; i < PAID_N; i++)
+        if (paid.on[i] && gdt_get_bool_at(&paid.at[i], paid.crc[i], paid_flags[i]) == 0 && gdt_set_bool(c, paid_flags[i], true)) n++;
+    for (int i = 0; i < 4; i++) {
+        if (paid.num[i] < 0 || !gdt_get_s32(paid_num[i], &v) || v == paid.num[i] || (i == 3 && v > paid.num[i])) continue;
+        gdt_set_s32(c, paid_num[i], paid.num[i]), n++;
+        if (i == 3 && paid_fairy_price >= 0) gdt_set_s32(c, "AmountRupeeForNextRevivalFountain", paid_fairy_price);
+    }
+    if (n) LOG("[seamless] deathbag: %d things paid for or given once since the save: still so\n", n);
+}
+// The copy of the death gets back what was paid for upgrades the save does not have. One pouch for all: it goes into that
+// one, the others are told as of anything we find.
+static void dbag_paid_refund(Cpu *c, const char *name, BagPaid *p, int *pn, bool seed) {
+    int32_t level = paid_level(seed), back = *pn && level >= 0 ? bag_paid_back(p, pn, level) : 0;
+    BagRefund to = bag_refund(shared_inv_on(), sinv_restored, seed ? sinv_pouch_on() : shared_prog_on(), coop_net_players(5.0) > 0);
+    if (!back || to == BAG_REFUND_NONE) return;
+    if (to == BAG_REFUND_SHARED) sinv_pouch_add(c, name, back, NULL, 0);
+    else {
+        int i = 0;
+        while (i < dbag.n && strcmp(dbag.item[i].name, name)) i++;
+        if (i == BAG_MAX) return;
+        if (i == dbag.n) {
+            dbag.item[dbag.n++] = (BagItem){.type = 9};
+            snprintf(dbag.item[i].name, sizeof dbag.item[i].name, "%s", name);
+        }
+        dbag.item[i].count += back;
+    }
+    LOG("[seamless] deathbag: %s x%d paid for an upgrade the save does not have: back\n", name, (int)back);
+}
+static void dbag_forget(void) { dbag.state = 0, dbag.have = false, dbag.next_ns = 0, dbag_paid_forget(); }
 static void dbag_soon(void) { dbag.next_ns = 0; }  // (a share was taken: copied again before we can die)
 static bool dbag_returning(void) { return dbag.state != 0; }  // (a death: the pouch comes back from here, not from the journal)
 // Things there is one of, given by a scene or a chest whose flag comes back with the world's after a death: the game would
 // not give them again (the paraglider, the Master Sword, the Thunder Helm to bring back, Hestu's maracas and thanks).
 static bool dbag_single(const char *name) {
-    static const char *const one[] = {"PlayerStole2", "Weapon_Sword_070", "Obj_Armor_115_Head", "Obj_Maracas", "Obj_ProofKorok"};
+    static const char *const one[] = {"PlayerStole2", "Weapon_Sword_070", "Obj_Armor_115_Head", "Obj_Maracas", "Obj_ProofKorok",
+                                      "Obj_ProofBook", "Obj_ProofGiantKiller", "Obj_ProofGolemKiller",
+                                      "Obj_ProofSandwormKiller", "Get_TwnObj_DLC_MemorialPicture_A_01"};
     for (int i = 0; i < (int)(sizeof one / sizeof *one); i++)
         if (!strcmp(name, one[i])) return true;
     return false;
 }
+// (not in the shared pouch either: the wood Hudson and others ask for)
+static bool dbag_own(const char *name) { return dbag_single(name) || !strcmp(name, "Obj_FireWoodBundle"); }
 static int dbag_read(BagItem *out) {
     uint64_t mgr = LD64(A_POUCH_MGR);
     if (!in_guest(mgr)) return -1;
@@ -36,7 +141,7 @@ static int dbag_read(BagItem *out) {
     for (int step = 0; step < 1000 && in_guest(node) && node != head; step++, node = LD64(node + 8)) {
         uint64_t item = node - (int32_t)LD32(head + 0x14);
         StTrade t;
-        if (!st_read(item, &t, NULL) || !(sharedinv_handles_name(t.item) || dbag_single(t.item))) continue;
+        if (!st_read(item, &t, NULL) || !(sharedinv_handles_name(t.item) || dbag_own(t.item))) continue;
         if (n == BAG_MAX) return -1;
         out[n] = (BagItem){.type = t.type, .value = t.value, .mod = t.mod, .modval = t.modval};
         snprintf(out[n].name, sizeof out[n].name, "%s", t.item);
@@ -71,13 +176,17 @@ static bool dbag_take(Cpu *c, const BagItem *b) {
 static void dbag_restore(Cpu *c) {
     static BagItem cur[BAG_MAX], add[BAG_MAX], del[BAG_MAX];
     int an = 0, dn = 0, bad = 0;
+    dbag_paid_back(c);
+    dbag_paid_refund(c, "Obj_DungeonClearSeal", paid.orb, &paid.orb_n, false);
+    dbag_paid_refund(c, "Obj_KorokNuts", paid.seed, &paid.seed_n, true);
+    paid.orbs = paid.seeds = (BagPaidSeen){.count = -1};  // (counted from the pouch as it is after this)
     {
         int cn = dbag_read(cur), dead = dbag.n;
         if (shared_inv_on() && cn >= 0) {  // (one pouch for all comes back from the partners, SINVRELOAD: not these)
             int w = 0;
-            for (int i = 0; i < cn; i++) if (dbag_single(cur[i].name)) cur[w++] = cur[i];
+            for (int i = 0; i < cn; i++) if (dbag_own(cur[i].name)) cur[w++] = cur[i];
             cn = w, w = 0;
-            for (int i = 0; i < dead; i++) if (dbag_single(dbag.item[i].name)) dbag.item[w++] = dbag.item[i];
+            for (int i = 0; i < dead; i++) if (dbag_own(dbag.item[i].name)) dbag.item[w++] = dbag.item[i];
             dead = dbag.n = w;  // (the copy may serve again: a second death on the way back)
         }
         if (cn < 0) {
@@ -85,6 +194,10 @@ static void dbag_restore(Cpu *c) {
             return;
         }
         bag_diff(dbag.item, dead, cur, cn, add, &an, del, &dn);
+        if (bag_doubtful(dbag.item, dead, cur, cn)) {
+            LOG("[seamless] deathbag: %d kinds of %d used up since the save, not believed: nothing is taken\n", dn, cn);
+            dn = 0;
+        }
         for (int i = 0; i < dn; i++) {  // (first: room for the rest)
             bool ok = dbag_take(c, &del[i]);
             bad += !ok;
@@ -131,14 +244,16 @@ static void dbag_frame(Cpu *c, uint64_t now) {
     if (!sw_on_c(DEATHBAG, &on_c)) return;
     if (dbag.state == 0) {
         if (revive.pending) {
-            if (dbag.have) dbag.state = 1;
+            if (dbag.have) dbag.state = 1, dbag_paid_died();
             return;
         }
+        if (trial_on() || framepace_in_event()) return;  // (TRIALBAG: the copy of before stays)
         if (now < dbag.next_ns || !local_in_world() || !downed_is_alive() || !sj_restore_checked()) return;
         uint64_t pi = player_info_ptr(), a = pi ? LD64(pi + 0x60) : 0;
         if (!in_guest(a) || (int32_t)LD32(a + 0x848) <= 0) return;
         dbag.next_ns = now + 250000000ull;
         dbag.n = dbag_read(dbag.item);
+        dbag_paid_watch(now);
         dbag.dn = sinv_dish_read(dbag.dish);
         dbag.rupees_ok = sinv_rupee_now(&dbag.rupees);
         dbag.have = dbag.n >= 0;
@@ -152,7 +267,8 @@ static void dbag_frame(Cpu *c, uint64_t now) {
     // (not after revive.pending: the way back to the partner takes ten seconds, and what is picked up meanwhile would count
     // as "used since". The copy is kept until then: a second death on the way loses nothing either.)
     if (!last_local.world_since_ns || !last_local.placed_since_ns || !sj_free() || spawn_hold() || !sj_restore_checked() ||
-        now - last_local.placed_since_ns < 1000000000ull || dbag_owed()) return;
+        now - last_local.placed_since_ns < 1000000000ull || dbag_owed() ||
+        (sinv_reload && shared_inv_on())) return;  // (one pouch for all comes back first)
     dbag.state = 0;
     dbag_restore(c);
 }

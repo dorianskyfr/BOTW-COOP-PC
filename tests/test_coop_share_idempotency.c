@@ -456,6 +456,7 @@ static bool korok_hold_item_real(const EvItem *it) { (void)it; return false; }
 static bool hostsave_on(void) { return false; }
 static void dbag_forget(void) {}
 static void dbag_soon(void) {}
+static int gdt_get_bool_at(uint32_t *at, uint32_t crc, const char *name) { (void)at, (void)crc; return gdt_get_bool(name); }
 static bool hostsave_prohib_ours(void) { return false; }  // (Seamless: hostsave.inc is not part of this test)
 // Stand-ins for weaponbonus.inc (included by gate.inc)
 #include "control.h"
@@ -973,8 +974,9 @@ static void test_s3_save_loaded(void) {
     reloadsync_apply(&cpu, fake_now_ns);
     assert(gdt_get_bool(CHEST) == 1);
     revive.since_ns = 1;  // (back from it, not next to the partner yet: a load now is one we chose)
+    sinv_reload = 2;
     shares_save_loaded();
-    assert(session_world_flag_n == 0);
+    assert(session_world_flag_n == 0 && sinv_reload == 0 && !revive.pending);
     revive.pending = false, revive.since_ns = 0;
     printf("PASS test_s3_save_loaded\n");
 }
@@ -1149,6 +1151,58 @@ static void test_s9_second_review(void) {
     printf("PASS test_s9_second_review\n");
 }
 
+// s10: a challenge puts our things aside (Eventide). What a partner's chest gives meanwhile waits for our own pouch, and
+// what comes back at the end is not taken for something we found. A minigame turns saving off too, and takes nothing.
+static void trial_frames(uint64_t seconds) {
+    for (uint64_t i = 0; i < seconds * 10; i++) fake_now_ns += 100000000ull, trial_frame(fake_now_ns);
+}
+static void test_s10_trial(void) {
+    reset_env();
+    Cpu cpu = {0};
+    trial_reset();
+    fake_gdt_set("AutoSaveOnOff", true);
+    fake_pouch_set("Weapon_Sword_044", 1), fake_pouch_set("Item_Ore_A", 3), fake_pouch_set("Armor_001_Upper", 1);
+    fake_pouch_set("Obj_Maracas", 1);
+    trial_frames(1);
+    fake_gdt_set("AutoSaveOnOff", false);  // (a minigame)
+    trial_frames(5);
+    assert(!trial_on());
+    fake_pouch_set("Weapon_Sword_044", 0), fake_pouch_set("Item_Ore_A", 0), fake_pouch_set("Armor_001_Upper", 0);
+    trial_frame(fake_now_ns);
+    assert(trial_on());
+    fake_gdt_set(CHEST, false);
+    send_peer_world_item(&cpu, 0, CHEST, 77, "Item_Ore_A", 1);
+    shares_frames(&cpu);
+    assert(gdt_get_bool(CHEST) == 0 && fake_pouch_get("Item_Ore_A") == 0);
+    pouch_prev_n = 1;
+    fake_in_event = true;
+    fake_gdt_set("AutoSaveOnOff", true);
+    trial_frames(5);
+    assert(trial_on() && pouch_prev_n == -1);
+    fake_pouch_set("Weapon_Sword_044", 1), fake_pouch_set("Item_Ore_A", 3), fake_pouch_set("Armor_001_Upper", 1);
+    fake_in_event = false;
+    trial_frames(1);
+    assert(trial_on());
+    trial_frames(2);
+    assert(!trial_on());
+    shares_frames(&cpu);
+    assert(gdt_get_bool(CHEST) == 1 && fake_pouch_get("Item_Ore_A") == 4);
+    trial_reset();  // (co-op begins in the middle: of a minigame, then of the island)
+    fake_gdt_set("AutoSaveOnOff", false);
+    trial_frames(1);
+    assert(!trial_on());
+    trial_reset();
+    fake_gdt_set("NakedIsland_Activated", true);
+    trial_frames(1);
+    assert(trial_on());
+    fake_gdt_set("AutoSaveOnOff", true);
+    trial_frames(4);
+    assert(!trial_on());
+    trial_reset();
+    reset_env();
+    printf("PASS test_s10_trial\n");
+}
+
 int main(void) {
     test_s2_flag_and_item_together();
     test_s3_save_loaded();
@@ -1157,6 +1211,7 @@ int main(void) {
     test_s7_refused_drop();
     test_s8_one_pouch();
     test_s9_second_review();
+    test_s10_trial();
     test_s1_mixed_senders();
     test_w1_bonus_tail();
     test_a1_generic_flag_idempotency();
