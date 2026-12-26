@@ -238,6 +238,7 @@ static struct SjPending {
     SsFrom from;           // whose items these are, and how many are still to come (seamless_store.h)
     uint8_t tries;
     bool gone;             // (done: taken out at the end of the frame)
+    bool doubt;            // (its sender was not trusted when it came: once they left, nobody can tell any more)
     bool live;             // a step done just now by a partner, while we were busy (seamless_live_hold)
 } sj_pend[SJ_PENDING];
 static int sj_pend_n;
@@ -261,7 +262,7 @@ static void sj_pend_shut(int k) {  // (no item of a partner goes to this entry a
 }
 // An entry to apply; one waiting already serves again (ss_copy_of). *again: it is empty, its items come (a new one, or
 // one its sender starts over).
-static int sj_pend_add(uint8_t kind, const char *flag, int origin, bool catchup, bool restore, bool *again) {
+static int sj_pend_add(uint8_t kind, const char *flag, int origin, bool catchup, bool restore, int want, bool *again) {
     uint32_t crc = crc_of(flag);
     *again = false;
     for (int i = 0; i < sj_pend_n; i++) {
@@ -272,10 +273,11 @@ static int sj_pend_add(uint8_t kind, const char *flag, int origin, bool catchup,
             p->restore = true, p->live = false, p->e.n_items = 0, memset(&p->from, 0, sizeof p->from);
             return i;
         }
-        int same = ss_copy_of(&p->from, p->restore, sid_trusted(p->origin), origin);
+        int same = ss_copy_of(&p->from, p->restore, sid_trusted(p->origin), origin, p->e.n_items, want);
         if (same == SS_OTHER) continue;
         if (same == SS_AGAIN) {
-            sj_pend_shut(i);
+            for (int o = 0; o < 8; o++)  // (sj_live stays: an item of the live step still to come is not given beside)
+                if (sj_rx_last[o] == i) sj_rx_last[o] = -1;
             p->e.n_items = 0, p->catchup = catchup, p->said = false, p->at_ns = plat_now_ns();
             *again = true;
         }
@@ -293,6 +295,16 @@ static int sj_pend_add(uint8_t kind, const char *flag, int origin, bool catchup,
     p->origin = p->from.origin = origin, p->catchup = catchup, p->restore = restore, p->at_ns = plat_now_ns();
     *again = true;
     return sj_pend_n++;
+}
+// A copy of entry i with more items than it, from a player we trust (-1: none).
+static int sj_pend_fuller(int i) {
+    const struct SjPending *p = &sj_pend[i];
+    if (p->restore) return -1;
+    for (int j = 0; j < sj_pend_n; j++)
+        if (j != i && !sj_pend[j].gone && sj_pend_is(j, p->e.crc, p->e.flag) && sid_trusted(sj_pend[j].origin) &&
+            ss_poorer(&p->from, p->e.n_items, sj_pend[j].from.want))
+            return j;
+    return -1;
 }
 static void sj_pend_sweep(void) {  // (kept in order: a quest's steps are set in the order they were done)
     int at[8], live[8], w = 0;
@@ -369,7 +381,9 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
         bool ok = sj_name_ok(w.flag, sizeof w.flag) && w.n_items <= SJ_ITEMS &&
                   ((w.kind == SJ_KIND_STEP && sj_step_index(w.flag) >= 0) ||
                    (w.kind == SJ_KIND_FLAG && seamless_story_flag(w.flag)));
-        if (ok && !sid_known(origin)) {  // (every game says hello first, on the same ordered link)
+        // (every game says hello first, on the same ordered link. Two guests have no link together: the host passes their
+        // steps on, and it knows who sent them)
+        if (ok && (coop_net_is_host() || !origin) && !sid_known(origin)) {
             LOG("[seamless] entry refused from player %d: they did not say who they are\n", origin);
             return true;
         }
@@ -378,8 +392,9 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
             return true;
         }
         bool again;
-        int k = sj_pend_add(w.kind, w.flag, origin, w.catchup != 0, false, &again);
+        int k = sj_pend_add(w.kind, w.flag, origin, w.catchup != 0, false, w.n_items, &again);
         if (k >= 0 && again) {
+            sj_pend[k].doubt = !sid_trusted(origin);
             sj_pend[k].from = (SsFrom){origin, coop_net_player_session(origin), w.n_items, 0, false};
             if (!alone) sj_rx_last[o] = k;
         }  // (else waiting already: its items are not added a second time)
@@ -391,7 +406,8 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     memcpy(&it, data, sizeof it);
     it.name[sizeof it.name - 1] = 0;
     int k = sj_rx_last[o];
-    if (k >= 0 && k < sj_pend_n) ss_item_take(&sj_pend[k].e, &sj_pend[k].from, it.name, it.count);
+    // (not an entry of the player who had this place before)
+    if (k >= 0 && k < sj_pend_n && sj_pend[k].from.session == coop_net_player_session(origin)) ss_item_take(&sj_pend[k].e, &sj_pend[k].from, it.name, it.count);
     return true;
 }
 
@@ -411,7 +427,7 @@ static bool seamless_live_hold(const EvWorld *w, int origin) {
         // is not open yet, the step would not be in it)
         return false;
     bool again;
-    int k = sj_pend_add(SJ_KIND_FLAG, w->flag, origin, false, false, &again);
+    int k = sj_pend_add(SJ_KIND_FLAG, w->flag, origin, false, false, 0, &again);
     if (k < 0) return false;
     peer_world_taken = again;  // (waiting already: with the items it came with)
     if (!again) return true;
@@ -500,6 +516,13 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
         if (p->gone) continue;
         bool remove = true;
         if (now - p->at_ns < 1000000000ull) break;  // (the later ones wait too)
+        if (!p->restore && (!sid_trusted(p->origin) ||
+                            (p->doubt && p->from.session != coop_net_player_session(p->from.origin)))) {  // (G7: the other mode, or a duplicated id)
+            LOG("[seamless] %s from player %d dropped: that player's progress is not taken here (mode / id)\n",
+                p->e.flag, p->origin);
+            p->gone = any_gone = true;
+            continue;
+        }
         int items = p->restore ? SS_READY : ss_items_state(&p->from, coop_net_player_session(p->from.origin), now - p->at_ns);
         if (items == SS_WAIT) break;  // (its items are still on their way)
         if (items == SS_LATE) {
@@ -511,15 +534,26 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
             LOG("[seamless] %s from player %d: %d of its %d items came: not applied, they send it again %s\n", p->e.flag,
                 p->origin, p->from.got, p->from.want, p->from.ended ? "whole" : "when they are back");
             p->gone = any_gone = true;
+            for (int j = 0; j < sj_pend_n && !p->doubt; j++)  // (nor a copy that lacks what this one had)
+                if (j != i && sj_pend_is(j, p->e.crc, p->e.flag) && !sj_pend[j].restore &&
+                    ss_poorer(&sj_pend[j].from, sj_pend[j].e.n_items, p->from.want))
+                    sj_pend[j].gone = true;
             continue;
+        }
+        int fuller = sj_pend_fuller(i);
+        if (fuller >= 0) {  // (that copy's reward here, at this one's place in the order; or once it is whole)
+            struct SjPending *q = &sj_pend[fuller];
+            if (q->from.got < q->from.want) {
+                if (ss_items_state(&q->from, coop_net_player_session(q->from.origin), now - q->at_ns) == SS_WAIT) break;
+                continue;
+            }
+            LOG("[seamless] %s from player %d: %d items with player %d's copy, %d here: theirs taken\n", p->e.flag, p->origin,
+                q->e.n_items, q->origin, p->e.n_items);
+            memcpy(p->e.items, q->e.items, sizeof p->e.items);
+            p->e.n_items = q->e.n_items, p->from = q->from;
+            q->gone = any_gone = true;
         }
         if (nosave && !seamless_ending_entry(p->e.flag) && !(p->live && now - p->at_ns > QUESTBUSY_MAX_NS)) continue;
-        if (!p->restore && !sid_trusted(p->origin)) {  // (G7: the other mode, or a duplicated id)
-            LOG("[seamless] %s from player %d dropped: that player's progress is not taken here (mode / id)\n",
-                p->e.flag, p->origin);
-            p->gone = any_gone = true;
-            continue;
-        }
         // (a step in our journal whose trigger is off here: this save is older than it; written again whole. Also
         // when it came as a partner's catch-up: nab-helm3, the journal alone said "done" and nothing was written.)
         if (p->e.kind == SJ_KIND_STEP && (p->restore || sj_step_done_here(sj_step_index(p->e.flag), NULL))) {
@@ -575,7 +609,10 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                     p->e.flag, p->origin, ok ? "set" : "could NOT be set", list[0] ? ", items:" : "", list);
                 done++;
             } else if (v == 1) {
-                sj_record_who(SJ_KIND_FLAG, p->e.flag, NULL, 0, p->origin, p->who);  // (done here already: no item twice)
+                // (done here already: no item twice. Its reward goes in our journal when that has none: whoever gets the step
+                // from us later gets it whole)
+                int k = sj_find(&sj, p->e.flag, sj_crc);
+                sj_record_who(SJ_KIND_FLAG, p->e.flag, p->e.items, k < 0 || !sj.e[k].n_items ? p->e.n_items : 0, p->origin, p->who);
                 if (p->live) peer_ev_taken[p->origin & 7] = false;
             }
         }
@@ -736,6 +773,10 @@ static void sj_restore_frame(uint64_t now) {
         sj_journal_open();
         sj_hello_all();  // (our playthrough and mode, to everyone)
     }
+    if (sj_unread) {  // (the journal's file is held by another program: nothing to compare with yet, and it is not written
+        sj_seed_story();  // over; this runs again once it is read: sj_restore_again)
+        return;
+    }
     int have = 0, known = 0;
     if (sj.n && !sj_same_playthrough(&sj, sj_on_flag, NULL, &have, &known)) {
         // (a save of another playthrough copied into this profile: the profile's playthrough id says "same", its
@@ -750,7 +791,7 @@ static void sj_restore_frame(uint64_t now) {
         if (!kept) sk_journal(old, &sj, sj_crc);
         else sj_journal_leave(old);
         sj_restores_forget();
-        sj_unread = sj_flush.owed = false, sj_unsaved = !moved;
+        sj_flush.owed = false, sj_unsaved = !moved;
         snprintf(pt, sizeof pt, "%s/playthrough.txt", splay.dir);
         snprintf(old, sizeof old, "%s.%lld.old", pt, t);
         rename(pt, old);
@@ -772,7 +813,7 @@ static void sj_restore_frame(uint64_t now) {
         if (gdt_get_bool(sj.e[i].flag) != 0) continue;
         // (journal order: a step's earlier steps come back first)
         bool again;
-        int k = sj_pend_add(sj.e[i].kind, sj.e[i].flag, sj.e[i].origin, false, true, &again);
+        int k = sj_pend_add(sj.e[i].kind, sj.e[i].flag, sj.e[i].origin, false, true, 0, &again);
         missing++;
         // Its reward with it: this save is from before both. Not after a death (the deathbag gives the pouch back) nor with
         // a shared pouch (the partners' is the right one). A small key only counts in its own shrine.

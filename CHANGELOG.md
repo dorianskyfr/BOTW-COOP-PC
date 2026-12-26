@@ -10,6 +10,12 @@
   of them simulated players): the mod's files were opened again for every piece of clothing in every frame. The ground under
   a partner who stands still is no longer looked for in every frame.
 - Network: session numbers are drawn at random. Journal entries are taken only from a player who said who they are.
+- Rewards: when one player knows a step without its reward and another one with it, the whole copy is used, whichever came
+  first. A step already done here notes the reward in the journal when it had none, for whoever joins later.
+- Expert: with three players or more, guests take each other's steps again (one took the other for a Normal player).
+- Dishes: one given while either game joins again ends in one pouch (it could be in both).
+- Items: three players picking up the same thing at once keep one in all (two could keep it).
+- Progress journal: a file held by another program while a save is loaded can no longer be taken for another playthrough's.
 
 ### 0.9.0-beta.10 (pre-release, 2026-12-26; protocol 246)
 

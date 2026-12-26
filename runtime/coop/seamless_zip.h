@@ -9,6 +9,9 @@
 #define SZ_HEAD 6
 #define SZ_MAGIC 0x315a5753u        // "SWZ1"
 #define SZ_HELLO_MAGIC 0x485a5753u  // "SWZH"
+#ifndef SZ_HELLO_REJOINS
+#define SZ_HELLO_REJOINS 0x100u  // (in version) a second hello: it comes back by itself (seamless_rejoin.inc)
+#endif
 typedef struct { uint32_t magic, version; uint64_t session; } CoopZipHello;
 
 // The packed packet in out (0: it would not be shorter, or does not fit).

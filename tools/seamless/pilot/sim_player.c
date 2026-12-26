@@ -10,6 +10,7 @@
 //     entry N CATCHUP NAME           a step of its journal (CATCHUP 1) that says N rewards follow, or one just done (0)
 //     given COUNT NAME               one of those rewards
 //     wait MS | quit
+// SIM_MODE=0 or 1: it says it plays in Normal or in Expert. SIM_NO_HELLO: it never says who it is.
 // A dish given to it is never answered (a player lost before the answer).
 #define _GNU_SOURCE
 #include <stdint.h>
@@ -83,7 +84,7 @@ int main(int argc, char **argv) {
     st.flags = COOP_FLAG_IN_WORLD, st.area = (uint32_t)crc32(0, (const Bytef *)"MainField", 9);
     for (int i = 0; i < 100 && (coop_net_my_id() < 0 || !coop_net_players(3.0)); i++) run_for(100);
     printf("%s: slot %d, players %x\n", argv[2], coop_net_my_id(), coop_net_players(3.0)), fflush(stdout);
-    Hello h = {.ver = 1, .mode = 0xff};
+    Hello h = {.ver = 1, .mode = getenv("SIM_MODE") ? (uint8_t)atoi(getenv("SIM_MODE")) : 0xff};
     uint64_t id[2] = {plat_now_ns(), (uint64_t)crc32(0, (const Bytef *)argv[2], (uInt)strlen(argv[2]))};
     snprintf(h.uid, sizeof h.uid, "%016llx%016llx", (unsigned long long)id[0], (unsigned long long)id[1]);
     snprintf(h.name, sizeof h.name, "%s", argv[2]);
