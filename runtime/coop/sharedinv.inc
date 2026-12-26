@@ -362,7 +362,8 @@ static struct {
     int dish_base_n;
     bool dish_base_have;
     uint64_t dish_peer_sess[COOP_MAX_PLAYERS];
-    CoopSharedDish dish_q[32];  // (108) incoming dish add/remove/floor, applied on the game thread
+    CoopSharedDish dish_q[256];  // (Seamless: was 32, less than one pouch)
+    //  // (108) incoming dish add/remove/floor, applied on the game thread
     int dish_q_n;
 
     CoopSharedInv in_q[SINV_Q_MAX];
@@ -417,8 +418,8 @@ static void sinv_dish_poll(bool send) {
     memcpy(sinv.dish_base, cur, sizeof *cur * (size_t)cn);
     sinv.dish_base_n = cn;
 }
+static bool op_dish_event(const CoopSharedDish *e, int origin);  // (seamless_onepouch.inc)
 static void sharedinv_dish_ev(const uint8_t *data, int len, int origin) {
-    (void)origin;
     // (the host only sends these while its Shared inventory is on; the guest may not have heard the setting yet when
     // the initial list arrives, so only the local off switch is checked here)
     if (len != (int)sizeof(CoopSharedDish) || !shared_dish_env_on()) return;
@@ -428,7 +429,11 @@ static void sharedinv_dish_ev(const uint8_t *data, int len, int origin) {
         LOG("[coop] sharedinv: bad dish event dropped\n");
         return;
     }
-    if (sinv.dish_q_n >= (int)(sizeof sinv.dish_q / sizeof sinv.dish_q[0])) return;
+    if (op_dish_event(&e, origin)) return;  // (Seamless, ONEPOUCH)
+    if (sinv.dish_q_n >= (int)(sizeof sinv.dish_q / sizeof sinv.dish_q[0])) {
+        LOG("[coop] sharedinv: dish queue full: %s dropped\n", e.dish.name);
+        return;
+    }
     sinv.dish_q[sinv.dish_q_n++] = e;
 }
 static void sinv_dish_drain(Cpu *c) {
@@ -820,8 +825,8 @@ static bool sinv_try_paused_stack_edit(Cpu *c, const char *name, int32_t delta) 
     return ok;
 }
 
+static bool op_event(const CoopSharedInv *ev, int origin);  // (seamless_onepouch.inc)
 static void sharedinv_ev(const uint8_t *data, int len, int origin) {
-    (void)origin;
     if (len != (int)sizeof(CoopSharedInv)) return;
     CoopSharedInv ev;
     memcpy(&ev, data, sizeof ev);
@@ -829,6 +834,7 @@ static void sharedinv_ev(const uint8_t *data, int len, int origin) {
         LOG("[coop] sharedinv: bad event dropped\n");
         return;
     }
+    if (op_event(&ev, origin)) return;  // (Seamless, ONEPOUCH)
     if (ev.kind == COOP_SINV_SYNC_REQ) {
         if ((ev.delta & 1) && shared_inv_on()) sinv.want_inv_snap = true;
         if ((ev.delta & 2) && shared_prog_on()) sinv.want_prog_snap = true;
@@ -915,6 +921,7 @@ static void sinv_apply_rupee(Cpu *c, const CoopSharedInv *ev) {
         }
         int32_t after = before;
         sinv_rupee_set(c, want, &after);
+        wallet_moved(after - before);  // (Seamless: not found by us)
         if (sinv.prev_rupees >= 0) sinv.prev_rupees = after;  // (the baseline is what the wallet really holds now)
         LOG("[coop] sharedinv: rupees %s %d->%d (applied %d)\n", ev->kind == COOP_SINV_RUPEE_DELTA ? "delta" : "floor",
             before, want, after);
@@ -1588,6 +1595,8 @@ static void sinv_dev_frame(Cpu *c) {
 // the player chose (the pause menu) still goes as before. SAVAGEWIND_COOP_SINVRELOAD=0: off.
 // A Game Over's load runs no Demo025_2, so reload_guard() never sees it: a death (revive.pending) whose world went away.
 static bool sinv_restored;  // (Seamless: the last death's shared pouch did come back: a partner was there)
+static void op_new_pouch(void);  // (seamless_onepouch.inc)
+static bool op_keep;
 static int sinv_reload;  // 1: a death's load is running, 2: over, restore at the next frame in the world
 static void sinv_reload_watch(void) {
     static int on_c = -1;
@@ -1603,7 +1612,9 @@ static bool sinv_reload_restore(Cpu *c) {
     if (!sinv_reload) return false;
     if (sinv_reload == 1 || local_paused() || spawn_hold() || framepace_in_event()) return true;
     sinv_reload = 0;
-    if (!coop_net_players(5.0)) return false;  // (nobody else here: the save is what counts)
+    bool keep = op_keep;
+    op_keep = false;
+    if (!keep && !coop_net_players(30.0)) { op_new_pouch(); return false; }  // (nobody else here: the save is what counts)
     sinv_restored = shared_inv_on() && sinv.inv_was_on && sinv.prev_n >= 0;
     if (sinv_pouch_on() && sinv.prev_pouch[0]) {  // (Seamless: Hestu's slots too, first: room for what comes back)
         CoopSharedInv ev;
@@ -1724,6 +1735,7 @@ static void sinv_orbcatch_frame(Cpu *c, uint64_t now) {
     sinv.prev_orbs = has;
     if (pickup_toast_on() && has > had && getdemo_mode() >= 0) getdemo_push("Obj_DungeonClearSeal");
 }
+#include "seamless_onepouch.inc"
 static void sharedinv_frame(Cpu *c) {
     coop_net_set_share_prog(g_settings.coop_share_prog);
     coop_net_set_share_inv(g_settings.coop_share_inv);
@@ -1743,6 +1755,7 @@ static void sharedinv_frame(Cpu *c) {
     worn_dev_frame(c);
     quest_take_frame(c);
 
+    op_watch();  // (Seamless, ONEPOUCH)
     sinv_reload_watch();
     uint64_t now = plat_now_ns();
     bool placed = last_local.placed_since_ns && now - last_local.placed_since_ns > 3000000000ull;
@@ -1751,7 +1764,9 @@ static void sharedinv_frame(Cpu *c) {
         return;
     }
     if (trial_on()) { sinv.calm_ns = 0; return; }  // (Seamless, TRIALBAG: this pouch is not the shared one)
+    if (op_loading() || op_waiting(now)) return;  // (Seamless, ONEPOUCH: a save loads / the group's list is on its way)
     if (sinv_reload_restore(c)) return;
+    if (op_on() && (!op_told(now) || op_frame(now))) return;
 
     sinv_drain_in(c, now);
     sinv_orbcatch_frame(c, now);
@@ -1988,6 +2003,7 @@ static void sharedinv_reset(void) {
     memset(&sloc, 0, sizeof sloc);
     memset(&strav, 0, sizeof strav);
     sinv_reload = 0;
+    op_forget();  // (Seamless, ONEPOUCH)
     sinv.prev_n = -1;
     sinv.prev_orbs = -1;
     sinv.prev_rupees = -1;

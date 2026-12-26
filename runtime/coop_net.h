@@ -919,6 +919,9 @@ enum {
     // weapon slots 8..20; val2: bow slots 5..14 | shield slots 4..20 << 8; orb_delta: the Korok Seeds the buyer paid
     // (-127..0, only when Shared inventory is off: the partner pays too). Older builds drop this kind (no layout change).
     COOP_SINV_POUCH = 8,
+    // (BOTW Seamless Coop, ONEPOUCH) the group's pouch for a player who comes back with an older save. orb_delta: OP_*
+    // (coop_onepouch.h); delta: a count; name: the item. Older builds drop this kind (no layout change).
+    COOP_SINV_GROUP = 9,
 };
 typedef struct {
     uint8_t kind;      // COOP_SINV_*

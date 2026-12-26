@@ -51,7 +51,7 @@ jobs:
             n=$(basename "$f" .c); extra=""
             [ "$n" = test_seamless_trade ] && extra="runtime/update_crypto.c"
             [ "$n" = test_seamless_log ] && extra="-march=haswell runtime/seamless_log.c -lpthread"
-            [ "$n" = test_seamless_rejoin ] && extra="-lws2_32 -liphlpapi"
+            { [ "$n" = test_seamless_rejoin ] || [ "$n" = test_seamless_onepouch ]; } && extra="-lws2_32 -liphlpapi"
             echo "== $n"
             clang -O1 -Wall -Wno-unused-function -Iruntime "$f" $extra -o "$n.exe" && "./$n.exe" || exit 1
           done

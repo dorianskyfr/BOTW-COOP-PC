@@ -180,7 +180,7 @@ static struct SessionFlag {
     uint32_t crc;
     uint32_t hashid;
     uint32_t area;
-    bool keys;  // (Seamless: it gave a small key)
+    bool keys, money;  // (Seamless: it gave a small key, rupees)
 } *session_world_flags;
 static int session_world_flag_n, session_world_flag_cap;
 static int32_t session_korok_max = -1;
@@ -210,29 +210,37 @@ static void session_flag_record(const char *flag, uint32_t hashid, uint32_t area
     session_world_flags[session_world_flag_n].crc = crc;
     session_world_flags[session_world_flag_n].hashid = hashid;
     session_world_flags[session_world_flag_n].area = area;
-    session_world_flags[session_world_flag_n].keys = false;
+    session_world_flags[session_world_flag_n].keys = session_world_flags[session_world_flag_n].money = false;
     session_world_flag_n++;
 }
 static void session_flag_keys(const char *flag) {  // (Seamless: small keys are the save's: after a death their chest is too)
     for (int i = 0; i < session_world_flag_n; i++)
         if (!strcmp(session_world_flags[i].flag, flag)) session_world_flags[i].keys = true;
 }
+static void session_flag_money(const char *flag) {
+    for (int i = 0; i < session_world_flag_n; i++)
+        if (!strcmp(session_world_flags[i].flag, flag)) session_world_flags[i].money = true;
+}
 
 static void korok_found(const char *flag, uint32_t hid, const float me[3]);  // (korok.inc, KOROKSTAND)
-static void sp_chest_ours(const EvWorld *w, const EvItem *items, int n);  // (seamless_shares.inc)
+static void sp_chest_ours(const EvWorld *w, const EvItem *items, int n, int32_t rupees);  // (seamless_shares.inc)
+static bool sp_rupee_chest(const EvWorld *w);
+static bool shared_rupees_on(void);
 static void acq_send(void) {
     if (!acq.open) return;
     acq.open = false;
     session_flag_record(acq.w.flag, acq.w.hashid, acq.w.area);
     if (acq.keys > 0) session_flag_keys(acq.w.flag);
-    sp_chest_ours(&acq.w, acq.items, acq.n);
+    if (acq.rupees > 0) session_flag_money(acq.w.flag);
+    sp_chest_ours(&acq.w, acq.items, acq.n, acq.rupees);
     seamless_note_local(acq.w.flag, acq.w.hashid, acq.items, acq.n, acq.rupees);  // (Seamless: journal)
     bool ok = coop_net_send_event(EV_WORLD, &acq.w, sizeof acq.w);
     for (int i = 0; i < acq.n && ok; i++) ok = coop_net_send_event(EV_ITEM, &acq.items[i], sizeof acq.items[i]);
     char list[256] = "";
     for (int i = 0; i < acq.n; i++)
         snprintf(list + strlen(list), sizeof list - strlen(list), " %s x%d", acq.items[i].name, acq.items[i].count);
-    if (acq.rupees > 0) {  // (FOUNDRUPEES: in parts of at most 999, the receiver's item limit)
+    // (Seamless: one wallet, a chest's rupees are named too. Nobody adds them: two who opened it at once find each other)
+    if (acq.rupees > 0 && (!shared_rupees_on() || sp_rupee_chest(&acq.w))) {  // (FOUNDRUPEES: in parts of at most 999, the receiver's item limit)
         for (int32_t left = acq.rupees; left > 0 && ok; left -= 999) {
             EvItem r = {left > 999 ? 999 : left, FOUND_RUPEE_NAME};
             ok = coop_net_send_event(EV_ITEM, &r, sizeof r);
@@ -389,6 +397,15 @@ static bool shared_rupees_on(void);
 static bool foundrupees_on(void) {
     static int c = -1;
     return sw_on_c(FOUNDRUPEES, &c) && !shared_rupees_on();
+}
+// (Seamless) With one wallet our own finds are still told apart from what the others earn: a chest two open at once.
+static bool wallet_watch_on(void) {
+    static int c = -1;
+    return sw_on_c(FOUNDRUPEES, &c);
+}
+static void wallet_moved(int32_t d) {  // (sharedinv.inc: a partner's rupees went in or out of our wallet)
+    if (rupee_prev >= 0) rupee_prev += d;
+    if (rupee_buf_ns) rupee_buf_base += d;
 }
 // (SMALLKEY) the game's own key counter of the current map (0x70012082f8: its name; 0x7000d39620 get(name, 0); 0x7000d39960
 // add(name, delta, 0): +1 when a key is picked up, -1 when a KeyLockedShutter takes one). Only in a shrine or a beast.
@@ -619,7 +636,6 @@ static struct { int count, other; int32_t had; uint64_t until_ns; } orb_wait;  /
 // menu open (local_paused()) or during spawn_hold() are queued and granted once back in normal gameplay, so an open
 // PauseMenuDataMgr UI never drops or overwrites them. Distance is still checked when EV_WORLD arrives.
 // SAVAGEWIND_COOP_MENUSHARE=0: off (grant immediately as before).
-#define MENU_SHARE_MAX 128  // (Seamless: was 32, the 33rd item was lost)
 #define MENU_SHARE_SETTLE_NS 250000000ull
 #define MENU_SHARE_TTL_NS 300000000000ull
 struct MenuShareEntry {
@@ -630,8 +646,8 @@ struct MenuShareEntry {
     bool dedup_event;  // non-map (story/quest) reward queued while an event/spawn_hold ran here
     uint64_t queued_ns;
 };
-static struct MenuShareEntry menu_share_q[MENU_SHARE_MAX];
-static int menu_share_n;
+static struct MenuShareEntry *menu_share_q;  // (Seamless: as long as needed. It was 32, then 128, and dropped the next one)
+static int menu_share_n, menu_share_cap;
 static uint64_t menu_share_calm_ns;
 static bool peer_ev_taken[8], peer_ev_chest[8], peer_ev_clear_done[8], peer_ev_map[8];  // (_map: Seamless)
 static char peer_ev_clear_name[8][16];
@@ -662,7 +678,6 @@ static void share_boot_reset(void) {
     peer_clear_done_before = false;
     menu_share_n = 0;
     menu_share_calm_ns = 0;
-    memset(menu_share_q, 0, sizeof menu_share_q);
     memset(peer_ev_taken, 0, sizeof peer_ev_taken);
     memset(peer_ev_chest, 0, sizeof peer_ev_chest);
     memset(peer_ev_clear_done, 0, sizeof peer_ev_clear_done);
@@ -672,9 +687,14 @@ static void share_boot_reset(void) {
 }
 static void menu_share_push(const char *name, int32_t count, bool from_chest, bool dedup_event, int32_t had, uint64_t now,
                             const struct WBonus *b, int bn) {
-    if (menu_share_n >= MENU_SHARE_MAX) {
-        LOG("[coop] share from the other player: menu queue full, dropping %s x%d\n", name, count);
-        return;
+    if (menu_share_n == menu_share_cap) {
+        int cap = menu_share_cap ? menu_share_cap * 2 : 64;
+        struct MenuShareEntry *q = realloc(menu_share_q, sizeof *q * (size_t)cap);
+        if (!q) {
+            LOG("[coop] share from the other player: no memory for the queue, dropping %s x%d\n", name, count);
+            return;
+        }
+        menu_share_q = q, menu_share_cap = cap;
     }
     wb_name_set(menu_share_q[menu_share_n].name, sizeof menu_share_q[0].name, name);
     if (bn) wb_pack(menu_share_q[menu_share_n].name, sizeof menu_share_q[0].name, b, bn);
@@ -693,9 +713,8 @@ static void menu_share_frame(Cpu *c, uint64_t now) {
     if (!menu_share_calm_ns) { menu_share_calm_ns = now; return; }
     if (now - menu_share_calm_ns < MENU_SHARE_SETTLE_NS) return;
     int n = menu_share_n;
-    struct MenuShareEntry batch[MENU_SHARE_MAX];
-    memcpy(batch, menu_share_q, sizeof batch[0] * (size_t)n);
-    menu_share_n = 0;
+    struct MenuShareEntry *batch = menu_share_q;  // (ours now: giving can queue again)
+    menu_share_q = NULL, menu_share_n = menu_share_cap = 0;
     menu_share_calm_ns = 0;
     for (int i = 0; i < n; i++) {
         if (now - batch[i].queued_ns > MENU_SHARE_TTL_NS && !seamless_prog_on()) {  // (Seamless: a long pause loses nothing)
@@ -732,6 +751,7 @@ static void menu_share_frame(Cpu *c, uint64_t now) {
             getdemo_mode() >= 0)
             getdemo_push(batch[i].name);
     }
+    free(batch);
 }
 static bool chest_early_was(uint64_t a);  // (chest_early_frame) a chest we locked when another player began opening it
 // (2026-11-16) The freeze bit (ENEMY_SKIP_AI) also stops the chest's model animation: an AS played on a frozen chest
@@ -956,6 +976,7 @@ static void sk_frame(Cpu *c) {
 }
 
 #include "../coop_ownstory.h"  // (Seamless)
+#include "../coop_onepouch.h"
 #include "seamless_trial.inc"  // (Seamless, TRIALBAG)
 #include "seamless_shares.inc"  // (Seamless, SHAREPARK)
 // A peer's event (game thread).
@@ -970,6 +991,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         peer_clear_name[0] = 0, peer_clear_done_before = false;
         kor_hold_last = -1;
         sp_next_share(seamless_ev_origin);  // (Seamless)
+        if (w.pos[0] == SP_DONE_POS) { peer_world_taken = false; sp_done_rx(&w); return; }  // (Seamless, ONEPOUCH)
         if (!sp_replaying) seamless_live_hold(NULL, seamless_ev_origin);  // (Seamless: the items to come are this flag's)
         if (ownstory_on() && ownstory_theirs(w.flag)) { peer_world_taken = false; return; }  // (Seamless: free co-op)
         // (BEASTCATCHUP, beast.inc) the partner's boss fight is on: never set raw here, our own start is played
@@ -1341,6 +1363,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         if (!sp_replaying && seamless_live_item(&it, seamless_ev_origin)) return;  // (Seamless: kept with its step)
         seamless_note_peer_item(it.name, it.count, seamless_ev_origin);  // (Seamless: journal)
         if (!strcmp(it.name, FOUND_KEY_NAME)) sp_keys_from(seamless_ev_origin);  // (Seamless)
+        if (!strcmp(it.name, FOUND_RUPEE_NAME)) sp_money_from(seamless_ev_origin);
         if (!strcmp(it.name, FOUND_RUPEE_NAME) && !foundrupees_on()) {
             LOG("[coop] share from the other player: rupees x%d not added (%s)\n", it.count,
                 shared_rupees_on() ? "Share rupees is on: one wallet" : "SAVAGEWIND_COOP_FOUNDRUPEES=0");
@@ -2027,7 +2050,7 @@ static void world_frame(Cpu *c) {
     // come just before its Finish flag); the first look of an acquisition takes the gain since then (or since the
     // held "before"), later looks what came on top.
     int32_t wallet = -1;
-    bool wallet_ok = foundrupees_on() && sinv_rupee_now(&wallet) && wallet >= 0;
+    bool wallet_ok = wallet_watch_on() && sinv_rupee_now(&wallet) && wallet >= 0;
     if (wallet_ok && rupee_prev >= 0) {
         if (!acq.open && wallet > rupee_prev) {
             if (!rupee_buf_ns || now - rupee_buf_ns > 2000000000ull) rupee_buf_base = rupee_prev;

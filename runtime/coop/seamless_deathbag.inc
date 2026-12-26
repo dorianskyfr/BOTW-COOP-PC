@@ -119,6 +119,10 @@ static void dbag_paid_refund(Cpu *c, const char *name, BagPaid *p, int *pn, bool
     LOG("[seamless] deathbag: %s x%d paid for an upgrade the save does not have: back\n", name, (int)back);
 }
 static void dbag_forget(void) { dbag.state = 0, dbag.have = false, dbag.next_ns = 0, dbag_paid_forget(); }
+// (seamless_onepouch.inc) A save we choose loads and we stay with the group's pouch: what was paid for with it stays paid, and
+// what is ours alone comes back, as after a death. begins: the flags are still those of before.
+static void dbag_load_begins(void) { if (!dbag.state) dbag_paid_died(); }
+static void dbag_load_chosen(void) { if (dbag.have) dbag.state = 2; }
 static void dbag_soon(void) { dbag.next_ns = 0; }  // (a share was taken: copied again before we can die)
 static bool dbag_returning(void) { return dbag.state != 0; }  // (a death: the pouch comes back from here, not from the journal)
 // Things there is one of, given by a scene or a chest whose flag comes back with the world's after a death: the game would
@@ -247,7 +251,7 @@ static void dbag_frame(Cpu *c, uint64_t now) {
             if (dbag.have) dbag.state = 1, dbag_paid_died();
             return;
         }
-        if (trial_on() || framepace_in_event()) return;  // (TRIALBAG: the copy of before stays)
+        if (trial_on() || framepace_in_event() || reload_guard()) return;  // (TRIALBAG: the copy of before stays; the save's pouch already)
         if (now < dbag.next_ns || !local_in_world() || !downed_is_alive() || !sj_restore_checked()) return;
         uint64_t pi = player_info_ptr(), a = pi ? LD64(pi + 0x60) : 0;
         if (!in_guest(a) || (int32_t)LD32(a + 0x848) <= 0) return;
@@ -268,7 +272,7 @@ static void dbag_frame(Cpu *c, uint64_t now) {
     // as "used since". The copy is kept until then: a second death on the way loses nothing either.)
     if (!last_local.world_since_ns || !last_local.placed_since_ns || !sj_free() || spawn_hold() || !sj_restore_checked() ||
         now - last_local.placed_since_ns < 1000000000ull || dbag_owed() ||
-        (sinv_reload && shared_inv_on())) return;  // (one pouch for all comes back first)
+        op_load || (sinv_reload && shared_inv_on())) return;  // (one pouch for all comes back first)
     dbag.state = 0;
     dbag_restore(c);
 }

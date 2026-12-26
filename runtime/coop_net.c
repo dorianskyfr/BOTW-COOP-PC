@@ -37,6 +37,7 @@ typedef int CoopSocket;
 #include <math.h>
 
 #include "coop_net.h"
+#include "coop_onepouch.h"
 #include "coop_switch.h"
 #include "coop_upnp.h"
 #include "coop_steam.h"
@@ -2166,6 +2167,13 @@ bool coop_sharedinv_ok(const CoopSharedInv *e) {
                 return false;
         }
         return false;
+    }
+    if (e->kind == COOP_SINV_GROUP) {  // (Seamless, ONEPOUCH)
+        if (e->val2 != 0) return false;
+        if (e->orb_delta != OP_ITEM) return op_msg_ok(e->orb_delta, e->name, sizeof e->name, e->delta);
+        CoopSharedInv it = *e;
+        it.kind = COOP_SINV_ITEM_FLOOR, it.orb_delta = 0;
+        return coop_sharedinv_ok(&it);
     }
     if (e->kind == COOP_SINV_PROG) {
         if (e->orb_delta < -4 || e->orb_delta > 0) return false;
