@@ -51,6 +51,7 @@ jobs:
             n=$(basename "$f" .c); extra=""
             [ "$n" = test_seamless_trade ] && extra="runtime/update_crypto.c"
             [ "$n" = test_seamless_log ] && extra="-march=haswell runtime/seamless_log.c -lpthread"
+            [ "$n" = test_seamless_rejoin ] && extra="-lws2_32 -liphlpapi"
             echo "== $n"
             clang -O1 -Wall -Wno-unused-function -Iruntime "$f" $extra -o "$n.exe" && "./$n.exe" || exit 1
           done
@@ -70,3 +71,7 @@ jobs:
       - run: for m in "" guest sim events upnp multi multi-guest multi-world multi-world-guest multi-target multi-target-guest multi-handover multi-farhost multi-objects multi-objects-guest multi-dish multi-dish-guest names rejoin startstop utf8; do echo "== $m"; setarch -R ./test_coop_net $m || exit 1; done
       - name: Reliable events under load, 2 to 8 processes
         run: clang -O1 -g -fsanitize=${{ matrix.check }} -fno-sanitize=function -fno-sanitize-recover=undefined -Iruntime -D_GNU_SOURCE tests/test_coop_netload.c -o test_coop_netload -lpthread -lm -ldl && setarch -R ./test_coop_netload
+      - name: A guest whose place was given away comes back
+        run: clang -O1 -g -fsanitize=${{ matrix.check }} -fno-sanitize=function -fno-sanitize-recover=undefined -Iruntime -D_GNU_SOURCE tests/test_seamless_rejoin.c -o test_seamless_rejoin -lpthread -lm -ldl && setarch -R ./test_seamless_rejoin
+      - name: Files that survive a crash, a full disk, a held file
+        run: clang -O1 -g -fsanitize=${{ matrix.check }} -fno-sanitize=function -fno-sanitize-recover=undefined -Iruntime -D_GNU_SOURCE tests/test_seamless_store.c -o test_seamless_store && setarch -R ./test_seamless_store

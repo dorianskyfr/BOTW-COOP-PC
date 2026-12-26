@@ -1368,12 +1368,14 @@ static bool dish_recv_ok(int origin, uint16_t type, const void *data, int len) {
 // freed, like a guest silent for 30 s in a full room, and it returns as a new session, which starts from a full catch-up.
 static void retire(uint64_t session);
 static void names_forget(int pid);
+#include "coop/seamless_rejoin.inc"
 static void evq_full_player(int g, uint16_t type) {
     if (evq_effect(type)) {
         if (!(relay_dropped++ % 1024)) LOG("[coop] player %d is behind: short-lived effects not sent to it (%u so far)\n", g, relay_dropped);
         return;
     }
     LOG("[coop] player %d is %d events behind: its place is freed, it has to join again\n", g, wl[g].out_count);
+    rejoin_note(g);
     retire(conn[g].session);
     conn[g].used = false;
     view_reset(g);
@@ -2881,7 +2883,7 @@ uint32_t coop_net_world_players(double max_age_s) {
 
 // ---- simulated bad network (SAVAGEWIND_COOP_SIM, tests only): received datagrams wait in a small pool until
 // their release time; the pool is unordered, so jitter reorders them like a real path does.
-static struct { int delay_ms, jitter_ms, loss_pct; bool on; } sim;
+static struct { int delay_ms, jitter_ms, loss_pct, twice_pct; bool on; } sim;  // (Seamless: twice_pct, received twice)
 #define SIM_SLOTS 256
 static struct SimSlot {
     uint64_t release_ns;  // 0: free
@@ -2899,12 +2901,13 @@ static uint32_t sim_lost, sim_held;
 static void sim_init(void) {
     const char *e = sw_text(SIM);
     if (!e || !*e) return;
-    int v[3] = {0, 0, 0};
-    sscanf(e, "%d,%d,%d", &v[0], &v[1], &v[2]);
+    int v[4] = {0, 0, 0, 0};
+    sscanf(e, "%d,%d,%d,%d", &v[0], &v[1], &v[2], &v[3]);
     sim.delay_ms = v[0] < 0 ? 0 : v[0] > 5000 ? 5000 : v[0];
     sim.jitter_ms = v[1] < 0 ? 0 : v[1] > sim.delay_ms ? sim.delay_ms : v[1];
     sim.loss_pct = v[2] < 0 ? 0 : v[2] > 100 ? 100 : v[2];
-    sim.on = sim.delay_ms || sim.loss_pct;
+    sim.twice_pct = v[3] < 0 ? 0 : v[3] > 100 ? 100 : v[3];
+    sim.on = sim.delay_ms || sim.loss_pct || sim.twice_pct;
     sim_rng ^= local_session;
     if (sim.on)
         LOG("[coop] simulated network: delay %d +- %d ms, loss %d%% (SAVAGEWIND_COOP_SIM)\n", sim.delay_ms,
@@ -2915,6 +2918,7 @@ static void sim_init(void) {
 static bool sim_hold(const unsigned char *wire, int n, const struct sockaddr_in *from) {
     if (!sim.on) return false;
     if ((int)(sim_rand() % 100) < sim.loss_pct) { sim_lost++; return true; }
+    int copies = sim.twice_pct && (int)(sim_rand() % 100) < sim.twice_pct ? 2 : 1;
     int ms = sim.delay_ms + (sim.jitter_ms ? (int)(sim_rand() % (2u * sim.jitter_ms + 1)) - sim.jitter_ms : 0);
     for (int i = 0; i < SIM_SLOTS; i++) {
         struct SimSlot *s = &sim_slot[i];
@@ -2924,6 +2928,7 @@ static bool sim_hold(const unsigned char *wire, int n, const struct sockaddr_in 
         memcpy(s->wire, wire, (size_t)s->n);
         s->from = *from;
         sim_held++;
+        if (--copies) { ms += (int)(sim_rand() % 50); continue; }
         return true;
     }
     sim_lost++;  // pool full: a congested path drops it
@@ -3113,8 +3118,10 @@ static void log_status(uint64_t now) {
 static bool same_addr(const struct sockaddr_in *a, const struct sockaddr_in *b) {
     return a->sin_addr.s_addr == b->sin_addr.s_addr && a->sin_port == b->sin_port;
 }
+#ifndef CONN_FORGET_NS  // (Seamless: shorter in tests/test_seamless_rejoin.c)
 #define CONN_LIVE_NS 5000000000ull    // a guest heard of within this is connected (the partner: not replaced)
 #define CONN_FORGET_NS 30000000000ull // stop sends after 30 s; a silent slot can be reclaimed if the room fills
+#endif
 #define CHALLENGE_BUCKET_NS 4000000000ull
 
 static bool conn_recent(int g, uint64_t now) {
@@ -3275,6 +3282,7 @@ static int host_admit(const struct sockaddr_in *from, const CoopPacket *p, uint6
                 }
             if (evict >= 0) {
                 LOG("[coop] player %d left (silent for 30 s)\n", evict);
+                rejoin_note(evict);
                 retire(conn[evict].session);
                 conn[evict].used = false;
                 view_reset(evict);
@@ -3962,8 +3970,13 @@ static void handle_datagram(const unsigned char *wire, int n, struct sockaddr_in
         CoopChallenge c;
         memcpy(&c, wire, sizeof c);
         if (!host_mode && have_peer && same_addr(&from, &peer) && c.magic == COOP_CHALLENGE_MAGIC &&
-            c.version == COOP_VERSION && !c.pad[0] && !c.pad[1] && !c.pad[2] && c.session == local_session)
-            guest_challenge = c.cookie;
+            c.version == COOP_VERSION && c.pad[0] <= REJOIN_OVER && !c.pad[1] && !c.pad[2]) {
+            pthread_mutex_lock(&lock);
+            if (c.session != local_session) (void)0;
+            else if (c.pad[0]) rejoin_take(c.cookie);
+            else guest_challenge = c.cookie;
+            pthread_mutex_unlock(&lock);
+        }
         return;
     }
     if (n == (int)sizeof(CoopEnemyPacket)) {  // shared enemies: only from the current peer and session
@@ -4115,8 +4128,8 @@ static void handle_datagram(const unsigned char *wire, int n, struct sockaddr_in
         uint64_t now = plat_now_ns();
         int pid = -1;
         if (host_mode) {
-            if (!session_retired(p.session) && host_confirm(&from, &p, now))
-                pid = host_admit(&from, &p, now);
+            if (session_retired(p.session)) rejoin_tell(&from, p.session, now);
+            else if (host_confirm(&from, &p, now)) pid = host_admit(&from, &p, now);
         } else if (have_peer && same_addr(&from, &peer) && p.echo == local_session) {
             // Guest: only the host. A new host session (the host restarted) starts everything again.
             uint64_t old_session = peer_session;
@@ -4522,12 +4535,7 @@ static bool net_start(const CoopNetConfig *cfg) {
     const char *peer_s = cfg->mode == COOP_MODE_JOIN ? cfg->peer : "";
     if (cfg->mode == COOP_MODE_JOIN && !*peer_s) { snprintf(start_error, sizeof start_error, "no host address"); return false; }
     // Unique boot identity, not an authentication secret. Use only a trusted LAN/VPN.
-#ifdef _WIN32
-    local_session = plat_now_ns() ^ ((uint64_t)GetCurrentProcessId() << 32);
-#else
-    local_session = plat_now_ns() ^ ((uint64_t)getpid() << 32);
-#endif
-    if (!local_session) local_session = 1;
+    local_session = session_new();  // (seamless_rejoin.inc)
 #ifdef _WIN32
     static bool wsa_up;
     WSADATA wsa;

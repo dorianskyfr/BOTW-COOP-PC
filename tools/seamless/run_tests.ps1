@@ -36,6 +36,7 @@ foreach ($t in Get-ChildItem tests -Filter "test_seamless_*.c") {
     $extra = @()
     if ($n -eq "test_seamless_trade") { $extra += "runtime/update_crypto.c" }
     if ($n -eq "test_seamless_log") { $extra += "-march=haswell", "runtime/seamless_log.c", "-lpthread" }
+    if ($n -eq "test_seamless_rejoin") { $extra += "-lws2_32", "-liphlpapi" }
     & clang -O1 -Wall -Wno-unused-function -Iruntime $t.FullName @extra -o "build/tests/$n.exe"
     if ($LASTEXITCODE) { "FAIL build $n"; $fail++; continue }
     Invoke-Exe $n "build\tests\$n.exe" @()
