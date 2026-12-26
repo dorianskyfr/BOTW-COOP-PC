@@ -194,3 +194,9 @@ static int ss_items_state(const SsFrom *from, uint64_t session_now, uint64_t wai
     if (from->session && session_now != from->session) return SS_DROP;
     return waited_ns < 60000000000ull ? SS_WAIT : SS_READY;
 }
+// An item the game holds once. Two steps finished together may both name it in the journal (the Zora armour with
+// Water_Relic_ArmorSend and ZoraMini_DiveChallenge_Ready): the second one gives nothing. Orbs, seeds, arrows... add up.
+static bool ss_item_single(const char *name) {
+    if (!strcmp(name, "Obj_DungeonClearSeal") || !strcmp(name, "Obj_KorokNuts")) return false;
+    return !strncmp(name, "Obj_", 4) || !strncmp(name, "Armor_", 6) || !strcmp(name, "PlayerStole2");
+}

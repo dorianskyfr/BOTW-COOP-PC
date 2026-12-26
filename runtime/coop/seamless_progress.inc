@@ -417,11 +417,15 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
             int v = gdt_get_bool(p->e.flag);
             if (v == 0) {
                 bool ok = gdt_set_bool(c, p->e.flag, true);
-                char list[200] = "";
+                char list[SJ_ITEMS * (SJ_ITEM_LEN + 20)] = "";
                 if (ok) {
                     sj_mark_applied(p->e.flag);
                     quest_take_note(p->e.flag);  // (QUESTTAKE: an item the step consumes)
                     for (int k = 0; k < p->e.n_items; k++) {
+                        if (ss_item_single(p->e.items[k].name) && pouch_count_of(p->e.items[k].name) > 0) {
+                            snprintf(list + strlen(list), sizeof list - strlen(list), " %s (ours already)", p->e.items[k].name);
+                            continue;
+                        }
                         give_shared_item(c, p->e.items[k].name, p->e.items[k].count);
                         snprintf(list + strlen(list), sizeof list - strlen(list), " %s x%d", p->e.items[k].name,
                                  (int)p->e.items[k].count);

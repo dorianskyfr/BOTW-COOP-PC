@@ -157,6 +157,8 @@ static void s4(void) {
     SjEntry g = {0};
     SsFrom b = {.origin = 1, .session = 9, .want = 1};
     CHECK(!ss_item_take(&g, &b, "bad name", 1) && !g.n_items && ss_items_state(&b, 9, 0) == SS_READY);
+    CHECK(ss_item_single("Armor_006_Upper") && ss_item_single("PlayerStole2") && !ss_item_single("Obj_DungeonClearSeal") &&
+          !ss_item_single("Obj_KorokNuts") && !ss_item_single("Item_Fruit_A") && !ss_item_single("Weapon_Sword_001"));
     SsFrom none = {0};
     CHECK(ss_items_state(&none, 0, 0) == SS_READY);
 }
