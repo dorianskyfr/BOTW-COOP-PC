@@ -1477,6 +1477,7 @@ static void yigarep_hooks_init(void) {
 
 static void talk_hooks_init(void);
 static void heaps_init(void);
+static void newgame_init(void);
 static void foekeep_hooks_init(void);
 // Before the game runs (runtime/main.c): overrides are only seen by calls not yet cached. Co-op only.
 void coop_hooks_init(void) {
@@ -1494,6 +1495,7 @@ void coop_hooks_init(void) {
     yigarep_hooks_init();
     talk_hooks_init();  // (Seamless, seamless_talk.inc)
     heaps_init();       // (Seamless, seamless_heaps.inc)
+    newgame_init();     // (Seamless, seamless_newgame.inc)
     foekeep_hooks_init();  // (Seamless, seamless_foekeep.inc)
     if (hpgauge_on()) {  // (HPGAUGE)
         if ((enemy_maxlife_orig = dispatch_lookup(A_ENEMY_MAXLIFE)))

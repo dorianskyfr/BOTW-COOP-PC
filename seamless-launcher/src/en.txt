@@ -869,7 +869,7 @@ Installé. Le lanceur va chercher Savage Wind, puis vous proposer d'installer le
 Ouvrir le lanceur	Open the launcher
 Ce Savage Wind n'a pas été installé par ce lanceur : ouvrez « Mises à jour » pour accepter sa mise à niveau.	This Savage Wind was not installed by this launcher: open “Updates” to accept its upgrade.
 Cette version utilise un moteur plus récent, Savage Wind {0}.	This version uses a newer engine, Savage Wind {0}.
-Le lanceur va le télécharger chez son auteur, puis adapter le jeu à ce PC : 15 à 40 minutes, une seule fois. Vos aventures et vos sauvegardes ne changent pas.	The launcher will download it from its author, then adapt the game to this PC: 15 to 40 minutes, once only. Your adventures and saves do not change.
+Le lanceur va le télécharger chez son auteur, puis adapter le jeu à ce PC : 10 à 40 minutes, une seule fois. Vos aventures et vos sauvegardes ne changent pas.	The launcher will download it from its author, then adapt the game to this PC: 10 to 40 minutes, once only. Your adventures and saves do not change.
 Ce Savage Wind n'a pas été installé par ce lanceur : il sera mis à niveau dans son dossier, y compris pour jouer en solo.	This Savage Wind was not installed by this launcher: it will be upgraded in its folder, for single-player too.
 Continuer maintenant ?	Continue now?
 Mise à jour remise à plus tard. Tous les joueurs doivent avoir la même version.	Update postponed. All players need the same version.

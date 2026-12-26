@@ -372,6 +372,8 @@ $(B)/rt/%.o: runtime/%.c $(RT_HDRS)
 
 # runtime/coop.c is one translation unit cut into parts (runtime/coop/*.inc, included in order)
 $(B)/rt/coop.o: $(wildcard runtime/coop/*.inc)
+# (Seamless) and the headers of runtime/coop, in it and in the options
+$(B)/rt/coop.o $(B)/rt/ui/game_options.o: $(wildcard runtime/coop/*.h)
 
 # SMAA (third_party/smaa, MIT): the reference shader as a C string for runtime/nvn/smaa_data.c (both backends build
 # their passes from it); the non-ASCII bytes in its comments become '?', and its CRLF line ends plain LF (a CR left in

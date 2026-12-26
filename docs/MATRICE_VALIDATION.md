@@ -34,7 +34,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 |---|---|---|
 | Lanceur Windows : installation, lancement, mise à jour locale, réparation, retour en arrière | A, E (un PC) | [lanceur](evidence/2026-12-22_lanceur-windows.md) |
 | Identité persistante (G7) : identifiant durable, roster, reconnexion dans un autre emplacement | E | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
-| Identifiant de partie par profil, journaux Normal / Expert | E (Normal), E (Expert, nouvelle partie) | idem ; [mode Expert](evidence/2026-12-26_mode-expert.md) |
+| Identifiant de partie par profil, journaux Normal / Expert | E (Normal), E (Expert, nouvelle partie et reprise) | idem ; [mode Expert](evidence/2026-12-26_mode-expert.md) |
 | Étapes collectives de quêtes (G1–G3) : journal, rattrapage, reconnexion, rechargement, objet remis | E | [casque du Tonnerre](evidence/2026-12-20_seamless-progression-casque.md) |
 | Protocole propre au fork (246), refus de l'upstream | A | idem (21 modes réseau) |
 | Plateau du Prélude à deux : 4 modules, 4 sanctuaires, 4 emblèmes chacun, vieillard, statue, scène du roi, paravoile, sortie, reprise | E (2 instances) | [relevé](evidence/2026-12-25_plateau-a-deux.md) |
@@ -80,7 +80,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Rudania : combat, libération, Bouclier de Daruk utilisé, relance | E assisté ([relevé](evidence/2026-12-22_ombre-feu-pc.md)) |
 | Naboris : combat, libération, Colère d’Urbosa utilisée, relance (assaut avec Riju non joué sur PC) | E assisté ([relevé](evidence/2026-12-23_naboris-liberee.md)) |
 | Pouvoirs des Prodiges | — |
-| Château, Ganon, Bête du Fléau | Ganon et Bête : E assisté. Fléaux du château et baisse initiale des PV : — |
+| Château, Ganon, Bête du Fléau | Ganon et Bête : E assisté. Fléaux du château : [Ombre du vent battue, reprise après une mort](evidence/2026-12-26_chateau-ombres.md) E assisté ; les trois autres et la baisse initiale des PV : — |
 | Épilogue, générique, sauvegardes étoilées | E assisté (2 instances) |
 
 ## Dialogues et règles (0.9.0-beta.4)

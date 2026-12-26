@@ -731,6 +731,7 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/zelda.inc"  // (BOTW Seamless Coop, ZELDACALL) Zelda's calls heard by every player
 #include "coop/seamless_castle.inc"  // (BOTW Seamless Coop) a Blight beaten together stays beaten after a death
 #include "coop/seamless_heaps.inc"  // (BOTW Seamless Coop) room for the partners in the game's small fixed heaps
+#include "coop/seamless_newgame.inc"  // (BOTW Seamless Coop) an Expert adventure's first game, before any save
 #include "coop/seamless_talk.inc"  // (BOTW Seamless Coop, TALKSYNC) the story's conversations started together
 
 // Start of every game frame, on the game's main thread (runtime/hle/framepace.c rt_vfr_update).

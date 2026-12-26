@@ -230,6 +230,7 @@ bool coop_net_enemy_pos_of(int pid, uint32_t hash, float pos[3], float rot[4], d
 #endif
 static void talk_hooks_init(void) {}     // (Seamless: seamless_talk / heaps / foekeep.inc are not in this test)
 static void heaps_init(void) {}
+static void newgame_init(void) {}
 static void foekeep_hooks_init(void) {}
 static struct { bool pending; uint64_t died_ns; } revive;  // (Seamless: avatar.inc, read by enemies_save_loaded)
 #include "coop/bootmem.inc"

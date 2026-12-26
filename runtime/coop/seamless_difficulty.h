@@ -14,6 +14,8 @@
 #define SD_SWITCH 0x6fu        // the variant's switch
 
 extern "C" void rt_seamless_notice(const char *text, unsigned ms);
+extern "C" void seamless_title_seen(void);  // coop/seamless_newgame.inc
+extern "C" int seamless_mode_live(void);
 
 static uint64_t sd_button;  // a button pressed as the switch: its own id is put back at the menu's next update
 static uint32_t sd_id;
@@ -27,7 +29,8 @@ static int sd_want(void) {  // 0 Normal, 1 Expert (Master Mode), -1 not chosen
     return want;
 }
 
-static void sd_restore(void) {
+static void sd_restore(void) {  // (every update of the title menu)
+    seamless_title_seen();
     if (sd_button) wr32(sd_button + 0x44, sd_id), sd_button = 0;
 }
 
@@ -43,9 +46,11 @@ static bool sd_has_switch(uint64_t button) {
     return false;
 }
 
-// A press in the title menu (hard: the menu is Master Mode's). True: the menu does nothing with it.
-static bool sd_press(uint32_t id, bool hard, uint64_t button) {
-    int want = sd_want();
+// A press in the title menu (no_options: this variant has no Options, 0x6b is New Game). True: the menu does nothing
+// with it. The variant alone does not tell the mode: with a save, Master Mode's menu has Options too (seen 2026-12-26).
+static bool sd_press(uint32_t id, bool no_options, uint64_t button) {
+    int want = sd_want(), live = seamless_mode_live();
+    bool hard = live < 0 ? no_options : live == 1;
     if (want < 0 || !button) return false;
     const char *mode = want ? tr("This adventure is in Master Mode.") : tr("This adventure is in Normal Mode.");
     if (id == SD_SWITCH) {
@@ -55,7 +60,7 @@ static bool sd_press(uint32_t id, bool hard, uint64_t button) {
         return true;
     }
     if (hard == (want == 1)) return false;
-    if (id != SD_CONTINUE && id != SD_NEWGAME && !(hard && id == SD_NEWGAME_HARD)) return false;
+    if (id != SD_CONTINUE && id != SD_NEWGAME && !(no_options && id == SD_NEWGAME_HARD)) return false;
     rt_seamless_notice(mode, 5000);
     if (!sd_has_switch(button)) {
         fprintf(stderr, "[seamless] difficulty: %s wanted, the title menu has no switch (add-on content missing?)\n",
