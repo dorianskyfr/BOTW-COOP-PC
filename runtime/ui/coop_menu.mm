@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "imgui.h"
+#include "../coop_switch.h"
 
 #include "coop_menu.h"
 #include "i18n.h"
@@ -51,6 +52,7 @@ extern "C" {
 #include "../services/save_profiles.h"
 #include "../settings.h"
 #include "../split_audio.h"
+#include "../split_player.h"
 void rt_request_reboot(int kind);  // runtime/main.c (1: the game again, from its title screen)
 int menu_keyboard_run_titled(const char *title, const char *initial, int max_len, char *out, int cap);  // menu.mm
 }
@@ -78,6 +80,10 @@ enum {
     R_HUD_SIZE, R_HUD_HEARTS, R_HUD_STAMINA, R_HUD_MINIMAP, R_HUD_DPAD, R_HUD_SENSORS, R_HUD_PROMPTS,
     // (coop-steam, GitHub #29) Online page: Connection (Direct / Steam) and, with Steam, the Steam host to join
     R_CONN, R_STEAM_HOST,
+    // (#172, #173) the split-screen players 2-4: name, sound, sound device (player 2's: R_SPLIT_AUDIO / R_SPLIT_DEVICE), music;
+    // one row for setup and lobby
+    R_SPLIT_NAME2, R_SPLIT_NAME3, R_SPLIT_NAME4, R_SPLIT_AUDIO3, R_SPLIT_AUDIO4, R_SPLIT_DEVICE3, R_SPLIT_DEVICE4,
+    R_SPLIT_MUSIC2, R_SPLIT_MUSIC3, R_SPLIT_MUSIC4,
     R_COUNT
 };
 
@@ -288,6 +294,16 @@ const CoopMenuRow k_rows[] = {
      "Players 2-4 get player 1's settings (graphics, display, HUD, game rules) each time split screen starts. Each player keeps their own name, look, controls and sound."},
 
     {R_DISH_PICK, COOP_PAGE_DISH, COOP_ROW_CHOICE, "Cooked dish", ""},
+    {R_SPLIT_NAME2, COOP_PAGE_SPLIT, COOP_ROW_BUTTON, "Player 2 name", ""},
+    {R_SPLIT_MUSIC2, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 2 music", ""},
+    {R_SPLIT_NAME3, COOP_PAGE_SPLIT, COOP_ROW_BUTTON, "Player 3 name", ""},
+    {R_SPLIT_AUDIO3, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 3 sound", ""},
+    {R_SPLIT_DEVICE3, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 3 sound device", ""},
+    {R_SPLIT_MUSIC3, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 3 music", ""},
+    {R_SPLIT_NAME4, COOP_PAGE_SPLIT, COOP_ROW_BUTTON, "Player 4 name", ""},
+    {R_SPLIT_AUDIO4, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 4 sound", ""},
+    {R_SPLIT_DEVICE4, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 4 sound device", ""},
+    {R_SPLIT_MUSIC4, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 4 music", ""},
     {R_DISH_GIVE, COOP_PAGE_DISH, COOP_ROW_BUTTON, "Give a dish", "Close the pause menu to hand the dish over."},
 
     {R_STATUS, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Co-op", ""},
@@ -347,11 +363,21 @@ bool split_pad1(int id) { return id == R_SPLIT_PAD1 || id == R_SPLIT_PAD1_L; }
 // (#121/#123) g_settings.split_windows (runtime/coop_split.cpp split_windows)
 bool split_windows_row(int id) { return id == R_SPLIT_WINDOWS || id == R_SPLIT_WINDOWS_L; }
 const char *const k_split_windows[3] = {"One window", "Two windows", "Two screens"};
-bool split_audio_row(int id) { return id == R_SPLIT_AUDIO || id == R_SPLIT_AUDIO_L; }
-bool split_device_row(int id) { return id == R_SPLIT_DEVICE || id == R_SPLIT_DEVICE_L; }
+bool split_audio_row(int id) { return id == R_SPLIT_AUDIO || id == R_SPLIT_AUDIO_L || id == R_SPLIT_AUDIO3 || id == R_SPLIT_AUDIO4; }
+bool split_device_row(int id) { return id == R_SPLIT_DEVICE || id == R_SPLIT_DEVICE_L || id == R_SPLIT_DEVICE3 || id == R_SPLIT_DEVICE4; }
+bool split_music_row(int id) { return id >= R_SPLIT_MUSIC2 && id <= R_SPLIT_MUSIC4; }
+bool split_name_row(int id) { return id >= R_SPLIT_NAME2 && id <= R_SPLIT_NAME4; }
+bool split_player_row(int id) { return id >= R_SPLIT_NAME2 && id <= R_SPLIT_MUSIC4; }  // (#172, #173: the new rows)
+int split_row_slot(int id) {  // whose row: 1 = player 2 .. 3 = player 4
+    if (split_name_row(id)) return id - R_SPLIT_NAME2 + 1;
+    if (split_music_row(id)) return id - R_SPLIT_MUSIC2 + 1;
+    if (id == R_SPLIT_AUDIO3 || id == R_SPLIT_DEVICE3) return 2;
+    return id == R_SPLIT_AUDIO4 || id == R_SPLIT_DEVICE4 ? 3 : 1;
+}
+const char *const k_split_music[SPLIT_MUSIC_COUNT] = {"Auto", "On", "Off"};
 // (2026-12-04) Player 2 sound applies at once to a player 2 who plays (runtime/split_audio.h) unless switched off
 bool split_audio_not_live() {
-    const char *v = getenv("SAVAGEWIND_COOP_SPLITAUDIOLIVE");
+    const char *v = sw_text(SPLITAUDIOLIVE);
     return v && !strcmp(v, "0");
 }
 // (split layout and player 2's controller: g_settings.split_layout / split_pad, saved since 0.1.1)
@@ -382,7 +408,7 @@ int mic_count(void) {
     return 1 + g_nmics + (g_settings.coop_voice_mic[0] && mic_index() < 0 ? 1 : 0);
 }
 bool split_audio_allowed(void) {
-    const char *v = getenv("SAVAGEWIND_COOP_SPLITAUDIO");
+    const char *v = sw_text(SPLITAUDIO);
     return !(v && !strcmp(v, "0"));
 }
 void devices_update(void) {
@@ -410,13 +436,13 @@ const char *device_short(const char *full, std::string &o) {
     if (cut != std::string::npos) o = o.substr(0, cut) + "\xE2\x80\xA6";  // (…)
     return o.c_str();
 }
-int device_index(void) {  // the chosen device in g_devices (-1: none of them)
+int device_index(int slot) {  // the player's chosen device in g_devices (-1: none of them)
     for (int i = 0; i < g_ndevices; i++)
-        if (!strcmp(g_devices[i], g_settings.split_audio_device)) return i;
+        if (!strcmp(g_devices[i], split_player_device_field(slot))) return i;
     return -1;
 }
-int device_count(void) {  // the devices, and the saved one when it is not connected now (shown last)
-    int n = g_ndevices + (g_settings.split_audio_device[0] && device_index() < 0 ? 1 : 0);
+int device_count(int slot) {  // the devices, and the saved one when it is not connected now (shown last)
+    int n = g_ndevices + (split_player_device_field(slot)[0] && device_index(slot) < 0 ? 1 : 0);
     return n > 0 ? n : 1;
 }
 
@@ -489,7 +515,7 @@ bool look_row(int id) { return id == R_LOOK || id == R_LOOK_L; }
 extern "C" void coop_lookapply_restart(void);
 bool look_apply_row(int id) { return id == R_LOOK_APPLY || id == R_LOOK_APPLY_L; }
 bool lookapply_on(void) {
-    const char *v = getenv("SAVAGEWIND_COOP_LOOKAPPLY");
+    const char *v = sw_text(LOOKAPPLY);
     return !(v && !strcmp(v, "0")) && fs_coop_look_count() > 0;
 }
 bool look_pending(void) { return g_settings.coop_look != fs_coop_look_index(); }  // (picked, not the one loaded)
@@ -529,7 +555,7 @@ std::chrono::steady_clock::time_point g_lan_copied_until;  // (0.1.1) the same f
 std::chrono::steady_clock::time_point g_code_copied_until;  // (Issue #12) "Room code" copy feedback (3 s)
 std::chrono::steady_clock::time_point g_status_copied_until;  // (Issue #12) "Co-op" status row copy feedback (3 s)
 bool copycode_on(void) {
-    const char *v = getenv("SAVAGEWIND_COOP_COPYCODE");
+    const char *v = sw_text(COPYCODE);
     return !(v && !strcmp(v, "0"));
 }
 CoopLobbyEntry g_lobby[COOP_MAX_PLAYERS];
@@ -546,7 +572,7 @@ std::string g_save_error;
 int g_save_error_row;
 
 bool saves_on(void) {
-    const char *v = getenv("SAVAGEWIND_COOP_SAVES");
+    const char *v = sw_text(SAVES);
     return !sp_override_active() && (!v || strcmp(v, "0"));
 }
 
@@ -583,12 +609,12 @@ bool leave_armed(void) { return std::chrono::steady_clock::now() < g_leave_armed
 // guests see the host gone, as when a host's game closes); the co-op figures go with the partners' leave paths.
 // Guests still restart (their world was the host's). SAVAGEWIND_COOP_LEAVEKEEP=0: the host restarts too.
 static bool leavekeep(void) {
-    const char *v = getenv("SAVAGEWIND_COOP_LEAVEKEEP");
+    const char *v = sw_text(LEAVEKEEP);
     return !(v && !strcmp(v, "0")) && coop_net_on() && coop_net_is_host() && !coop_net_split_room();
 }
 
 bool stop_only(void) {
-    const char *v = getenv("SAVAGEWIND_COOP_MENUSTOP");
+    const char *v = sw_text(MENUSTOP);
     if ((v && !strcmp(v, "0")) || !coop_net_on() || coop_net_split_room()) return false;
     uint32_t s = 0, r = 0;
     bool known = false;
@@ -683,9 +709,14 @@ static bool setup_variant(int id) { return (id >= R_NAMES && id <= R_PVP) || (id
 static bool lobby_variant(int id) {
     return (id >= R_NAMES_L && id <= R_PVP_L) || (id >= R_SPLIT_LAYOUT_L && id <= R_SPLIT_SHARE_L);
 }
+// (SPLITJOIN) the running session takes another player of this PC: our own room, or one we joined (not over Steam)
+static bool split_can_add(void) {
+    char peer[64], code[64];
+    return coop_net_split_peer(peer, sizeof peer, code, sizeof code);
+}
 static bool split_menu_available(void) {
-    const char *enabled = getenv("SAVAGEWIND_COOP_SPLITMENU");
-    return (!enabled || strcmp(enabled, "0")) && coop_split_available() && (!coop_net_on() || coop_net_is_host());
+    const char *enabled = sw_text(SPLITMENU);
+    return (!enabled || strcmp(enabled, "0")) && coop_split_available() && (!coop_net_on() || coop_net_is_host() || split_can_add());
 }
 
 extern "C" int coop_menu_target(int id) {
@@ -715,6 +746,8 @@ extern "C" bool coop_menu_shown(int id) {
     if (trade_row(id)) return coop_menu_lobby() && coop_trade_enabled() && (id != R_TR_BACK || coop_trade_waiting() > 0);
     if (fight_row(id)) return coop_menu_lobby() && fight_at(id);
     if (talk_row(id)) return coop_menu_lobby() && coop_talk_pending(nullptr);
+    if (split_player_row(id))
+        return split_menu_available() && coop_split_max() >= split_row_slot(id) && (split_name_row(id) || split_audio_allowed());
     if (id >= R_SUB_ONLINE) return true;
     if (setup_variant(id) && coop_menu_lobby()) return false;
     if (lobby_variant(id) && !coop_menu_lobby()) return false;
@@ -784,8 +817,9 @@ extern "C" int coop_menu_count(int id) {
     if (split_pad(id)) return 4;
     if (split_pad1(id)) return 5;
     if (split_windows_row(id)) return 3;
-    if (split_audio_row(id)) return SPLIT_AUDIO_COUNT;
-    if (split_device_row(id)) return device_count();
+    if (split_audio_row(id)) return split_player_audio_modes(split_row_slot(id));
+    if (split_device_row(id)) return device_count(split_row_slot(id));
+    if (split_music_row(id)) return SPLIT_MUSIC_COUNT;
     if (id == R_DISH_PICK) return g_ndishes > 0 ? g_ndishes : 1;
     if (id == R_TR_ITEM) return g_ntrades > 0 ? g_ntrades : 1;
     if (id == R_TR_COUNT) return g_ntrades > 0 ? g_trades[g_trade].count : 1;
@@ -824,8 +858,18 @@ extern "C" int coop_menu_get(int id) {
     if (split_pad(id)) return g_settings.split_pad >= 0 && g_settings.split_pad < 4 ? g_settings.split_pad : 1;
     if (split_pad1(id)) return g_settings.split_pad1 >= 0 && g_settings.split_pad1 <= 4 ? g_settings.split_pad1 : 0;
     if (split_windows_row(id)) return g_settings.split_windows >= 0 && g_settings.split_windows <= 2 ? g_settings.split_windows : 0;
-    if (split_audio_row(id)) return g_settings.split_audio >= 0 && g_settings.split_audio < SPLIT_AUDIO_COUNT ? g_settings.split_audio : 0;
-    if (split_device_row(id)) return device_index() >= 0 ? device_index() : device_count() - 1;
+    if (split_audio_row(id)) {
+        int slot = split_row_slot(id), mode = *split_player_audio_field(slot);
+        return mode >= 0 && mode < split_player_audio_modes(slot) ? mode : 0;
+    }
+    if (split_device_row(id)) {
+        int slot = split_row_slot(id), i = device_index(slot);
+        return i >= 0 ? i : device_count(slot) - 1;
+    }
+    if (split_music_row(id)) {
+        int m = g_settings.split_music[split_row_slot(id) - 1];
+        return m >= 0 && m < SPLIT_MUSIC_COUNT ? m : SPLIT_MUSIC_AUTO;
+    }
     if (id == R_DISH_PICK) return g_dish;
     if (id == R_TR_ITEM) return g_trade;
     if (id == R_TR_COUNT) return g_trade_count - 1;
@@ -922,19 +966,32 @@ extern "C" void coop_menu_set(int id, int v) {
     if (split_pad(id) && v >= 0 && v < 4 && v != g_settings.split_pad) g_settings.split_pad = v, settings_save();
     if (split_pad1(id) && v >= 0 && v <= 4 && v != g_settings.split_pad1) g_settings.split_pad1 = v, settings_save();
     if (split_windows_row(id) && v >= 0 && v <= 2 && v != g_settings.split_windows) g_settings.split_windows = v, settings_save();
-    if (split_audio_row(id) && v >= 0 && v < SPLIT_AUDIO_COUNT) {
-        g_settings.split_audio = v;
-        // (Own device with nothing chosen yet: the first device that is not the default one, as headphones would be)
-        if (v == SPLIT_AUDIO_DEVICE && !g_settings.split_audio_device[0])
-            for (int i = 0; i < g_ndevices && !g_settings.split_audio_device[0]; i++)
-                if (strcmp(g_devices[i], g_default_device) || g_ndevices == 1)
-                    snprintf(g_settings.split_audio_device, sizeof g_settings.split_audio_device, "%s", g_devices[i]);
+    if (split_audio_row(id) || split_device_row(id) || split_music_row(id)) {
+        int slot = split_row_slot(id);
+        char *device = split_player_device_field(slot);
+        const size_t cap = sizeof g_settings.split_audio_device;
+        if (v < 0 || v >= (split_device_row(id) ? g_ndevices : coop_menu_count(id))) return;
+        if (split_audio_row(id)) {
+            *split_player_audio_field(slot) = v;
+            // (Own device with nothing chosen yet: the first device that is not the default one, as headphones would be,
+            // nor another player's; all taken: the first that is not the default one)
+            for (int pass = 0; v == SPLIT_AUDIO_DEVICE && pass < 2 && !device[0]; pass++)
+                for (int i = 0; i < g_ndevices && !device[0]; i++) {
+                    bool taken = g_ndevices > 1 && !strcmp(g_devices[i], g_default_device);
+                    for (int s = 1; !pass && s <= SPLIT_SLOTS; s++)
+                        taken |= s != slot && split_player_audio(s) == SPLIT_AUDIO_DEVICE && !strcmp(g_devices[i], split_player_device_field(s));
+                    if (!taken) snprintf(device, cap, "%s", g_devices[i]);
+                }
+        } else if (split_device_row(id)) {
+            snprintf(device, cap, "%s", g_devices[v]);
+        } else {
+            g_settings.split_music[slot - 1] = v;
+        }
+        settings_save();
+        // (2026-12-04) a player who plays now hears the change at once (runtime/split_audio.h), not at its next start
+        split_audio_publish(slot);
+        return;
     }
-    if (split_device_row(id) && v >= 0 && v < g_ndevices)
-        snprintf(g_settings.split_audio_device, sizeof g_settings.split_audio_device, "%s", g_devices[v]);
-    // (2026-12-04) a player 2 who plays now hears the change at once (runtime/split_audio.h), not at its next start
-    if ((split_audio_row(id) && v >= 0 && v < SPLIT_AUDIO_COUNT) || (split_device_row(id) && v >= 0 && v < g_ndevices))
-        split_audio_publish();
     if (id == R_DISH_PICK && v >= 0 && v < g_ndishes) g_dish = v;
     if (id == R_TR_ITEM && v >= 0 && v < g_ntrades) g_trade = v, g_trade_count = 1;
     if (id == R_TR_COUNT && g_ntrades && v >= 0 && v < g_trades[g_trade].count) g_trade_count = v + 1;
@@ -996,14 +1053,15 @@ extern "C" void coop_menu_set(int id, int v) {
 extern "C" bool coop_menu_off(int id, int) {
     if (split_action(id) && coop_split_max() == 1 && coop_split_count()) return coop_split_pending();  // (Remove)
     if (split_action(id))
-        return coop_split_pending() || split_full() || (coop_net_on() && !coop_net_local_join_port());
+        return coop_split_pending() || split_full() || (coop_net_on() && !split_can_add());
     if (split_drop(id)) return coop_split_pending() || !coop_split_count();
     if (split_layout(id)) return coop_split_pending() || coop_split_count();
     if (split_pad(id)) return coop_split_pending() || split_full();
     if (split_windows_row(id)) return coop_split_pending() || coop_split_count();
     if (split_pad1(id)) return coop_split_pending() || coop_split_count() || getenv("SAVAGEWIND_PAD");  // (set when the first player joins)
     if (split_audio_row(id)) return coop_split_pending();
-    if (split_device_row(id)) return coop_split_pending() || g_settings.split_audio != SPLIT_AUDIO_DEVICE || !g_ndevices;
+    if (split_device_row(id)) return coop_split_pending() || split_player_audio(split_row_slot(id)) != SPLIT_AUDIO_DEVICE || !g_ndevices;
+    if (split_music_row(id)) return coop_split_pending() || split_player_audio(split_row_slot(id)) == SPLIT_AUDIO_OFF;
     if (id == R_DISH_GIVE) return !g_ndishes || !coop_dish_can_give();
     if (id == R_TR_COUNT) return !g_ntrades || g_trades[g_trade].count < 2;
     if (id == R_TR_ITEM) return !g_ntrades;
@@ -1086,8 +1144,14 @@ extern "C" const char *coop_menu_label(int id, int v) {
     if (split_audio_row(id)) return tr(k_split_audio[v >= 0 && v < SPLIT_AUDIO_COUNT ? v : 0]);
     if (split_device_row(id)) {
         if (v >= 0 && v < g_ndevices) return device_short(g_devices[v], o);
-        if (g_settings.split_audio_device[0]) return device_short(g_settings.split_audio_device, o);  // (saved, not connected now)
+        const char *saved = split_player_device_field(split_row_slot(id));
+        if (saved[0]) return device_short(saved, o);  // (saved, not connected now)
         return tr("(no devices found)");
+    }
+    if (split_music_row(id)) return tr(k_split_music[v >= 0 && v < SPLIT_MUSIC_COUNT ? v : 0]);
+    if (split_name_row(id)) {
+        const char *name = g_settings.split_name[split_row_slot(id) - 1];
+        return name[0] ? name : tr("(automatic)");
     }
     if (split_action(id)) {
         // (4-player split screen) "Add player 2" keeps its translations; 3 and 4 use the numbered text
@@ -1287,6 +1351,12 @@ extern "C" const char *coop_menu_title(int id) {
         snprintf(t, sizeof t, tr("Player %d controller"), coop_split_next_player());
         return (buf() = t).c_str();
     }
+    if (split_player_row(id)) {  // (#172, #173)
+        char t[96];
+        snprintf(t, sizeof t, tr(split_name_row(id) ? "Player %d name" : split_music_row(id) ? "Player %d music"
+                                 : split_audio_row(id) ? "Player %d sound" : "Player %d sound device"), split_row_slot(id) + 1);
+        return (buf() = t).c_str();
+    }
     if (id == R_LEAVE && (stop_only() || leavekeep())) return tr(coop_net_is_host() ? "Stop hosting" : "Stop joining");
     if (look_apply_row(id) && look_pending()) return tr("Apply (restarts the game)");
     if (id == R_SAVE) {
@@ -1321,7 +1391,7 @@ extern "C" const char *coop_menu_desc(int id) {
     if (split_action(id) && coop_split_failed()) return tr("Could not start split screen. See the game log.");
     if (split_action(id) && coop_split_max() > 1)
         return tr("Up to four players on one PC, each with their own controller. With three or four, each gets a "
-                  "quarter of the window; players 3 and 4 play without sound.");
+                  "quarter of the window.");
     if (id == R_LEAVE && stop_only())
         return tr("Nobody has connected yet: back to the setup page to change the address or the mode. No restart.");
     if (id == R_LEAVE && leavekeep())
@@ -1337,6 +1407,40 @@ extern "C" const char *coop_menu_desc(int id) {
     }
     std::string &o = buf();
     char t[256];
+    if (split_name_row(id)) {
+        int slot = split_row_slot(id);
+        char name[COOP_NAME_LEN];
+        coop_net_split_name(slot + 1, name);
+        snprintf(t, sizeof t, tr("The name the others see. Empty: \"%s\"."), name);
+        o = t;
+        if (coop_split_count() >= slot) o = o + " " + tr("Applies the next time this player is added.");
+        return o.c_str();
+    }
+    if (split_music_row(id)) {
+        int slot = split_row_slot(id), mode = split_player_audio(slot);
+        if (mode == SPLIT_AUDIO_OFF) return tr("This player's game makes no sound: turn their sound on first.");
+        o = tr(slot > 1 ? "Whether this player's game plays the music. Auto: on."
+                        : "Whether this player's game plays the music. Auto: on with their own device, off on shared speakers.");
+        if (coop_split_count() >= slot && split_audio_not_live()) o = o + " " + tr("Applies the next time this player is added.");
+        return o.c_str();
+    }
+    if (int slot = split_row_slot(id); slot > 1 && split_audio_row(id)) {
+        o = tr(split_player_audio(slot) == SPLIT_AUDIO_DEVICE ? "This player's sound on another output, such as headphones."
+                                                              : "This player's game makes no sound.");
+        if (coop_split_count() >= slot && split_audio_not_live()) o = o + " " + tr("Applies the next time this player is added.");
+        return o.c_str();
+    }
+    if (int slot = split_row_slot(id); slot > 1 && split_device_row(id)) {
+        if (split_player_audio(slot) != SPLIT_AUDIO_DEVICE) return tr("Pick Own device under this player's sound first.");
+        if (!g_ndevices) return tr("No sound output devices were found.");
+        int k = device_index(slot);
+        if (k < 0) o = tr("This device is not connected now: the default device is used.");
+        else if (g_ndevices == 1) o = tr("This is the only device: the same as player 1's.");
+        else if (!strcmp(g_devices[k], g_default_device)) o = tr("The same device as player 1's (the default device).");
+        else o = tr("The output device this player's sound plays on.");
+        if (coop_split_count() >= slot && split_audio_not_live()) o = o + " " + tr("Applies the next time this player is added.");
+        return o.c_str();
+    }
     if (split_audio_row(id)) {
         o = tr(g_settings.split_audio == SPLIT_AUDIO_DEVICE ? "Player 2's full sound, music too, on another output such as headphones."
                : g_settings.split_audio == SPLIT_AUDIO_SHARED ? "Player 2's game on the same speakers: quieter, no music, silent while you are close together."
@@ -1347,7 +1451,7 @@ extern "C" const char *coop_menu_desc(int id) {
     if (split_device_row(id)) {
         if (g_settings.split_audio != SPLIT_AUDIO_DEVICE) return tr("Pick Own device under Player 2 sound first.");
         if (!g_ndevices) return tr("No sound output devices were found.");
-        int k = device_index();
+        int k = device_index(1);
         if (k < 0) o = tr("This device is not connected now: player 2 uses the default device.");
         else if (g_ndevices == 1) o = tr("This is the only device: the same as player 1's.");
         else if (!strcmp(g_devices[k], g_default_device)) o = tr("The same device as player 1's (the default device).");
@@ -1477,6 +1581,13 @@ extern "C" int coop_menu_press(int id) {
         return COOP_PRESS_REDRAW;
     }
     char t[96];
+    if (split_name_row(id)) {  // (#172)
+        char *name = g_settings.split_name[split_row_slot(id) - 1];
+        if (!ask("Player name", name, COOP_NAME_LEN - 1, t, sizeof t)) return COOP_PRESS_NONE;
+        snprintf(name, sizeof g_settings.split_name[0], "%s", t);
+        settings_save();
+        return COOP_PRESS_REDRAW;
+    }
     switch (id) {
     case R_SUB_ONLINE: case R_SUB_SPLIT: case R_SUB_OPTS: case R_SUB_DISH: case R_SUB_SPLIT_L: case R_SUB_OPTS_L:
     case R_SUB_PLAYER: case R_SUB_MARKS: case R_SUB_VOICE: case R_SUB_PLAYER_L: case R_SUB_MARKS_L: case R_SUB_VOICE_L:
@@ -1734,6 +1845,11 @@ static void draw_coop_row(int id, bool &need_setup) {
             if (coop_net_on()) coop_net_set_name(g_settings.coop_name);
             g_error[0] = 0;
         }
+        ImGui::PopID();
+        return;
+    }
+    if (split_name_row(id)) {  // (#172)
+        if (opt_text(title, g_settings.split_name[split_row_slot(id) - 1], COOP_NAME_LEN, "(automatic)", desc)) settings_save();
         ImGui::PopID();
         return;
     }
@@ -2090,10 +2206,6 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
             draw_coop_row(R_SPLIT_WINDOWS_L, need_setup);
             draw_coop_row(R_SPLIT_PAD1_L, need_setup);
             draw_coop_row(R_SPLIT_PAD_L, need_setup);
-            if (split_audio_allowed()) {
-                draw_coop_row(R_SPLIT_AUDIO_L, need_setup);
-                draw_coop_row(R_SPLIT_DEVICE_L, need_setup);
-            }
             draw_coop_row(R_SPLIT_SHARE_L, need_setup);
             draw_coop_row(R_SPLIT_L, need_setup);
             if (coop_split_max() >= 2) {
@@ -2105,16 +2217,22 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
             draw_coop_row(R_SPLIT_WINDOWS, need_setup);
             draw_coop_row(R_SPLIT_PAD1, need_setup);
             draw_coop_row(R_SPLIT_PAD, need_setup);
-            if (split_audio_allowed()) {
-                draw_coop_row(R_SPLIT_AUDIO, need_setup);
-                draw_coop_row(R_SPLIT_DEVICE, need_setup);
-            }
             draw_coop_row(R_SPLIT_SHARE, need_setup);
             if (in_game) draw_coop_row(R_SPLIT, need_setup);
             if (coop_split_max() >= 2) {
                 if (in_game) draw_coop_row(R_SPLIT_DROP, need_setup);
                 draw_coop_row(R_SPLIT_MAP, need_setup);
             }
+        }
+        for (int slot = 1; slot <= SPLIT_SLOTS && slot <= coop_split_max(); slot++) {  // (#172, #173) each added player
+            char head[64];
+            snprintf(head, sizeof head, tr("Player %d"), slot + 1);
+            opt_section(head);
+            draw_coop_row(R_SPLIT_NAME2 + slot - 1, need_setup);
+            if (!split_audio_allowed()) continue;
+            draw_coop_row(slot > 1 ? R_SPLIT_AUDIO3 + slot - 2 : lobby ? R_SPLIT_AUDIO_L : R_SPLIT_AUDIO, need_setup);
+            draw_coop_row(slot > 1 ? R_SPLIT_DEVICE3 + slot - 2 : lobby ? R_SPLIT_DEVICE_L : R_SPLIT_DEVICE, need_setup);
+            draw_coop_row(R_SPLIT_MUSIC2 + slot - 1, need_setup);
         }
         break;
     }
@@ -2176,6 +2294,17 @@ extern "C" int coop_menu_dev_press(const char *which) {
         g_settings.coop_port = atoi(colon + 1);
         snprintf(g_settings.coop_host, sizeof g_settings.coop_host, "%s", h);
         return coop_menu_press(R_START);
+    }
+    // (#172, #173 test) "splitset=<player 2-4>,<a sound | d device | m music>,<choice>": as the choice row does
+    if (!strncmp(which, "splitset=", 9)) {
+        int p = 0, v = 0;
+        char what = 0;
+        if (sscanf(which + 9, "%d,%c,%d", &p, &what, &v) != 3 || !split_slot_ok(p - 1)) return COOP_PRESS_NONE;
+        int id = what == 'm' ? R_SPLIT_MUSIC2 + p - 2 : what == 'a' ? (p == 2 ? R_SPLIT_AUDIO : R_SPLIT_AUDIO3 + p - 3)
+                                                      : p == 2 ? R_SPLIT_DEVICE : R_SPLIT_DEVICE3 + p - 3;
+        devices_update();
+        coop_menu_set(id, v);
+        return COOP_PRESS_REDRAW;
     }
     // (LEAVEKEEP test) "host=<port>": Mode Host on that port, then Start
     if (!strncmp(which, "host=", 5)) {

@@ -21,8 +21,7 @@ static uint32_t walls_area;
 
 static bool walls_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_WALLSYNC") && !strcmp(getenv("SAVAGEWIND_COOP_WALLSYNC"), "0"));
-    return on;
+    return sw_on_c(WALLSYNC, &on);
 }
 static bool wall_name(const char *n) { return !strncmp(n, "BlockCrack", 10); }
 static bool wall_alive(const struct Wall *b) {

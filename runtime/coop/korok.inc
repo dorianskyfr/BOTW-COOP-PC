@@ -19,13 +19,13 @@
 #define KOR_TRY_NS 4000000000ull
 static bool korok_appear_on(void) {
     static int on = -1;
-    return korok_on() && env_on("SAVAGEWIND_COOP_KOROKAPPEAR", &on);
+    return korok_on() && sw_on_c(KOROKAPPEAR, &on);
 }
 
 // A map object's HashId (its byml iterator at +0x28), 0: none
 static uint32_t korok_mo_hash(Cpu *c, uint64_t mo) {
     if (!in_guest(mo)) return 0;
-    if (!actlist_mem) actlist_mem = (uint64_t)(uintptr_t)hle_alloc(0x40);
+    boot_mem(&actlist_mem, 0x40);
     uint64_t out = actlist_mem, key = actlist_mem + 0x10;
     ST64(key, A_SAFESTRING_VT); ST64(key + 8, A_STR_HASHID);
     ST32(out, 0);
@@ -273,7 +273,7 @@ static void korok_found(const char *flag, uint32_t hid, const float me[3]) {
 static bool korok_hide_on(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("SAVAGEWIND_COOP_KOROKHIDE");
+        const char *e = sw_text(KOROKHIDE);
         on = e && e[0] == '1';
     }
     return on;
@@ -350,9 +350,10 @@ static int korok_hide_show(Cpu *c, uint64_t a, const float at[3]) {
 #define KOR_STAND_LEAVE_NS 3000000000ull
 #define KOR_STANDS 4
 static struct { struct Pup p; uint64_t dist, born_ns, near_ns, leave_ns; uint32_t hash; float pos[3]; } kor_stand[KOR_STANDS];
+RT_ON_RESET(coop_kor_stand_reset) { memset(kor_stand, 0, sizeof kor_stand); }  // (the stand-ins and their memory are gone)
 static bool korok_stand_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_KOROKSTAND", &on);
+    return sw_on_c(KOROKSTAND, &on);
 }
 // 1: shown, 0: not a hide-and-seek Korok (the link path then), -1: not now (try again), -2: ours is found already
 static int korok_stand_show(Cpu *c, uint64_t a, const CoopKorok *k) {
@@ -440,7 +441,32 @@ static void korok_stand_frame(Cpu *c) {
 #define KOR_CHECK_NS 1500000000ull
 static bool korok_direct_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_KOROKDIRECT", &on);
+    return sw_on_c(KOROKDIRECT, &on);
+}
+// (#31) Track Korok hashes whose flag transitioned 0 -> 1 from a partner's EV_WORLD share during this session.
+// EV_WORLD often arrives before COOP_EV_KOROK: those Koroks MUST still appear for the partner. By contrast, a
+// Korok whose flag was ALREADY 1 before any partner share (e.g. host crashed before saving and re-collected a Korok
+// the guest already saved) must not re-run the found sequence and award a duplicate seed.
+static uint32_t kor_shared[64];
+static int kor_shared_w;
+static void korok_note_shared(uint32_t hash) {
+    if (!hash) return;
+    for (int i = 0; i < 64; i++) if (kor_shared[i] == hash) return;
+    kor_shared[kor_shared_w++ % 64] = hash;
+}
+static bool korok_was_shared(uint32_t hash) {
+    for (int i = 0; i < 64; i++) if (kor_shared[i] == hash) return true;
+    return false;
+}
+static bool korok_flag_set(uint32_t hash) {
+    char flag[64];
+    snprintf(flag, sizeof flag, "MainField_Npc_HiddenKorokGround_%u", hash);
+    if (gdt_get_bool(flag) == 1) return true;
+    snprintf(flag, sizeof flag, "MainField_Npc_HiddenKorokFly_%u", hash);
+    return gdt_get_bool(flag) == 1;
+}
+static bool korok_owned_before(uint32_t hash) {
+    return hash && korok_flag_set(hash) && !korok_was_shared(hash);
 }
 // 2: it is out (found, or its scene is pending), 1: something was turned on (look again), 0: not here (yet), -1: left alone
 static int korok_direct(Cpu *c, uint32_t hash) {
@@ -448,7 +474,19 @@ static int korok_direct(Cpu *c, uint32_t hash) {
     if (!r) return 0;
     if (LD8(r + 0x80) || LD8(r + 0x82)) return 2;
     if (in_guest(LD64(r + 0x70)) && LD8(LD64(r + 0x70))) return -1;  // (IsInvisibleKorok, hide-and-seek: KOROKSTAND's)
+    if (korok_owned_before(hash)) {
+        ST8(r + 0x80, 1);
+        ST8(r + 0x82, 0);
+        return 2;
+    }
     if (LD8(a + 0x64) == 1) {  // started, not found: it waits to be examined
+        if (korok_was_shared(hash)) {
+            // Seed was already awarded by the partner's EV_WORLD share: show as found without re-triggering Demo017_0.
+            ST8(r + 0x80, 1);
+            kor_call(c, KOR_CHECK_SET, r, 0, 0, 0);
+            wp_ai_change_child(c, r, KOR_CHILD_FOUND);
+            return 2;
+        }
         ST8(r + 0x82, 1);
         return 1;
     }
@@ -466,6 +504,10 @@ static void korok_ev(const uint8_t *data, int len, int origin) {
     memcpy(&k, data, sizeof k);
     if (!coop_korok_ok(&k)) { LOG("[coop] korok: bad event dropped\n"); return; }
     korok_mark_sent(k.hashid);  // (ours appearing from it is no news for them)
+    if (korok_owned_before(k.hashid)) {
+        LOG("[coop] korok: Korok %u already collected before this session: skipped (no duplicate seed)\n", k.hashid);
+        return;
+    }
     int slot = 0;
     for (int i = 0; i < 8; i++) {
         if (kor_in[i].used && kor_in[i].k.hashid == k.hashid) return;  // (already on it)
@@ -482,7 +524,7 @@ static void korok_ev(const uint8_t *data, int len, int origin) {
 static struct { CoopKorok k; bool used; } kor_later[32];
 static bool korok_later_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_KOROKLATER", &on);
+    return sw_on_c(KOROKLATER, &on);
 }
 static bool korok_later_keep(const CoopKorok *k) {
     if (!korok_later_on()) return false;
@@ -532,13 +574,21 @@ static bool korok_own_scene(Cpu *c, uint32_t hash) {
     if (!r || !player_info_ptr()) return false;
     uint64_t prm = LD64(r + 0x70);
     if (in_guest(prm) && LD8(prm)) return false;  // (hide-and-seek: KOROKSTAND marks ours found, no scene)
+    // (KOROKFAR, GitHub #31, 2026-12-24: one seed too many at a Magnesis block puzzle) The block one player moves moves in
+    // both games, so both solve the puzzle and both play the found scene, also with our Link farther off (their guest:
+    // 11 m from the Korok, so the 8 m below let the partner's share through). This Korok's scene is pending, or it is
+    // found and the running event is the found scene: ours, at any distance. SAVAGEWIND_COOP_KOROKFAR=0: 8 m only.
+    static int far_c = -1;
+    if (sw_on_c(KOROKFAR, &far_c) &&
+        (LD8(r + 0x82) || (LD8(r + 0x80) && framepace_in_event() && !strncmp(framepace_event_name(), "Demo017_", 8))))
+        return true;
     const float *me = (const float *)(uintptr_t)(player_info_ptr() + 0x88), *m = (const float *)(uintptr_t)(a + ACTOR_MTX);
     float dx = m[3] - me[0], dz = m[11] - me[2];
     return (LD8(r + 0x80) || LD8(r + 0x82) || event_running()) && dx * dx + dz * dz < 64.0f;
 }
 static bool korok_share_hold(Cpu *c, const EvWorld *w) {
     static int on = -1;
-    if (kor_hold_replay || !env_on("SAVAGEWIND_COOP_KOROKOWN", &on) || !strstr(w->flag, "_Npc_HiddenKorok") ||
+    if (kor_hold_replay || !sw_on_c(KOROKOWN, &on) || !strstr(w->flag, "_Npc_HiddenKorok") ||
         gdt_get_bool(w->flag) != 0 || !korok_own_scene(c, w->hashid))
         return false;
     int s = -1;

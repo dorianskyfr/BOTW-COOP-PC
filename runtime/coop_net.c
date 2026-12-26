@@ -37,16 +37,17 @@ typedef int CoopSocket;
 #include <math.h>
 
 #include "coop_net.h"
+#include "coop_switch.h"
 #include "coop_upnp.h"
 #include "coop_steam.h"
 #include "rt.h"
 
 #define COOP_MAGIC 0x4f435753u  // "SWCO"
-// (BOTW Seamless Coop) The fork's own protocol number, far above upstream's (128 when forked): a Seamless game and an
+// (BOTW Seamless Coop) The fork's own protocol number, far above upstream's (129 in 0.7.6.1): a Seamless game and an
 // upstream Savage Wind Co-op game refuse each other at the handshake (their events differ: COOP_EV_SEAMLESS_*).
 // Seamless protocol 1 = 241. Upstream's history of the number follows.
-#define COOP_VERSION 245
-#define COOP_UPSTREAM_VERSION 128 // (128: SMALLKEY, an EV_ITEM named "SmallKey" after a share is the map's small-key count (GitHub #31: a shrine / Divine Beast chest key); an older game would put it in the pouch; 127: FOUNDRUPEES, an EV_ITEM named "CurrentRupee" after a share is wallet rupees (GitHub #131: a chest's rupee, a quest's pay); an older game would put it in the pouch; 126: EWLOOSE, reliable event COOP_EV_ENEMY_WEAPON_REST 55 (GitHub #111 bug 4: where an enemy's weapon lies that fell out of its hand, or that it holds it again); 125: TREELIVE, reliable event COOP_EV_TREE_LIVE 52 (trees still cut / damaged within 150 m of the sender); FRUITONE, reliable event COOP_EV_FRUIT 54 (a tree's fallen fruit); TREEDROP, CoopDrop flags TREE 4 / LIVE 8 (PR 106 by Witredd, 124 there); 124: ENEMYRAG, an eleventh datagram kind "SWCD" CoopEnemyPosePacket 432 B (GitHub #104: a dying or knocked-down (flag COOP_EPOSE_DOWN) enemy's ragdoll pose from the game that runs it, up to 2 enemies); 123: BOLTWARN, state packet aim_flags bit COOP_AIM_BOLTWARN 8 (#31-a: a storm warns the sender's own gear; the partner shows the sparks); 122: PING (120, reliable event COOP_EV_PING 50, #87: a spot pointed at with the scope) merged with STORYSPOT; 121: STORYSPOT, reliable event COOP_EV_STORYREQ 51 (#91: a shared cutscene's start matrix, so the other game's camera matches); 119: SWORDBOLT, reliable event COOP_EV_DROPBOLT 49 (#31: the host's storm warns / strikes a shared dropped item; the copy in the other game gets the same); 118: HOSTSAVE, host option bit COOP_SHARE_OPT_HOSTSAVE 0x80 in the name packet ("Host saves for everyone") and reliable event COOP_EV_HOSTSAVE 48 (the host saved / loads: the guests save / load the matching save); 117: LIVEWORLD, host option bit COOP_HOST_OPT2_LIVEWORLD 0x40 in the name packet (#70: the host's "Live world in menus" for everyone); 116: ONEWORLD, reliable events COOP_EV_GONE 46 (a placed enemy / breakable's "gone" game flag) and COOP_EV_ENEMY_WEAPON 47 (an enemy's weapon in slot 0/1, WEAPONSYNC), enemy flag COOP_ENEMY_NOTICED bit 20 (NOTICE); 115: MTUCHUNK, "SWCK" 2-part chunks of datagrams over 1160 B when a peer gets no full-size packets (issue #28, PR 55); 114: PARTYHUD, reliable event COOP_EV_VITALS 45 (issue #42: partners' hearts and stamina panel); 113: BULLETTIME, reliable event COOP_EV_BULLET 44 (issue #43: slow motion shared with close partners); 112: road travellers + donkeys (ROADNPC; Npc_Road_ spawn names) and the fire event's blue-flame flag (#37, Hateno lanterns); 111: more host options + Coliseum Lynel level in the name packet; 110: RUPEEFIX + KOROKAPPEAR; 109: LOOKS, a player's look index (0 Link, 1..15 the overlay's look) in the name entry's tint high nibble; see the history below) // 4: session identity and reciprocal acknowledgement; 5: enemy positions; 6: enemy AS; 7: body pos+rot;
+#define COOP_VERSION 246  // (246: upstream 0.7.6.1 merged, its protocol 129)
+#define COOP_UPSTREAM_VERSION 129 // (129: BEASTWP, reliable event COOP_EV_BEAST_WP 56 (GitHub #159: Dark Beast Ganon's open weak points); 128: SMALLKEY, an EV_ITEM named "SmallKey" after a share is the map's small-key count (GitHub #31: a shrine / Divine Beast chest key); an older game would put it in the pouch; 127: FOUNDRUPEES, an EV_ITEM named "CurrentRupee" after a share is wallet rupees (GitHub #131: a chest's rupee, a quest's pay); an older game would put it in the pouch; 126: EWLOOSE, reliable event COOP_EV_ENEMY_WEAPON_REST 55 (GitHub #111 bug 4: where an enemy's weapon lies that fell out of its hand, or that it holds it again); 125: TREELIVE, reliable event COOP_EV_TREE_LIVE 52 (trees still cut / damaged within 150 m of the sender); FRUITONE, reliable event COOP_EV_FRUIT 54 (a tree's fallen fruit); TREEDROP, CoopDrop flags TREE 4 / LIVE 8 (PR 106 by Witredd, 124 there); 124: ENEMYRAG, an eleventh datagram kind "SWCD" CoopEnemyPosePacket 432 B (GitHub #104: a dying or knocked-down (flag COOP_EPOSE_DOWN) enemy's ragdoll pose from the game that runs it, up to 2 enemies); 123: BOLTWARN, state packet aim_flags bit COOP_AIM_BOLTWARN 8 (#31-a: a storm warns the sender's own gear; the partner shows the sparks); 122: PING (120, reliable event COOP_EV_PING 50, #87: a spot pointed at with the scope) merged with STORYSPOT; 121: STORYSPOT, reliable event COOP_EV_STORYREQ 51 (#91: a shared cutscene's start matrix, so the other game's camera matches); 119: SWORDBOLT, reliable event COOP_EV_DROPBOLT 49 (#31: the host's storm warns / strikes a shared dropped item; the copy in the other game gets the same); 118: HOSTSAVE, host option bit COOP_SHARE_OPT_HOSTSAVE 0x80 in the name packet ("Host saves for everyone") and reliable event COOP_EV_HOSTSAVE 48 (the host saved / loads: the guests save / load the matching save); 117: LIVEWORLD, host option bit COOP_HOST_OPT2_LIVEWORLD 0x40 in the name packet (#70: the host's "Live world in menus" for everyone); 116: ONEWORLD, reliable events COOP_EV_GONE 46 (a placed enemy / breakable's "gone" game flag) and COOP_EV_ENEMY_WEAPON 47 (an enemy's weapon in slot 0/1, WEAPONSYNC), enemy flag COOP_ENEMY_NOTICED bit 20 (NOTICE); 115: MTUCHUNK, "SWCK" 2-part chunks of datagrams over 1160 B when a peer gets no full-size packets (issue #28, PR 55); 114: PARTYHUD, reliable event COOP_EV_VITALS 45 (issue #42: partners' hearts and stamina panel); 113: BULLETTIME, reliable event COOP_EV_BULLET 44 (issue #43: slow motion shared with close partners); 112: road travellers + donkeys (ROADNPC; Npc_Road_ spawn names) and the fire event's blue-flame flag (#37, Hateno lanterns); 111: more host options + Coliseum Lynel level in the name packet; 110: RUPEEFIX + KOROKAPPEAR; 109: LOOKS, a player's look index (0 Link, 1..15 the overlay's look) in the name entry's tint high nibble; see the history below) // 4: session identity and reciprocal acknowledgement; 5: enemy positions; 6: enemy AS; 7: body pos+rot;
                         // 8: sword attack anims; 9: enemy ownership flags; 10: hour of day;
                         // 11: weapon name in the state packet; 12: run-time enemies (names), reliable events;
                         // 13: world events carry their area; 14: shared physics objects (branch coop) / the avatar's
@@ -601,7 +602,7 @@ static void code_key_derive(const char *code, uint64_t *out0, uint64_t *out1) {
 static void code_key_init(const char *code) { code_key_derive(code, &code_k0, &code_k1); }
 static void tag_put(unsigned char *p, uint64_t t) { for (int i = 0; i < 8; i++) p[i] = (unsigned char)(t >> (8 * i)); }
 // (coop-steam) the session runs over Steam too: peers at a fake 240.0.0.<n> address are Steam users (coop_steam.h)
-static volatile bool steam_on;
+static _Atomic bool steam_on;
 // (issue #28) VPNs (Radmin, WireGuard/Tailscale) and PPPoE often have MTU 1280-1420 and drop fragmented UDP.
 // CoopPacket (1464+8 B) and CoopEnemyPacket (1472+8 B) exceed that while small handshake/name packets get through,
 // leaving peers connected yet invisible to each other. Split >COOP_MTU_PAYLOAD datagrams into <=1184 B UDP chunks
@@ -622,15 +623,15 @@ static struct {
     uint32_t ip;
     uint16_t port;
     bool used, chunk_on, peer_chunked, logged;
-    uint64_t first_big_tx_ns, last_big_rx_ns, last_use_ns;
+    uint64_t first_big_tx_ns, last_big_tx_ns, last_big_rx_ns, big_stall_ns, last_use_ns;
 } mtu_peers[COOP_MTU_PEERS];
 static uint32_t mtu_msg_seq;
 static pthread_mutex_t mtu_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static int mtu_env_mode(void) {
-    static int m = -1;
+    static _Atomic int m = -1;
     if (m < 0) {
-        const char *e = getenv("SAVAGEWIND_COOP_MTU");
+        const char *e = sw_text(MTU);
         m = !e || !*e ? 2 : (e[0] == '0' ? 0 : 1);  // 0 off, 1 force, 2 auto (default)
     }
     return m;
@@ -659,9 +660,33 @@ static void mtu_note_rx(const struct sockaddr_in *from, int n, bool was_chunk) {
     if (was_chunk) {
         mtu_peers[k].peer_chunked = true;
         mtu_peers[k].chunk_on = true;
-    } else if (n > COOP_MTU_PAYLOAD) {
+        mtu_peers[k].big_stall_ns = 0;
+    } else if (n >= (int)sizeof(CoopPacket)) {
+        // (only a full-size state packet proves the path: through a VPN with MTU 1280-1420 the mid-size ones, 1161 B and
+        // up, still arrive while every state packet is lost; they kept chunking off, seen live with 1300 B passing)
         mtu_peers[k].last_big_rx_ns = now;
-        if (!mtu_peers[k].peer_chunked) mtu_peers[k].chunk_on = false;
+        mtu_peers[k].big_stall_ns = 0;
+        if (!mtu_peers[k].peer_chunked) {
+            mtu_peers[k].chunk_on = false;
+            mtu_peers[k].logged = false;
+        }
+    }
+    pthread_mutex_unlock(&mtu_lock);
+}
+static void mtu_note_rebind(const struct sockaddr_in *old_a, const struct sockaddr_in *new_a) {
+    if (old_a->sin_addr.s_addr == new_a->sin_addr.s_addr && old_a->sin_port == new_a->sin_port) return;
+    uint64_t now = plat_now_ns();
+    pthread_mutex_lock(&mtu_lock);
+    bool chunk = false, pchunk = false;
+    for (int i = 0; i < COOP_MTU_PEERS; i++)
+        if (mtu_peers[i].used && mtu_peers[i].ip == old_a->sin_addr.s_addr && mtu_peers[i].port == old_a->sin_port) {
+            chunk = mtu_peers[i].chunk_on, pchunk = mtu_peers[i].peer_chunked;
+            break;
+        }
+    if (chunk) {
+        int k = mtu_slot_locked(new_a, now);
+        mtu_peers[k].chunk_on = true;
+        mtu_peers[k].peer_chunked = mtu_peers[k].peer_chunked || pchunk;
     }
     pthread_mutex_unlock(&mtu_lock);
 }
@@ -672,22 +697,39 @@ static bool mtu_want_chunk(const struct sockaddr_in *to, int len) {
     if (mode == 0) return false;
     if (mode == 1) return true;
     uint64_t now = plat_now_ns();
-    bool chunk = false, say = false;
+    bool chunk = false;
+    int say = 0;
     pthread_mutex_lock(&mtu_lock);
     int k = mtu_slot_locked(to, now);
     if (!mtu_peers[k].first_big_tx_ns) mtu_peers[k].first_big_tx_ns = now;
-    if (!mtu_peers[k].chunk_on && !mtu_peers[k].last_big_rx_ns &&
-        now - mtu_peers[k].first_big_tx_ns > 2500000000ull) {
-        mtu_peers[k].chunk_on = true;
-        if (!mtu_peers[k].logged) mtu_peers[k].logged = true, say = true;
+    if (!mtu_peers[k].chunk_on) {
+        if (!mtu_peers[k].last_big_rx_ns) {
+            if (now - mtu_peers[k].first_big_tx_ns > 2500000000ull) {
+                mtu_peers[k].chunk_on = true;
+                if (!mtu_peers[k].logged) mtu_peers[k].logged = true, say = 1;
+            }
+        } else if (now - mtu_peers[k].last_big_rx_ns > 2500000000ull) {
+            // Mid-session PMTU blackhole: full-size packets worked earlier, then stopped arriving while we
+            // keep sending big datagrams continuously (e.g., VPN/tunnel/NAT reroute). Switch to <=1200B chunks.
+            if (!mtu_peers[k].big_stall_ns || now - mtu_peers[k].last_big_tx_ns > 1000000000ull)
+                mtu_peers[k].big_stall_ns = now;
+            if (now - mtu_peers[k].big_stall_ns > 2500000000ull) {
+                mtu_peers[k].chunk_on = true;
+                if (!mtu_peers[k].logged) mtu_peers[k].logged = true, say = 2;
+            }
+        } else {
+            mtu_peers[k].big_stall_ns = 0;
+        }
     }
+    mtu_peers[k].last_big_tx_ns = now;
     chunk = mtu_peers[k].chunk_on;
     pthread_mutex_unlock(&mtu_lock);
     if (say) {
         char ip[INET_ADDRSTRLEN];
         ip_masked(&to->sin_addr, ip);
-        LOG("[coop] net: %s:%u received no full-size packets after 2.5 s (VPN/MTU drop?): switching to <=1200B chunks\n",
-            ip, (unsigned)ntohs(to->sin_port));
+        LOG("[coop] net: %s:%u %s (VPN/MTU drop?): switching to <=1200B chunks\n",
+            ip, (unsigned)ntohs(to->sin_port),
+            say == 2 ? "stopped receiving full-size packets for 2.5 s" : "received no full-size packets after 2.5 s");
     }
     return chunk;
 }
@@ -755,9 +797,9 @@ static int tag_check(const unsigned char *w, int n) {
 }
 static uint32_t code_rejected;  // (tests, log)
 bool coop_log_detail(void) {
-    static int on = -1;
+    static _Atomic int on = -1;
     if (on < 0) {
-        const char *c = getenv("SAVAGEWIND_CONTROL"), *l = getenv("SAVAGEWIND_COOP_LOG");
+        const char *c = getenv("SAVAGEWIND_CONTROL"), *l = sw_text(LOG);
         on = l && !strcmp(l, "player") ? 0 : (c && *c) || (l && !strcmp(l, "detail"));  // ("player": a dev run as a player's)
     }
     return on;
@@ -848,7 +890,8 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static CoopState local;
 static uint32_t sent, received;
 static uint8_t sent_weather, sent_moon_day;
-static bool running, have_peer, host_mode;  // host_mode: no SAVAGEWIND_COOP_PEER, the peer is whoever calls
+static _Atomic bool running;  // (read by every thread; written with `lock` and `session_lock` held)
+static bool have_peer, host_mode;  // host_mode: no SAVAGEWIND_COOP_PEER, the peer is whoever calls
 static struct sockaddr_in peer;
 static CoopSocket sock = COOP_BAD_SOCKET;
 
@@ -876,8 +919,8 @@ static bool guest_world_all;       // (58) guest: the host shares the world with
 // (58) SAVAGEWIND_COOP_MULTIWORLD=0: the world is shared with the partner only (the phase-1 extras). The host's
 // setting decides for everyone; a guest with it off still keeps its world to itself.
 static bool multiworld_on(void) {
-    static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_MULTIWORLD") && !strcmp(getenv("SAVAGEWIND_COOP_MULTIWORLD"), "0"));
+    static _Atomic int on = -1;
+    if (on < 0) on = sw_on(MULTIWORLD);
     return on;
 }
 static uint8_t players_mask;       // guest: the ids the host says are connected
@@ -1110,7 +1153,13 @@ static void link_reset(int L) {  // (lock held) a new session of the link: its w
     ol_reset(L);
 }
 // host (lock held): does guest g share the world with us?
+static bool conn_recent(int g, uint64_t now);
 static bool link_world(int g) {
+    return g > 0 && g < COOP_MAX_PLAYERS && conn_recent(g, plat_now_ns()) && (g == partner_pid || multiworld_on());
+}
+// host (lock held): does guest g keep a place in our world, silent or not? What happens while it is silent waits in its
+// event queue for its return (PR 165 follow-up: link_world alone dropped everything after 30 s of silence).
+static bool link_kept(int g) {
     return g > 0 && g < COOP_MAX_PLAYERS && conn[g].used && conn[g].session && (g == partner_pid || multiworld_on());
 }
 // (lock held) the links that hold world data now
@@ -1293,7 +1342,7 @@ bool coop_net_send_event(uint16_t type, const void *data, int len) {
     } else {
         bool pair = ev_pairwise(type, data, len);
         for (int g = 1; g < COOP_MAX_PLAYERS; g++) {
-            if (!link_world(g) || (pair && g != partner_pid)) continue;
+            if (!link_kept(g) || (pair && g != partner_pid)) continue;
             if (g == partner_pid && !(have_peer && peer_session)) continue;
             if (link_push(g, type, data, len, 0)) ok = true;
         }
@@ -1318,7 +1367,7 @@ bool coop_net_send_event_to(int pid, uint16_t type, const void *data, int len) {
     bool ok = false;
     if (!host_mode) {
         ok = pid != my_id && have_peer && peer_session && guest_partner && link_push(0, type, data, len, pid);
-    } else if (pid > 0 && link_world(pid) && (pid != partner_pid || (have_peer && peer_session))) {
+    } else if (pid > 0 && link_kept(pid) && (pid != partner_pid || (have_peer && peer_session))) {
         ok = link_push(pid, type, data, len, 0);
     }
     pthread_mutex_unlock(&lock);
@@ -1368,7 +1417,7 @@ static void take_events(int L, const CoopEventPacket *p) {
         if (target) {
             if (in_count == EVENT_QUEUE) break;  // (keeps the order with the events below: comes again)
             w->in_last = e->id;
-            if (target < COOP_MAX_PLAYERS && target != L && link_world(target) && !link_push(target, type, payload, e->len, L) &&
+            if (target < COOP_MAX_PLAYERS && target != L && link_kept(target) && !link_push(target, type, payload, e->len, L) &&
                 !(relay_dropped++ % 64))
                 LOG("[coop] player %d's event queue is full: an event of player %d for it not passed on (%u so far)\n",
                     target, L, relay_dropped);
@@ -1381,7 +1430,7 @@ static void take_events(int L, const CoopEventPacket *p) {
         in_events[in_count++].type = (uint16_t)(type | (origin << 8));
         if (host_mode && !ev_pairwise(type, e->data, e->len))
             for (int g = 1; g < COOP_MAX_PLAYERS; g++)
-                if (g != L && link_world(g) && !link_push(g, type, e->data, e->len, L) && !(relay_dropped++ % 64))
+                if (g != L && link_kept(g) && !link_push(g, type, e->data, e->len, L) && !(relay_dropped++ % 64))
                     LOG("[coop] player %d's event queue is full: an event of player %d not passed on (%u so far)\n", g, L,
                         relay_dropped);
     }
@@ -1449,7 +1498,7 @@ void coop_net_set_enemies(const CoopEnemyDamage *e, int n) {
     if (n > COOP_ENEMY_LOCAL_MAX) n = COOP_ENEMY_LOCAL_MAX;
     pthread_mutex_lock(&lock);
     if (!host_mode && n > COOP_ENEMY_MAX) n = COOP_ENEMY_MAX;  // (a guest's list is its packet)
-    memcpy(local_enemies, e, sizeof *e * (size_t)n);
+    if (n > 0) memcpy(local_enemies, e, sizeof *e * (size_t)n);
     local_enemy_count = n;
     pthread_mutex_unlock(&lock);
 }
@@ -1626,11 +1675,11 @@ static bool local_astree_set;
 // the two a 50 ms packet apart, showing the stance arms over the sheathe meanwhile.) A change of a layer's AS or restart
 // counter sends the state at once (at most once per ~15 ms), not at the next 20 Hz tick. Same datagrams: no protocol
 // change. SAVAGEWIND_COOP_ASFLUSH=0: off.
-static volatile bool astree_urgent;
+static _Atomic bool astree_urgent;
 static bool send_light;  // (net thread) an ASFLUSH send: only the state, the tree and the pose
 void coop_net_set_astree(const CoopAsTree *t) {
-    static int flush_on = -1;
-    if (flush_on < 0) flush_on = !(getenv("SAVAGEWIND_COOP_ASFLUSH") && getenv("SAVAGEWIND_COOP_ASFLUSH")[0] == '0');
+    static _Atomic int flush_on = -1;
+    if (flush_on < 0) flush_on = sw_on(ASFLUSH);
     pthread_mutex_lock(&lock);
     if (flush_on && local_astree_set && (memcmp(local_astree.as, t->as, sizeof t->as) || memcmp(local_astree.seq, t->seq, sizeof t->seq)))
         astree_urgent = true;
@@ -2126,6 +2175,10 @@ bool coop_enemy_weapon_ok(const CoopEnemyWeapon *e) {
 }
 _Static_assert(sizeof(CoopEnemyWeaponRest) == 68 && sizeof(CoopEnemyWeaponRest) <= COOP_EVENT_DATA,
                "co-op enemy weapon rest (126)");
+bool coop_beast_wp_ok(const CoopBeastWp *e) {
+    return e->hash && !(e->active & ~COOP_BEAST_WP_MASK) && !(e->alive & ~COOP_BEAST_WP_MASK) && e->eye <= 1 &&
+           !e->pad[0] && !e->pad[1] && !e->pad[2];
+}
 bool coop_enemy_weapon_rest_ok(const CoopEnemyWeaponRest *e) {
     if (!e->hash || e->slot != 0 || e->held > 1 || e->pad[0] || e->pad[1]) return false;
     size_t n = strnlen(e->name, sizeof e->name);
@@ -2485,13 +2538,14 @@ static void take_remote_enemies(int L, const CoopEnemyPacket *p) {
             w->en[k].flags = p->e[i].flags & (COOP_ENEMY_POS | COOP_ENEMY_LOADED | COOP_ENEMY_GUEST_RUNS | COOP_ENEMY_SPAWNED |
                                               COOP_ENEMY_LOOK | COOP_ENEMY_LOOK_PARTNER | COOP_ENEMY_LOOK_BATTLE |
                                               COOP_ENEMY_MTXPOS | COOP_ENEMY_LOOK_PID | COOP_ENEMY_LOOK_PID_MASK |
-                                              COOP_ENEMY_NOTICED | COOP_ENEMY_HITKIND | COOP_ENEMY_HIT_KIND_MASK |
+                                              COOP_ENEMY_STALRESET | COOP_ENEMY_NOTICED | COOP_ENEMY_HITKIND | COOP_ENEMY_HIT_KIND_MASK |
                                               COOP_ENEMY_HIT_POW_MASK);
             if (!(w->en[k].flags & COOP_ENEMY_LOOK)) w->en[k].flags &= ~(COOP_ENEMY_LOOK_PID | COOP_ENEMY_LOOK_PID_MASK);
             if (!(w->en[k].flags & COOP_ENEMY_HITKIND))  // (HITKIND: kind / power only with their flag)
                 w->en[k].flags &= ~(COOP_ENEMY_HIT_KIND_MASK | COOP_ENEMY_HIT_POW_MASK);
             // The host can relay another guest's status even when the enemy is unloaded on the host.
             if (!host_mode || (w->en[k].flags & COOP_ENEMY_LOADED)) w->en[k].flags |= p->e[i].flags & COOP_ENEMY_ELEM_MASK;
+            if (host_mode) w->en[k].flags |= p->e[i].flags & COOP_ENEMY_BUSY;  // (ENEMYEVENT: only a guest says it)
             w->flags_seq[k] = p->seq;
             w->heard[k] = plat_now_ns();
         }
@@ -2597,8 +2651,8 @@ static bool in_packet(const CoopEnemyPacket *q, uint32_t hash) {
 // Octorok player 1 ran fell out of the host's 16 entries; player 2 then heard nothing of it, took it as "the host does
 // not have it" and ran it too (two runners). SAVAGEWIND_COOP_ENEMYPICK=0: the old order.
 static bool enemypick_on(void) {
-    static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_ENEMYPICK") && !strcmp(getenv("SAVAGEWIND_COOP_ENEMYPICK"), "0"));
+    static _Atomic int on = -1;
+    if (on < 0) on = sw_on(ENEMYPICK);
     return on;
 }
 static bool other_world_guest(int g) {  // (lock held) another world guest than g (and the partner when g is not it)
@@ -2611,8 +2665,8 @@ static bool other_world_guest(int g) {  // (lock held) another world guest than 
 // neither guest heard who runs the camp, so both ran it. And an enemy the host only remembers (it hit it, then left) was
 // sent as damage alone, with no owner: the same two runners. SAVAGEWIND_COOP_FARSHARE=0: as before.
 static bool farshare_on(void) {
-    static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_FARSHARE") && !strcmp(getenv("SAVAGEWIND_COOP_FARSHARE"), "0"));
+    static _Atomic int on = -1;
+    if (on < 0) on = sw_on(FARSHARE);
     return on;
 }
 static bool shared_by_guests(int g, uint32_t hash, uint64_t now) {  // (lock held) g and another guest have it loaded
@@ -2686,6 +2740,7 @@ static void pack_relayed(int g, CoopEnemyPacket *q, uint64_t now, int pass) {
                 if (own == g) o.flags = COOP_ENEMY_LOADED | COOP_ENEMY_GUEST_RUNS;
                 else if (own > 0) o.flags = COOP_ENEMY_LOADED, relay_pos(&o, own, now);
             }
+            if (s->flags & COOP_ENEMY_STALRESET) o.flags |= COOP_ENEMY_STALRESET;  // (STALRESET reaches 3+ players too)
             o.flags |= enemy_elem(o.hash, g, now);
             q->e[q->count++] = o;
         }
@@ -2763,7 +2818,7 @@ static uint32_t sim_rand(void) {  // xorshift64*: test traffic only
 static uint32_t sim_lost, sim_held;
 
 static void sim_init(void) {
-    const char *e = getenv("SAVAGEWIND_COOP_SIM");
+    const char *e = sw_text(SIM);
     if (!e || !*e) return;
     int v[3] = {0, 0, 0};
     sscanf(e, "%d,%d,%d", &v[0], &v[1], &v[2]);
@@ -2809,8 +2864,13 @@ static void send_local(uint32_t *seq);
 static void send_names(uint64_t now);
 static void log_status(uint64_t now);
 static bool conn_recent(int g, uint64_t now);
-static volatile bool stop_req;  // coop_net_stop: the thread ends at its next turn
+static bool stop_req;  // coop_net_stop: the thread ends at its next turn (atomic access)
 static pthread_t net_tid;
+// Held through a whole start and a whole stop (its join too): the game thread (co-op menu, Apply look) and the window
+// thread (split screen) both do that. Without it a start during a stop lost its new socket to that stop and stayed "on"
+// without a room (test_coop_net startstop). Taken before `lock` and voice_tx_lock; the network thread never takes it.
+static pthread_mutex_t session_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t voice_tx_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static void sim_release(void) {
     if (!sim.on) return;
@@ -2886,7 +2946,7 @@ static void *net_thread(void *arg) {
     (void)arg;
     uint32_t seq = 0;
     uint64_t next_send = 0;
-    while (!stop_req) {
+    while (!__atomic_load_n(&stop_req, __ATOMIC_ACQUIRE)) {
         // wait for a packet, at most until the next send (or the next held packet's release)
         uint64_t now = plat_now_ns(), until = next_send, held = sim_next();
         if (held && held < until) until = held;
@@ -2922,7 +2982,7 @@ static void *net_thread(void *arg) {
         static uint64_t last_send;
         bool urgent = astree_urgent && now - last_send > 15000000ull;
         if (now < next_send && !urgent) continue;
-        astree_urgent = false;
+        astree_urgent = false;  // (before send_local copies the state: a change after this sets it again)
         last_send = now;
         send_light = urgent && now < next_send;
         if (!send_light) next_send = now + SEND_INTERVAL_MS * 1000000ull;
@@ -2969,8 +3029,8 @@ static bool same_addr(const struct sockaddr_in *a, const struct sockaddr_in *b) 
     return a->sin_addr.s_addr == b->sin_addr.s_addr && a->sin_port == b->sin_port;
 }
 #define CONN_LIVE_NS 5000000000ull    // a guest heard of within this is connected (the partner: not replaced)
-#define CONN_FORGET_NS 30000000000ull // stop sends after 30 s; a silent non-partner's id can then be reused
-#define CHALLENGE_BUCKET_NS 2000000000ull
+#define CONN_FORGET_NS 30000000000ull // stop sends after 30 s; a silent slot can be reclaimed if the room fills
+#define CHALLENGE_BUCKET_NS 4000000000ull
 
 static bool conn_recent(int g, uint64_t now) {
     return g > 0 && conn[g].used && conn[g].session && now - conn[g].last_ns <= CONN_FORGET_NS;
@@ -3044,7 +3104,7 @@ static bool relay_target(int g, int origin) {
 #define RELAY_FAR_ANIM_NS 240000000ull
 static uint64_t relay_last_ns[3][COOP_MAX_PLAYERS][COOP_MAX_PLAYERS];
 static unsigned relay_skipped;  // (tests / log)
-static int relayrate_c = -1;
+static _Atomic int relayrate_c = -1;
 static bool relay_far(int g, int origin) {
     const PlayerView *a = &views[origin], *b = &views[g];
     if (!a->at_ns || !b->at_ns) return false;
@@ -3054,7 +3114,7 @@ static bool relay_far(int g, int origin) {
     return d2 > COOP_RELAY_FAR_M * COOP_RELAY_FAR_M;
 }
 static bool relay_due(int kind, int g, int origin, uint64_t now) {
-    if (relayrate_c < 0) relayrate_c = !(getenv("SAVAGEWIND_COOP_RELAYRATE") && !strcmp(getenv("SAVAGEWIND_COOP_RELAYRATE"), "0"));
+    if (relayrate_c < 0) relayrate_c = sw_on(RELAYRATE);
     if (!relayrate_c || kind < 0 || kind > 2 || g < 0 || g >= COOP_MAX_PLAYERS || origin < 0 || origin >= COOP_MAX_PLAYERS)
         return true;
     uint64_t *last = &relay_last_ns[kind][origin][g];
@@ -3095,32 +3155,44 @@ static int world_link_from(const struct sockaddr_in *from, uint64_t session, uin
 // (Seamless) SAVAGEWIND_COOP_MAX_PLAYERS=2..8: the host's own limit, itself included (the launcher sets it). Read at
 // each admission of a new player: players already in the room keep their place.
 static int room_max(void) {
-    const char *e = getenv("SAVAGEWIND_COOP_MAX_PLAYERS");
-    int n = e ? atoi(e) : 0;
+    int n = sw_num(MAX_PLAYERS, 0);
     return n >= 2 && n <= COOP_MAX_PLAYERS ? n : COOP_MAX_PLAYERS;
 }
 static int host_admit(const struct sockaddr_in *from, const CoopPacket *p, uint64_t now) {
     uint64_t session = p->session;
-    for (int g = 1; g < COOP_MAX_PLAYERS; g++)  // (an extra guest silent for long: its id is free again)
-        if (conn[g].used && g != partner_pid && now - conn[g].last_ns > CONN_FORGET_NS) {
-            LOG("[coop] player %d left (silent for 30 s)\n", g);
-            retire(conn[g].session);
-            conn[g].used = false;
-            view_reset(g);
-            link_reset(g), names_forget(g);  // (58)
-        }
     int pid = -1;
     for (int g = 1; g < COOP_MAX_PLAYERS && pid < 0; g++)
         if (conn[g].used && same_addr(&conn[g].addr, from)) pid = g;
     for (int g = 1; g < COOP_MAX_PLAYERS; g++) {
         if (!conn[g].used || conn[g].session != session || g == pid) continue;
         if (pid >= 0) return -1;  // never let two slots represent the same session
+        struct sockaddr_in old_addr = conn[g].addr;
         pid = g, conn[g].addr = *from, conn[g].last_ns = now;  // the guest's router changed its mapping
+        mtu_note_rebind(&old_addr, from);
         break;
     }
     if (pid < 0) {
         for (int g = 1; g < room_max() && pid < 0; g++)
             if (!conn[g].used) pid = g;
+        if (pid < 0) {
+            // Room full: reclaim the longest-silent expired slot (> CONN_FORGET_NS), preferring non-partner slots.
+            int evict = -1;
+            for (int pass = 0; pass < 2 && evict < 0; pass++)
+                for (int g = 1; g < room_max(); g++) {  // (Seamless: within the host's own limit)
+                    if (!conn[g].used || conn_recent(g, now)) continue;
+                    if (pass == 0 && g == partner_pid) continue;
+                    if (evict < 0 || conn[g].last_ns < conn[evict].last_ns) evict = g;
+                }
+            if (evict >= 0) {
+                LOG("[coop] player %d left (silent for 30 s)\n", evict);
+                retire(conn[evict].session);
+                conn[evict].used = false;
+                view_reset(evict);
+                link_reset(evict), names_forget(evict);  // (58)
+                if (evict == partner_pid) partner_pid = -1, have_peer = false, peer_session = 0;
+                pid = evict;
+            }
+        }
         if (pid < 0) {
             static uint64_t said_ns;
             if (!said_ns || now - said_ns > 10000000000ull)
@@ -3647,7 +3719,8 @@ int coop_net_lobby(CoopLobbyEntry *out, int max) {
     }
     for (int g = 0; running && g < COOP_MAX_PLAYERS && n < max; g++) {
         if (g == my_id) continue;
-        bool known = host_mode ? (g > 0 && conn[g].used) : (g == 0 ? have_peer : ((players_mask >> g) & 1) || views[g].at_ns);
+        bool known = host_mode ? (g > 0 && conn_recent(g, now))
+                               : (g == 0 ? have_peer : ((players_mask >> g) & 1) || (views[g].at_ns && age_of(views[g].at_ns) <= 30.0));
         if (!known) continue;
         CoopLobbyEntry *e = &out[n++];
         memset(e, 0, sizeof *e);
@@ -3685,14 +3758,15 @@ static bool handle_frag_chunk(const unsigned char *wire, int n, struct sockaddr_
     if ((int)h.chunk_len != expect) return true;
     mtu_note_rx(&from, n, true);
     uint64_t now = plat_now_ns();
-    int k = -1, oldest = 0;
+    int k = -1, free_i = -1, oldest = 0;
     for (int i = 0; i < COOP_FRAG_SLOTS; i++) {
         if (frag_rx[i].mask && frag_rx[i].ip == from.sin_addr.s_addr && frag_rx[i].port == from.sin_port &&
             frag_rx[i].msg_id == h.msg_id && frag_rx[i].total_len == h.total_len) { k = i; break; }
+        if (!frag_rx[i].mask && free_i < 0) free_i = i;
         if (frag_rx[i].at_ns < frag_rx[oldest].at_ns) oldest = i;
     }
     if (k < 0) {
-        k = oldest;
+        k = free_i >= 0 ? free_i : oldest;
         memset(&frag_rx[k], 0, sizeof frag_rx[k]);
         frag_rx[k].ip = from.sin_addr.s_addr, frag_rx[k].port = from.sin_port;
         frag_rx[k].msg_id = h.msg_id, frag_rx[k].total_len = h.total_len;
@@ -3706,6 +3780,7 @@ static bool handle_frag_chunk(const unsigned char *wire, int n, struct sockaddr_
         int total = (int)frag_rx[k].total_len;
         memcpy(full, frag_rx[k].buf, (size_t)total);
         frag_rx[k].mask = 0;
+        frag_rx[k].at_ns = 0;
         uint32_t inner = 0;
         if (total >= 4) memcpy(&inner, full, 4);
         if (inner != COOP_FRAG_MAGIC) handle_datagram(full, total, from);
@@ -4066,7 +4141,7 @@ static void send_local(uint32_t *seq) {
     memcpy(ep.e, local_enemies, sizeof ep.e);
     memcpy(ep.names, local_names, sizeof ep.names);
     if (host_mode && partner_pid > 0) build_enemies_for(partner_pid, &ep, now_ns);  // (58: the others' damage added...)
-    else for (int i = 0; i < ep.count; i++) ep.e[i].flags &= ~(COOP_ENEMY_OWNER_MASK | COOP_ENEMY_COPY);
+    else for (int i = 0; i < ep.count; i++) ep.e[i].flags &= ~((COOP_ENEMY_OWNER_MASK & ~COOP_ENEMY_BUSY) | COOP_ENEMY_COPY);
     CoopEventPacket vp = {0};
     bool send_events = false;
     if (self_link >= 0) {
@@ -4218,7 +4293,7 @@ static void send_local(uint32_t *seq) {
 
 // The environment's config (the launchers and test scripts): SAVAGEWIND_COOP_PORT / _PEER / _CODE / _NAME.
 bool coop_net_env_config(CoopNetConfig *c) {
-    const char *port_s = getenv("SAVAGEWIND_COOP_PORT"), *peer_s = getenv("SAVAGEWIND_COOP_PEER");
+    const char *port_s = sw_text(PORT), *peer_s = sw_text(PEER);
     memset(c, 0, sizeof *c);
     if ((!port_s || !*port_s) && (!peer_s || !*peer_s)) return false;
     bool join = peer_s && *peer_s;
@@ -4227,7 +4302,7 @@ bool coop_net_env_config(CoopNetConfig *c) {
     if (join) snprintf(c->peer, sizeof c->peer, "%s", peer_s);
     // (coop-steam) SAVAGEWIND_COOP_STEAM=1, or a "steam:<id>" peer: over Steam (=0 forces it off: coop_net_start)
     c->steam = coop_steam_env() == 1 || (join && !strncmp(peer_s, "steam:", 6));
-    const char *code = getenv("SAVAGEWIND_COOP_CODE"), *name = getenv("SAVAGEWIND_COOP_NAME");
+    const char *code = sw_text(CODE), *name = sw_text(NAME);
     if (code) snprintf(c->code, sizeof c->code, "%s", code);
     if (name) snprintf(c->name, sizeof c->name, "%s", name);
     return true;
@@ -4242,13 +4317,48 @@ static bool split_room;
 const char *coop_net_room_code(void) {
     if (!running) return "";
     if (!host_mode) {
-        const char *v = getenv("SAVAGEWIND_COOP_GUESTCODE");
+        const char *v = sw_text(GUESTCODE);
         if (v && !strcmp(v, "0")) return "";
     }
     return room_code;
 }
 int coop_net_local_join_port(void) { return running && host_mode ? local_join_port : 0; }
 bool coop_net_split_room(void) { return running && split_room; }
+// (SPLITJOIN, GitHub #170 by DrHammer79) Two PCs, two players each: a PC that joined a room adds players that join it too.
+// Not over Steam: both games would be the same Steam account.
+bool coop_net_split_peer(char *peer_out, size_t peer_cap, char *code_out, size_t code_cap) {
+    if (peer_cap) peer_out[0] = 0;
+    if (code_cap) code_out[0] = 0;
+    const char *v = sw_text(SPLITJOIN);
+    bool join_ok = !(v && !strcmp(v, "0")), ok = false;
+    char ip[INET_ADDRSTRLEN];
+    pthread_mutex_lock(&lock);  // (the window thread asks; a stop on the game thread clears these under it)
+    if (running && host_mode && local_join_port) {
+        snprintf(peer_out, peer_cap, "127.0.0.1:%d", local_join_port);
+        ok = true;
+    } else if (running && !host_mode && join_ok && !steam_on && have_peer && inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof ip)) {
+        snprintf(peer_out, peer_cap, "%s:%u", ip, (unsigned)ntohs(peer.sin_port));
+        ok = true;
+    }
+    if (ok) snprintf(code_out, code_cap, "%s", room_code);
+    pthread_mutex_unlock(&lock);
+    return ok;
+}
+void coop_net_split_name(int player, char out[COOP_NAME_LEN]) {
+    char name[COOP_NAME_LEN];
+    pthread_mutex_lock(&lock);
+    memcpy(name, local_name, sizeof name);
+    bool guest = running && !host_mode;
+    pthread_mutex_unlock(&lock);
+    int n = (int)strlen(name);
+    if (!guest || !n) {
+        snprintf(out, COOP_NAME_LEN, "Player %d", player);
+        return;
+    }
+    if (n > COOP_NAME_LEN - 4) n = COOP_NAME_LEN - 4;  // (room for the number; never through a UTF-8 character)
+    while (n && ((unsigned char)name[n] & 0xc0) == 0x80) n--;
+    snprintf(out, COOP_NAME_LEN, "%.*s %d", n, name, player);
+}
 
 static bool random_bytes(void *out, size_t n) {
 #ifdef _WIN32
@@ -4274,8 +4384,8 @@ static char start_error[160];
 bool coop_net_env_driven(void) { return running && env_driven; }
 const char *coop_net_error(void) { return start_error; }
 bool coop_menu_on(void) {
-    static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_MENU") && !strcmp(getenv("SAVAGEWIND_COOP_MENU"), "0"));
+    static _Atomic int on = -1;
+    if (on < 0) on = sw_on(MENU);
     return on;
 }
 
@@ -4382,12 +4492,12 @@ static bool net_start(const CoopNetConfig *cfg) {
     a.sin_family = AF_INET;
     a.sin_addr.s_addr = htonl(INADDR_ANY);
     a.sin_port = htons((uint16_t)port);
-    const char *bind_ip = cfg->loopback ? "127.0.0.1" : getenv("SAVAGEWIND_COOP_BIND");
+    const char *bind_ip = cfg->loopback ? "127.0.0.1" : sw_text(BIND);
     if (host_mode && bind_ip && *bind_ip && inet_pton(AF_INET, bind_ip, &a.sin_addr) != 1) {
         snprintf(start_error, sizeof start_error, "invalid IPv4 bind address");
         return false;
     }
-    const char *open_room = getenv("SAVAGEWIND_COOP_OPEN");
+    const char *open_room = sw_text(OPEN);
     const char *code = cfg->code + strspn(cfg->code, " \t");
     size_t code_len = strlen(code);
     while (code_len && strchr(" \t\r\n", code[code_len - 1])) code_len--;
@@ -4425,18 +4535,24 @@ static bool net_start(const CoopNetConfig *cfg) {
     local_join_port = host_mode && (a.sin_addr.s_addr == htonl(INADDR_ANY) ||
                       a.sin_addr.s_addr == htonl(INADDR_LOOPBACK)) ? port : 0;
     split_room = cfg->loopback;
-    stop_req = false;
+    __atomic_store_n(&stop_req, false, __ATOMIC_RELEASE);
     sent_weather = sent_moon_day = 0;
+    pthread_mutex_lock(&voice_tx_lock);
     steam_on = use_steam;
+    pthread_mutex_unlock(&voice_tx_lock);
     if (pthread_create(&net_tid, NULL, net_thread, NULL)) {
         LOG("[coop] no network thread\n");
         snprintf(start_error, sizeof start_error, "no network thread");
+        pthread_mutex_lock(&voice_tx_lock);
         coop_close(sock);
         sock = COOP_BAD_SOCKET;
         steam_on = false;
+        pthread_mutex_unlock(&voice_tx_lock);
         return false;
     }
+    pthread_mutex_lock(&lock);
     running = true;
+    pthread_mutex_unlock(&lock);
     last_cfg = *cfg;
     last_cfg.port = port;  // (the one bound: a guest that comes back on it is "the same player, restarted")
     last_cfg.steam = use_steam;
@@ -4461,30 +4577,42 @@ static bool net_start(const CoopNetConfig *cfg) {
 }
 
 bool coop_net_start(const CoopNetConfig *cfg) {
+    pthread_mutex_lock(&session_lock);
     bool was = running, ok = net_start(cfg);
     if (!ok && !was) coop_steam_session_end();  // (Steam started, then e.g. the port was taken: not left running)
+    pthread_mutex_unlock(&session_lock);
     return ok;
 }
 
 // The thread ends, the socket closes, and every player is forgotten; a later coop_net_start begins a new session
 // (the others see a restarted player). The game side keeps its avatars until the reboot that follows (co-op menu).
 void coop_net_stop(void) {
-    if (!running) return;
+    pthread_mutex_lock(&session_lock);
+    pthread_mutex_lock(&lock);
+    bool was_running = running;
+    running = false, env_driven = false;
+    pthread_mutex_unlock(&lock);
+    if (!was_running) {
+        pthread_mutex_unlock(&session_lock);
+        return;
+    }
     coop_upnp_stop();
-    stop_req = true;
+    __atomic_store_n(&stop_req, true, __ATOMIC_RELEASE);
     pthread_join(net_tid, NULL);
+    pthread_mutex_lock(&voice_tx_lock);
     if (steam_on) coop_steam_session_end();  // (sessions closed, the host's rich presence cleared)
     steam_on = false;
-    pthread_mutex_lock(&lock);
-    running = false, env_driven = false;
-    coop_close(sock);
+    CoopSocket old_sock = sock;
     sock = COOP_BAD_SOCKET;
+    if (old_sock != COOP_BAD_SOCKET) coop_close(old_sock);
+    pthread_mutex_unlock(&voice_tx_lock);
+    pthread_mutex_lock(&lock);
     // (2026-12-02, REJOIN, GitHub #22 "after Leave co-op the guest cannot join again until the game is closed") The
     // sessions we knew used to be retired here, and a retired session is ignored for the rest of the process: the
     // host, still in the same session, could never be joined again from this game. Not needed: our next start gets a
     // new local_session, and the other side's delayed packets echo the old one, so they still fail. The players are
     // only forgotten. SAVAGEWIND_COOP_REJOIN=0: retired as before.
-    const char *rejoin = getenv("SAVAGEWIND_COOP_REJOIN");
+    const char *rejoin = sw_text(REJOIN);
     bool keep = !(rejoin && !strcmp(rejoin, "0"));
     if (!keep) retire(peer_session);
     for (int g = 0; g < COOP_MAX_PLAYERS; g++) {
@@ -4515,6 +4643,7 @@ void coop_net_stop(void) {
     voice_rx_r = voice_rx_w = 0;
     room_code[0] = 0;
     pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&session_lock);
     LOG("[coop] network stopped (left the co-op session)\n");
 }
 
@@ -4584,6 +4713,7 @@ bool coop_net_send_voice(const uint8_t *opus, int len, uint32_t seq, uint8_t fla
     CoopSocket s = COOP_BAD_SOCKET;
     uint64_t ls = 0;
     uint8_t origin = 0;
+    pthread_mutex_lock(&voice_tx_lock);
     pthread_mutex_lock(&lock);
     if (running && sock != COOP_BAD_SOCKET && local_session) {
         s = sock;
@@ -4605,7 +4735,10 @@ bool coop_net_send_voice(const uint8_t *opus, int len, uint32_t seq, uint8_t fla
         }
     }
     pthread_mutex_unlock(&lock);
-    if (!ndst || s == COOP_BAD_SOCKET) return false;
+    if (!ndst || s == COOP_BAD_SOCKET) {
+        pthread_mutex_unlock(&voice_tx_lock);
+        return false;
+    }
     CoopVoicePacket vp;
     memset(&vp, 0, sizeof vp);
     vp.magic = COOP_VOICE_MAGIC;
@@ -4621,6 +4754,7 @@ bool coop_net_send_voice(const uint8_t *opus, int len, uint32_t seq, uint8_t fla
         vp.echo = echo[i];
         if (coop_sendto(s, &vp, (int)sizeof vp, &dst[i]) == (int)sizeof vp) any = true;
     }
+    pthread_mutex_unlock(&voice_tx_lock);
     return any;
 }
 

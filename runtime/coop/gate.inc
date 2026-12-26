@@ -18,12 +18,12 @@ static uint64_t shrine_follow_ns;
 static bool shrine_riding;
 static bool gate_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_GATE") && !strcmp(getenv("SAVAGEWIND_COOP_GATE"), "0"));
+    if (on < 0) on = sw_on(GATE);
     return on;
 }
 static bool shrine_door_on(void) {
     static int on = -1;
-    return gate_on() && env_on("SAVAGEWIND_COOP_SHRINEDOOR", &on);
+    return gate_on() && sw_on_c(SHRINEDOOR, &on);
 }
 static bool gate_actor_name(const char *n) { return !strncmp(n, "DgnObj_EntranceElevator", 23); }
 // (2026-11-09) Sheikah Tower pedestals too: FldObj_DownloadTerminal_A_01 (the plateau tower's: one in the pit at
@@ -44,7 +44,7 @@ static int seamless_ev_origin = -1;  // (the player the world event being handle
 static bool tower_solo(const float p[3]) {
     static int on = -1;
     float dx = p[0] + 560.0f, dz = p[2] - 1695.0f;
-    return env_on("SAVAGEWIND_COOP_TOWERSOLO", &on) && shared_prog_on() && dx * dx + dz * dz > 60.0f * 60.0f;
+    return sw_on_c(TOWERSOLO, &on) && shared_prog_on() && dx * dx + dz * dz > 60.0f * 60.0f;
 }
 static uint32_t tower_late;  // (a partner's towers that came while our world was loading: bit n = MapTower_<n>)
 // (2026-11-12) A Divine Beast's terminals (their bool is the terminal's progress; named_seen keeps them only in a beast)
@@ -61,7 +61,7 @@ static bool beast_terminal_name(const char *n) { return !strcmp(n, "FldObj_Termi
 // 1546.9, talked to the Korok; the host 6 m away got the flag and the seed). SAVAGEWIND_COOP_KOROK=0 turns it off.
 static bool korok_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_KOROK") && getenv("SAVAGEWIND_COOP_KOROK")[0] == '0');
+    if (on < 0) on = sw_on(KOROK);
     return on;
 }
 static bool korok_actor_name(const char *n) { return !strncmp(n, "Npc_HiddenKorok", 15) && korok_on(); }
@@ -140,13 +140,18 @@ static uint64_t world_safestring(const char *text) {
     memcpy((void *)(uintptr_t)(world_mem + 0x10), text, strlen(text) + 1);
     return world_mem;
 }
+#include "weaponbonus.inc"  // (WEAPONBONUS, #176) a shared weapon keeps its bonus
 
 // GameDataMgr::setBool internal helper (0x7000bc162c) with bypass_perm = 1 on mgr + 0xbb0, so flags with
 // IsProgramWritable = False (MapTower_01..15 and all quest step flags) are written too without setting IsChangedByDebug.
 #define A_GDT_SET_BOOL_EX 0x7000bc162cull
 static bool gdt_get_s32(const char *name, int32_t *out);  // (coop/beast.inc)
 static bool gdt_set_s32(Cpu *c, const char *name, int32_t val);
+static bool coop_save_busy(void);  // (hostsave.inc: #126 defer co-op GDT writes while BOTW saves)
+static bool gdtq_put(const char *name, bool s32, int32_t val);  // (coop/beast.inc)
 static bool gdt_set_bool(Cpu *c, const char *name, bool val) {
+    // (GDTQ, beast.inc: waits while the game saves; SaveProhibition is the save control itself)
+    if (strcmp(name, "SaveProhibition") && gdt_get_bool(name) >= 0 && gdtq_put(name, false, val)) return true;
     uint64_t mgr = LD64(A_GDT_MGR), s = world_safestring(name);
     if (!in_guest(mgr) || !s) return false;
     Cpu saved = *c;
@@ -177,7 +182,7 @@ static int32_t session_korok_max = -1;
 static uint8_t session_beast_loc;  // (#114: bit b = Location_Remains<beast_tab[b]> restored on death reload)
 static bool reloadsync_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_RELOADSYNC") && !strcmp(getenv("SAVAGEWIND_COOP_RELOADSYNC"), "0"));
+    if (on < 0) on = sw_on(RELOADSYNC);
     return on;
 }
 static void session_flag_record(const char *flag, uint32_t hashid, uint32_t area) {
@@ -324,6 +329,7 @@ static void gone_event(Cpu *c, const uint8_t *data, int len);    // (COOP_EV_GON
 static void gone_quiet(const char *flag);  // (gone.inc: a flag set here for the partner is not sent back)
 static void enemyweapon_event(const uint8_t *data, int len);  // (COOP_EV_ENEMY_WEAPON 47: enemyweapon.inc)
 static void ewloose_event(const uint8_t *data, int len);  // (COOP_EV_ENEMY_WEAPON_REST 55: enemyweapon.inc)
+static void beastwp_event(const uint8_t *data, int len);  // (COOP_EV_BEAST_WP 56: beastwp.inc)
 static void hostsave_ev(const uint8_t *data, int len, int origin);  // (COOP_EV_HOSTSAVE 48: hostsave.inc)
 static bool downed_active(void);
 static bool downed_is_alive(void);
@@ -336,6 +342,7 @@ static bool questbusy_hold(const char *flag);  // (QUESTBUSY: below)
 static int kor_hold_last = -1;  // (KOROKOWN, korok.inc: the held share the following EV_ITEMs belong to)
 static bool korok_share_hold(Cpu *c, const EvWorld *w);
 static bool korok_hold_item(const EvItem *it);
+static void korok_note_shared(uint32_t hash);  // (korok.inc: #31 flag turned 0->1 by partner share this session)
 static bool chest_is_ours_now(uint64_t a, uint32_t hid);  // (CHESTMINE, below)
 static bool shared_inv_on(void);
 static bool sharedinv_handles_name(const char *name);
@@ -355,13 +362,14 @@ static void gate_release_all(void);
 static void gate_pending_frame(Cpu *c, uint64_t now);
 struct HashHit { uint32_t hid; uint64_t a; };
 static void give_shared_item(Cpu *c, const char *name, int count);
+static void give_shared_item_bonus(Cpu *c, const char *name, int count, const struct WBonus *b, int bn);
 static bool sinv_rupee_now(int32_t *out);                       // (sharedinv.inc: our wallet)
 static bool sinv_rupee_set(Cpu *c, int32_t target, int32_t *after);
 static bool shared_rupees_on(void);
 // (FOUNDRUPEES, GitHub #131) a chest's rupee / a quest's pay shared like a chest's item. SAVAGEWIND_COOP_FOUNDRUPEES=0: off.
 static bool foundrupees_on(void) {
     static int c = -1;
-    return env_on("SAVAGEWIND_COOP_FOUNDRUPEES", &c) && !shared_rupees_on();
+    return sw_on_c(FOUNDRUPEES, &c) && !shared_rupees_on();
 }
 // (SMALLKEY) the game's own key counter of the current map (0x70012082f8: its name; 0x7000d39620 get(name, 0); 0x7000d39960
 // add(name, delta, 0): +1 when a key is picked up, -1 when a KeyLockedShutter takes one). Only in a shrine or a beast.
@@ -371,7 +379,7 @@ static bool foundrupees_on(void) {
 #define A_SMALLKEY_ADD 0x7000d39960ull
 static bool smallkey_on(void) {
     static int c = -1;
-    return env_on("SAVAGEWIND_COOP_SMALLKEY", &c);
+    return sw_on_c(SMALLKEY, &c);
 }
 static bool smallkey_area(void) {
     char area[96];
@@ -446,7 +454,7 @@ static bool getdemo_mine;
 static uint64_t getdemo_watch_until_ns;  // (diagnostic: window / pause / event changes logged for a few seconds)
 static bool pickup_toast_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_PICKUP_TOAST", &on);
+    return sw_on_c(PICKUP_TOAST, &on);
 }
 // (2026-11-16, a probe) Both routes to the big window fail the same way: the window's screen does not exist
 // until the open call creates it, goes to its loading state (0xfe = 3) and is shut and freed within 2 frames (also when
@@ -460,7 +468,7 @@ static bool pickup_toast_on(void) {
 // (the HUD's resident screen #40, type-checked by the function itself; also used by an event action 0x710070c63c).
 #define A_PICKUP_WIN 0x7000e7aee0ull
 static int getdemo_mode(void) {  // -1 off, 0 pick-up panel (default), 1 GetDemo flow, 2 the big window directly
-    const char *e = getenv("SAVAGEWIND_COOP_GETDEMO");
+    const char *e = sw_text(GETDEMO);
     if (e && !strcmp(e, "0")) return -1;
     if (e && !strcmp(e, "flow")) return 1;
     return e && !strcmp(e, "dialog") ? 2 : 0;
@@ -596,7 +604,7 @@ static struct { int count, other; int32_t had; uint64_t until_ns; } orb_wait;  /
 #define MENU_SHARE_SETTLE_NS 250000000ull
 #define MENU_SHARE_TTL_NS 300000000000ull
 struct MenuShareEntry {
-    char name[64];
+    char name[64];     // (a weapon: its bonus behind the name, wb_pack)
     int32_t count;
     int32_t had;       // local count when queued (-1 if unknown / not event-deduplicated)
     bool from_chest;
@@ -610,7 +618,7 @@ static bool peer_ev_taken[8], peer_ev_chest[8], peer_ev_clear_done[8];
 static char peer_ev_clear_name[8][16];
 static bool menushare_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_MENUSHARE");
+    if (on < 0) on = sw_on(MENUSHARE);
     return on;
 }
 static int32_t share_item_count(Cpu *c, const char *name) {
@@ -639,12 +647,14 @@ static void share_boot_reset(void) {
     memset(peer_ev_clear_done, 0, sizeof peer_ev_clear_done);
     memset(peer_ev_clear_name, 0, sizeof peer_ev_clear_name);
 }
-static void menu_share_push(const char *name, int32_t count, bool from_chest, bool dedup_event, int32_t had, uint64_t now) {
+static void menu_share_push(const char *name, int32_t count, bool from_chest, bool dedup_event, int32_t had, uint64_t now,
+                            const struct WBonus *b, int bn) {
     if (menu_share_n >= MENU_SHARE_MAX) {
         LOG("[coop] share from the other player: menu queue full, dropping %s x%d\n", name, count);
         return;
     }
-    snprintf(menu_share_q[menu_share_n].name, sizeof menu_share_q[0].name, "%s", name);
+    wb_name_set(menu_share_q[menu_share_n].name, sizeof menu_share_q[0].name, name);
+    if (bn) wb_pack(menu_share_q[menu_share_n].name, sizeof menu_share_q[0].name, b, bn);
     menu_share_q[menu_share_n].count = count;
     menu_share_q[menu_share_n].had = had;
     menu_share_q[menu_share_n].from_chest = from_chest;
@@ -687,7 +697,9 @@ static void menu_share_frame(Cpu *c, uint64_t now) {
             }
         }
         int32_t had = pouch_count_of(batch[i].name);
-        give_shared_item(c, batch[i].name, give);
+        struct WBonus b[WB_MAX];
+        int bn = wb_unpack(batch[i].name, sizeof batch[i].name, b);
+        give_shared_item_bonus(c, batch[i].name, give, b, bn);
         int32_t after = share_item_count(c, batch[i].name);
         int32_t gained = (cur >= 0 && after > cur) ? after - cur : give;
         for (int j = i + 1; j < n; j++)
@@ -723,7 +735,7 @@ static void chest_lid_open(Cpu *c, uint64_t a) {  // play the lid, freeze later 
     memcpy(me, (const void *)(uintptr_t)(player_info_ptr() + 0x88), 12);
     float dx = LDF32(a + ACTOR_MTX + 12) - me[0], dz = LDF32(a + ACTOR_MTX + 44) - me[2];
     bool near = dx * dx + dz * dz < CHEST_LID_NEAR * CHEST_LID_NEAR;
-    if (look_on("SAVAGEWIND_COOP_CHESTOPEN") && !near) {
+    if (sw_on(CHESTOPEN) && !near) {
         for (int i = 0; i < 4; i++)
             if (!chest_lid[i].a) {
                 play_anim(c, a, "Open", 0);
@@ -735,8 +747,8 @@ static void chest_lid_open(Cpu *c, uint64_t a) {  // play the lid, freeze later 
     // together. Now the open pose "OpenWait" is applied straight away and the chest frozen CHEST_LID_NEAR_NS later:
     // too short for our Link to open it meanwhile. SAVAGEWIND_COOP_CHESTLIDNEAR=0: locked at once, shut, as before.)
     static int near_on = -1;
-    if (near_on < 0) near_on = look_on("SAVAGEWIND_COOP_CHESTLIDNEAR");
-    if (near && near_on && look_on("SAVAGEWIND_COOP_CHESTOPEN")) {
+    if (near_on < 0) near_on = sw_on(CHESTLIDNEAR);
+    if (near && near_on && sw_on(CHESTOPEN)) {
         for (int i = 0; i < 4; i++)
             if (!chest_lid[i].a) {
                 play_anim(c, a, "OpenWait", 0);
@@ -760,7 +772,7 @@ static void chest_lid_frame(Cpu *c) {
     // not count: each step waits for that much running time. SAVAGEWIND_COOP_CHESTPAUSE=0: wall-clock as before.)
     static uint64_t last_ns;
     static int pause_on = -1;
-    if (pause_on < 0) pause_on = look_on("SAVAGEWIND_COOP_CHESTPAUSE");
+    if (pause_on < 0) pause_on = sw_on(CHESTPAUSE);
     uint64_t now_ns = plat_now_ns();
     if (pause_on && last_ns && local_paused())
         for (int i = 0; i < 4; i++)
@@ -772,7 +784,7 @@ static void chest_lid_frame(Cpu *c) {
     // takes the near path at once (open pose, locked in a moment); and the freeze never lands while our own chest
     // event runs (that opening is left to finish). SAVAGEWIND_COOP_CHESTWALKUP=0: off.
     static int walkup_on = -1;
-    if (walkup_on < 0) walkup_on = look_on("SAVAGEWIND_COOP_CHESTWALKUP");
+    if (walkup_on < 0) walkup_on = sw_on(CHESTWALKUP);
     if (walkup_on && local_in_world()) {
         float me[3];
         memcpy(me, (const void *)(uintptr_t)(player_info_ptr() + 0x88), 12);
@@ -848,7 +860,7 @@ static int sk_n;
 static uint32_t sk_slot[SK_SLOTS];  // hashes (0: empty)
 static int sk_send_i = -1;          // next list entry to send (-1: nothing to send)
 static int sk_on_c = -1;
-static bool sk_on(void) { return fardeath_on() && env_on("SAVAGEWIND_COOP_SESSIONKILLS", &sk_on_c); }
+static bool sk_on(void) { return fardeath_on() && sw_on_c(SESSIONKILLS, &sk_on_c); }
 static bool sk_has(uint32_t h) {
     if (!h) return false;
     for (uint32_t i = h & (SK_SLOTS - 1), n = 0; n < SK_SLOTS; i = (i + 1) & (SK_SLOTS - 1), n++) {
@@ -885,7 +897,6 @@ static void sk_apply(Cpu *c, const char *why) {
         }
     LOG("[coop] session kills: %s: %d of %d enemy flags were off here, set again\n", why, set, sk_n);
 }
-static bool coop_save_busy(void);  // (hostsave.inc: #126 defer co-op GDT writes while BOTW saves)
 static void sk_frame(Cpu *c) {
     static bool was_in;
     static uint32_t players_was;
@@ -948,7 +959,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             static int opi_c = -1;
             char oa[96];
             float ox = w.pos[0] - me[0], oz = w.pos[2] - me[2];
-            peer_world_taken = env_on("SAVAGEWIND_COOP_OWNPLAYEDITEMS", &opi_c) && local_in_world() &&
+            peer_world_taken = sw_on_c(OWNPLAYEDITEMS, &opi_c) && local_in_world() &&
                                w.area == local_area(oa, sizeof oa) && sqrtf(ox * ox + oz * oz) < share_radius();
             return;
         }
@@ -987,7 +998,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
                 uint64_t pnow = plat_now_ns();
                 if (pk->hash == w.hashid && pk->actor && enemy_alive(pk) && pk->last > 0 && pk->base > 1 &&
                     enemy_body(pk->actor) && !pk->erag_wait_ns && pk->peer_hit_ns && pnow - pk->peer_hit_ns < 5000000000ull &&
-                    !strstr(pk->name, "Stal") && env_on("SAVAGEWIND_COOP_PEERKILL", &peerkill_c)) {
+                    !strstr(pk->name, "Stal") && sw_on_c(PEERKILL, &peerkill_c)) {
                     pk->peer_dead_ns = pnow;
                     LOG("[coop] enemy flag %s from the partner: died there right after their hit, alive here (life %d, "
                         "%s): dies here too (PEERKILL)\n", w.flag, pk->last, pk->mine ? "we run it" : "we follow it");
@@ -1041,7 +1052,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         // races, high rocks): a Korok counts for partners within 120 m, as an enemy camp's chest does.
         // SAVAGEWIND_COOP_KOROKRADIUS=0: the normal radius.
         static int kr_c = -1;
-        bool korok = strstr(w.flag, "_Npc_HiddenKorok") != NULL && env_on("SAVAGEWIND_COOP_KOROKRADIUS", &kr_c);
+        bool korok = strstr(w.flag, "_Npc_HiddenKorok") != NULL && sw_on_c(KOROKRADIUS, &kr_c);
         float eff_radius = (enemy_chest || korok) && share_radius() < 120.0f ? 120.0f : share_radius();
         peer_world_taken = local_in_world() &&
                            (global_prog || (same_area && (dist_check < eff_radius || whole_shrine || whole_beast || whole_castle)));
@@ -1052,7 +1063,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             // locked), its items not given. SAVAGEWIND_COOP_CHESTFAR=0: left closed here, as before. (0.3.5 leaves far
             // chests closed for the partner; with one world the chest is shared, so this stays for ONEWORLD only.)
             if (w.hashid && strstr(w.flag, "_TBox_") && same_area && local_in_world() &&
-                enemyloot_on() && look_on("SAVAGEWIND_COOP_CHESTFAR") && gdt_get_bool(w.flag) == 0) {
+                enemyloot_on() && sw_on(CHESTFAR) && gdt_get_bool(w.flag) == 0) {
                 gdt_set_bool(c, w.flag, true);
                 applied[applied_next].crc = crc_of(w.flag), applied[applied_next].at_ns = plat_now_ns();
                 applied_next = (applied_next + 1) % 64;
@@ -1131,7 +1142,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         // within 4 m of it, it is ours being opened: leave the chest alone and take none of their items (our own
         // scene gives ours; the other game skips ours since its flag is on). SAVAGEWIND_COOP_CHESTBOTH=0: off.
         struct HashHit chest = {w.hashid, 0};
-        if (w.hashid && strstr(w.flag, "_TBox_") && look_on("SAVAGEWIND_COOP_CHESTBOTH") &&
+        if (w.hashid && strstr(w.flag, "_TBox_") && sw_on(CHESTBOTH) &&
             local_chest_opening(10000000000ull) &&
             (walk_actors(c, share_actor_name, find_hashid, &chest), chest.a)) {
             float cx = LDF32(chest.a + ACTOR_MTX + 12) - me[0], cz = LDF32(chest.a + ACTOR_MTX + 44) - me[2];
@@ -1150,13 +1161,14 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         // CompleteTreasure_DungeonNNN, before Clear_DungeonNNN: the shrine's name is taken from that flag too, or the orb
         // was counted as another shrine's and given on top of our own. SAVAGEWIND_COOP_ORBNAME=0: off.
         static int orbname_c = -1;
-        if (!strncmp(w.flag, "CompleteTreasure_Dungeon", 24) && env_on("SAVAGEWIND_COOP_ORBNAME", &orbname_c)) {
+        if (!strncmp(w.flag, "CompleteTreasure_Dungeon", 24) && sw_on_c(ORBNAME, &orbname_c)) {
             snprintf(peer_clear_name, sizeof peer_clear_name, "%.15s", w.flag + 17);
             char cf[32];
             snprintf(cf, sizeof cf, "Clear_%s", peer_clear_name);
             if (gdt_get_bool(cf) == 1) peer_clear_done_before = true;
         }
         gdt_set_bool(c, w.flag, true);
+        if (w.hashid && strstr(w.flag, "_Npc_HiddenKorok")) korok_note_shared(w.hashid);
         if (global_prog) orbcatch_flag(w.flag, area, plat_now_ns());
         if (!w.hashid) quest_take_note(w.flag);  // (QUESTTAKE)
         session_flag_record(w.flag, w.hashid, w.area);
@@ -1171,7 +1183,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             walk_actors(c, share_actor_name, find_hashid, &hit);
             // (WEAPONTAKE, split 2026-12-04) A placed weapon one of our enemies picked up is in its hand, not on the
             // ground: the partner's "taken" flag leaves it there.
-            if (hit.a && look_on("SAVAGEWIND_COOP_WEAPONTAKE") && held_by_live_enemy(hit.a)) {
+            if (hit.a && sw_on(WEAPONTAKE) && held_by_live_enemy(hit.a)) {
                 LOG("[coop] share from the other player: %s: ours is in a live enemy's hand here: left alone\n",
                     w.flag);
                 hit.a = 0;
@@ -1201,7 +1213,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         // goes up too. SAVAGEWIND_COOP_KOROKCOUNT=0: off.
         static int kc_c = -1;
         int32_t kn = 0;
-        if (strstr(w.flag, "_Npc_HiddenKorok") && env_on("SAVAGEWIND_COOP_KOROKCOUNT", &kc_c) &&
+        if (strstr(w.flag, "_Npc_HiddenKorok") && sw_on_c(KOROKCOUNT, &kc_c) &&
             gdt_get_s32("HiddenKorok_Number", &kn) && kn >= 0 && kn < 900) {
             bool ok = gdt_set_s32(c, "HiddenKorok_Number", kn + 1);  // (reads back the new value from the next frame)
             if (ok && kn + 1 > session_korok_max) session_korok_max = kn + 1;
@@ -1272,6 +1284,8 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
     } else if (type == EV_ITEM && len == (int)sizeof(EvItem)) {
         EvItem it;
         memcpy(&it, data, sizeof it);
+        struct WBonus bonus[WB_MAX];
+        int bonus_n = wb_unpack(it.name, sizeof it.name, bonus);  // (WEAPONBONUS)
         it.name[sizeof it.name - 1] = 0;
         if (korok_hold_item(&it)) return;  // (KOROKOWN: kept with its held flag)
         if (!peer_world_taken || it.count <= 0 || it.count > 999) return;
@@ -1293,10 +1307,10 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             LOG("[coop] share from the other player: spirit orb skipped (%s already cleared here)\n", peer_clear_name);
             return;
         }
-        if (!strcmp(it.name, "Obj_DungeonClearSeal") && !strncmp(area, "CDungeon", 8) && look_on("SAVAGEWIND_COOP_ORBWAIT")) {
+        if (!strcmp(it.name, "Obj_DungeonClearSeal") && !strncmp(area, "CDungeon", 8) && sw_on(ORBWAIT)) {
             orb_wait.until_ns = plat_now_ns() + 180000000000ull;
             bool same_shrine = !peer_clear_name[0] || !strcmp(peer_clear_name, orb_enter.name);
-            if (env_on("SAVAGEWIND_COOP_ORBOWN", &orbown_c) && orb_enter.area == crc_of(area) && orb_enter.had >= 0) {
+            if (sw_on_c(ORBOWN, &orbown_c) && orb_enter.area == crc_of(area) && orb_enter.had >= 0) {
                 orb_wait.had = orb_enter.had;
                 if (!same_shrine) orb_wait.other += it.count;
                 else if (orb_wait.count < 1) orb_wait.count = 1;
@@ -1320,11 +1334,11 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         if (menushare_on() && (local_paused() || spawn_hold())) {
             bool dedup_ev = !peer_world_map && (spawn_hold() || framepace_in_event());
             int32_t base = dedup_ev ? share_item_count(c, it.name) : -1;
-            menu_share_push(it.name, it.count, peer_world_chest, dedup_ev, base, plat_now_ns());
+            menu_share_push(it.name, it.count, peer_world_chest, dedup_ev, base, plat_now_ns(), bonus, bonus_n);
             return;
         }
         int32_t had = pouch_count_of(it.name);
-        give_shared_item(c, it.name, it.count);
+        give_shared_item_bonus(c, it.name, it.count, bonus, bonus_n);
         if ((pickup_toast_on() || peer_world_chest) && pouch_count_of(it.name) > had && getdemo_mode() >= 0)
             getdemo_push(it.name);
     }
@@ -1384,6 +1398,10 @@ static void world_event_from(Cpu *c, uint16_t type, const uint8_t *data, int len
         ewloose_event(data, len);
         return;
     }
+    if (type == COOP_EV_BEAST_WP) {  // (BEASTWP, #159)
+        beastwp_event(data, len);
+        return;
+    }
     if (type == COOP_EV_HOSTSAVE) {
         hostsave_ev(data, len, origin);
         return;
@@ -1414,7 +1432,8 @@ static void world_event_from(Cpu *c, uint16_t type, const uint8_t *data, int len
 }
 
 // An item shared by the other player into our pouch (the game's pouch add), kept out of our own pouch diff.
-static void give_shared_item(Cpu *c, const char *name, int count) {
+static void give_shared_item(Cpu *c, const char *name, int count) { give_shared_item_bonus(c, name, count, NULL, 0); }
+static void give_shared_item_bonus(Cpu *c, const char *name, int count, const struct WBonus *b, int bn) {
     if (!strcmp(name, FOUND_KEY_NAME)) {  // (SMALLKEY) the map's key count, through the game's own counter
         int32_t before = -1, after = -1;
         if (count <= 0 || count > 9 || !smallkey_get(c, &before)) {
@@ -1447,13 +1466,10 @@ static void give_shared_item(Cpu *c, const char *name, int count) {
         struct { char name[64]; int32_t count; } it;
         snprintf(it.name, sizeof it.name, "%s", name);
         it.count = count;
-        uint64_t s = world_safestring(it.name);
-        if (!s) return;
+        if (!world_safestring(it.name)) return;
         int32_t had = pouch_count_of(it.name);
-        Cpu saved = *c;
-        c->x[0] = s; c->x[1] = (uint64_t)it.count;
-        guest_call(c, A_POUCH_ADD);
-        *c = saved;
+        wb_pouch_add(c, it.name, it.count, b, bn);
+        wb_sync(it.name);
         int32_t now_has = pouch_count_of(it.name);
         // Our own pouch diff must not count it (2026-11-11, a two-game test): when an acquisition of ours is open at the
         // same time (both games turned FirstTower_Activated on in the chest's scene), it took the received armor as
@@ -1476,7 +1492,7 @@ static void give_shared_item(Cpu *c, const char *name, int count) {
         // nothing.) A weapon / shield / bow that did not fit is put on the ground at our Link instead, as the game
         // does with a chest item that does not fit. SAVAGEWIND_COOP_FULLDROP=0: off.
         static int fulldrop_c = -1;
-        if (now_has <= had && !strncmp(it.name, "Weapon_", 7) && env_on("SAVAGEWIND_COOP_FULLDROP", &fulldrop_c)) {
+        if (now_has <= had && !strncmp(it.name, "Weapon_", 7) && sw_on_c(FULLDROP, &fulldrop_c)) {
             float p[3];
             if (player_pos(p)) {
                 p[1] += 1.0f;
@@ -1550,7 +1566,7 @@ static void chest_early_one(Cpu *c, int pid, uint8_t *seq_done, bool all) {
 static void chest_early_frame(Cpu *c) {
     static int on = -1, all = -1;
     static uint8_t seq_done[9];
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_CHESTEARLY"), all = look_on("SAVAGEWIND_COOP_CHESTALL");
+    if (on < 0) on = sw_on(CHESTEARLY), all = sw_on(CHESTALL);
     if (!local_in_world()) memset(chest_early_done, 0, sizeof chest_early_done);  // (addresses get reused after a load)
     if (!on || !local_in_world()) return;
     if (!all) {
@@ -1587,12 +1603,12 @@ static struct {
 } chest_mine;
 static bool chest_item_early_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_CHESTITEMEARLY");
+    if (on < 0) on = sw_on(CHESTITEMEARLY);
     return on;
 }
 static bool chest_shut_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_CHESTSHUT");
+    if (on < 0) on = sw_on(CHESTSHUT);
     return on;
 }
 static const char *chest_flag_of(uint32_t hid) {  // (the chest's flag name, from the placed actors we name)
@@ -1607,7 +1623,7 @@ static const char *chest_flag_of(uint32_t hid) {  // (the chest's flag name, fro
 static struct { uint64_t a; uint32_t hid; } chest_last;  // (the chest we opened last)
 static bool chest_is_ours_now(uint64_t a, uint32_t hid) {
     static int c_ = -1;
-    if (!env_on("SAVAGEWIND_COOP_CHESTMINE", &c_) || (!chest_item_early_on() && !chest_shut_on())) return true;
+    if (!sw_on_c(CHESTMINE, &c_) || (!chest_item_early_on() && !chest_shut_on())) return true;
     // (our chest's tracking ends once its flag is on, often mid-scene: the last one still counts as ours; with no
     // chest tracked at all, the old rule)
     if (!chest_mine.a && !chest_last.a) return true;
@@ -1673,7 +1689,7 @@ static void chest_mine_pouch(uint64_t now, const struct PouchCount *cur, int cn)
     // item as its own. The partner had that flag already, so since PR #144 the item was dropped there. The story flag is
     // sent first now (acq_send below) and the item goes with its chest. SAVAGEWIND_COOP_CHESTOWNFLAG=0: as before.
     static int cof_c = -1;
-    if (acq.open && (acq.w.hashid || !env_on("SAVAGEWIND_COOP_CHESTOWNFLAG", &cof_c))) return;
+    if (acq.open && (acq.w.hashid || !sw_on_c(CHESTOWNFLAG, &cof_c))) return;
     if (!chest_mine.a || chest_mine.early_sent || cn < 0 || pouch_prev_n < 0 || !chest_item_early_on()) return;
     bool gain = false;
     for (int i = 0; i < cn && !gain; i++) {
@@ -1739,6 +1755,7 @@ static char pouch_dump_filter[64];
 static void world_flags(uint64_t now, const float *me);
 static void world_frame(Cpu *c) {
     static uint64_t next_ns, named_ns;
+    if (local_in_world()) wb_dev_frame(c);
     chest_early_frame(c);
     chest_lid_frame(c);
     getdemo_frame(c);
@@ -1821,7 +1838,7 @@ static void world_frame(Cpu *c) {
         // CDungeon_TBox_Dungeon_* flags, no "DungeonNNN_" actor flag at all - so shrine chests were never shared nor
         // locked: a partner could open the same shrine chest again. SAVAGEWIND_COOP_SHRINEFLAGS=0: "DungeonNNN" as before.)
         static int cdg = -1;
-        if (cdg < 0) cdg = look_on("SAVAGEWIND_COOP_SHRINEFLAGS");
+        if (cdg < 0) cdg = sw_on(SHRINEFLAGS);
         const char *prefix = !strcmp(area, "MainField")                ? "MainField"
                              : !strncmp(area, "MainFieldDungeon/", 17) ? "MainFieldDungeon"
                              : cdg && !strncmp(area, "CDungeon/", 9)   ? "CDungeon"
@@ -1846,17 +1863,19 @@ static void world_frame(Cpu *c) {
     // no item. (Items a partner's share gave us are already in the "before" snapshot: never a gain here.)
     // SAVAGEWIND_COOP_GAINBUF=0: off.
     static int gainbuf_c = -1;
-    bool gainbuf = env_on("SAVAGEWIND_COOP_GAINBUF", &gainbuf_c);
+    bool gainbuf = sw_on_c(GAINBUF, &gainbuf_c);
     // (2026-12-05, GitHub #31: "the orbs kept increasing"; a split-screen log had one shrine's clear sent with spirit
     // orb x2, x1, x1.) During a scene the "before" snapshot is held (below), so the same gain was seen again every
     // frame and filled several slots. A gain measured from the same "before" now updates its slot (the newest total)
     // instead of adding one. SAVAGEWIND_COOP_GAINDEDUP=0: as before.
     static int gaindedup_c = -1;
-    bool gaindedup = env_on("SAVAGEWIND_COOP_GAINDEDUP", &gaindedup_c);
+    bool gaindedup = sw_on_c(GAINDEDUP, &gaindedup_c);
     static struct { char name[64]; int32_t count, before; uint64_t at_ns; } recent_gains[8];
     static int recent_next;
     static struct PouchCount cur[POUCH_MAX];
     int cn = pouch_read(cur);
+    static struct WbSnap wb_cur;  // (WEAPONBONUS) the same moment's weapons with their bonuses
+    if (cn >= 0) wb_snap_read(&wb_cur);
     chest_mine_pouch(now, cur, cn);
     if (cn >= 0 && local_in_world()) {  // (ORBOWN) the spirit orbs we came into this shrine with
         char oa[96];
@@ -1881,7 +1900,8 @@ static void world_frame(Cpu *c) {
                 if (recent_gains[k].at_ns && recent_gains[k].before == before && !strcmp(recent_gains[k].name, cur[i].name))
                     s = k;
             if (s < 0) s = recent_next, recent_next = (recent_next + 1) % 8;
-            snprintf(recent_gains[s].name, sizeof recent_gains[s].name, "%s", cur[i].name);
+            wb_name_set(recent_gains[s].name, sizeof recent_gains[s].name, cur[i].name);
+            wb_note_gain(recent_gains[s].name, sizeof recent_gains[s].name, &wb_cur, &wb_gate, false);
             recent_gains[s].count = cur[i].count - before;
             recent_gains[s].before = before;
             recent_gains[s].at_ns = now;
@@ -1898,10 +1918,12 @@ static void world_frame(Cpu *c) {
             while (k < acq.n && strcmp(acq.items[k].name, recent_gains[i].name)) k++;
             if (k < acq.n && gaindedup) {  // (#31: the same item again, from another "before": add to its entry)
                 acq.items[k].count += recent_gains[i].count;
+                wb_append(acq.items[k].name, sizeof acq.items[k].name, recent_gains[i].name, sizeof recent_gains[i].name);
                 from_buf[k] = true;
                 LOG("[coop] share: %s x%d more just before the flag: counted\n", recent_gains[i].name, recent_gains[i].count);
             } else if (!drops_owns_gain(recent_gains[i].name, now) && !castle_item_own(recent_gains[i].name) && acq.n < ACQ_ITEMS) {
-                snprintf(acq.items[acq.n].name, sizeof acq.items[acq.n].name, "%s", recent_gains[i].name);
+                wb_name_set(acq.items[acq.n].name, sizeof acq.items[acq.n].name, recent_gains[i].name);
+                wb_append(acq.items[acq.n].name, sizeof acq.items[acq.n].name, recent_gains[i].name, sizeof recent_gains[i].name);
                 from_buf[acq.n] = gaindedup;
                 acq.items[acq.n++].count = recent_gains[i].count;
                 acq.last_item_ns = now;
@@ -1929,9 +1951,10 @@ static void world_frame(Cpu *c) {
             while (k < acq.n && strcmp(acq.items[k].name, cur[i].name)) k++;
             if (k == acq.n) {
                 if (acq.n == ACQ_ITEMS) continue;
-                snprintf(acq.items[acq.n].name, sizeof acq.items[acq.n].name, "%s", cur[i].name);
+                wb_name_set(acq.items[acq.n].name, sizeof acq.items[acq.n].name, cur[i].name);
                 acq.items[acq.n++].count = 0;
             }
+            wb_note_gain(acq.items[k].name, sizeof acq.items[k].name, &wb_cur, &wb_gate, !from_buf[k]);
             if (from_buf[k]) {  // (#31: the buffer's gain and this one are the same item: keep the larger)
                 if (cur[i].count - before > acq.items[k].count) acq.items[k].count = cur[i].count - before;
             } else {
@@ -1979,6 +2002,7 @@ static void world_frame(Cpu *c) {
     }
     if (cn >= 0 && (acq.open || !scene_recent || pouch_prev_n < 0)) {
         memcpy(pouch_prev, cur, sizeof *cur * (size_t)cn), pouch_prev_n = cn;
+        wb_gate = wb_cur;
         if (preserve_orb && prev_orbs >= 0) {
             for (int j = 0; j < pouch_prev_n; j++)
                 if (!strcmp(pouch_prev[j].name, "Obj_DungeonClearSeal")) pouch_prev[j].count = prev_orbs;
@@ -2008,7 +2032,7 @@ static void world_frame(Cpu *c) {
     if (acq.open && acq.early && acq.last_item_ns && now - acq.last_item_ns >= 200000000ull)
         acq_send();  // (our chest's item: at the pop-up, not after the scene)
     else if (placed_pick && acq.last_item_ns && now - acq.last_item_ns >= 300000000ull &&
-             env_on("SAVAGEWIND_COOP_FASTPICKUP", &fastpick_c))
+             sw_on_c(FASTPICKUP, &fastpick_c))
         acq_send();
     else if (acq.open && quiet &&
         (now - acq.opened_ns > ACQ_WAIT_NS || (acq.last_item_ns && now - acq.last_item_ns > ACQ_SETTLE_NS)))
@@ -2108,7 +2132,7 @@ static void shrine_door_send(const char *flag, const float me[3]) {
 static uint64_t door_scene_from_partner_ns;  // (when a partner's door started our pedestal scene)
 static void shrine_door_scene_started(const char *flow) {
     static int on = -1;
-    if (!shrine_door_on() || !env_on("SAVAGEWIND_COOP_DOORSTART", &on) ||
+    if (!shrine_door_on() || !sw_on_c(DOORSTART, &on) ||
         (strcmp(flow, "Demo008_0") && strcmp(flow, "Demo008_9"))) return;
     uint64_t now = plat_now_ns();
     if (door_scene_from_partner_ns && now - door_scene_from_partner_ns < 15000000000ull) return;  // (theirs, not ours)
@@ -2212,7 +2236,7 @@ static void shrine_door_watch(uint64_t now) {
 // no pedestal found within 12 m of where the opener stood, or SAVAGEWIND_COOP_DOORSCENE=0: only the flag, as before.
 static bool shrine_door_scene_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_DOORSCENE", &on);
+    return sw_on_c(DOORSCENE, &on);
 }
 static bool shrine_pedestal_name(const char *n) { return !strncmp(n, "DgnObj_EntranceTerminal", 23); }
 static bool goal_exit_name(const char *n) { return !strcmp(n, "DgnObj_GoalExit"); }
@@ -2293,7 +2317,7 @@ static void shrine_door_ev(Cpu *c, const uint8_t *data, int len) {
 
 static bool shrine_ride_on(void) {
     static int on = -1;
-    return gate_on() && env_on("SAVAGEWIND_COOP_RIDETOGETHER", &on);
+    return gate_on() && sw_on_c(RIDETOGETHER, &on);
 }
 
 // On the platform: within SHRINE_DECK_R of its centre, feet at deck height. (2026-11-21 review: the attention cylinder
@@ -2406,7 +2430,7 @@ static bool story_own(const char *flow);
 static struct { char flag[40]; uint64_t free_ns, last_ns; } ownplayed[OWNPLAYED_MAX];
 static bool ownplayed_hold(const char *flag) {
     static int on = -1;
-    if (strncmp(flag, "IsPlayed_Demo", 13) || !env_on("SAVAGEWIND_COOP_OWNPLAYED", &on) || !story_own(flag + 9)) return false;
+    if (strncmp(flag, "IsPlayed_Demo", 13) || !sw_on_c(OWNPLAYED, &on) || !story_own(flag + 9)) return false;
     if (gdt_get_bool(flag) != 0) return false;  // (ours already, or not a flag here: the normal path)
     int free_i = -1;
     for (int i = 0; i < OWNPLAYED_MAX; i++) {
@@ -2480,7 +2504,7 @@ static struct { const char *item; int32_t count; } quest_take_q[4];
 static int quest_take_n;
 static void quest_take_note(const char *flag) {
     static int on = -1;
-    if (!env_on("SAVAGEWIND_COOP_QUESTTAKE", &on)) return;
+    if (!sw_on_c(QUESTTAKE, &on)) return;
     for (size_t i = 0; i < sizeof quest_take_tab / sizeof *quest_take_tab; i++) {
         if (strcmp(flag, quest_take_tab[i].flag) || quest_take_n >= 4) continue;
         if (shared_inv_on() && sharedinv_handles_name(quest_take_tab[i].item)) continue;  // (sharedinv sends the -1)
@@ -2491,7 +2515,7 @@ static void quest_take_note(const char *flag) {
 static void towerterm_frame(Cpu *c, uint64_t now) {
     static uint64_t last_ns;
     static int on = -1;
-    if (!env_on("SAVAGEWIND_COOP_TOWERTERM", &on) || !local_in_world() || now - last_ns < 2000000000ull) return;
+    if (!sw_on_c(TOWERTERM, &on) || !local_in_world() || now - last_ns < 2000000000ull) return;
     last_ns = now;
     for (int t = 1; t <= 15; t++) {
         if (!tower_term_hash[t]) continue;
@@ -2525,7 +2549,7 @@ static bool hostsave_prohib_ours(void);  // hostsave.inc
 static bool save_forbidden_by_game(void) { return gdt_get_bool("SaveProhibition") == 1 && !hostsave_prohib_ours(); }
 static bool questbusy_hold(const char *flag) {
     static int on = -1;
-    if (!env_on("SAVAGEWIND_COOP_QUESTBUSY", &on) || gdt_get_bool(flag) != 0 || !save_forbidden_by_game())
+    if (!sw_on_c(QUESTBUSY, &on) || gdt_get_bool(flag) != 0 || !save_forbidden_by_game())
         return false;
     int free_i = -1;
     for (int i = 0; i < QUESTBUSY_MAX; i++) {
@@ -2909,7 +2933,7 @@ static void reloadsync_apply(Cpu *c, uint64_t now) {
 static bool looks_world_ray(Cpu *c, const float from[3], const float to[3], float hit_pos[3]);
 static bool revive_safe_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_SAFE_RESPAWN", &on);
+    return sw_on_c(SAFE_RESPAWN, &on);
 }
 static bool revive_floor_at(Cpu *c, const float ref[3], float out[3]) {
     float dfrom[3] = {ref[0], ref[1] + 2.0f, ref[2]}, dto[3] = {ref[0], ref[1] - 2.0f, ref[2]};
@@ -2974,7 +2998,7 @@ static void revive_frame(Cpu *c, uint64_t now) {
         revive.since_ns = now;
         reloadsync_done = false;
     }
-    if (!reloadsync_done) {
+    if (!reloadsync_done && !coop_save_busy()) {  // (all in one go: a poll of the flags follows it)
         reloadsync_done = true;
         reloadsync_apply(c, now);
     }
@@ -3058,7 +3082,7 @@ static void revive_frame(Cpu *c, uint64_t now) {
     // guest in Hateno) No forced teleport: back next to the partner only when we died near them (the fight goes on).
     // Else we stay at the save point; "teleport to partner" is the player's own choice. SAVAGEWIND_COOP_REVIVENEAR=0: off.
     static int near_c = -1;
-    if (env_on("SAVAGEWIND_COOP_REVIVENEAR", &near_c)) {
+    if (sw_on_c(REVIVENEAR, &near_c)) {
         float px = rs.pos[0] - last_safe_pos[0], py = rs.pos[1] - last_safe_pos[1], pz = rs.pos[2] - last_safe_pos[2];
         float dd = last_safe_valid && last_safe_area == here ? sqrtf(px * px + py * py + pz * pz) : d;
         if (dd > REVIVE_NEAR_M) {

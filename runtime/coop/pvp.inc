@@ -19,7 +19,7 @@
 // keeps it on, as before.
 static bool pvp_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_PVP") && !strcmp(getenv("SAVAGEWIND_COOP_PVP"), "0"));
+    if (on < 0) on = sw_on(PVP);
     return on && coop_net_player_damage() != 0;
 }
 
@@ -266,17 +266,17 @@ static void pvp_melee(Cpu *c, uint64_t pa, const CoopState *rs, uint64_t now, bo
     if (rs->anim_seq != pvp.seq_cur) pvp.seq_cur = rs->anim_seq, pvp.start_ns = now, pvp.have_prev = false;
     float me[3];
     memcpy(me, (const void *)(uintptr_t)(player_info_ptr() + 0x88), 12);
-    const float *am = (const float *)(uintptr_t)(avatar.actor + ACTOR_MTX);
+    const float *am = (const float *)(uintptr_t)(rp->avatar.actor + ACTOR_MTX);
     float apos[3] = {am[3], am[7], am[11]};
     if (dist3(apos, me) > 5.0f && !trace) { pvp.have_prev = false; return; }
     float b[12], m[12];
-    if (!bone_matrix(c, avatar.actor, coop_bone_name[g->bone], b)) {
+    if (!bone_matrix(c, rp->avatar.actor, coop_bone_name[g->bone], b)) {
         if (trace) LOG("[coop] pvptrace: the avatar has no hand bone\n");
         return;
     }
     // (the bone is from the last model update, before this frame's move of the avatar: carried along, gear_frame)
     float inv[12], delta[12], bn[12];
-    if (avatar.have_prev && mtx_inv(avatar.mtx_prev, inv)) {
+    if (rp->avatar.have_prev && mtx_inv(rp->avatar.mtx_prev, inv)) {
         mtx_mul(am, inv, delta);
         mtx_mul(delta, b, bn);
         memcpy(b, bn, sizeof b);
@@ -340,7 +340,7 @@ static void pvp_melee(Cpu *c, uint64_t pa, const CoopState *rs, uint64_t now, bo
 #define FOE_MELEE_BODY_R 0.6f  // our body + the club's thickness + a little for the copy lagging the real enemy
 static bool foe_melee_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_FOE_MELEE") && !strcmp(getenv("SAVAGEWIND_COOP_FOE_MELEE"), "0"));
+    if (on < 0) on = sw_on(FOE_MELEE);
     return on;
 }
 static struct FoeMelee {
@@ -384,7 +384,7 @@ static uint64_t guardfx_mem;
 static volatile int guardfx_dev;  // `coop guardfx` (dev)
 static void guard_fx(Cpu *c, uint64_t pa, const float from[3]) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_GUARDFX") && !strcmp(getenv("SAVAGEWIND_COOP_GUARDFX"), "0"));
+    if (on < 0) on = sw_on(GUARDFX);
     static unsigned said;
     if (!on || !in_guest(pa) || memcmp((const void *)(uintptr_t)S_HIT_GUARD, "Hit_Guard", 10)) return;
     uint64_t mgr = LD64(G_REACTION_MGR), part = in_guest(mgr) ? LD64(mgr + 0xa0) : 0;
@@ -447,7 +447,7 @@ static void guard_fx(Cpu *c, uint64_t pa, const float from[3]) {
 static uint64_t hitspark_mem;
 static bool hitspark_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_HITSPARK");
+    if (on < 0) on = sw_on(HITSPARK);
     return on;
 }
 // (PARTNERSND, 2026-12-12, GitHub #112: no hit sound when the partner hits an enemy) The "Hit_True" sound below never
@@ -466,7 +466,7 @@ static bool hitspark_on(void) {
 static uint64_t hitsnd_mem;
 static bool hitsnd_on(void) {
     static int on = -1;
-    if (on < 0) on = getenv("SAVAGEWIND_COOP_HITSND") && atoi(getenv("SAVAGEWIND_COOP_HITSND")) == 1, LOG("[coop] hit sound (EnemyHit) for the partner's hits: %s\n", on ? "on" : "off");
+    if (on < 0) on = sw_num(HITSND, 0) == 1, LOG("[coop] hit sound (EnemyHit) for the partner's hits: %s\n", on ? "on" : "off");
     return on;
 }
 // The reaction manager's sound emitter (the actor the game fires EnemyHit / PlayerHit / GuardJust on), or 0.
@@ -481,7 +481,7 @@ static uint64_t reaction_snd_actor(void) {
 static bool reaction_sound_h(Cpu *c, const char *key, const float at[3], uint64_t h) {
     uint64_t act = reaction_snd_actor();
     if (!act) return false;
-    if (!hitsnd_mem) hitsnd_mem = (uint64_t)(uintptr_t)hle_alloc(0x40);
+    boot_mem(&hitsnd_mem, 0x40);
     if (!h) h = hitsnd_mem;
     if (!h) return false;
     memset((void *)(uintptr_t)h, 0, 0x20);
@@ -532,7 +532,7 @@ static bool hit_spark_fx(Cpu *c, uint64_t enemy, const float from[3]) {
         if (said++ < 5) LOG("[coop] hit spark: no hit-effect emitter (mgr %llx)\n", (unsigned long long)mgr);
         return false;
     }
-    if (!hitspark_mem) hitspark_mem = (uint64_t)(uintptr_t)hle_alloc(0x40);
+    boot_mem(&hitspark_mem, 0x40);
     if (!hitspark_mem) return false;
     memset((void *)(uintptr_t)hitspark_mem, 0, 0x40);
     if (!xl_event_h(c, act, "Hit_True", XL_EV_ELINK, hitspark_mem)) return false;
@@ -714,7 +714,7 @@ static void foe_melee_frame(Cpu *c, uint64_t pa, uint64_t now) {
         }
         bool prev = f->have_prev;
         static int trace = -1;  // SAVAGEWIND_COOP_FOE_MELEE_TRACE=1 (dev): blade vs body every attack frame
-        if (trace < 0) trace = getenv("SAVAGEWIND_COOP_FOE_MELEE_TRACE") && *getenv("SAVAGEWIND_COOP_FOE_MELEE_TRACE") == '1';
+        if (trace < 0) trace = sw_on(FOE_MELEE_TRACE);
         if (trace) {
             float ax[3];  // (distance from our body axis to the blade if it ran along x / y / z: which axis is right)
             for (int q = 0; q < 3; q++) {
@@ -748,7 +748,7 @@ static void foe_melee_frame(Cpu *c, uint64_t pa, uint64_t now) {
 #define WIND_DELAY_NS 150000000ull  // (the gust leaves the leaf a moment after the swing starts)
 static bool areafx_on(void) {
     static int on = -1;
-    if (on < 0) on = !(getenv("SAVAGEWIND_COOP_AREAFX") && !strcmp(getenv("SAVAGEWIND_COOP_AREAFX"), "0"));
+    if (on < 0) on = sw_on(AREAFX);
     return on;
 }
 static struct { uint8_t seq_seen, seq_done; uint64_t start_ns; int gusts; } wind;
@@ -776,7 +776,7 @@ static struct { uint8_t seq_seen, seq_done; uint64_t start_ns; int gusts; } wind
 static int wind_push_mode(void) {
     static int m = -1;
     if (m < 0) {
-        const char *e = getenv("SAVAGEWIND_COOP_WINDPUSH");
+        const char *e = sw_text(WINDPUSH);
         m = e && *e >= '0' && *e <= '3' ? *e - '0' : WIND_PUSH_DEFAULT;
     }
     return m;
@@ -868,14 +868,14 @@ static void pvp_wind(Cpu *c, uint64_t pa, const CoopState *rs, uint64_t now) {
     wind.seq_done = rs->anim_seq;  // (one gust per swing, whether it reaches us or not)
     float me[3];
     memcpy(me, (const void *)(uintptr_t)(player_info_ptr() + 0x88), 12);
-    float a = avatar.yaw * 3.14159265f / 180, f[2] = {sinf(a), cosf(a)};  // (yaw 0 = +z, write_mtx)
-    float dx = me[0] - avatar.pos[0], dz = me[2] - avatar.pos[2], dy = me[1] - avatar.pos[1];
+    float a = rp->avatar.yaw * 3.14159265f / 180, f[2] = {sinf(a), cosf(a)};  // (yaw 0 = +z, write_mtx)
+    float dx = me[0] - rp->avatar.pos[0], dz = me[2] - rp->avatar.pos[2], dy = me[1] - rp->avatar.pos[1];
     float along = dx * f[0] + dz * f[1], side = fabsf(-dx * f[1] + dz * f[0]);
     bool in = along > -0.3f && along < WIND_LEN && side < WIND_RADIUS + along * 0.15f && fabsf(dy) < 3.0f;
     LOG("[coop] wind: the other player swings the Korok Leaf; we are %.1f m in front, %.1f m to the side: %s\n", along,
         side, in ? "blown" : "not reached");
-    raft_gust(c, avatar.pos, f);  // (2026-11-21 RAFTGUST: our rafts in the gust, objects.inc)
-    if (in && raft_shared_ride(me, avatar.pos)) {
+    raft_gust(c, rp->avatar.pos, f);  // (2026-11-21 RAFTGUST: our rafts in the gust, objects.inc)
+    if (in && raft_shared_ride(me, rp->avatar.pos)) {
         LOG("[coop] wind: we ride the same raft: the gust goes into the sail, not knocked down (RAFTCALM)\n");
         return;
     }
@@ -889,7 +889,7 @@ static void pvp_wind(Cpu *c, uint64_t pa, const CoopState *rs, uint64_t now) {
         int got = player_hit(pa, 0, 2, 0x15, 0x10, dir);
         static int extra = -1;
         if (extra < 0) {  // (off by default since 2026-11-12: =1 brings the extra slide back)
-            const char *e = getenv("SAVAGEWIND_COOP_WINDEXTRA");
+            const char *e = sw_text(WINDEXTRA);
             extra = e && *e == '1';
         }
         float metres = 0;
@@ -936,7 +936,7 @@ static void pvp_wind(Cpu *c, uint64_t pa, const CoopState *rs, uint64_t now) {
 // Delete). Only send COOP_AREAFX_BOMB when the bomb actually played AS "Explode". SAVAGEWIND_COOP_BOMBPUTAWAY=0: off.
 static bool bombputaway_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_BOMBPUTAWAY");
+    if (on < 0) on = sw_on(BOMBPUTAWAY);
     return on;
 }
 static struct Shot {
@@ -960,7 +960,7 @@ static struct Shot {
 // velocity. SAVAGEWIND_COOP_BOMBSYNC=0: the protocol 33 behaviour (velocity still sent, not used).
 static bool bombsync_on(void) {
     static int on = -1;
-    if (on < 0) on = look_on("SAVAGEWIND_COOP_BOMBSYNC");
+    if (on < 0) on = sw_on(BOMBSYNC);
     return on;
 }
 #define BOMB_LEAD_MAX_S 0.12f  // (extrapolate at most this far ahead of the newest sample)
@@ -1074,7 +1074,7 @@ static struct { struct Pup p; uint64_t made_ns; int kick; } booms[BOOM_MAX];
 static struct Pup bomb_snd_pup[COOP_BOMBS];
 static void bombsnd_frame(Cpu *c, const CoopState *rs, uint64_t now) {
     static int on = -1;
-    if (on < 0) on = snd_on() && look_on("SAVAGEWIND_COOP_BOMBSND") && pack_exists("Dm_CoopBombSnd"),
+    if (on < 0) on = snd_on() && sw_on(BOMBSND) && pack_exists("Dm_CoopBombSnd"),
                 LOG("[coop] snd: the partner's bomb sounds: %s\n", on ? "on" : "off (switched off, or no Dm_CoopBombSnd in the overlay)");
     static unsigned said;
     for (int i = 0; i < COOP_BOMBS; i++) {
@@ -1200,7 +1200,7 @@ static void pvp_bomb_view(Cpu *c, const CoopState *rs, bool have, uint64_t now) 
 // Show the other player's bomb blowing up at pos (game thread, from pvp_areafx_ev).
 static void pvp_boom(Cpu *c, const float pos[3], uint64_t now) {
     static int have_pack = -1;
-    if (have_pack < 0) have_pack = pack_exists("Dm_CoopBoom") && look_on("SAVAGEWIND_COOP_BOOM");  // (=0: no blast shown)
+    if (have_pack < 0) have_pack = pack_exists("Dm_CoopBoom") && sw_on(BOOM);  // (=0: no blast shown)
     for (int i = 0; i < COOP_BOMBS; i++) {  // (their bomb's model goes, whatever the next state packet still says)
         struct BombPup *bp = &bomb_pup[i];
         if (bp->p.actor && bp->placed && dist3(bp->shown, pos) < 4.0f) {
@@ -1295,7 +1295,7 @@ static void pvp_frame(Cpu *c) {
         guard_fx(c, pa, from);
     }
     foe_melee_frame(c, pa, now);
-    if (!have ||!avatar.actor || !avatar_alive() || avatar.frames < 6) {
+    if (!have ||!rp->avatar.actor || !avatar_alive() || rp->avatar.frames < 6) {
         pvp.have_prev = false;
         return;
     }

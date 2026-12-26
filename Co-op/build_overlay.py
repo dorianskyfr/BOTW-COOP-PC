@@ -63,7 +63,7 @@ GAME = r'C:\Savage Wind\extracted\romfs'
 # after a shrine load: AS node allocation from the actor's heap returned null): x3, and the horse puppets get it too.
 HEAP_SCALE = float(os.environ.get('COOP_HEAP_SCALE', '3'))
 ARMOR_HEAP_MORE = 768 * 1024  # (the armor puppets' room beside x HEAP_SCALE)
-OVERLAY_VERSION = '2026-12-25-armorheap'  # written to coop_overlay_version.txt; play_coop.ps1 expects the same text
+OVERLAY_VERSION = '2026-12-26-armorheap-carryballs'  # written to coop_overlay_version.txt; play_coop.ps1 expects the same text
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'local', 'overlay')
 
 
@@ -3604,9 +3604,10 @@ def patch_look_rstb(out):
         if not os.path.isdir(dd):
             continue
         packs = os.path.join(dd, 'Pack') if sub != 'Pack' else dd
-        if not os.path.isdir(packs):
-            continue
-        for f in sorted(os.listdir(packs)):
+        # (2026-12-21, #146) a look whose mod ships no Pack folder (an armor-outfit mod with only loose armor
+        # models) must still reach the loose-model walk below: this used to `continue` past it, so its models kept
+        # the game's RSTB size and equipping them crashed (c0000005 write at 0x8 in the resource lookup).
+        for f in (sorted(os.listdir(packs)) if os.path.isdir(packs) else ()):
             if not f.endswith('.pack'):
                 continue
             try:
@@ -4289,7 +4290,12 @@ def main():
     for an in sorted(byname):
         a = byname[an]
         if (not re.match(r'^(Barrel\w*|Obj_BarrelOld\w*|Obj_HideBarrel|DgnObj_StoneBarrel\w*|Kibako\w*|'
-                         r'DgnObj_KibakoDungeon\w*|Obj_KorokPot\w*|Pot|Obj_LiftRock\w*|Animal_Kokko\w*)$', an) or len(an) > 31 or 'Balloon' in an):
+                         r'DgnObj_KibakoDungeon\w*|Obj_KorokPot\w*|Pot|Obj_LiftRock\w*|Animal_Kokko\w*|'
+                         r'AncientBall|AncientBall_Kakariko|DgnObj_(?:DLC_)?AncientBall_\w+|'
+                         r'DgnObj_RemainsLithograghBall|ElectricBallGenerator|'
+                         r'FldObj_(?:Championship|DarkWoods|FourJewel|GiantBrother|MacuseIseki|NakedIsland|RemainsFancier)Ball\w*|'
+                         r'(?:DgnObj_(?:DLC_)?)?IceBlock\w*|SnowBowl|BrokenSnowBall|(?:DLC_)?RockBall|'
+                         r'Enemy_(?:Bokoblin|Lizalfos|Moriblin)_Bone_Junior_Head)$', an) or len(an) > 31 or 'Balloon' in an or 'Switch' in an):
             continue
         folder, unit = str(a.get('bfres', '')), str(a.get('mainModel', ''))
         if folder and unit and not any(v[0] == f'Dm_CoopW_{an}' for v in variants):

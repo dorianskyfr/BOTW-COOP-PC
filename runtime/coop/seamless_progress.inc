@@ -53,7 +53,7 @@ static uint32_t sj_crc(const char *s) { return crc_of(s); }
 
 static bool seamless_prog_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_SEAMLESS_PROGRESS", &on);
+    return sw_on_c(SEAMLESS_PROGRESS, &on);
 }
 // Free co-op: each player's story is their own, but only the host's save is made with theirs. Our own steps are still
 // written down, so that a death gives them back; nothing of it is sent or taken (seen 2026-12-25: what was picked up since

@@ -24,7 +24,7 @@ L'ordre de travail est dans [ROADMAP.md](ROADMAP.md) et le journal de bord dans 
 
 ## Ce qu'il faut
 - **Ta propre copie** de *Breath of the Wild* pour Switch, en version 1.9.0, extraite de ta console. Aucun fichier du jeu n'est fourni ici et aucun ne le sera.
-- Savage Wind 0.7.1-beta.1, installé et préparé avec ton dump (voir le projet Savage Wind).
+- Savage Wind 0.7.2-beta.1 exactement pour ce code source (les versions publiées jusqu'à la 0.9.0-beta.8 demandent la 0.7.1-beta.1), installé et préparé avec ton dump (voir le projet Savage Wind).
 - Windows 10 ou 11 et une carte graphique Vulkan.
 
 Mesuré sur un Ryzen 5 5600X, une RTX 3070 et 32 Go de RAM : 60 FPS dans le monde ; environ 6,5 Go de RAM par instance ([mesures](docs/evidence/2026-12-20_phase2-3-lancement-et-instances-locales.md)).
@@ -36,7 +36,7 @@ Pour jouer, téléchargez `BOTW-Seamless-Coop.exe` dans la [dernière version d'
 powershell -ExecutionPolicy Bypass -File Co-op\build_coop.ps1 -Setup   # outils (MSYS2, Python) puis compilation
 ```
 
-Le dossier obtenu, `build/coop-dist/Co-op`, se place dans le dossier de Savage Wind. On lance ensuite `Co-op\Savage Wind Co-op.exe`. Tous les joueurs d'une partie doivent avoir la même version : le protocole Seamless (245) refuse les versions upstream de Savage Wind Co-op.
+Le dossier obtenu, `build/coop-dist/Co-op`, se place dans le dossier de Savage Wind. On lance ensuite `Co-op\Savage Wind Co-op.exe`. Tous les joueurs d'une partie doivent avoir la même version : le protocole Seamless (246) refuse les versions upstream de Savage Wind Co-op.
 
 Pour les tests :
 - `tools/seamless/run_tests.ps1` lance tous les tests automatiques.

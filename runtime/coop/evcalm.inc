@@ -15,7 +15,7 @@
 #define EVCALM_PARK_M 60.0f
 #endif
 static int democalm_c = -1;
-static bool democalm_on(void) { return env_on("SAVAGEWIND_COOP_DEMOCALM", &democalm_c); }
+static bool democalm_on(void) { return sw_on_c(DEMOCALM, &democalm_c); }
 static struct {
     bool held, scene;           // (this frame) an event holds our Link / it is a shared cutscene
     char flow[48], entry[48];  // the cutscene's names (log)
@@ -63,7 +63,7 @@ static void evcalm_frame(void) {
 }
 static bool evcalm_held(void) { return evc.held; }
 // The avatar at pos is put out of sight this frame (avatar.inc: its matrices are written EVCALM_PARK_M lower).
-// The partner (the current peer view: multi.inc swaps it with the avatar) plays an event too: its body AS is a scene
+// The partner (the current peer view: multi.inc changes it with rp) plays an event too: its body AS is a scene
 // AS (not in the name table: sent as 0), Demo* or Talk*. A free partner stays visible (EVANIM keeps it animating).
 static bool evcalm_partner_in_event(void) {
     CoopAsTree t;
@@ -92,7 +92,7 @@ static bool evcalm_hide(const float pos[3]) {
 // (bit i = job i); SAVAGEWIND_COOP_EVANIM_BITS=<mask> / `coop evanim bits` override (tests).
 #define EVANIM_MAX (COOP_MAX_PLAYERS * 20)
 static int evanim_c = -1;
-static bool evanim_on(void) { return env_on("SAVAGEWIND_COOP_EVANIM", &evanim_c); }
+static bool evanim_on(void) { return sw_on_c(EVANIM, &evanim_c); }
 static uint32_t evanim_bits = 0x16;
 static volatile uint64_t evanim_set[EVANIM_MAX];
 static volatile int evanim_n;
@@ -126,25 +126,43 @@ static void evanim_add_puppets(uint64_t *list, int *n, const struct Pup *armor, 
     for (int i = 0; i < COOP_HELD_ITEMS; i++) evanim_add_pup(list, n, &held[i]);
     evanim_add_pup(list, n, glidefx);
 }
+// (JUMPWAKE, 2026-12-22) A partner who left our view at once (a teleport) left their old picture behind until we met again: the
+// game does not update the model of an actor out of view, so it (actor+0x4e0, its matrix +0x58) stayed drawn at the old spot.
+// So when a figure's or its gear's model is over 3 m from its actor, the game's own model update (0x7001525f3c: actor matrix
+// -> model, bones) is called once, from our frame hook. (Tried first, no effect: running the un-paused jobs, clearing the
+// out-of-view flags +0x518 0x400 / +0x520 2 and those of the detail-level object +0x598. Calling it at the end of the
+// actor's last job moved the body but left hair, trousers and straps behind: their jobs do not run out of view.)
+// SAVAGEWIND_COOP_JUMPWAKE=0: off.
+#define MODEL_UPDATE 0x7001525f3cull
+#define MODEL_MTX 0x58
+#define JUMPWAKE_M 3.0f
+static int jumpwake_c = -1;
+static float model_off2(uint64_t a) {  // squared distance of an actor's model from the actor (0: no model)
+    uint64_t m = LD64(a + ACTOR_MODEL);
+    if (!in_guest(m)) return 0;
+    const float *am = (const float *)(uintptr_t)(a + ACTOR_MTX), *mm = (const float *)(uintptr_t)(m + MODEL_MTX);
+    float dx = am[3] - mm[3], dy = am[7] - mm[7], dz = am[11] - mm[11];
+    return dx * dx + dy * dy + dz * dz;
+}
 // Game thread, once a frame: the set of actors to keep animating (empty when no event runs here).
 static void evanim_frame(void) {
     static bool init;
     if (!init) {
         init = true;
-        const char *b = getenv("SAVAGEWIND_COOP_EVANIM_BITS");
+        const char *b = sw_text(EVANIM_BITS);
         if (b && *b) evanim_bits = (uint32_t)strtoul(b, NULL, 0);
     }
     uint64_t list[EVANIM_MAX];
     int n = 0;
     if (evanim_on() && framepace_in_event() && local_in_world() &&
         !(towerhold_on() && (spawn_hold_tower_event(framepace_event_name()) || spawn_hold_tower_event(shold.event)))) {
-        if (avatar.actor && avatar_alive() && (!towerhold_on() || avatar.frames >= 10)) {
-            evanim_add(list, &n, avatar.actor);
-            evanim_add_puppets(list, &n, armor_pup, hr.p, gear_pup, held_pup, &glidefx_pup);
-            evanim_add_pup(list, &n, &pouch.p[0]), evanim_add_pup(list, &n, &pouch.p[1]);
+        if (rp->avatar.actor && avatar_alive() && (!towerhold_on() || rp->avatar.frames >= 10)) {
+            evanim_add(list, &n, rp->avatar.actor);
+            evanim_add_puppets(list, &n, rp->armor_pup, rp->hr.p, rp->gear_pup, rp->held_pup, &rp->glidefx_pup);
+            evanim_add_pup(list, &n, &rp->pouch.p[0]), evanim_add_pup(list, &n, &rp->pouch.p[1]);
         }
         for (int k = 0; k < COOP_MAX_PLAYERS; k++) {
-            MultiCtx *m = multi_ctx[k];
+            PlayerState *m = multi_ctx[k];
             if (!m || !m->avatar.actor || !av_ptr_alive(m->avatar.actor, m->avatar.unit, m->avatar.unit_id)) continue;
             if (towerhold_on() && m->avatar.frames < 10) continue;
             evanim_add(list, &n, m->avatar.actor);
@@ -161,12 +179,48 @@ static void evanim_frame(void) {
     for (int k = 0; k < n; k++) evanim_set[k] = list[k];
     __atomic_store_n(&evanim_n, n, __ATOMIC_SEQ_CST);
 }
+static void jumpwake_frame(Cpu *c) {  // Game thread, once a frame: every partner's figure and gear
+    uint64_t list[EVANIM_MAX];
+    int n = 0;
+    if (local_in_world()) {
+        if (rp->avatar.actor && avatar_alive() && rp->avatar.frames >= 10) {
+            evanim_add(list, &n, rp->avatar.actor);
+            evanim_add_puppets(list, &n, rp->armor_pup, rp->hr.p, rp->gear_pup, rp->held_pup, &rp->glidefx_pup);
+            evanim_add_pup(list, &n, &rp->pouch.p[0]), evanim_add_pup(list, &n, &rp->pouch.p[1]);
+        }
+        for (int k = 0; k < COOP_MAX_PLAYERS; k++) {
+            PlayerState *m = multi_ctx[k];
+            if (!m || !m->avatar.actor || m->avatar.frames < 10 ||
+                !av_ptr_alive(m->avatar.actor, m->avatar.unit, m->avatar.unit_id)) continue;
+            evanim_add(list, &n, m->avatar.actor);
+            evanim_add_puppets(list, &n, m->armor_pup, m->hr.p, m->gear_pup, m->held_pup, &m->glidefx_pup);
+            evanim_add_pup(list, &n, &m->pouch.p[0]), evanim_add_pup(list, &n, &m->pouch.p[1]);
+        }
+    }
+    // (a model left behind for 10 frames: said once each time, also with the switch off; local/test_jumpwake.sh counts them)
+    static int behind;
+    float worst = 0;
+    if (sw_on_c(JUMPWAKE, &jumpwake_c))
+        for (int k = 0; k < n; k++) {
+            if (!(model_off2(list[k]) > JUMPWAKE_M * JUMPWAKE_M)) continue;
+            Cpu keep = *c;
+            c->x[0] = list[k];
+            guest_call(c, MODEL_UPDATE);
+            *c = keep;
+        }
+    for (int k = 0; k < n; k++) {
+        float d = model_off2(list[k]);
+        if (d > worst) worst = d;
+    }
+    behind = worst > JUMPWAKE_M * JUMPWAKE_M ? behind + 1 : 0;
+    if (behind == 10) LOG("[coop] jumpwake: a partner's model is left behind, %.0f m away\n", sqrtf(worst));
+}
 // dev `coop evanim`: the avatar's flags, its 0.0 AS time and the job calls since the last one, to the log
 static volatile int evanim_dev;
 static void evanim_dev_frame(Cpu *c) {
     if (!evanim_dev) return;
     evanim_dev = 0;
-    uint64_t a = avatar.actor;
+    uint64_t a = rp->avatar.actor;
     static uint32_t last[6];
     if (!a || !avatar_alive()) { LOG("[coop] evanim dev: no avatar\n"); return; }
     if (evjob_actor != a) { evjob_actor = a; memset((void *)evjob_calls, 0, sizeof evjob_calls); memset(last, 0, sizeof last); }

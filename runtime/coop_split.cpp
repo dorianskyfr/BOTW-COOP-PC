@@ -1,5 +1,6 @@
 // Each player owns a process, SDL window and Vulkan surface. The Windows container only lays out the two HWNDs.
 #include "coop_split.h"
+#include "coop_switch.h"
 #include "coop_split_hud.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -27,6 +28,7 @@ extern "C" {
 #include "services/save_profiles.h"
 #include "settings.h"
 #include "split_audio.h"
+#include "split_player.h"
 #include "window_size.h"
 #include "ui/menu.h"
 bool input_user_blocked(const SDL_Event *e);
@@ -64,7 +66,7 @@ constexpr wchar_t k_banner_class[] = L"SavageWindCoopBanner";  // (not k_class: 
 Guest g_banner;
 int g_banner_slot;     // player 1: the pane it fills (0: none)
 bool g_banner_broken;  // player 1: it failed once; not again this session
-bool banner_mode() { return getenv("SAVAGEWIND_COOP_SPLIT_BANNER") != nullptr; }
+bool banner_mode() { return sw_text(SPLIT_BANNER) != nullptr; }
 
 HWND g_container, g_parent, g_child, g_host;
 WNDPROC g_sdl_host_proc;
@@ -84,7 +86,7 @@ bool env_off(const char *key) {
     return v && !strcmp(v, "0");
 }
 
-bool is_guest() { return getenv("SAVAGEWIND_COOP_SPLIT_CHILD") != nullptr; }
+bool is_guest() { return sw_text(SPLIT_CHILD) != nullptr; }
 
 // (#121/#123, SPLITWIN) g_settings.split_windows: 0 one window (player 2 inside player 1's), 1 two windows (each in its
 // half of the main display; also what helps the AMD stalls of #121), 2 two screens (player 2 fullscreen on another
@@ -109,7 +111,7 @@ std::string other_screen(SDL_Window *w) {
 
 int max_guests() {
     // (more than one extra player needs the shared window: the two-window fallback has only two halves)
-    return env_off("SAVAGEWIND_COOP_SPLIT4") || env_off("SAVAGEWIND_COOP_SPLITEMBED") || split_windows() ? 1 : k_slots - 1;
+    return !sw_on(SPLIT4) || !sw_on(SPLITEMBED) || split_windows() ? 1 : k_slots - 1;
 }
 
 int free_slot() {
@@ -463,7 +465,7 @@ bool split_read_lines(const fs::path &p, std::vector<std::string> &out) {
     return true;
 }
 void split_share_settings(const fs::path &src, const fs::path &dst) {
-    if (!g_settings.split_share_settings || env_off("SAVAGEWIND_COOP_SPLITSETTINGS")) return;
+    if (!g_settings.split_share_settings || !sw_on(SPLITSETTINGS)) return;
     std::vector<std::string> p1, own;
     if (!split_read_lines(src, p1) || p1.empty()) return;
     split_read_lines(dst, own);
@@ -520,7 +522,7 @@ fs::path prepare_data(int slot) {
     for (const auto &entry : fs::directory_iterator(root))
         if (_wcsicmp(entry.path().extension().c_str(), L".ttf") == 0)
             copy_once(entry.path(), data / entry.path().filename(), false);
-    if (!fs::exists(fs::symlink_status(data / L"cache")) && !env_off("SAVAGEWIND_COOP_SPLITCACHE")) {
+    if (!fs::exists(fs::symlink_status(data / L"cache")) && sw_on(SPLITCACHE)) {
         fs::path src_cache = root / L"cache";
         std::error_code ec;
         if (fs::is_directory(src_cache, ec) && !fs::is_symlink(src_cache, ec)) {
@@ -598,30 +600,32 @@ std::wstring widen_utf8(const char *s) {
     return out;
 }
 
-// Player 2's sound (runtime/split_audio.h) as the settings choose it; SAVAGEWIND_COOP_SPLITAUDIO=0: always Off
-int split_audio_mode() {
-    if (env_off("SAVAGEWIND_COOP_SPLITAUDIO")) return SPLIT_AUDIO_OFF;
-    int mode = g_settings.split_audio;
-    return mode > SPLIT_AUDIO_OFF && mode < SPLIT_AUDIO_COUNT ? mode : SPLIT_AUDIO_OFF;
+// (SPLITJOIN) the running session takes another player of this PC
+bool can_add() {
+    char peer[64], code[64];
+    return coop_net_split_peer(peer, sizeof peer, code, sizeof code);
 }
 
+// peer / code: the room the player joins (coop_net_split_peer)
 // banner: the split banner in pane slot (no game, no co-op, no sound, no controller)
-bool spawn_guest(const fs::path &data, int port, int pad, bool embed, int slot, bool banner = false) {
-    const char *control = getenv("SAVAGEWIND_COOP_SPLIT_CONTROL");
+bool spawn_guest(const fs::path &data, const char *peer, const char *code, int pad, bool embed, int slot, bool banner = false) {
+    const char *control = sw_text(SPLIT_CONTROL);
     bool scratch = getenv("SAVAGEWIND_CONTROL") && control && *control;
     std::wstring half = !g_screen.empty() ? widen(g_screen.c_str()) : g_layout == COOP_SPLIT_LEFT ? L"right" : L"bottom";
-    // (4-player split screen) the sound choice is player 2's; players 3 and 4 play silently
-    int audio = slot == 1 ? split_audio_mode() : SPLIT_AUDIO_OFF;
-    std::wstring name = L"Player " + std::to_wstring(slot + 1);
+    int audio = split_player_audio(slot);  // (#173: each player's own choice)
+    const char *device = audio == SPLIT_AUDIO_DEVICE ? split_player_device_field(slot) : "";
+    char player_name[COOP_NAME_LEN];
+    split_player_name(slot, player_name);  // (#172)
+    std::wstring name = widen_utf8(player_name);
     // (dev) the scratch test control port of player n is SAVAGEWIND_COOP_SPLIT_CONTROL + n - 2
     std::wstring control_port = scratch ? std::to_wstring(atoi(control) + slot - 1) : L"";
     Env env = {
         // (coop-splitaudio) player 2's sound: none, its own device, or shared speakers (quieter, no music, faded out
         // near player 1)
         {L"SAVAGEWIND_NO_AUDIO", audio == SPLIT_AUDIO_OFF ? L"1" : L""},
-        {L"SAVAGEWIND_AUDIO_DEVICE", audio == SPLIT_AUDIO_DEVICE ? widen_utf8(g_settings.split_audio_device) : L""},
+        {L"SAVAGEWIND_AUDIO_DEVICE", widen_utf8(device)},
         {L"SAVAGEWIND_SPLIT_AUDIO", audio == SPLIT_AUDIO_SHARED ? L"shared" : audio == SPLIT_AUDIO_DEVICE ? L"device" : L""},
-        {L"SAVAGEWIND_NO_MUSIC", audio == SPLIT_AUDIO_SHARED ? L"1" : L""},
+        {L"SAVAGEWIND_NO_MUSIC", split_player_no_music(slot) ? L"1" : L""},
         {L"SAVAGEWIND_COOP_SPLIT_CHILD", std::to_wstring(GetCurrentProcessId())},
         {L"SAVAGEWIND_COOP_SPLIT_PARENT", embed ? std::to_wstring((uintptr_t)g_container) : L""},
         {L"SAVAGEWIND_DATA_ROOT", data.native()},
@@ -632,8 +636,9 @@ bool spawn_guest(const fs::path &data, int port, int pad, bool embed, int slot, 
         {L"SAVAGEWIND_HIDDEN", L""}, {L"SAVAGEWIND_WINDOW", L""},
         {L"SAVAGEWIND_SPLIT", half}, {L"SAVAGEWIND_PAD", std::to_wstring(pad)},
         {L"SAVAGEWIND_COOP_PORT", L""}, {L"SAVAGEWIND_COOP_BIND", L""},
-        {L"SAVAGEWIND_COOP_PEER", L"127.0.0.1:" + std::to_wstring(port)},
-        {L"SAVAGEWIND_COOP_CODE", widen(coop_net_room_code())}, {L"SAVAGEWIND_COOP_NAME", name},
+        {L"SAVAGEWIND_COOP_PEER", widen(peer)},
+        {L"SAVAGEWIND_COOP_SPLIT_JOINED", coop_net_on() && !coop_net_is_host() ? L"1" : L""},  // (splitaudio.inc)
+        {L"SAVAGEWIND_COOP_CODE", widen(code)}, {L"SAVAGEWIND_COOP_NAME", name},
         {L"SAVAGEWIND_LAUNCH_FLAGS_APPLIED", L""}, {L"SAVAGEWIND_REEXEC", L""},
         {L"SAVAGEWIND_CONTROL", control_port},
         {L"SAVAGEWIND_COOP_SPLIT_CONTROL", L""},
@@ -657,11 +662,11 @@ bool spawn_guest(const fs::path &data, int port, int pad, bool embed, int slot, 
         swprintf(gain, 32, L"%.3f", (base && *base ? atof(base) : 1.0) * SPLIT_SHARED_VOLUME);
         env.emplace_back(L"SAVAGEWIND_AUDIO_GAIN", gain);
     }
-    if (!banner && slot == 1) split_audio_publish();  // (what this game starts with; later changes go live)
-    if (!banner) fprintf(stderr, "[split] Player %d sound: %s%s%s\n", slot + 1,
+    if (!banner) split_audio_publish(slot);  // (what this game starts with; later changes go live)
+    if (!banner) fprintf(stderr, "[split] Player %d sound: %s%s%s%s\n", slot + 1,
             audio == SPLIT_AUDIO_SHARED ? "shared speakers" : audio == SPLIT_AUDIO_DEVICE ? "own device " : "off",
             audio == SPLIT_AUDIO_DEVICE ? "\"" : "",
-            audio == SPLIT_AUDIO_DEVICE ? (std::string(g_settings.split_audio_device) + "\"").c_str() : "");
+            audio == SPLIT_AUDIO_DEVICE ? (std::string(device) + "\"").c_str() : "", split_player_no_music(slot) ? ", no music" : "");
     for (const wchar_t *key : {L"SAVAGEWIND_GAME_LIB", L"SAVAGEWIND_ROMFS_OVERLAY"}) {
         const wchar_t *v = _wgetenv(key);
         if (v && *v) env.emplace_back(key, fs::absolute(fs::path(v)).native());
@@ -760,7 +765,7 @@ void update_banner() {
         fprintf(stderr, "[split] the banner ended by itself; no banner this session\n");
         g_banner_broken = true;
     }
-    int want = g_container && g_count == 2 && !g_banner_broken && !env_off("SAVAGEWIND_COOP_SPLITBANNER")
+    int want = g_container && g_count == 2 && !g_banner_broken && sw_on(SPLITBANNER)
                    ? free_slot() : 0;
     if (want >= k_slots) want = 0;
     if (g_banner_slot && want != g_banner_slot) drop_banner();
@@ -769,7 +774,7 @@ void update_banner() {
     publish_panes();
     bool ok = false;
     try {
-        ok = spawn_guest(prepare_banner_data(), 0, -1, true, want, true);
+        ok = spawn_guest(prepare_banner_data(), "", "", -1, true, want, true);
     } catch (const std::exception &e) {
         fprintf(stderr, "[split] banner: %s\n", e.what());
     }
@@ -829,7 +834,7 @@ bool start(SDL_Window *window, int layout, int pad) {
             CoopNetConfig config = {};
             config.mode = COOP_MODE_HOST;
             config.loopback = true;
-            const char *port = getenv("SAVAGEWIND_COOP_SPLIT_PORT");
+            const char *port = sw_text(SPLIT_PORT);
             if (port && *port) config.port = atoi(port);  // 0 asks Windows to choose a free UDP port
             if (config.port < 0 || config.port > 65535) return false;
             snprintf(config.name, sizeof config.name, "%s", g_settings.coop_name[0] ? g_settings.coop_name : "Player 1");
@@ -839,11 +844,11 @@ bool start(SDL_Window *window, int layout, int pad) {
             }
             started_room = true;
         }
-        int port = coop_net_local_join_port();
-        if (port) {
+        char peer[64], code[64];
+        if (coop_net_split_peer(peer, sizeof peer, code, sizeof code)) {
             fs::path data = prepare_data(slot);
             if (first) g_layout = layout;
-            bool embed = first ? !env_off("SAVAGEWIND_COOP_SPLITEMBED") && !split_windows() : g_container != nullptr;
+            bool embed = first ? sw_on(SPLITEMBED) && !split_windows() : g_container != nullptr;
             if (first) {
                 g_screen = split_windows() == 2 ? other_screen(window) : "";
                 if (split_windows() == 2 && g_screen.empty())
@@ -859,7 +864,7 @@ bool start(SDL_Window *window, int layout, int pad) {
             } else {
                 g_panes |= 1 | 1 << slot;
                 publish_panes();
-                launched = spawn_guest(data, port, pad, embed, slot);
+                launched = spawn_guest(data, peer, code, pad, embed, slot);
                 if (launched) {
                     g_pad = host_pad;
                     if (first) fprintf(stderr, "[split] player 1's controller: %d (%s)\n", host_pad,
@@ -877,7 +882,7 @@ bool start(SDL_Window *window, int layout, int pad) {
                 }
             }
         } else {
-            fprintf(stderr, "[split] the current co-op room is not listening on 127.0.0.1\n");
+            fprintf(stderr, "[split] a split-screen player cannot join the current co-op room from this PC\n");
         }
     } catch (const std::exception &e) {
         fprintf(stderr, "[split] %s\n", e.what());
@@ -923,7 +928,7 @@ bool coop_split_available() {
 bool coop_split_request(bool add, int layout, int pad) {
     if (!coop_split_available()) return false;
     if (add && (layout < COOP_SPLIT_TOP || layout > COOP_SPLIT_LEFT || pad < 1 || pad > 4 ||
-                g_count >= max_guests() || (coop_net_on() && !coop_net_local_join_port()))) return false;
+                g_count >= max_guests() || (coop_net_on() && !can_add()))) return false;
     if (!add && !g_count) return false;
     int idle = 0;
     if (!g_request.compare_exchange_strong(idle, add ? pad + 4 * layout : k_remove)) return false;
@@ -967,7 +972,7 @@ SplitHud *coop_split_hud() {
     ULONGLONG now = GetTickCount64();
     if (tried && now - tried < 1000) return nullptr;
     tried = now;
-    DWORD host = guest ? strtoul(getenv("SAVAGEWIND_COOP_SPLIT_CHILD"), nullptr, 10) : GetCurrentProcessId();
+    DWORD host = guest ? strtoul(sw_text(SPLIT_CHILD), nullptr, 10) : GetCurrentProcessId();
     std::wstring name = L"Local\SavageWindSplitHud-" + std::to_wstring(host);
     HANDLE map = guest ? OpenFileMappingW(FILE_MAP_ALL_ACCESS, false, name.c_str())
                        : CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(SplitHud), name.c_str());
@@ -991,10 +996,10 @@ int coop_split_hud_slot() { return banner_mode() ? -1 : is_guest() ? g_slot : 0;
 
 void coop_split_startup() {
     split_audio_device();  // (read once here, before the sound threads ask)
-    const char *host = getenv("SAVAGEWIND_COOP_SPLIT_CHILD");
+    const char *host = sw_text(SPLIT_CHILD);
     if (!host) return;
     if (!freopen("savagewind.log", "a", stderr)) exit(1);
-    const char *slot = getenv("SAVAGEWIND_COOP_SPLIT_SLOT");
+    const char *slot = sw_text(SPLIT_SLOT);
     g_slot = slot ? atoi(slot) : 1;
     if (g_slot < 1 || g_slot >= k_slots) exit(1);
     if (banner_mode()) return;  // (player 1 ends it with its job)
@@ -1010,12 +1015,12 @@ void coop_split_game_path(const char *path) {
 }
 
 void *coop_split_guest_window() {
-    const char *value = getenv("SAVAGEWIND_COOP_SPLIT_PARENT");
+    const char *value = sw_text(SPLIT_PARENT);
     if (!is_guest() || !value) return nullptr;
     g_parent = (HWND)(uintptr_t)strtoull(value, nullptr, 10);
     DWORD owner = 0;
     GetWindowThreadProcessId(g_parent, &owner);
-    if (!owner || owner != strtoul(getenv("SAVAGEWIND_COOP_SPLIT_CHILD"), nullptr, 10) ||
+    if (!owner || owner != strtoul(sw_text(SPLIT_CHILD), nullptr, 10) ||
         !register_window_class()) {
         fprintf(stderr, "[split] FATAL: split-screen container unavailable\n");
         exit(1);
@@ -1248,7 +1253,7 @@ int split_audio_generation() { return g_audio_gen.load(std::memory_order_relaxed
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
 namespace {
 bool audio_live_off() {
-    const char *v = getenv("SAVAGEWIND_COOP_SPLITAUDIOLIVE");
+    const char *v = sw_text(SPLITAUDIOLIVE);
     return v && !strcmp(v, "0");
 }
 #ifdef _WIN32
@@ -1281,17 +1286,17 @@ const char *audio_mode_name(int mode) {
 }
 }  // namespace
 
-// Player 1: player 2's sound as spawn_guest starts it, into player 2's data folder (none yet: nothing written)
-void split_audio_publish() {
-    if (is_guest() || audio_live_off()) return;
-    std::string dir = std::string(rt_data_root()) + "/split-player2", tmp = dir + "/split_audio.tmp";
-    int mode = split_audio_mode();
+// Player 1: a player's sound as spawn_guest starts it, into their data folder (none yet: nothing written)
+void split_audio_publish(int slot) {
+    if (is_guest() || audio_live_off() || !split_slot_ok(slot)) return;
+    std::string dir = std::string(rt_data_root()) + "/split-player" + std::to_string(slot + 1), tmp = dir + "/split_audio.tmp";
+    int mode = split_player_audio(slot);
+    const char *device = mode == SPLIT_AUDIO_DEVICE ? split_player_device_field(slot) : "";
     const char *base = getenv("SAVAGEWIND_AUDIO_GAIN");  // (as spawn_guest: player 1's gain, halved when shared)
     double gain = (base && *base ? atof(base) : 1.0) * (mode == SPLIT_AUDIO_SHARED ? SPLIT_SHARED_VOLUME : 1.0);
     FILE *f = open_utf8(tmp, true);
     if (!f) return;
-    fprintf(f, "mode %d\ngain %.3f\ndevice %s\n", mode, gain,
-            mode == SPLIT_AUDIO_DEVICE ? g_settings.split_audio_device : "");
+    fprintf(f, "mode %d\ngain %.3f\ndevice %s\nnomusic %d\n", mode, gain, device, split_player_no_music(slot));
     fclose(f);
 #ifdef _WIN32
     bool ok = MoveFileExW(utf8_wide(tmp).c_str(), utf8_wide(dir + "/split_audio.txt").c_str(),
@@ -1299,19 +1304,19 @@ void split_audio_publish() {
 #else
     bool ok = rename(tmp.c_str(), (dir + "/split_audio.txt").c_str()) == 0;
 #endif
-    if (ok && coop_split_count())
-        fprintf(stderr, "[split] Player 2 sound now: %s%s%s%s (player 2's game applies it)\n", audio_mode_name(mode),
-                mode == SPLIT_AUDIO_DEVICE ? " \"" : "", mode == SPLIT_AUDIO_DEVICE ? g_settings.split_audio_device : "",
-                mode == SPLIT_AUDIO_DEVICE ? "\"" : "");
+    if (ok && coop_split_count() >= slot)
+        fprintf(stderr, "[split] Player %d sound now: %s%s%s%s%s (player %d's game applies it)\n", slot + 1, audio_mode_name(mode),
+                mode == SPLIT_AUDIO_DEVICE ? " \"" : "", device, mode == SPLIT_AUDIO_DEVICE ? "\"" : "",
+                split_player_no_music(slot) ? ", no music" : "", slot + 1);
 }
 
-// Player 2 (not players 3-4, always silent, nor the banner): about once a second, player 1's file; a change is set
+// Players 2-4 (not the banner): about once a second, player 1's file; a change is set
 // in this game's environment as spawn_guest would have, and the generation moves (the readers look again)
 void split_audio_guest_poll() {
-    static int state = -1;
+    static int state = -1;  // (this game's slot, 0: none)
     if (state < 0) {
-        const char *slot = getenv("SAVAGEWIND_COOP_SPLIT_SLOT"), *banner = getenv("SAVAGEWIND_COOP_SPLIT_BANNER");
-        state = is_guest() && slot && !strcmp(slot, "1") && !(banner && *banner) && !audio_live_off();
+        const char *slot = sw_text(SPLIT_SLOT), *banner = sw_text(SPLIT_BANNER);
+        state = is_guest() && slot && split_slot_ok(atoi(slot)) && !(banner && *banner) && !audio_live_off() ? atoi(slot) : 0;
     }
     static unsigned frame;
     if (!state || frame++ % 60) return;
@@ -1332,9 +1337,9 @@ void split_audio_guest_poll() {
     if (now == seen) return;
     int mode = -1;
     double gain = -1;
-    const char *dev = strstr(buf, "\ndevice ");
+    const char *dev = strstr(buf, "\ndevice "), *quiet = strstr(buf, "\nnomusic ");
     if (sscanf(buf, "mode %d\ngain %lf", &mode, &gain) != 2 || mode < SPLIT_AUDIO_OFF || mode >= SPLIT_AUDIO_COUNT ||
-        !(gain >= 0 && gain <= 4) || !dev || !strchr(dev + 1, '\n'))
+        !(gain >= 0 && gain <= 4) || !dev || !strchr(dev + 1, '\n') || !quiet)
         return;  // (not all written yet, or not ours: the next look)
     seen = now;
     std::string device(dev + 8, strchr(dev + 1, '\n'));
@@ -1343,25 +1348,26 @@ void split_audio_guest_poll() {
     env_utf8("SAVAGEWIND_NO_AUDIO", mode == SPLIT_AUDIO_OFF ? "1" : "");
     env_utf8("SAVAGEWIND_AUDIO_DEVICE", mode == SPLIT_AUDIO_DEVICE ? device : "");
     env_utf8("SAVAGEWIND_SPLIT_AUDIO", mode == SPLIT_AUDIO_SHARED ? "shared" : mode == SPLIT_AUDIO_DEVICE ? "device" : "");
-    env_utf8("SAVAGEWIND_NO_MUSIC", mode == SPLIT_AUDIO_SHARED ? "1" : "");
+    env_utf8("SAVAGEWIND_NO_MUSIC", quiet[9] == '1' ? "1" : "");
     env_utf8("SAVAGEWIND_AUDIO_GAIN", g);
     g_audio_gen.fetch_add(1);
-    fprintf(stderr, "[split] Player 2 sound changed by player 1: %s%s%s%s, gain %s (applied now)\n",
-            audio_mode_name(mode), mode == SPLIT_AUDIO_DEVICE ? " \"" : "",
-            mode == SPLIT_AUDIO_DEVICE ? device.c_str() : "", mode == SPLIT_AUDIO_DEVICE ? "\"" : "", g);
+    fprintf(stderr, "[split] Player %d sound changed by player 1: %s%s%s%s, gain %s%s (applied now)\n",
+            state + 1, audio_mode_name(mode), mode == SPLIT_AUDIO_DEVICE ? " \"" : "",
+            mode == SPLIT_AUDIO_DEVICE ? device.c_str() : "", mode == SPLIT_AUDIO_DEVICE ? "\"" : "", g,
+            quiet[9] == '1' ? ", no music" : "");
 }
 #else
-void split_audio_publish() {}
+void split_audio_publish(int) {}
 void split_audio_guest_poll() {}
 #endif
 
 bool split_audio_shared() {
     const char *v = getenv("SAVAGEWIND_SPLIT_AUDIO");
-    const char *off = getenv("SAVAGEWIND_COOP_SPLITAUDIO");
+    const char *off = sw_text(SPLITAUDIO);
     return v && !strcmp(v, "shared") && !(off && !strcmp(off, "0"));
 }
 
-bool split_audio_child() { return getenv("SAVAGEWIND_COOP_SPLIT_CHILD") != nullptr; }
+bool split_audio_child() { return sw_text(SPLIT_CHILD) != nullptr; }
 
 int split_audio_devices(char (*names)[128], int max) {
     if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO)) return 0;

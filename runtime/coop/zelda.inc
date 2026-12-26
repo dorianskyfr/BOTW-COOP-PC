@@ -17,7 +17,7 @@ static ZcState zcs;
 static volatile int zc_dev = -1;  // (dev, `coop zeldacall <id>`: as if a partner had announced it)
 static bool zeldacall_on(void) {
     static int on = -1;
-    return env_on("SAVAGEWIND_COOP_ZELDACALL", &on);
+    return sw_on_c(ZELDACALL, &on);
 }
 static bool zeldacall_flow(const char *flow) {
     return zeldacall_on() && (!strncmp(flow, "Demo051_", 8) || !strncmp(flow, "Demo050_", 8));

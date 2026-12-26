@@ -67,7 +67,7 @@ static void sid_load(void) {
     const char *root = getenv("SAVAGEWIND_DATA_ROOT");
     snprintf(sid.dir, sizeof sid.dir, "%s/seamless", root && *root ? root : ".");
     mkdir(sid.dir, 0755);
-    sid_clean_name(sid.name, sizeof sid.name, getenv("SAVAGEWIND_COOP_NAME"));
+    sid_clean_name(sid.name, sizeof sid.name, sw_text(NAME));
     char p[620], line[160];
     snprintf(p, sizeof p, "%s/identity.txt", sid.dir);
     FILE *f = fopen(p, "rb");

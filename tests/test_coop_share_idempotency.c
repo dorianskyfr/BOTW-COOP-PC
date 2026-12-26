@@ -20,6 +20,9 @@
 
 #include "control_cells.h"
 #include "coop_net.h"
+#include "coop_switch.h"
+#define COOP_COMMON_MATH_ONLY
+#include "coop/coop_common.h"
 
 // Minimal zlib crc32 shim so world.inc compiles standalone without -lz.
 typedef unsigned char Bytef;
@@ -94,15 +97,6 @@ static float LDF32(uint64_t a) { assert(in_guest(a)); float v; memcpy(&v, (const
 static uint64_t fake_now_ns = 100000000000ull;
 static uint64_t plat_now_ns(void) { return fake_now_ns; }
 
-static bool env_on(const char *name, int *cache) {
-    (void)name;
-    if (*cache < 0) *cache = 1;
-    return *cache != 0;
-}
-static bool look_on(const char *name) {
-    (void)name;
-    return true;
-}
 
 // Synthetic game state controls
 static char fake_area_name[96] = "MainField";
@@ -330,6 +324,7 @@ static bool fruitzone_on(void) { return false; }
 static bool fardeath_on(void) { return false; }
 static void fardead_add(uint32_t h) { (void)h; }
 static bool coop_save_busy(void) { return false; }
+static bool gdtq_put(const char *n, bool s, int32_t v) { (void)n, (void)s, (void)v; return false; }
 static bool event_running(void) { return fake_in_event; }
 static bool beast_appear_from_partner(const char *f, uint32_t a) { (void)f, (void)a; return false; }
 static bool event_start(Cpu *c, uint64_t a, const char *f, const char *e) { (void)c, (void)a, (void)f, (void)e; return false; }
@@ -369,6 +364,7 @@ static void korok_found(const char *f, uint32_t h, const float p[3]) { (void)f, 
 static bool korok_share_hold(Cpu *c, const void *w) { (void)c, (void)w; return false; }
 static bool korok_hold_item(const void *it) { (void)it; return false; }
 static void korok_cancel(uint32_t h) { (void)h; }
+static void korok_note_shared(uint32_t h) { (void)h; }
 static void korok_ev(const uint8_t *d, int l, int o) { (void)d, (void)l, (void)o; }
 static void switch_ev(const uint8_t *d, int l) { (void)d, (void)l; }
 static void switch_hit_ev(const uint8_t *d, int l) { (void)d, (void)l; }
@@ -451,7 +447,12 @@ static bool korok_share_hold_real(Cpu *c, const EvWorld *w) { (void)c, (void)w; 
 static bool korok_hold_item_real(const EvItem *it) { (void)it; return false; }
 
 static bool hostsave_prohib_ours(void) { return false; }  // (Seamless: hostsave.inc is not part of this test)
+// Stand-ins for weaponbonus.inc (included by gate.inc)
+#include "control.h"
+static uint64_t boot_mem(uint64_t *p, uint64_t size) { return *p ? *p : (*p = (uint64_t)(uintptr_t)hle_alloc(size)); }
+void control_fail(ControlReply *r, const char *fmt, ...) { (void)r, (void)fmt; }
 #include "../runtime/coop/gate.inc"
+static void beastwp_event(const uint8_t *data, int len) { (void)data, (void)len; }  // (beastwp.inc is not in this test)
 // (BOTW Seamless Coop) the journal hooks gate.inc calls: off here, the upstream behaviour is what this test checks
 // (tests/test_seamless_progress.c tests the journal).
 static bool seamless_prog_on(void) { return false; }
@@ -823,7 +824,39 @@ static void test_a4_orb_context_and_eager_entry(void) {
     printf("PASS test_a4_orb_context_and_eager_entry\n");
 }
 
+// W1: a weapon's bonus behind its name (WEAPONBONUS): there and back, and nothing read from leftovers of older versions.
+static void test_w1_bonus_tail(void) {
+    struct WBonus in[3] = {{0x1, 22}, {0x80000002u, 1500}, {0x100, 18}}, out[WB_MAX];
+    char n[48];
+    wb_name_set(n, sizeof n, "Weapon_Lsword_056");
+    assert(wb_unpack(n, sizeof n, out) == 0);
+    assert(wb_pack(n, sizeof n, in, 3) == 3 && !strcmp(n, "Weapon_Lsword_056"));
+    assert(wb_unpack(n, sizeof n, out) == 3);
+    for (int i = 0; i < 3; i++) assert(wb_same(&in[i], &out[i]));
+    for (size_t at = 18; at < 18 + 20; at++) {  // (any byte changed: refused)
+        char bad[48];
+        memcpy(bad, n, sizeof bad);
+        bad[at] ^= 0x15;
+        assert(wb_unpack(bad, sizeof bad, out) == 0);
+    }
+    char old[64];  // (an older version's buffer: a longer name was there before)
+    memset(old, 'x', sizeof old), old[63] = 0;
+    strcpy(old, "Weapon_Sword_024");
+    assert(wb_unpack(old, sizeof old, out) == 0);
+    struct WBonus wrong = {0x4000, 5};
+    wb_name_set(n, sizeof n, "Weapon_Sword_024");
+    wb_pack(n, sizeof n, &wrong, 1);
+    assert(wb_unpack(n, sizeof n, out) == 0);
+    wb_name_set(n, sizeof n, "Item_Fruit_A");  // (only weapons)
+    wb_pack(n, sizeof n, in, 1);
+    assert(wb_unpack(n, sizeof n, out) == 0);
+    memset(n, 'W', 47), n[47] = 0;  // (no room: the name stays whole)
+    assert(wb_pack(n, sizeof n, in, 1) == 0 && strlen(n) == 47);
+    printf("W1 weapon bonus tail: PASS\n");
+}
+
 int main(void) {
+    test_w1_bonus_tail();
     test_a1_generic_flag_idempotency();
     test_a2_menu_share_event_dedup();
     test_a3_sender_flag_priority_and_orb_binding();

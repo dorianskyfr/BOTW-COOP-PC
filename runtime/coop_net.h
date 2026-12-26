@@ -272,6 +272,13 @@ void coop_net_stop(void);  // ends the network thread and forgets every player (
 bool coop_net_env_driven(void);  // started from the environment (a launcher / test), not the menu
 const char *coop_net_room_code(void);  // current host code for display, empty for an open room
 int coop_net_local_join_port(void);  // host port reachable at 127.0.0.1, or 0
+// (SPLITJOIN, #170) Where a split-screen player added on this PC joins: our own room when we host, the same remote host
+// when we joined one (its address and the code we used). false: not possible (no session, over Steam, or a guest with
+// SAVAGEWIND_COOP_SPLITJOIN=0).
+bool coop_net_split_peer(char *peer_out, size_t peer_cap, char *code_out, size_t code_cap);
+// The name of split-screen player n (2..4) of this PC: "Player n", or "<our name> n" in a room we joined (its host may
+// have a "Player 2" of its own)
+void coop_net_split_name(int player, char out[COOP_NAME_LEN]);
 bool coop_net_split_room(void);  // room created on demand for split screen
 const char *coop_net_error(void);  // the last start failure ("" none)
 // The co-op menu (title button, Options > Co-op): on unless SAVAGEWIND_COOP_MENU=0
@@ -418,8 +425,8 @@ bool coop_rest_hud(CoopRestHud *out);
 // the game's UI layout (1280x720, origin at the centre, y up); angle: radians, counter-clockwise from "up"; size:
 // layout pixels; alpha 0..1; tint: COOP_TINT_*.
 // pid: that player's id; hover: (full map) the map's cursor is on it, A teleports there (coop/mapmark.inc maptp): 1 the
-// overlay labels it, 2 the game's own tooltip already shows the name and "Teleport"
-typedef struct { float x, y, angle, size, alpha, dist, lx, ly; int tint, pid, hover, rim; } CoopMapArrow;  // dist: metres (rim pins, -1 none) shown at lx,ly
+// overlay labels it, 2 the game's own tooltip already shows the name and "Teleport"; mini: on the minimap, not the full map
+typedef struct { float x, y, angle, size, alpha, dist, lx, ly; int tint, pid, hover, rim, mini; } CoopMapArrow;  // dist: metres (rim pins, -1 none) shown at lx,ly
 int coop_map_arrows(CoopMapArrow *out, int max);  // the arrows to draw now (0: none)
 typedef struct {
     int pid;                    // player id (host 0)
@@ -537,6 +544,10 @@ uint32_t coop_net_remote_enemy_elem(uint32_t hash);
 #define COOP_ENEMY_OWNER_SHIFT 8
 #define COOP_ENEMY_OWNER_MASK (7u << COOP_ENEMY_OWNER_SHIFT)
 #define COOP_ENEMY_COPY 0x800u
+// (ENEMYEVENT) guest -> host only: the sender is in an event or a true pause, so it runs none of its enemies now (it
+// sends no positions). The host takes them back without HANDFAIL's block and hands it none until this clears. It uses
+// the host-only bit 8, which a guest's entry never had: older hosts ignore it.
+#define COOP_ENEMY_BUSY 0x100u
 // (58) One player's own data (the merged calls above: damage summed over every player, position / flags from the
 // player that runs it). pid: a guest: 0 = the host; the host: a guest's id.
 bool coop_net_enemy_pos_of(int pid, uint32_t hash, float pos[3], float rot[4], double *age_s);
@@ -954,6 +965,17 @@ typedef struct {
     float rot[4];    // a unit quaternion (length 0.9..1.1) when lying; 0 when held
 } CoopEnemyWeaponRest;
 bool coop_enemy_weapon_rest_ok(const CoopEnemyWeaponRest *e);  // (the receiver's validation; tests)
+// (129, BEASTWP, GitHub #159) Dark Beast Ganon's weak points, from the game that runs it (runtime/coop/beastwp.inc).
+#define COOP_EV_BEAST_WP 56
+#define COOP_BEAST_WP_MASK 0x1ffffu  // (WeakPoint00..16)
+typedef struct {
+    uint32_t hash;    // the beast's shared key, not 0
+    uint32_t active;  // the open ones, within COOP_BEAST_WP_MASK
+    uint32_t alive;   // the ones not shot yet, within COOP_BEAST_WP_MASK
+    uint8_t eye;      // 0 or 1: the last one (the eye) is open
+    uint8_t pad[3];   // 0
+} CoopBeastWp;
+bool coop_beast_wp_ok(const CoopBeastWp *e);  // (the receiver's validation; tests)
 // (118, HOSTSAVE) "Host saves for everyone" (the host's option, CoopNamePacket.share_opts bit 7): the host's game made a
 // manual save / an autosave (the guests make the same kind of save and remember `id` for the slot it went to), or is
 // loading the save it knows as `id` (the guests load their save with that id; 0: none known, their newest).

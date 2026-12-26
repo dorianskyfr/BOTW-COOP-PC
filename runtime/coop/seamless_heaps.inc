@@ -70,8 +70,7 @@ static uint64_t param_heap;
 static void ph_hook(Cpu *c) {
     static uint64_t want;
     if (!want) {
-        const char *e = getenv("SAVAGEWIND_COOP_PARAMHEAP_MB");  // (developer: another size)
-        int mb = e ? atoi(e) : 0;
+        int mb = sw_num(PARAMHEAP_MB, 0);  // (developer: another size)
         want = mb >= 3 && mb <= 64 ? (uint64_t)mb << 20 : PARAM_HEAP;
     }
     char name[17] = "";
@@ -90,14 +89,13 @@ static void param_heap_line(Cpu *c, const char *why) {
     if (param_heap) heap_line(c, why, "actor parameters", param_heap);
 }
 static void heaps_init(void) {
-    const char *e = getenv("SAVAGEWIND_COOP_HEAPWATCH");
-    if (e && !strcmp(e, "1") && !hw_orig) {
+    if (sw_on(HEAPWATCH) && !hw_orig) {
         hw_orig = (HwFn)coop_detour((void *)dispatch_lookup(A_EXPHEAP_TRYALLOC), (void *)hw_hook);
         hc_orig = (HwFn)coop_detour((void *)dispatch_lookup(A_HEAP_TRYCREATE), (void *)hc_hook);
         if (!hc_orig) LOG("[coop] heapwatch: heap creation is not watched\n");
         LOG("[coop] heapwatch: %s\n", hw_orig ? "on" : "not possible with this game code");
     }
-    if (look_on("SAVAGEWIND_COOP_PARAMHEAP") && !ph_orig) {
+    if (sw_on(PARAMHEAP) && !ph_orig) {
         ph_orig = (HwFn)coop_detour((void *)dispatch_lookup(A_EXPHEAP_CREATE), (void *)ph_hook);
         if (!ph_orig) LOG("[coop] heaps: actor parameters left at 3 MB (not possible with this game code)\n");
     }
