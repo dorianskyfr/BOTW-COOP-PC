@@ -868,6 +868,7 @@ static void enemies_frame(Cpu *c) {
         struct Enemy *e = &enemies[i];
         if (e->actor && !enemy_alive(e)) {
             LOG("[coop] enemy %s %u gone (own damage %u)\n", e->name, e->hash, e->own);
+            e->ran_there = false;
             // (issue #5, STALRESET; fight test sk_fate3: P1 killed one Stal body, which was wearing the OTHER body's
             // head there; the game removed both bodies and that head, and made both again buried at their spawn spots,
             // while P2's second body fought on, apart for 50 s. Also seen: a following body that fell apart, and a
@@ -1767,10 +1768,15 @@ static void enemies_frame(Cpu *c) {
                     e->following = false;
                 }
             } else if (!e->mine) {
+                e->ran_there = true;
                 enemy_follow(c, e, e->last);
                 if (e->following) enemy_look_follow(c, e);  // (whom its head looks at; also with no body found)
                 if (e->following) enemy_face_log(c, e, plat_now_ns());  // (FACECHECK)
-            } else if (e->following) {  // it became ours: our AI takes over where the other side had it
+            // (BOTW Seamless Coop, s19-fusion1: Waterblight stood translucent and still for 5 min.) A local event or a help
+            // window gives the copy its AI back and ends the following; the other side's player then dies, and the boss
+            // became ours without the wake below. So a boss the other side ran is woken however it stopped following.
+            } else if (e->following || (e->ran_there && boss_on(e))) {  // it became ours: our AI takes over where the other side had it
+                e->ran_there = false;
                 // (softlock, 2026-11-14: WAKE_KICK) Taken over mid-fight - the copy showed the other side's battle
                 // AS, or a player hit it within FIGHT_HIT_NS - our frozen AI is still in its pre-fight state (in the
                 // play-test it stood idle until hit; a hit always woke it at once). So: a 0-damage received hit (the

@@ -225,7 +225,11 @@ sealed class NavButton : Painted
         }
         if (Selected) { using var b = new SolidBrush(Theme.Accent); g.FillRectangle(b, 1, Height * 0.24f, 3, Height * 0.52f); }
         int x = Height / 2;
-        TextRenderer.DrawText(g, Lang.T(Text), Font, new Rectangle(x, 0, Width - x, Height), Selected || _hover ? Theme.Text : Color.FromArgb(176, 194, 206), TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        // Un nom trop long pour le bandeau est écrit plus petit : jamais coupé.
+        string label = Lang.T(Text);
+        int need = TextRenderer.MeasureText(g, label, Font).Width;
+        using var small = need > Width - x ? new Font(Font.FontFamily, Font.Size * Math.Max(0.8f, (Width - x) / (float)need), Font.Style, Font.Unit) : null;
+        TextRenderer.DrawText(g, label, small ?? Font, new Rectangle(x, 0, Width - x, Height), Selected || _hover ? Theme.Text : Color.FromArgb(176, 194, 206), TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         if (Mark) { using var b = new SolidBrush(Theme.Accent); float d = Height * 0.2f; g.FillEllipse(b, Width - d * 2.4f, (Height - d) / 2, d, d); }
     }
 }

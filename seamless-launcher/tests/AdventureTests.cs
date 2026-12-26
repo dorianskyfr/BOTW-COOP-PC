@@ -47,20 +47,20 @@ static class AdventureTests
         return d.Raw;
     }
 
-    static byte[] Caption(long when)
+    static byte[] Caption(long when, bool hard = false)
     {
-        var r = new[] { ("LastSaveTime_Upper", (uint)(when >> 32)), ("LastSaveTime_Lower", (uint)when), ("AoC_HardMode_Enabled", 0u) }.Select(x => (GameData.Crc(x.Item1), x.Item2)).OrderBy(x => x.Item1).ToList();
+        var r = new[] { ("LastSaveTime_Upper", (uint)(when >> 32)), ("LastSaveTime_Lower", (uint)when), ("AoC_HardMode_Enabled", hard ? 1u : 0u) }.Select(x => (GameData.Crc(x.Item1), x.Item2)).OrderBy(x => x.Item1).ToList();
         return new byte[12].Concat(r.SelectMany(x => BitConverter.GetBytes(x.Item1).Concat(BitConverter.GetBytes(x.Item2)))).Concat(Enumerable.Repeat((byte)0xFF, 4)).ToArray();
     }
 
     static readonly (string, int)[] HostPouch = { ("Weapon_Sword_044", 2700), ("Armor_001_Upper", 0), ("Item_Fruit_A", 12), ("Obj_KorokNuts", 9), ("Obj_DRStone_Get", 1), ("PlayerStole2", 1), ("Obj_HeroSoul_Zora", 1) };
 
-    static void WriteSave(string root, int slot, byte[] data, long when)
+    static void WriteSave(string root, int slot, byte[] data, long when, bool hard = false)
     {
         var d = Path.Combine(root, "save_0", slot.ToString());
         Directory.CreateDirectory(d);
         File.WriteAllBytes(Path.Combine(d, "game_data.sav"), data);
-        File.WriteAllBytes(Path.Combine(d, "caption.sav"), Caption(when));
+        File.WriteAllBytes(Path.Combine(d, "caption.sav"), Caption(when, hard));
         File.WriteAllBytes(Path.Combine(root, "save_0", "option.sav"), new byte[920]);
         File.SetLastWriteTimeUtc(Path.Combine(d, "game_data.sav"), DateTimeOffset.FromUnixTimeSeconds(when).UtcDateTime);
     }
@@ -119,6 +119,25 @@ static class AdventureTests
 
     static Snapshot One(int rupees) { var s = new Snapshot(); s.Add("save_0/0/game_data.sav", Fake(rupees), 100 + rupees); s.Add("save_0/0/caption.sav", Caption(rupees), 100 + rupees); return s; }
 
+    static void Difficulty()
+    {
+        var n = Adventure.Create("Normale");
+        var x = Adventure.Create("Expert", true);
+        Check("difficulté : choisie à la création et relue", n.Rules.Expert == false && Adventure.Open(n.Dir).Rules.Expert == false && Adventure.Open(x.Dir).Rules.Expert == true);
+        Check("difficulté : traverse le réseau, les anciens lanceurs gardent leurs sept règles", Rules.Unpack(x.Rules.Pack()).Expert == true && x.Rules.Pack().Length == 8 && Rules.Unpack("0111101").Expert == null && new Rules().Pack().Length == 7);
+        Check("difficulté : dite dans les règles", x.Rules.Describe()[0].Title == "Difficulté" && new Rules().Describe()[0].Title != "Difficulté");
+        x.LearnDifficulty();
+        Check("difficulté : pas commencée, le choix reste", x.Rules.Expert == true);
+        WriteSave(n.World, 6, Fake(5, HostPouch), _clock, true);
+        n.LearnDifficulty();
+        Check("difficulté : une aventure commencée suit sa sauvegarde", n.Rules.Expert == true);
+        WriteSave(n.World, 1, Fake(5, HostPouch), _clock + 5);
+        n.LearnDifficulty();
+        Check("difficulté : deux modes dans la même aventure, rien n'est imposé", n.Rules.Expert == null);
+        Directory.Delete(n.Dir, true);
+        Directory.Delete(x.Dir, true);
+    }
+
     static void Store()
     {
         var a = Adventure.Create("  Hyrule à deux  ");
@@ -135,6 +154,7 @@ static class AdventureTests
             if (m != CoopMode.Custom) Check("règles : le mode " + Rules.NameOf(m) + " se reconnaît et traverse le réseau", Rules.Unpack(Rules.For(m).Pack()).Mode == m);
         Check("règles : bêta 4.1 relue, progression commune", Rules.Unpack("011110") is { Progress: true, Mode: CoopMode.Seamless });
         Check("règles : pas de butin unique sans progression commune", !Rules.Unpack("1111100").SharedLoot);
+        Difficulty();
         a.Rules = new Rules();
         a.Save();
         Check("créée dans son dossier", a.Name == "Hyrule à deux" && Directory.Exists(a.World) && Adventure.All().Any(x => x.Id == a.Id));

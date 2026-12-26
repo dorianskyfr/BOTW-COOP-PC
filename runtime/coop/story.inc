@@ -13,6 +13,7 @@
 #define A_EVT_PARAM_STR 0x70011134d0ull   // (x0 list, x1 SafeString *value, x2 SafeString *name)
 #define A_EVT_PARAM_BOOL 0x70011138f8ull  // (x0 list, x1 const u8 *value, x2 SafeString *name)
 static bool seamless_ending_not_ours(const char *entry);  // (seamless_ending.inc)
+static bool seamless_castle_passed(const char *flow, const char *entry);  // (seamless_castle.inc)
 static struct { bool on; float m[12]; } evt_req;  // (STORYSPOT) when on, the request's matrix (row-major 3x4)
 static uint64_t evt_mem;  // guest scratch: metadata 0x200, request 0x60, two names 0x80 each; arguments from +0x400
 static bool event_start_args(Cpu *c, uint64_t actor, const char *flow, const char *entry, const char *sname,
@@ -615,6 +616,7 @@ static void story_frame(Cpu *c) {
             !strcmp(story_done[i].entry, e->entry))
             why = "it ran here already";
     if (!why && seamless_ending_not_ours(e->entry)) why = "it ran here already";  // (seamless_ending.inc)
+    if (!why && seamless_castle_passed(e->flow, e->entry)) why = "that Blight is past this here";  // (seamless_castle.inc)
     if (!why && e->area != here) why = "another area";
     if (!why && !story_shared(e->flow, e->entry)) why = "not shared here now";  // (2026-11-14: e.g. a memory found since)
     if (!why && d > story_range(e->flow, e->entry)) why = "too far";

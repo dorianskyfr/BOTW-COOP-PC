@@ -3501,9 +3501,12 @@ void title_ach_button(uint64_t menu) {
     for (int i = 0; i < nb; i++) title_put(btn[i].name, btn[i].y);
 }
 
+#include "../coop/seamless_difficulty.h"  // (Seamless) the difficulty chosen with the adventure
+
 // The title menu's update (menu = the screen): 1 = open the Options screen again now (it has gone, a page is due).
 // The quit question's answer is read here too.
 extern "C" int rt_opt_title_tick(uint64_t menu) {
+    sd_restore();  // (Seamless)
     if (g_title_pressed) wr32(g_title_pressed + 0x44, TITLE_ACH_BUTTON), g_title_pressed = 0;
     title_ach_button(menu);
     quit_poll();
@@ -3671,6 +3674,11 @@ extern "C" void rt_native_history_draw(Cpu *cpu, const uint64_t panes[4], const 
 // slot (0x6c) is Co-op and the Downloadable Content slot (0x6d, the last) is Quit. The Achievements button reads as
 // Options for this press, with its page due.
 extern "C" int rt_title_event(uint32_t id, int new_game) {
+    // (Seamless) the difficulty chosen with the adventure
+    if (Cpu *sc = kernel_current_cpu(); sc && sd_want() >= 0) {
+        if (sd_press(id, new_game != 0, sc->x[1])) return 2;
+        if (sd_button) return 0;
+    }
     // new_game: the menu's variant has no Options (Master Mode, or the game's flag): 0x6b is New Game there (#1259)
     if (new_game && id == TITLE_OPTIONS_BUTTON) return 0;
     // Options and Achievements: Savage Wind's menu on its Gameplay / Achievements page, as from the pause menu

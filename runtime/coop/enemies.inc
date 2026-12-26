@@ -174,6 +174,7 @@ static struct Enemy {
     bool dormant_said;          // (DORMANT) "not set up here yet" logged
     bool snx_eyeout;            // (STALNOXEYE) a Stalnox body with its eye out (life 1) last frame
     bool following;        // guest: AI off, moved to the host's position
+    bool ran_there;        // (BOTW Seamless Coop, s19-fusion1) the other side ran it since it loaded here: taking it over wakes it
     float shown[3];        // guest: where we put it last frame (smoothed toward the host's position)
     char playing[32];      // guest: the host's AS we last told the copy to play
     char own_as[32];       // (2026-11-14, wake) the AS our own AI had chosen when the copy started following
@@ -2946,7 +2947,7 @@ static void enemy_stuck_start(Cpu *c, struct Enemy *e, uint64_t now) {
     char cur[64];
     e->stuck_as[0] = 0;
     player_as_name(c, e->actor, cur, sizeof cur);
-    if (e->last <= 0 || e->animal || stal_body_name(e->name) || stal_head_name(e->name) || strcmp(cur, e->playing) ||
+    if (e->last <= 0 || e->animal || stal_body_name(e->name) || stal_head_name(e->name) || (strcmp(cur, e->playing) && !boss_on(e)) ||
         !(stuck_oneshot(cur) || boss_on(e)) || !sw_on_c(STUCKWAKE, &stuckwake_c))
         return;
     snprintf(e->stuck_as, sizeof e->stuck_as, "%.31s", cur);

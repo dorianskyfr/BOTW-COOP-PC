@@ -67,16 +67,27 @@ public sealed class Adventure
         return t.Length > 40 ? t.Substring(0, 40).Trim() : t;
     }
 
-    public static Adventure Create(string name)
+    public static Adventure Create(string name, bool? expert = false)
     {
         name = CleanName(name);
         if (name == "") throw new UserError("Donnez un nom à l'aventure.");
         var id = Files.Hex(Crypto.Random(8));
-        var a = new Adventure(Path.Combine(Root, id)) { Id = id, Name = name, Epoch = Files.Hex(Crypto.Random(8)), Secret = SessionCodes.NewSecret(), Rules = new Rules() };
+        var a = new Adventure(Path.Combine(Root, id)) { Id = id, Name = name, Epoch = Files.Hex(Crypto.Random(8)), Secret = SessionCodes.NewSecret(), Rules = new Rules { Expert = expert } };
         Directory.CreateDirectory(a.World);
         a.Save();
         a.Note("creation", "", 0, "");
         return a;
+    }
+
+    /// <summary>
+    /// Une aventure déjà commencée : sa difficulté est celle de ses sauvegardes. Si elle en a dans les deux modes, rien n'est imposé.
+    /// </summary>
+    public void LearnDifficulty()
+    {
+        var modes = SaveSummary.Modes(World);
+        if (modes.Count == 0) return;   // (pas commencée : le choix fait à la création reste)
+        Rules ??= new Rules();
+        Rules.Expert = modes.Count == 1 ? modes[0] : null;
     }
 
     public static Adventure Open(string dir)
@@ -412,7 +423,7 @@ public sealed class Adventure
         if (!s.HasSave) throw new UserError("Ce dossier ne contient pas de sauvegarde du jeu (game_data.sav).");
         var why = s.Problem();
         if (why != null) throw new UserError("Cette sauvegarde ne peut pas être utilisée : " + why + ".");
-        var a = Create(name);
+        var a = Create(name, null);
         s.Write(a.World);
         a.Note("import", "", 0, s.Hash);
         a.Backup("import");

@@ -6,7 +6,17 @@
 
 - Upstream Savage Wind Co-op 0.7.6.1 merged (its 22 commits since 0.6.9.5). Protocol 246: every player needs the same
   version. This source needs Savage Wind 0.7.2-beta.1; 0.7.1-beta.1 no longer works with it (the game library changed).
-  Not played in game yet.
+- Castle: a Blight the players have beaten together is not fought again by a player who died and came back; they go straight
+  to the Blight in progress (`SAVAGEWIND_COOP_CASTLERESUME=0`: off).
+- Difficulty: Normal or Master Mode is chosen in the launcher when an adventure is created, and holds for every player. In
+  the game's title menu, Continue or New Game in the other mode asks to switch, and the switch back is refused
+  (`SAVAGEWIND_COOP_DIFFICULTY=normal|expert`). An adventure already started keeps the mode of its saves. Seen with two
+  players: both new games start in Master Mode, with the same upgraded enemies and sky platforms.
+- Castle: a Blight whose runner died in the fight no longer stands frozen for the player who takes it over, and a player who
+  comes back no longer pulls the other one into the scenes of a Blight already past.
+- Launcher: in French or in English, chosen in the settings or from the Windows language.
+- Launcher: an update that needs a newer Savage Wind brings the installed game to it, after asking (15 to 40 minutes, once).
+  A Savage Wind the player installed themselves is never touched without their yes.
 - Launcher: the mod package that came with the launcher never replaces a newer installed mod (repairing offline could do it).
 - Launcher: after a launcher update the mod follows even when the automatic search for updates is off.
 

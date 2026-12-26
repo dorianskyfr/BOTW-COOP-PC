@@ -1,16 +1,18 @@
-Bêta 8 : correction importante, à installer par tous les joueurs.
+Bêta 9 : nouveau moteur, plus fluide. À installer par tous les joueurs.
 
-Corrigé
-- Le jeu se fermait en rechargeant une partie ou après une mort en plein air. Ce défaut était présent dans les bêtas 5 et 6.
-- Le lanceur propose de nouveau une mise à jour interrompue, par exemple parce que le jeu était ouvert.
+À la première installation
+- Cette version utilise Savage Wind 0.7.2. Le lanceur demande votre accord, le télécharge chez son auteur et adapte le jeu à votre PC : comptez 10 à 40 minutes, une seule fois. Vos aventures et vos sauvegardes ne changent pas.
 
 Nouveau
-- Pendant un dialogue à plusieurs, si le joueur qui choisit la réponse ne répond pas, un joueur qui attend peut répondre pour tous après 45 secondes : maintenir Bas. S'il quitte le jeu, les autres continuent.
+- Mode Expert : la difficulté se choisit à la création d'une aventure et vaut pour tous les joueurs. Il faut les deux DLC chez chacun. À l'écran titre, acceptez la question « Voulez-vous jouer en mode expert ? », puis choisissez « Nouvelle partie ».
+- Le lanceur existe en français et en anglais (Paramètres).
+- Château d'Hyrule : une Ombre de Ganon vaincue ensemble ne se refait plus après une mort. Vous reprenez à l'Ombre en cours, avec les autres joueurs.
+- Toutes les améliorations de Savage Wind Co-op jusqu'à la 0.7.6.1 : château plus fluide, armes partagées avec leur bonus, objets déplacés et boules de sanctuaire plus fiables, sauvegardes bloquées réparées.
 
-Essayé
-- Les remerciements du roi Zora ont été joués à deux et à trois joueurs jusqu'au bout. À quatre, le joueur qui choisissait est parti et les trois autres ont fini la scène.
+Corrigé
+- « Réparer » sans connexion pouvait remettre une vieille version du mod.
+- Le mod suit toujours le lanceur après une mise à jour.
 
 À savoir
-- Il n'y a pas eu de bêta 7 publique.
-- Essais faits avec deux à quatre copies du jeu sur un seul PC, à partir de points préparés. Le jeu entre deux maisons reste à valider.
-- Pas encore partagés : arbres en feu, échanges d'objets entre joueurs. DLC et mode Expert peu essayés à plusieurs.
+- Tous les joueurs doivent avoir la bêta 9 : elle ne rejoint pas la bêta 8.
+- Essais faits avec deux copies du jeu sur un seul PC, à partir de points préparés. Le jeu entre deux maisons reste à valider.

@@ -21,10 +21,12 @@ public sealed class Rules
     public bool SharedLoot;
     public bool PlayerDamage;
     public bool FightInvites = true, BloodMoon = true, StoryVoices = true;
+    /// <summary>Difficulté fixée à la création de l'aventure ; null si on ne la connaît pas (aventure ou hôte d'une version précédente).</summary>
+    public bool? Expert;
 
     // L'ordre est celui du réseau et des fichiers : on ajoute à la fin, on ne déplace rien.
     bool[] Bits => new[] { SharedLoot, FightInvites, BloodMoon, StoryVoices, Scenes, PlayerDamage, Progress };
-    public string Pack() => string.Concat(Bits.Select(b => b ? '1' : '0'));
+    public string Pack() => string.Concat(Bits.Select(b => b ? '1' : '0')) + (Expert == null ? "" : Expert == true ? "1" : "0");
 
     public static Rules Unpack(string s)
     {
@@ -33,6 +35,7 @@ public sealed class Rules
         r.SharedLoot = s[0] == '1'; r.FightInvites = s[1] == '1'; r.BloodMoon = s[2] == '1'; r.StoryVoices = s[3] == '1';
         if (s.Length >= 6) { r.Scenes = s[4] == '1'; r.PlayerDamage = s[5] == '1'; }
         if (s.Length >= 7) r.Progress = s[6] == '1';
+        if (s.Length >= 8) r.Expert = s[7] == '1';
         if (!r.Progress) r.SharedLoot = false;   // (un butin unique n'a pas de sens quand chacun a ses coffres)
         return r;
     }
@@ -62,7 +65,7 @@ public sealed class Rules
     };
 
     /// <summary>Ce que le jeu fera, règle par règle. Les textes dépendent des règles elles-mêmes, jamais du nom du mode.</summary>
-    public List<(string Title, string Text)> Describe() => new()
+    public List<(string Title, string Text)> Describe() => (Expert == null ? new List<(string, string)>() : new() { ("Difficulté", Expert == true ? "Expert, pour tous les joueurs. Les deux DLC sont nécessaires chez chacun." : "Normale, pour tous les joueurs.") }).Concat(new List<(string, string)>
     {
         ("Histoire", Progress ? "Commune : chaque étape compte pour tous, même absents." : "Chacun la sienne : quêtes, sanctuaires, tours."),
         ("Cinématiques", Scenes ? "Jouées ensemble quand vous êtes proches." : "Chacun les siennes."),
@@ -76,5 +79,5 @@ public sealed class Rules
         ("Lune de sang", BloodMoon ? "Commune, au même moment." : "Chacun la sienne."),
         ("Voix de Zelda", StoryVoices ? "Entendue par tous, où que vous soyez." : "Seulement chez celui qui la déclenche."),
         ("Dégâts entre joueurs", PlayerDamage ? "Activés : attention à vos coups." : "Désactivés."),
-    };
+    }).ToList();
 }

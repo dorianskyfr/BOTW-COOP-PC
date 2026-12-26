@@ -34,7 +34,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 |---|---|---|
 | Lanceur Windows : installation, lancement, mise à jour locale, réparation, retour en arrière | A, E (un PC) | [lanceur](evidence/2026-12-22_lanceur-windows.md) |
 | Identité persistante (G7) : identifiant durable, roster, reconnexion dans un autre emplacement | E | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
-| Identifiant de partie par profil, journaux Normal / Expert | E (Normal), C (Expert) | idem |
+| Identifiant de partie par profil, journaux Normal / Expert | E (Normal), E (Expert, nouvelle partie) | idem ; [mode Expert](evidence/2026-12-26_mode-expert.md) |
 | Étapes collectives de quêtes (G1–G3) : journal, rattrapage, reconnexion, rechargement, objet remis | E | [casque du Tonnerre](evidence/2026-12-20_seamless-progression-casque.md) |
 | Protocole propre au fork (246), refus de l'upstream | A | idem (21 modes réseau) |
 | Plateau du Prélude à deux : 4 modules, 4 sanctuaires, 4 emblèmes chacun, vieillard, statue, scène du roi, paravoile, sortie, reprise | E (2 instances) | [relevé](evidence/2026-12-25_plateau-a-deux.md) |

@@ -296,6 +296,7 @@ static void menu_notice(const char *text, uint64_t ms = 2000) {
     snprintf(g_notice, sizeof g_notice, "%s", text);
     g_notice_until.store(SDL_GetTicks() + ms);
 }
+extern "C" void rt_seamless_notice(const char *text, unsigned ms) { menu_notice(text, ms); }  // (Seamless)
 extern "C" void rt_native_history_bad_checkpoint(void) {
     menu_notice(tr("The checkpoint could not be loaded."));
 }
