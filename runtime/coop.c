@@ -856,6 +856,7 @@ void rt_coop_game_frame(void) {
         gone_frame(gc);       // (106) placed enemies killed / breakables broken: their game flag sent
         enemyweapon_frame(gc);  // (107) what each enemy holds, sent / given to the copies
         stasisfoe_frame(gc);
+        trial_frame(plat_now_ns());  // (Seamless, TRIALBAG: before all that looks at the pouch)
         drops_frame(gc);  // (before world_frame: its pouch diff asks drops_owns_gain)
         swordbolt_frame(gc);  // (119, SWORDBOLT: after drops_frame) the host's storm on shared drops in every game
         avatarbolt_frame(gc);  // (AVATARBOLT, #31) a strike on our own Link's gear sent; BOLTWATCH dev log

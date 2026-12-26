@@ -51,6 +51,19 @@ int main(void) {
         bag_diff(b, 2, b, 2, add, &an, del, &dn);
         CHECK(an == 0 && dn == 0);
     }
+    {  // Eventide: the pouch we died with was the challenge's, the save has all our things. None of them is taken
+        BagItem trial[] = {S("Obj_DRStone_Get", 1)};
+        BagItem save[] = {W("Weapon_Sword_043", 1, 0), W("Weapon_Bow_014", 1, 0), W("Armor_106_Head", 1, 0), S("NormalArrow", 30),
+                          S("Item_Fruit_A", 28), S("BombArrow_A", 35), S("Obj_DRStone_Get", 1)};
+        bag_diff(trial, 1, save, 7, add, &an, del, &dn);
+        CHECK(dn == 6 && bag_doubtful(save, 7, del, dn));
+        bag_diff(save, 4, save, 7, add, &an, del, &dn);  // (three kinds eaten and shot since the save: as before)
+        CHECK(dn == 3 && !bag_doubtful(save, 7, del, dn));
+        BagKind had[] = {{"Weapon_Sword_043"}, {"Weapon_Bow_014"}, {"Armor_106_Head"}, {"NormalArrow"}}, set[] = {{"NormalArrow"}, {"Weapon_Sword_052"}};
+        CHECK(bag_put_aside(had, 4, set, 0) && bag_put_aside(had, 4, set, 2));
+        CHECK(!bag_put_aside(had, 4, had, 3) && !bag_put_aside(had, 4, had, 2) && !bag_put_aside(had, 0, set, 0));
+        CHECK(!bag_taken_kind("Obj_KorokNuts") && !bag_taken_kind("PlayerStole2") && bag_taken_kind("Item_Fruit_A"));
+    }
     puts(fails ? "deathbag FAILED" : "deathbag ok");
     return fails != 0;
 }

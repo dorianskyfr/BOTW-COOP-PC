@@ -500,7 +500,7 @@ static bool sj_apply_step(Cpu *c, int s, int origin, bool *waiting) {
 }
 
 static bool sj_free(void) {
-    return local_in_world() && !local_paused() && !event_running() && !coop_save_busy() && !reload_guard();
+    return local_in_world() && !local_paused() && !event_running() && !coop_save_busy() && !reload_guard() && !trial_on();
 }
 static bool sj_calm(void) { return sj_free() && !save_forbidden_by_game(); }
 

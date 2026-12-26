@@ -35,7 +35,7 @@ static void sp_next_share(int origin) {
     sp_twin_rx[origin & 7] = 0;
 }
 // (not while creations alone are held back after a refusal: we walk about then, and what the partner took would still lie here)
-static bool sp_busy(void) { return local_paused() || (spawn_hold() && event_running()) || dbag_returning() || !downed_is_alive(); }
+static bool sp_busy(void) { return local_paused() || (spawn_hold() && event_running()) || dbag_returning() || !downed_is_alive() || trial_on(); }
 // The shrine we stand in was cleared by a partner, its flag waits (gate.inc leave_follow)
 static bool sp_waits(const char *flag) {
     for (int k = 0; k < SP_MAX && sp_n; k++)
@@ -228,6 +228,7 @@ static void shares_save_loaded(void) {
 static void shares_forget(void) {
     revive.pending = false;
     dbag_forget();
+    trial_reset();
     sp_reset();
     shares_save_loaded();
 }

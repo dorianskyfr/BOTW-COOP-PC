@@ -85,6 +85,10 @@ static void dbag_restore(Cpu *c) {
             return;
         }
         bag_diff(dbag.item, dead, cur, cn, add, &an, del, &dn);
+        if (bag_doubtful(cur, cn, del, dn)) {
+            LOG("[seamless] deathbag: %d kinds of %d used up since the save, not believed: nothing is taken\n", dn, cn);
+            dn = 0;
+        }
         for (int i = 0; i < dn; i++) {  // (first: room for the rest)
             bool ok = dbag_take(c, &del[i]);
             bad += !ok;
@@ -134,6 +138,7 @@ static void dbag_frame(Cpu *c, uint64_t now) {
             if (dbag.have) dbag.state = 1;
             return;
         }
+        if (trial_on() || framepace_in_event()) return;  // (TRIALBAG: the copy of before stays)
         if (now < dbag.next_ns || !local_in_world() || !downed_is_alive() || !sj_restore_checked()) return;
         uint64_t pi = player_info_ptr(), a = pi ? LD64(pi + 0x60) : 0;
         if (!in_guest(a) || (int32_t)LD32(a + 0x848) <= 0) return;

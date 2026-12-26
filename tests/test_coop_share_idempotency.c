@@ -1149,6 +1149,47 @@ static void test_s9_second_review(void) {
     printf("PASS test_s9_second_review\n");
 }
 
+// s10: a challenge puts our things aside (Eventide). What a partner's chest gives meanwhile waits for our own pouch, and
+// what comes back at the end is not taken for something we found. A minigame turns saving off too, and takes nothing.
+static void trial_frames(uint64_t seconds) {
+    for (uint64_t i = 0; i < seconds * 10; i++) fake_now_ns += 100000000ull, trial_frame(fake_now_ns);
+}
+static void test_s10_trial(void) {
+    reset_env();
+    Cpu cpu = {0};
+    trial_reset();
+    fake_gdt_set("AutoSaveOnOff", true);
+    fake_pouch_set("Weapon_Sword_044", 1), fake_pouch_set("Item_Ore_A", 3), fake_pouch_set("Armor_001_Upper", 1);
+    fake_pouch_set("Obj_Maracas", 1);
+    trial_frames(1);
+    fake_gdt_set("AutoSaveOnOff", false);  // (a minigame)
+    trial_frames(5);
+    assert(!trial_on());
+    fake_pouch_set("Weapon_Sword_044", 0), fake_pouch_set("Item_Ore_A", 0), fake_pouch_set("Armor_001_Upper", 0);
+    trial_frame(fake_now_ns);
+    assert(trial_on());
+    fake_gdt_set(CHEST, false);
+    send_peer_world_item(&cpu, 0, CHEST, 77, "Item_Ore_A", 1);
+    shares_frames(&cpu);
+    assert(gdt_get_bool(CHEST) == 0 && fake_pouch_get("Item_Ore_A") == 0);
+    pouch_prev_n = 1;
+    fake_in_event = true;
+    fake_gdt_set("AutoSaveOnOff", true);
+    trial_frames(5);
+    assert(trial_on() && pouch_prev_n == -1);
+    fake_pouch_set("Weapon_Sword_044", 1), fake_pouch_set("Item_Ore_A", 3), fake_pouch_set("Armor_001_Upper", 1);
+    fake_in_event = false;
+    trial_frames(1);
+    assert(trial_on());
+    trial_frames(2);
+    assert(!trial_on());
+    shares_frames(&cpu);
+    assert(gdt_get_bool(CHEST) == 1 && fake_pouch_get("Item_Ore_A") == 4);
+    trial_reset();
+    reset_env();
+    printf("PASS test_s10_trial\n");
+}
+
 int main(void) {
     test_s2_flag_and_item_together();
     test_s3_save_loaded();
@@ -1157,6 +1198,7 @@ int main(void) {
     test_s7_refused_drop();
     test_s8_one_pouch();
     test_s9_second_review();
+    test_s10_trial();
     test_s1_mixed_senders();
     test_w1_bonus_tail();
     test_a1_generic_flag_idempotency();

@@ -21,6 +21,19 @@ static inline bool bag_equipment(const BagItem *i) {
 static inline bool bag_currency(const char *name) {
     return !strcmp(name, "Obj_DungeonClearSeal") || !strcmp(name, "Obj_KorokNuts");
 }
+// What a challenge puts aside: everything but the key items (Eventide, the Trial of the Sword: coop/seamless_trial.inc).
+typedef struct { char name[64]; } BagKind;
+static inline bool bag_taken_kind(const char *name) { return strncmp(name, "Obj_", 4) && strcmp(name, "PlayerStole2"); }
+// Nearly all the kinds we carried are gone at one look. (A few can be in the set a challenge gives.)
+static inline bool bag_put_aside(const BagKind *had, int hn, const BagKind *now, int nn) {
+    int gone = 0;
+    for (int i = 0; i < hn; i++) {
+        int j = 0;
+        while (j < nn && strcmp(had[i].name, now[j].name)) j++;
+        gone += j == nn;
+    }
+    return hn > 0 && gone * 10 >= hn * 7;
+}
 static inline bool bag_same(const BagItem *a, const BagItem *b) {
     return a->type == b->type && a->mod == b->mod && a->modval == b->modval && !strcmp(a->name, b->name);
 }
@@ -66,4 +79,11 @@ static inline void bag_diff(const BagItem *want, int wn, const BagItem *have, in
             if (d > 0) del[*dn] = have[j], del[(*dn)++].count = d;
         }
     }
+}
+// Nobody uses up nearly all they carry between two saves: the copy is not our pouch, then. Nothing is taken for it.
+static inline bool bag_doubtful(const BagItem *have, int hn, const BagItem *del, int dn) {
+    int kinds = 0, gone = 0;
+    for (int j = 0; j < hn; j++) kinds += bag_first(have, j);
+    for (int j = 0; j < dn; j++) gone += bag_first(del, j);
+    return gone >= 5 && gone * 10 >= kinds * 7;
 }

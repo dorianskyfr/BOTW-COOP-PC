@@ -1736,6 +1736,7 @@ static void sharedinv_frame(Cpu *c) {
         sinv.calm_ns = 0;
         return;
     }
+    if (trial_on()) { sinv.calm_ns = 0; return; }  // (Seamless, TRIALBAG: this pouch is not the shared one)
     if (sinv_reload_restore(c)) return;
 
     sinv_drain_in(c, now);
