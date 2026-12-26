@@ -122,8 +122,10 @@ static void castle_catch_up(Cpu *c, uint64_t now) {
     if (ok || ++castle_owed.tries >= 5) castle_owed.entry[0] = 0;
 }
 // Logs the castle's progress flags when they change (the test reads these lines).
+static void seamless_castle_frame(Cpu *c);  // (BOTW Seamless Coop: seamless_castle.inc)
 static void castle_frame(Cpu *c) {
     if (!castle_on()) return;
+    seamless_castle_frame(c);
     if (local_in_world()) castle_catch_up(c, plat_now_ns());
     static uint64_t next;
     uint64_t now = plat_now_ns();
