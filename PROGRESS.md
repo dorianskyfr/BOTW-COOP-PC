@@ -2,11 +2,11 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
-## 2026-12-26 — Après la bêta 11 : épreuves et achats uniques (non publié)
+## 2026-12-26 — 0.9.0-beta.12 : épreuves et achats uniques
 
 [Relevé complet](docs/evidence/2026-12-26_epreuves-et-achats.md). Mourir sur l'Île Finalis ne vide plus le sac (défaut présent dans la bêta 11). Après une mort, la maison, les grandes fées, les cadeaux des habitants, les médailles et l'argent de Kilton restent acquis. Vérifié à deux jeux sur un PC, avec des achats posés par les outils de test. Épreuves de l'Épée de légende et du DLC : pas jouées.
 
-## 2026-12-26 — Après la bêta 11 : coffres, orbes et doublons (non publié)
+## 2026-12-26 — 0.9.0-beta.12 : coffres, orbes et doublons
 
 [Relevé complet](docs/evidence/2026-12-26_coffres-et-duplications.md). Un coffre et son contenu arrivent ensemble ou pas du tout. Vérifié à deux jeux sur un PC : ouverture simultanée, en menu, à distance, après une mort, une ancienne sauvegarde et une coupure ; un emblème chacun au sanctuaire. Inventaire partagé et petites clés : tests seulement.
 

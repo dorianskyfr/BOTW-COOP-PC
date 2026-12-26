@@ -1,6 +1,6 @@
 # Morts, épreuves et achats uniques (26 décembre 2026)
 
-Suite de [coffres et duplications](2026-12-26_coffres-et-duplications.md). Non publié. Protocole 246 inchangé.
+Suite de [coffres et duplications](2026-12-26_coffres-et-duplications.md). Publié dans la bêta 12. Protocole 246 inchangé.
 
 **Conditions** : deux vrais jeux sur un seul PC. Déplacements, chutes mortelles et objets de départ par les outils de test. Ce n'est ni un essai entre deux maisons, ni une partie jouée normalement.
 

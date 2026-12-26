@@ -1,20 +1,21 @@
-Bêta 11 : reconnexions et parties à trois ou plus. À installer par tous les joueurs.
+Bêta 12 : sac vidé pendant les épreuves, coffres et doublons. Mise à jour importante, à installer par tous les joueurs.
 
-Reconnexion
-- Un joueur coupé trop longtemps, dont la place a été rendue, revient tout seul avec ce qu'il lui restait à envoyer. Il devait fermer son jeu. Dans une partie complète, le retour peut prendre environ 30 secondes.
+Important
+- Mourir pendant l'épreuve de l'Île Finalis ne vide plus le sac. Ce défaut existait dans la bêta 11. Les épreuves de l'Épée de légende et les Ombres rejouées du DLC, qui retirent aussi le sac, reçoivent la même protection.
 
-Récompenses et objets
-- Si un joueur connaît une étape sans sa récompense et un autre avec, c'est la version complète qui est gardée.
-- Un plat donné pendant qu'un des deux jeux se reconnecte n'est plus en double.
-- Trois joueurs ramassent le même objet en même temps : un seul exemplaire est gardé (il pouvait y en avoir deux).
-- Expert : à trois joueurs ou plus, les invités reçoivent de nouveau les étapes des autres invités.
-- Le journal de progression ne peut plus être pris pour celui d'une autre partie quand un autre programme bloque son fichier.
+Coffres et sanctuaires
+- Un coffre partagé et son contenu arrivent ensemble, une seule fois, même en menu, après une mort ou une déconnexion.
+- Un sanctuaire donne un seul emblème à chaque joueur.
+- Avec l'inventaire partagé, un coffre ouvert par deux joueurs en même temps ne donne plus son contenu en double.
 
-Vitesse
-- À huit joueurs, la part du mod dans chaque image passe de 2,3 à 1,1 ms (mesuré sur un PC, joueurs simulés pour la plupart).
+Après une mort
+- Restent acquis : la maison, les grandes fées, les cadeaux des habitants, les harnais, les médailles et l'argent de Kilton. Il fallait parfois payer deux fois.
+- Les emblèmes et noix korogu dépensés pour une amélioration que la sauvegarde a oubliée sont rendus.
+- La paravoile, l'Épée de légende, le casque de la foudre et les maracas ne sont plus perdus.
 
 À savoir
-- La bêta 11 peut jouer avec la bêta 10, mais tous les joueurs doivent l'installer pour profiter des corrections.
-- Essais faits sur un seul PC : deux vrais jeux et des joueurs simulés. Le plat pendant une reconnexion et l'objet ramassé à trois ne sont vérifiés que par des tests automatiques. Le jeu entre deux maisons et huit vrais jeux restent à valider.
+- La bêta 12 peut jouer avec les bêtas 10 et 11, mais tous les joueurs doivent l'installer pour profiter des corrections.
+- Essais faits sur un seul PC avec deux vrais jeux et des situations préparées. Les épreuves de l'Épée de légende, le DLC, l'inventaire partagé avec des coffres et les parties à trois ou plus ne sont pas vérifiés en jeu pour ces corrections.
+- Avec les rubis partagés, un coffre de rubis ouvert par deux joueurs en même temps peut encore compter deux fois.
 - Si le jeu plante dans les 40 secondes après une récompense, l'étape peut manquer au journal.
 - L'Ombre de foudre du château n'a pas encore été battue pendant nos essais.

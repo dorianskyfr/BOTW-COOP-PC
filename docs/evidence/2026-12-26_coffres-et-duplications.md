@@ -1,6 +1,6 @@
 # 2026-12-26 — Coffres, orbes et doublons
 
-Travail fait après la bêta 11, pas encore publié. Protocole 246 inchangé.
+Travail fait après la bêta 11, publié dans la bêta 12. Protocole 246 inchangé.
 
 - **jeu** : deux vrais jeux sur un PC, depuis des points préparés, avec des téléportations de test. Ce n'est ni une partie naturelle, ni un essai entre deux maisons.
 - **test** : `tests/test_coop_share_idempotency.c`, le vrai code des partages avec un faux jeu autour. Les tests s2 à s8 échouent sur la bêta 11. Pour s9, chaque correctif a été retiré à son tour : le test échoue à chaque fois.
