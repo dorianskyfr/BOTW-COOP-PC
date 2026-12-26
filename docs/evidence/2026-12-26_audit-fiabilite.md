@@ -78,4 +78,7 @@ d'avant. À la fin : 26 étapes et 26 fruits, aucun en trop. La 27e, `Boko_Away`
 | 8 joueurs simulés, attente du jeu par image chez l'hôte | 55 µs | 3 µs |
 
 Les zéros des paquets sont compactés (`runtime/coop/seamless_zip.h`), seulement vers un jeu qui a dit savoir les lire. Essayé dans les deux
-sens avec l'ancien code réseau : tout arrive. Le débit réel à huit joueurs n'est **pas** mesuré : il n'y a jamais eu huit vrais jeux.
+sens avec l'ancien code réseau : tout arrive. 
+**Vrai hôte avec huit joueurs** (s28-huit) : deux vrais jeux et six joueurs simulés qui tournent autour de l'hôte. Avec les paquets d'avant
+pour les six simulés, l'hôte envoie 1 494 Ko/s ; avec les nouveaux, 246 Ko/s. Dans les deux cas 60 images/s, et la mémoire du jeu reste
+stable (5 553 puis 5 539 Mo en neuf minutes). Huit vrais jeux n'ont jamais été réunis.

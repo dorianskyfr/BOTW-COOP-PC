@@ -3081,7 +3081,7 @@ static void log_status(uint64_t now) {
     if (!next_ns) next_ns = now + 20000000000ull;  // (first one 20 s in, then every minute)
     if (now < next_ns) return;
     next_ns = now + 60000000000ull;
-    char who[256] = "";
+    char who[640] = "";  // (Seamless: was 256, room for five of the seven others)
     size_t w = 0;
     int count = 0;
     pthread_mutex_lock(&lock);
