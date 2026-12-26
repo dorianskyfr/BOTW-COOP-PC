@@ -456,7 +456,7 @@ static bool korok_hold_item_real(const EvItem *it) { (void)it; return false; }
 static bool hostsave_on(void) { return false; }
 static void dbag_forget(void) {}
 static void dbag_soon(void) {}
-static void dbag_paid_forget(void) {}
+static int gdt_get_bool_at(uint32_t *at, uint32_t crc, const char *name) { (void)at, (void)crc; return gdt_get_bool(name); }
 static bool hostsave_prohib_ours(void) { return false; }  // (Seamless: hostsave.inc is not part of this test)
 // Stand-ins for weaponbonus.inc (included by gate.inc)
 #include "control.h"
@@ -1186,6 +1186,17 @@ static void test_s10_trial(void) {
     assert(!trial_on());
     shares_frames(&cpu);
     assert(gdt_get_bool(CHEST) == 1 && fake_pouch_get("Item_Ore_A") == 4);
+    trial_reset();  // (co-op begins in the middle: of a minigame, then of the island)
+    fake_gdt_set("AutoSaveOnOff", false);
+    trial_frames(1);
+    assert(!trial_on());
+    trial_reset();
+    fake_gdt_set("NakedIsland_Activated", true);
+    trial_frames(1);
+    assert(trial_on());
+    fake_gdt_set("AutoSaveOnOff", true);
+    trial_frames(4);
+    assert(!trial_on());
     trial_reset();
     reset_env();
     printf("PASS test_s10_trial\n");

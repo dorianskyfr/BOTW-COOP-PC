@@ -19,6 +19,7 @@ static struct {
     BagKind kind[POUCH_MAX];
 } trial = {.n = -1};
 
+static int gdt_get_bool_at(uint32_t *at, uint32_t crc, const char *name);  // (seamless_deathbag.inc)
 static bool trial_on(void) { return trial.state != 0; }
 static void trial_reset(void) { trial.state = 0, trial.n = -1, trial.next_ns = 0; }
 static int trial_read(BagKind *out) {
@@ -33,14 +34,28 @@ static int trial_read(BagKind *out) {
 static void trial_frame(uint64_t now) {
     static int on_c = -1;
     if (!sw_on_c(TRIALBAG, &on_c)) return;
-    bool off = gdt_get_bool("AutoSaveOnOff") == 0;
+    static uint32_t at, crc, seen;
+    if (!crc) crc = crc_of("AutoSaveOnOff");
+    bool off = gdt_get_bool_at(&at, crc, "AutoSaveOnOff") == 0;
+    if (!off) seen = 0;
+    if (trial.state == 0 && off && trial.n < 0 && local_in_world()) {  // (co-op began in the middle of it: never saw our things)
+        char area[96];
+        local_area(area, sizeof area);
+        if (gdt_get_bool("NakedIsland_Activated") == 1 || !strncmp(area, "AocField", 8) || !strncmp(area, "MainFieldDungeon/Remains", 24)) {
+            trial.state = 1;
+            LOG("[seamless] trial: co-op began during a challenge (%s): this pouch waits for its end\n", area);
+        } else trial.n = 0;
+    }
     if (trial.state == 0 && off && trial.n > 0 && local_in_world()) {
         static BagKind cur[POUCH_MAX];
         int cn = trial_read(cur);
-        if (cn >= 0 && bag_put_aside(trial.kind, trial.n, cur, cn)) {
+        uint32_t sum = (uint32_t)cn + 1;
+        for (int i = 0; i < cn; i++) sum = sum * 31 + crc_of(cur[i].name);
+        if (sum != seen && cn >= 0 && bag_put_aside(trial.kind, trial.n, cur, cn)) {
             trial.state = 1;
             LOG("[seamless] trial: the game has put our %d kinds aside: this pouch is not ours\n", trial.n);
         }
+        seen = sum;  // (the same kinds: the same answer)
     } else if (trial.state == 1 && !off) {
         trial.state = 2, trial.back_ns = now;
     } else if (trial.state == 2) {

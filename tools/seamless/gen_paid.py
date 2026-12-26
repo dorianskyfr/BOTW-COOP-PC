@@ -30,6 +30,8 @@ GIVES = {"Demo_" + a for a in (
 NOT = re.compile(r"^(OneHundred_|Horse_Is_|Guide_)|FinalTrial")
 # Set by the great fairies' event under a name it is given: not readable in the flow.
 MORE = [f"RevivalGreatFairy{i}" for i in (1, 2, 4, 5)] + [f"GreatFairy{i}_Talk" for i in range(1, 5)]
+# Horse gear, given or bought once: these flags are the gear itself.
+MORE += [f"IsGet_GameRomHorse{p}_{i:02}" for p in ("Reins", "Saddle") for i in (1, 2, 3, 4, 5, 10)]
 
 
 def raw(b):

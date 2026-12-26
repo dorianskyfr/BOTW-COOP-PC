@@ -84,12 +84,27 @@ static inline void bag_diff(const BagItem *want, int wn, const BagItem *have, in
 // cost comes back with the rest of the pouch. A purchase is lost when the save's level is below the one it brought.
 #define BAG_PAID_MAX 64
 typedef struct { int32_t amount, level; } BagPaid;
-static inline void bag_paid_note(BagPaid *p, int *n, int32_t before, int32_t now, int32_t level_before, int32_t level) {
-    // A heart sold back (the statue of Hateno): a save made after it is not one from before the purchase.
-    for (int i = 0; i < *n && level < level_before; i++) p[i].level -= level_before - level;
-    if (now >= before || level <= level_before) return;  // (not a purchase: put down, or handed over)
-    if (*n == BAG_PAID_MAX) memmove(p, p + 1, sizeof *p * (size_t)(--*n));
-    p[(*n)++] = (BagPaid){before - now, level};
+typedef struct {
+    int32_t count, level;  // as last seen (count -1: not yet)
+    int32_t drop;          // gone with no upgrade yet: the statue takes the orbs first
+    uint64_t drop_ns;
+} BagPaidSeen;
+// each: the most one level costs (0: any). alone: the pouch is ours only, a drop waits a minute for its upgrade.
+static inline void bag_paid_note(BagPaid *p, int *n, BagPaidSeen *s, int32_t count, int32_t level, int32_t each, bool alone,
+                                 uint64_t now) {
+    if (s->count >= 0) {
+        // A heart sold back (the statue of Hateno): a save made after it is not one from before the purchase.
+        for (int i = 0; i < *n && level < s->level; i++) p[i].level -= s->level - level;
+        if (s->drop && now - s->drop_ns > 60000000000ull) s->drop = 0;
+        int32_t gone = count < s->count ? s->count - count : 0;
+        if (level > s->level) {
+            gone += s->drop, s->drop = 0;
+            if (each && gone > each * (level - s->level)) gone = each * (level - s->level);
+            if (gone && *n == BAG_PAID_MAX) memmove(p, p + 1, sizeof *p * (size_t)(--*n));
+            if (gone) p[(*n)++] = (BagPaid){gone, level};
+        } else if (gone && alone) s->drop += gone, s->drop_ns = now;
+    } else s->drop = 0;
+    s->count = count, s->level = level;
 }
 static inline int32_t bag_paid_back(BagPaid *p, int *n, int32_t level) {
     int32_t back = 0;
@@ -101,10 +116,11 @@ static inline int32_t bag_paid_back(BagPaid *p, int *n, int32_t level) {
     *n = w;
     return back;
 }
-// Nobody uses up nearly all they carry between two saves: the copy is not our pouch, then. Nothing is taken for it.
-static inline bool bag_doubtful(const BagItem *have, int hn, const BagItem *del, int dn) {
+// Nobody uses up nearly every kind they carry, to the last one, between two saves: the copy is not our pouch, then.
+// Nothing is taken for it.
+static inline bool bag_doubtful(const BagItem *want, int wn, const BagItem *have, int hn) {
     int kinds = 0, gone = 0;
-    for (int j = 0; j < hn; j++) kinds += bag_first(have, j);
-    for (int j = 0; j < dn; j++) gone += bag_first(del, j);
+    for (int j = 0; j < hn; j++)
+        if (bag_first(have, j)) kinds++, gone += bag_total(want, wn, have[j].name) == 0;
     return gone >= 5 && gone * 10 >= kinds * 7;
 }

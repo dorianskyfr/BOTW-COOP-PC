@@ -8,7 +8,7 @@
 // SAVAGEWIND_COOP_SHAREPARK=0: off, as before.
 #define SP_MAX 256
 static bool dbag_returning(void);  // (seamless_deathbag.inc: the pouch of before a death is not back yet)
-static void dbag_forget(void), dbag_soon(void), dbag_paid_forget(void);
+static void dbag_forget(void), dbag_soon(void);
 static bool hostsave_on(void);  // (hostsave.inc)
 static void sp_twin_item(const EvItem *it, int origin);
 static struct SharePark {
@@ -218,7 +218,7 @@ static void shares_save_loaded(void) {
         LOG("[seamless] a save is loaded: %d flags of this session and %d queued items forgotten\n", session_world_flag_n,
             menu_share_n);
     session_world_flag_n = 0, session_korok_max = -1, session_beast_loc = 0;
-    dbag_paid_forget();
+    dbag_forget();  // (a pouch still on its way back from a death is not for this save)
     menu_share_n = 0;
     memset(&orb_wait, 0, sizeof orb_wait);
     orb_enter.area = 0;

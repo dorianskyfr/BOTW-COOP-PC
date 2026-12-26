@@ -56,9 +56,14 @@ int main(void) {
         BagItem save[] = {W("Weapon_Sword_043", 1, 0), W("Weapon_Bow_014", 1, 0), W("Armor_106_Head", 1, 0), S("NormalArrow", 30),
                           S("Item_Fruit_A", 28), S("BombArrow_A", 35), S("Obj_DRStone_Get", 1)};
         bag_diff(trial, 1, save, 7, add, &an, del, &dn);
-        CHECK(dn == 6 && bag_doubtful(save, 7, del, dn));
+        CHECK(dn == 6 && bag_doubtful(trial, 1, save, 7));
         bag_diff(save, 4, save, 7, add, &an, del, &dn);  // (three kinds eaten and shot since the save: as before)
-        CHECK(dn == 3 && !bag_doubtful(save, 7, del, dn));
+        CHECK(dn == 3 && !bag_doubtful(save, 4, save, 7));
+        BagItem used[] = {W("Weapon_Sword_043", 1, 0), S("NormalArrow", 3), S("Item_Fruit_A", 2), S("BombArrow_A", 1),
+                          S("Item_Ore_A", 1), S("Item_Meat_01", 1)};
+        BagItem full[] = {W("Weapon_Sword_043", 1, 0), S("NormalArrow", 30), S("Item_Fruit_A", 28), S("BombArrow_A", 35),
+                          S("Item_Ore_A", 9), S("Item_Meat_01", 9)};
+        CHECK(!bag_doubtful(used, 6, full, 6));  // (a bit of nearly everything used: that is a fight, not a challenge)
         BagKind had[] = {{"Weapon_Sword_043"}, {"Weapon_Bow_014"}, {"Armor_106_Head"}, {"NormalArrow"}}, set[] = {{"NormalArrow"}, {"Weapon_Sword_052"}};
         CHECK(bag_put_aside(had, 4, set, 0) && bag_put_aside(had, 4, set, 2));
         CHECK(!bag_put_aside(had, 4, had, 3) && !bag_put_aside(had, 4, had, 2) && !bag_put_aside(had, 0, set, 0));
@@ -66,19 +71,33 @@ int main(void) {
     }
     {  // orbs: a shrine since the save (4 -> 5), four paid for a heart, then a death. The save has 4 and not the heart
         BagPaid p[BAG_PAID_MAX];
+        BagPaidSeen s = {.count = -1};
         int n = 0;
-        bag_paid_note(p, &n, 4, 5, 8, 8);
-        bag_paid_note(p, &n, 5, 1, 8, 9);
+        const uint64_t S1 = 1000000000ull;
+        bag_paid_note(p, &n, &s, 4, 8, 4, true, S1), bag_paid_note(p, &n, &s, 5, 8, 4, true, S1);
+        bag_paid_note(p, &n, &s, 1, 9, 4, true, S1);
         CHECK(n == 1 && bag_paid_back(p, &n, 8) == 4 && n == 0);  // 1 + 4 = 5: the save's 4 and the new one
-        bag_paid_note(p, &n, 8, 4, 9, 10), bag_paid_note(p, &n, 4, 0, 10, 11);
+        bag_paid_note(p, &n, &s, 8, 9, 4, true, S1), bag_paid_note(p, &n, &s, 4, 10, 4, true, S1);
+        bag_paid_note(p, &n, &s, 0, 11, 4, true, S1);
         CHECK(bag_paid_back(p, &n, 10) == 4 && n == 1);  // (saved between the two)
         CHECK(bag_paid_back(p, &n, 10) == 0);
-        n = 0, bag_paid_note(p, &n, 4, 0, 9, 9);  // (gone for no upgrade: nothing to give back)
+        n = 0, s = (BagPaidSeen){.count = 4, .level = 9};
+        bag_paid_note(p, &n, &s, 0, 9, 4, true, S1);  // (the orbs go first, the heart comes a moment later)
         CHECK(n == 0);
-        bag_paid_note(p, &n, 4, 0, 9, 10), bag_paid_note(p, &n, 0, 0, 10, 9);  // (sold back, saved, then a death)
+        bag_paid_note(p, &n, &s, 0, 10, 4, true, 5 * S1);
+        CHECK(n == 1 && p[0].amount == 4 && p[0].level == 10 && s.drop == 0);
+        bag_paid_note(p, &n, &s, 0, 9, 4, true, 6 * S1);  // (sold back, saved, then a death)
         CHECK(n == 1 && bag_paid_back(p, &n, 9) == 0);
-        n = 0;
-        for (int i = 0; i < BAG_PAID_MAX + 3; i++) bag_paid_note(p, &n, 1, 0, i, i + 1);
+        n = 0, s = (BagPaidSeen){.count = 4, .level = 9};
+        bag_paid_note(p, &n, &s, 0, 9, 4, true, S1), bag_paid_note(p, &n, &s, 0, 10, 4, true, 70 * S1);
+        CHECK(n == 0);  // (gone for something else)
+        s = (BagPaidSeen){.count = 9, .level = 9};  // (one pouch for all: a partner paid too)
+        bag_paid_note(p, &n, &s, 5, 9, 4, false, S1), bag_paid_note(p, &n, &s, 0, 10, 4, false, 2 * S1);
+        CHECK(n == 1 && p[0].amount == 4);
+        n = 0, s = (BagPaidSeen){.count = 0};
+        for (int i = 0; i < BAG_PAID_MAX + 3; i++) {
+            bag_paid_note(p, &n, &s, 1, i, 0, true, S1), bag_paid_note(p, &n, &s, 0, i + 1, 0, true, S1);
+        }
         CHECK(n == BAG_PAID_MAX && p[n - 1].level == BAG_PAID_MAX + 3);
     }
     puts(fails ? "deathbag FAILED" : "deathbag ok");

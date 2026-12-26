@@ -21,7 +21,7 @@
 //        remote changes, and gate.inc skips EV_ITEM for items handled by sharedinv while shared_inv_on().
 
 #define SINV_SETTLE_NS 250000000ull
-#define SINV_Q_MAX 256
+#define SINV_Q_MAX 1024  // (Seamless: was 256. A long challenge keeps all of it waiting, seamless_trial.inc)
 #define SINV_PROG_FLAGS_MAX 640  // (+ shrine and tower map markers, SHARELOC; travel points, FARTRAVEL)
 #define SINV_PACE_NS 50000000ull
 #define SINV_PACE_BATCH 4
@@ -1077,7 +1077,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
     if (now - sinv.calm_ns < SINV_SETTLE_NS) return;
 
     int n = sinv.in_n;
-    CoopSharedInv batch[SINV_Q_MAX];
+    static CoopSharedInv batch[SINV_Q_MAX];
     memcpy(batch, sinv.in_q, sizeof batch[0] * (size_t)n);
     sinv.in_n = 0;
     sinv.calm_ns = 0;
@@ -1603,6 +1603,18 @@ static bool sinv_reload_restore(Cpu *c) {
     if (sinv_reload == 1 || local_paused() || spawn_hold() || framepace_in_event()) return true;
     sinv_reload = 0;
     if (!coop_net_players(5.0)) return false;  // (nobody else here: the save is what counts)
+    if (sinv_pouch_on() && sinv.prev_pouch[0]) {  // (Seamless: Hestu's slots too, first: room for what comes back)
+        CoopSharedInv ev;
+        int32_t seeds = sinv.prev_seeds, has = pouch_count_of("Obj_KorokNuts");
+        if (sinv_pouch_event(sinv.prev_pouch, 0, &ev)) sinv_apply_pouch(c, &ev);
+        if (!shared_inv_on() && reloadsync_on() && seeds >= 0 && has >= 0 && seeds != has) {  // (as the orbs below)
+            if (has > seeds) sinv_pouch_remove(c, "Obj_KorokNuts", has - seeds);
+            else sinv_pouch_add(c, "Obj_KorokNuts", seeds - has, NULL, 0);
+            sinv.prev_seeds = pouch_count_of("Obj_KorokNuts");
+            sinv_sync_other_baselines("Obj_KorokNuts", sinv.prev_seeds);
+            LOG("[coop] sharedinv: back from a death's older save: Korok Seeds %d -> %d\n", has, sinv.prev_seeds);
+        }
+    }
     if (shared_inv_on() && sinv.inv_was_on && sinv.prev_n >= 0) {
         static struct PouchCount want[POUCH_MAX], cur[POUCH_MAX];
         int wn = sinv.prev_n, cn = sinv_read_filtered(cur), kinds = 0;
