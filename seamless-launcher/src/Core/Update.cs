@@ -141,7 +141,15 @@ public sealed class Updater : IDisposable
     public static bool InChannel(string channel, SemVer v, bool prerelease) => channel == "dev" || !prerelease && v.Pre == ""
         || channel == "beta" && (v.Pre == "" || v.Pre.StartsWith("beta", StringComparison.Ordinal) || v.Pre.StartsWith("rc", StringComparison.Ordinal));
 
+    /// <summary>Un petit fichier. Une demande restée sans réponse (vu une fois au démarrage) est refaite une fois.</summary>
     async Task<string> TextAsync(string url, int max, CancellationToken stop)
+    {
+        return await TextOnceAsync(url, max, stop).ConfigureAwait(false) ?? await TextOnceAsync(url, max, stop).ConfigureAwait(false)
+            ?? throw new UserError("Le serveur des mises à jour ne répond pas.");
+    }
+
+    /// <summary>null : pas de réponse à temps.</summary>
+    async Task<string> TextOnceAsync(string url, int max, CancellationToken stop)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         limit.CancelAfter(TimeSpan.FromSeconds(20));
@@ -162,7 +170,7 @@ public sealed class Updater : IDisposable
             return new UTF8Encoding(false, true).GetString(m.ToArray());
         }
         catch (HttpRequestException e) { throw new UserError("Serveur des mises à jour injoignable. Vérifiez votre connexion.", e); }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested) { throw new UserError("Le serveur des mises à jour ne répond pas."); }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested) { return null; }
     }
 
     public Task<string> DownloadAsync(ReleaseInfo rel, ReleaseAsset asset, string dir, Action<int, string> progress, CancellationToken stop) => DownloadAsync(rel.BaseUrl, asset, dir, progress, stop);

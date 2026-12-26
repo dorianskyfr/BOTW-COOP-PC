@@ -4,6 +4,10 @@
 
 ### Unreleased
 
+- Launcher: a check for updates left without an answer is made again once before it is reported.
+
+### 0.9.0-beta.9 (pre-release, 2026-12-26; protocol 246)
+
 - Upstream Savage Wind Co-op 0.7.6.1 merged (its 22 commits since 0.6.9.5). Protocol 246: every player needs the same
   version. This source needs Savage Wind 0.7.2-beta.1; 0.7.1-beta.1 no longer works with it (the game library changed).
 - Castle: a Blight the players have beaten together is not fought again by a player who died and came back; they go straight
