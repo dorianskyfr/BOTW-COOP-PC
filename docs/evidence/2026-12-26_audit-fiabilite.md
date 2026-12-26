@@ -62,3 +62,20 @@ Même montage avec un joueur simulé (s25d-course, s25e-plat).
   deux invités rendaient le leur, chacun pensant que l'hôte l'avait.
 - L'hôte donne un plat au joueur simulé, qui part sans répondre. Avant : plat retiré et jamais rendu (vu : absent après 45 s). Après :
   il revient dans le sac au bout de 30 s.
+
+## 6. Arrêts brutaux pendant le rattrapage (s26-coupures)
+
+Deux vrais jeux sur un PC, journal **préparé** de 44 étapes chez l'hôte, dont 27 absentes de la sauvegarde avec un fruit chacune. Le
+jeu de l'invité est tué net (`TerminateProcess`) trois fois, chaque fois après 8 étapes appliquées, puis relancé avec sa sauvegarde
+d'avant. À la fin : 26 étapes et 26 fruits, aucun en trop. La 27e, `Boko_Away`, n'est pas une étape partageable : elle est refusée.
+
+## 7. Trafic, processeur, attente
+
+| Mesure | Avant | Après |
+| --- | --- | --- |
+| Vrai jeu, 2 joueurs sur un PC, chaque sens (s27-zip0 / s27-zip1) | 81 Ko/s | 17 Ko/s |
+| 8 joueurs simulés, envoi de l'hôte (états simplifiés, presque vides) | 1 199 Ko/s | 121 Ko/s |
+| 8 joueurs simulés, attente du jeu par image chez l'hôte | 55 µs | 3 µs |
+
+Les zéros des paquets sont compactés (`runtime/coop/seamless_zip.h`), seulement vers un jeu qui a dit savoir les lire. Essayé dans les deux
+sens avec l'ancien code réseau : tout arrive. Le débit réel à huit joueurs n'est **pas** mesuré : il n'y a jamais eu huit vrais jeux.
