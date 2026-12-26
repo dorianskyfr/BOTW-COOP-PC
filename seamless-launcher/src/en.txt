@@ -1,0 +1,875 @@
+# French<TAB>English. {0} is copied as is; {0:t} is translated first. Lines starting with # are comments.
+# Pages and navigation
+Accueil	Home
+Héberger une aventure	Host an adventure
+Rejoindre un ami	Join a friend
+Salon	Lobby
+Mes aventures	My adventures
+Réseau et voix	Network and voice
+Mon profil	My profile
+Installation du jeu	Game setup
+Paramètres	Settings
+Mises à jour	Updates
+Actualités	News
+Maintenance	Maintenance
+version {0}	version {0}
+# Home
+Breath of the Wild à plusieurs, sur PC — de 2 à 8 joueurs	Breath of the Wild together, on PC — 2 to 8 players
+Breath of the Wild à plusieurs, sur PC	Breath of the Wild together, on PC
+JOUER	PLAY
+Jouer	Play
+Héberger une partie	Host a game
+Mettre à jour	Update
+Plus tard	Later
+Vous fournissez votre propre copie du jeu : ni le lanceur ni le mod n'en contiennent un seul fichier. Projet amateur, sans lien avec Nintendo.	You bring your own copy of the game: neither the launcher nor the mod contains a single file of it. Fan project, not linked to Nintendo.
+DERNIÈRE AVENTURE	LAST ADVENTURE
+Voir mes aventures	See my adventures
+Partie en cours	Game running
+« {0} ». Gardez le lanceur ouvert : la liaison avec les autres joueurs passe par lui.	“{0}”. Keep the launcher open: the link to the other players goes through it.
+VOIR LE SALON	VIEW LOBBY
+Salon ouvert	Lobby open
+« {0} », {1} joueur(s).	“{0}”, {1} player(s).
+REVENIR AU SALON	BACK TO LOBBY
+Une installation est commencée : elle reprendra là où elle s'était arrêtée.	A setup has been started: it will resume where it stopped.
+L'assistant prépare tout à partir de votre propre copie du jeu : base, mise à jour 1.9.0 et DLC.	The assistant prepares everything from your own copy of the game: base game, update 1.9.0 and DLC.
+REPRENDRE L'INSTALLATION	RESUME SETUP
+INSTALLER LE JEU	INSTALL THE GAME
+Il reste à choisir votre pseudo	You still need a nickname
+C'est le nom que verront les autres joueurs, au-dessus de votre personnage.	This is the name other players will see above your character.
+CHOISIR MON PSEUDO	CHOOSE MY NICKNAME
+Prêt à jouer	Ready to play
+Le mod sera installé au premier lancement.	The mod will be installed at first launch.
+Bonjour {0}. Mod {1}.	Hello {0}. Mod {1}.
+La version {0} est disponible. Tous les joueurs doivent avoir la même.	Version {0} is available. All players need the same one.
+Aucune	None
+Créez votre première aventure, ou rejoignez celle d'un ami avec son code.	Create your first adventure, or join a friend's with their code.
+# Network page
+Tout se règle normalement tout seul. Les règles d'une partie se choisissent dans « Héberger une aventure ».	This normally sets itself up. Game rules are chosen in “Host an adventure”.
+CHAT VOCAL DU JEU (EXPÉRIMENTAL)	IN-GAME VOICE CHAT (EXPERIMENTAL)
+Vos amis proches de vous dans le jeu vous entendent. Rien n'est capté tant que ce réglage est coupé. Il n'a pas encore été essayé à deux.	Friends near you in the game can hear you. Nothing is recorded while this is off. It has not been tried with two players yet.
+MICRO	MICROPHONE
+MON RÉSEAU	MY NETWORK
+PORT UDP PRÉFÉRÉ	PREFERRED UDP PORT
+Facultatif : utile seulement si vous l'avez déjà ouvert dans votre box.	Optional: only useful if you already opened it on your router.
+Diagnostic réseau	Network diagnostics
+Autoriser le lanceur (pare-feu)	Allow the launcher (firewall)
+Aucun port à ouvrir dans la plupart des cas : les deux lanceurs se trouvent par le serveur de rendez-vous, puis se parlent directement. Si vos box l'empêchent, le serveur relaie la partie, chiffrée de bout en bout.	Usually no port to open: the two launchers find each other through the rendezvous server, then talk directly. If your routers prevent it, the server relays the game, encrypted end to end.
+La liaison directe ne marche pas derrière toutes les box ni tous les opérateurs. Le relais ajoute un peu de latence.	A direct link does not work behind every router or provider. The relay adds a little latency.
+Aucun réseau détecté sur ce PC.	No network found on this PC.
+{0} : {1} ({2})	{0:t}: {1} ({2})
+réseau local	local network
+VPN entre amis	VPN between friends
+VPN de confidentialité	privacy VPN
+Serveur de rendez-vous : pas encore connu. Il est annoncé avec les mises à jour ; en attendant, un code long marche en réseau local.	Rendezvous server: not known yet. It is announced with updates; until then, a long code works on a local network.
+Serveur de rendez-vous : connu. Il ne voit ni vos sauvegardes, ni le contenu de la partie.	Rendezvous server: known. It sees neither your saves nor the content of your game.
+# Options page
+Pris en compte au prochain lancement du jeu. Les autres réglages (commandes, son, image) sont dans le jeu, touche F1.	Applied at the next game launch. Other settings (controls, sound, picture) are in the game, F1 key.
+AFFICHAGE DU JEU	GAME DISPLAY
+LANCEUR	LAUNCHER
+Réduire pendant la partie	Minimize while playing
+Jeu ouvert dès que l'hôte joue	Open game when host plays
+Historique local des parties	Local play history
+Pendant une partie, la liaison passe par le lanceur : gardez-le ouvert, réduit si vous voulez.	While playing, the link goes through the launcher: keep it open, minimized if you like.
+DOSSIERS	FOLDERS
+Dossier du jeu	Game folder
+Données du lanceur	Launcher data
+Mes aventures (fichiers)	My adventures (files)
+LANGUE DU LANCEUR	LAUNCHER LANGUAGE
+Langue du lanceur	Launcher language
+Automatique (Windows)	Automatic (Windows)
+La langue changera au prochain démarrage du lanceur.	The language will change the next time the launcher starts.
+Redémarrer le lanceur maintenant pour changer de langue ?	Restart the launcher now to change the language?
+# Game options
+Non	No
+Oui	Yes
+Affichage	Display
+Fenêtré	Windowed
+Plein écran	Fullscreen
+Type de plein écran	Fullscreen type
+Sans bordure	Borderless
+Exclusif	Exclusive
+Automatique	Automatic
+Taille de la fenêtre	Window size
+Par défaut	Default
+Limite d'images/s	Frame rate limit
+Celle de l'écran	Screen rate
+Sans limite	Unlimited
+Synchro verticale	Vertical sync
+Activée	On
+Rapide	Fast
+Adaptative	Adaptive
+Désactivée	Off
+Résolution interne	Internal resolution
+Mise à l'échelle	Upscaling
+Qualité de mise à l'échelle	Upscaling quality
+Ultra qualité	Ultra quality
+Qualité	Quality
+Équilibré	Balanced
+Performance	Performance
+Ombres	Shadows
+Très basses	Very low
+Console	Console
+Hautes	High
+Ultra	Ultra
+Extrêmes	Extreme
+Compteur d'images/s	FPS counter
+Masqué	Hidden
+Images/s	FPS
+Complet	Full
+Langue des textes	Text language
+Langue des voix	Voice language
+Celle des textes	Same as text
+Cinématiques communes	Shared cutscenes
+L'hôte sauvegarde pour tous	Host saves for everyone
+Dégâts entre joueurs	Player-to-player damage
+Ouvrir le port par UPnP	Open the port with UPnP
+Chat vocal de proximité	Proximity voice chat
+Micro	Microphone
+Appuyer pour parler	Push to talk
+Toujours ouvert	Always on
+Réglé dans le jeu : {0}	Set in game: {0}
+# Updates page
+Le lanceur se met à jour lui-même, au même endroit. Vos aventures, votre profil et vos réglages ne sont jamais touchés.	The launcher updates itself, in place. Your adventures, profile and settings are never touched.
+COMPOSANTS	COMPONENTS
+CANAL	CHANNEL
+Canal des mises à jour	Update channel
+Stable	Stable
+Bêta (conseillé)	Beta (recommended)
+Développement	Development
+Vérifier au lancement	Check at startup
+Rechercher une mise à jour	Check for updates
+Revenir à la version précédente du mod	Back to the previous mod version
+Chaque version est signée par le projet et vérifiée fichier par fichier. Rien ne s'installe pendant une partie. Si le nouveau lanceur ne s'ouvre pas, l'ancien revient tout seul.	Each version is signed and checked file by file. Nothing installs during a game. If the new launcher does not open, the old one returns.
+Installer la version {0}	Install version {0}
+Revenir au mod {0}	Back to mod {0}
+Aucune version précédente du mod	No previous mod version
+aucun serveur connu	no known server
+serveur de rendez-vous du projet	project rendezvous server
+Lanceur	Launcher
+installé {0}	installed {0}
+publié {0}	released {0}
+Mod BOTW Seamless Coop	BOTW Seamless Coop mod
+pas encore installé	not installed yet
+Savage Wind Co-op	Savage Wind Co-op
+compris dans le mod	included in the mod
+compris dans le mod, version {0}	included in the mod, version {0}
+protocole {0}	protocol {0}
+Moteur Savage Wind	Savage Wind engine
+{0}, seule version compatible avec ce mod	{0}, the only version compatible with this mod
+Réseau	Network
+NOUVEAUTÉS	WHAT'S NEW
+NOUVEAUTÉS DE LA VERSION {0}	WHAT'S NEW IN VERSION {0}
+Aucune version publiée connue sur ce canal pour l'instant.	No published version known on this channel yet.
+# News page
+Les versions publiées et ce qu'elles changent.	Published versions and what they change.
+VERSIONS	VERSIONS
+Actualiser	Refresh
+installée	installed
+bêta	beta
+stable	stable
+Liste reçue {0}.	List received {0:t}.
+Cette version n'a pas de notes.	This version has no notes.
+# Maintenance
+Vérifier, réparer, et rassembler ce qu'il faut pour signaler un problème.	Check, repair, and gather what you need to report a problem.
+FICHIERS DU MOD	MOD FILES
+Vérifier les fichiers	Verify files
+Réparer l'installation	Repair installation
+Retirer le mod	Remove the mod
+ANCIENNE PARTIE CO-OP (BÊTA 1 ET 2)	OLD CO-OP GAME (BETA 1 AND 2)
+Sauvegarder ce profil	Back up this profile
+Restaurer ce profil…	Restore this profile…
+Les aventures ont leurs propres copies (page Mes aventures).	Adventures have their own backups (My adventures page).
+AIDE	HELP
+Créer un rapport de bug	Create a bug report
+Journaux	Logs
+Un rapport reste sur ce PC : pseudo, adresses, mots de passe et codes y sont masqués, et il ne contient ni clés, ni sauvegardes, ni fichiers du jeu.	A report stays on this PC: nickname, addresses, passwords and codes are hidden, and it contains no keys, saves or game files.
+JOURNAL	LOG
+# Status line and dialogs
+Annuler	Cancel
+Arrêt en cours…	Stopping…
+Une opération est déjà en cours.	An operation is already running.
+Opération annulée.	Operation cancelled.
+Erreur inattendue : {0}	Unexpected error: {0:t}
+Le détail est dans le journal du lanceur.	Details are in the launcher log.
+Une installation interrompue a été annulée ; l'ancienne version est en place.	An interrupted installation was undone; the old version is in place.
+La version {0} du lanceur n'a pas pu être installée : {1}. L'ancienne est toujours là.	Launcher version {0} could not be installed: {1:t}. The old one is still here.
+Lanceur mis à jour : version {0}.	Launcher updated: version {0}.
+Un Savage Wind prêt à l'emploi est déjà sur ce PC :	A ready-to-use Savage Wind is already on this PC:
+L'utiliser ? Le mod s'installera dans un dossier à part ; vos sauvegardes solo ne seront pas touchées.	Use it? The mod installs in its own folder; your solo saves will not be touched.
+D'accord. La mise à jour reste proposée dans « Mises à jour ».	All right. The update remains available in “Updates”.
+Recherche d'une mise à jour	Checking for updates
+Aucune version publiée sur ce canal pour l'instant.	No published version on this channel yet.
+Vous avez déjà la dernière version.	You already have the latest version.
+Mod {0} installé.	Mod {0} installed.
+Installer le mod dans ce nouveau dossier ?	Install the mod in this new folder?
+Savage Wind et ses sauvegardes ne sont pas modifiés.	Savage Wind and its saves are not modified.
+Installation réparée ; vos sauvegardes n'ont pas été touchées.	Installation repaired; your saves were not touched.
+Tous les fichiers sont corrects.	All files are correct.
+{0} fichier(s) à réparer : « Réparer l'installation ».	{0} file(s) to repair: “Repair installation”.
+Revenir au mod {0} ?	Go back to mod {0}?
+Vos aventures sont gardées. Tous les joueurs doivent avoir la même version.	Your adventures are kept. All players need the same version.
+Mod {0} remis en place.	Mod {0} restored.
+Diagnostic réseau (quelques secondes)	Network diagnostics (a few seconds)
+Info	Info
+OK	OK
+NON	NO
+Le diagnostic a trouvé un blocage : voir le journal.	Diagnostics found a problem: see the log.
+Diagnostic terminé : voir le journal.	Diagnostics finished: see the log.
+Ajouter au pare-feu Windows une règle qui laisse entrer ce lanceur, et lui seul, en UDP ?	Add a Windows Firewall rule that lets this launcher, and only it, receive UDP?
+Windows va demander l'accord d'un administrateur. C'est rarement nécessaire.	Windows will ask for administrator approval. This is rarely needed.
+Règle ajoutée.	Rule added.
+Règle non ajoutée (refusée ou annulée).	Rule not added (refused or cancelled).
+Aucune partie d'une ancienne version ici.	No game from an old version here.
+Profil sauvegardé : {0}	Profile backed up: {0}
+Choisissez la copie à restaurer	Choose the backup to restore
+Copies du profil (*.zip)|*.zip	Profile backups (*.zip)|*.zip
+Remplacer l'ancien profil co-op par cette copie ?	Replace the old co-op profile with this backup?
+Le profil actuel est d'abord copié, vous pourrez revenir en arrière.	The current profile is backed up first, so you can go back.
+Profil restauré.	Profile restored.
+Rassemblement des journaux	Gathering logs
+Rapport créé sur ce PC. Rien n'est envoyé : relisez-le, puis joignez-le vous-même à votre message.	Report created on this PC. Nothing is sent: read it over, then attach it to your message yourself.
+Quittez d'abord la partie.	Leave the game first.
+Retirer le mod de Savage Wind ?	Remove the mod from Savage Wind?
+Vos aventures et vos sauvegardes co-op sont gardées.	Your adventures and co-op saves are kept.
+Mod retiré ; vos sauvegardes sont gardées.	Mod removed; your saves are kept.
+Ce dossier n'existe pas encore : {0}	This folder does not exist yet: {0}
+Le jeu est ouvert et la liaison avec vos amis passe par ce lanceur : le fermer les déconnecte.	The game is open and the link to your friends goes through this launcher: closing it disconnects them.
+Le jeu est ouvert et sa liaison avec l'hôte passe par ce lanceur : le fermer vous déconnecte, et la fin de votre partie ne serait envoyée qu'à la prochaine connexion.	The game is open and its link to the host goes through this launcher: closing it disconnects you, and the end of your session would only be sent at your next connection.
+Fermer quand même ?	Close anyway?
+Des joueurs sont dans votre salon. Fermer la partie ?	Players are in your lobby. Close the game?
+Une opération est en cours. L'arrêter et quitter ?	An operation is running. Stop it and quit?
+Une installation arrêtée reprendra là où elle en était.	A stopped installation will resume where it was.
+Valider	OK
+Choisir	Choose
+Rien à afficher.	Nothing to show.
+Appuyer	Press
+activé	on
+désactivé	off
+Aucune aventure pour l'instant.	No adventure yet.
+Créez-en une, ou importez une partie existante.	Create one, or import an existing game.
+Personne n'a encore rejoint cette aventure.	Nobody has joined this adventure yet.
+Rien reçu pour l'instant.	Nothing received yet.
+Appuyez sur « Actualiser » quand vous êtes connecté.	Press “Refresh” when you are online.
+Aucun fichier pour l'instant.	No file yet.
+# Host, join, lobby
+Le nom que verront les autres	The name others will see
+Aventure à ouvrir	Adventure to open
+Nombre maximum de joueurs	Maximum number of players
+Facultatif	Optional
+Nouveaux joueurs admis	New players allowed
+ABC234-DEFGH-JKLMN	ABC234-DEFGH-JKLMN
+Seulement si l'hôte en a mis un	Only if the host set one
+Code de session	Session code
+Copier le code	Copy code
+LANCER LE JEU	LAUNCH GAME
+Quitter la partie	Leave game
+Retirer	Remove
+Bloquer	Block
+Mode de coopération	Co-op mode
+Réglages avancés	Advanced settings
+Progression commune	Shared progress
+Butin unique à partager	Single loot to share
+Invitations aux combats de boss	Boss fight invitations
+Lune de sang commune	Shared Blood Moon
+Voix de Zelda pour tous	Zelda's voice for everyone
+Votre PC garde le monde et le personnage de chacun. Vos amis rejoignent avec un code.	Your PC keeps the world and everyone's character. Your friends join with a code.
+AVENTURE	ADVENTURE
+Nouvelle…	New…
+JOUEURS AU PLUS	MAX PLAYERS
+{0} joueurs	{0} players
+MOT DE PASSE	PASSWORD
+En plus du code. À donner à vos amis par un autre moyen.	On top of the code. Give it to friends another way.
+Vos coups et vos flèches blessent aussi vos amis.	Your hits and arrows also hurt your friends.
+OUVRIR LA PARTIE	OPEN THE GAME
+Seul ou à plusieurs, c'est le même bouton : vos amis peuvent arriver plus tard.	Alone or together, it is the same button: your friends can arrive later.
+MODE DE COOPÉRATION	CO-OP MODE
+(conseillé)	(recommended)
+{0} (conseillé)	{0:t} (recommended)
+Quêtes, sanctuaires, tours et coffres comptent pour tous. Sinon, chacun avance dans sa propre histoire.	Quests, shrines, towers and chests count for everyone. Otherwise, each player advances their own story.
+Coffres, objets posés et butin n'existent qu'une fois. Sinon, chacun reçoit le sien. Prévu pour deux joueurs.	Chests, placed items and loot exist only once. Otherwise, each gets their own. Meant for two players.
+Une cinématique lancée par l'un se joue chez ceux qui sont proches, et les dialogues importants attendent tout le monde.	A cutscene started by one plays for those nearby, and important dialogues wait for everyone.
+Un joueur éloigné est prévenu quand un combat important commence. Il choisit de venir ou non.	A distant player is told when an important fight starts. They choose whether to come.
+Les ennemis réapparaissent au même moment chez tous.	Enemies respawn at the same moment for everyone.
+Ses messages sont entendus par tous, chacun dans sa langue.	Her messages are heard by all, each in their own language.
+Voir le résumé	See summary
+Collez le code de votre ami, c'est tout.	Paste your friend's code, that is all.
+MON PSEUDO	MY NICKNAME
+CODE DE SESSION	SESSION CODE
+Coller	Paste
+REJOINDRE	JOIN
+Les règles de l'aventure sont automatiquement récupérées auprès de votre ami.	The adventure's rules are fetched from your friend automatically.
+Votre personnage et son inventaire arrivent aussi tout seuls. À votre première visite, l'hôte vous crée un personnage au niveau de son aventure, sans ses objets.	Your character and inventory arrive on their own too. On your first visit, the host creates a character at the level of their adventure, without their items.
+Gardez ce lanceur ouvert pendant toute la partie : la liaison passe par lui.	Keep this launcher open for the whole game: the link goes through it.
+JOUEURS	PLAYERS
+Code copié. À envoyer seulement à vos amis.	Code copied. Send it only to your friends.
+Aucune aventure ici : « Nouvelle » en crée une, ou importez une partie existante (page Mes aventures).	No adventure here: “New” creates one, or import an existing game (My adventures page).
+L'assistant d'installation s'en occupe.	The setup assistant takes care of it.
+Choisissez d'abord votre pseudo.	Choose your nickname first.
+Ouverture de la partie	Opening the game
+Recherche de l'adresse publique	Looking for the public address
+Partie ouverte. Donnez le code à vos amis, puis lancez le jeu quand vous voulez.	Game open. Give your friends the code, then launch the game whenever you like.
+Collez le code que l'hôte vous a donné.	Paste the code the host gave you.
+L'hôte de cette aventure n'a plus la même identité qu'avant.	The host of this adventure no longer has the same identity as before.
+C'est normal si {0} a changé de PC sans reprendre son identité. Sinon, quelqu'un d'autre utilise peut-être son code.	This is normal if {0:t} changed PC without bringing their identity. Otherwise, someone else may be using their code.
+votre ami	your friend
+Continuer ?	Continue?
+Chercher une mise à jour maintenant ?	Check for an update now?
+Connecté. L'hôte joue déjà.	Connected. The host is already playing.
+Connecté. Votre jeu pourra s'ouvrir dès que l'hôte aura lancé le sien.	Connected. Your game can open as soon as the host launches theirs.
+{0} a votre code et veut entrer, mais cette aventure est fermée aux nouveaux joueurs.	{0} has your code and wants in, but this adventure is closed to new players.
+L'ouvrir ? {0} n'aura qu'à cliquer de nouveau sur « REJOINDRE ».	Open it? {0} only has to click “JOIN” again.
+Aventure ouverte. Dites à {0} de cliquer de nouveau sur « REJOINDRE ».	Adventure opened. Tell {0} to click “JOIN” again.
+Le jeu s'est arrêté avec le code {0}. « Créer un rapport de bug » (Maintenance) rassemble les journaux.	The game stopped with code {0}. “Create a bug report” (Maintenance) gathers the logs.
+Partie terminée, tout est enregistré.	Game over, everything is saved.
+Partie terminée. L'hôte n'a pas encore confirmé votre dernière sauvegarde : elle est gardée ici et sera envoyée à la prochaine connexion.	Game over. The host has not confirmed your last save yet: it is kept here and will be sent at your next connection.
+Le jeu est lancé. Gardez ce lanceur ouvert.	The game is running. Keep this launcher open.
+Le jeu est encore ouvert. Sauvegardez et fermez-le d'abord : rien ne sera perdu.	The game is still open. Save and close it first: nothing will be lost.
+Fermer la partie pour tout le monde ?	Close the game for everyone?
+Partie quittée.	You left the game.
+Choisissez d'abord un autre joueur dans la liste.	First choose another player in the list.
+Bloquer {0} ?	Block {0}?
+Il quitte la partie et ne pourra plus revenir dans cette aventure. Son personnage est gardé ; vous pourrez le débloquer dans « Mes aventures ».	They leave the game and can no longer return to this adventure. Their character is kept; you can unblock them in “My adventures”.
+Retirer {0} de la partie ?	Remove {0} from the game?
+Il pourra revenir avec le code.	They can come back with the code.
+vous hébergez	you are hosting
+chez {0}	with {0}
+En jeu, {0}	In game, {0:t}
+{0} joueur{1} sur {2}, {3}	{0} player{1} of {2}, {3:t}
+(hôte)	(host)
+(vous)	(you)
+{0} ms	{0} ms
+{0} ms, par le relais	{0} ms, relayed
+{0} ms, direct	{0} ms, direct
+par le relais	relayed
+direct	direct
+MODE {0}, MODIFIABLE HORS PARTIE	{0:t} MODE, EDITABLE BETWEEN GAMES
+MODE {0}, CHOISI PAR L'HÔTE	{0:t} MODE, CHOSEN BY THE HOST
+Le code de cette aventure reste le même d'une fois sur l'autre.	This adventure's code stays the same from one time to the next.
+Serveur de rendez-vous joint. Liaison directe si vos box le permettent, relais chiffré sinon.	Rendezvous server reached. Direct link if your routers allow it, encrypted relay otherwise.
+Serveur de rendez-vous joint. Il ne propose pas de relais en ce moment.	Rendezvous server reached. It offers no relay right now.
+Serveur de rendez-vous injoignable : ce code long contient vos adresses. Il marche en réseau local, par VPN, ou avec un port ouvert.	Rendezvous server unreachable: this long code holds your addresses. It works on a local network, over VPN, or with an open port.
+JEU OUVERT	GAME OPEN
+ATTENTE DE L'HÔTE	WAITING FOR HOST
+Votre PC garde la version officielle du monde et de chaque personnage, avec une copie au début, à la fin et toutes les vingt minutes.	Your PC keeps the official world and every character, with a backup at the start, at the end and every twenty minutes.
+Les joueurs peuvent rejoindre et repartir à tout moment.	Players can join and leave at any time.
+Mod {0}, 2 à 8 joueurs.	Mod {0}, 2 to 8 players.
+Mod {0}.	Mod {0}.
+Personnage reçu et à jour.	Character received and up to date.
+Personnage en route…	Character on its way…
+Chaque sauvegarde du jeu part aussitôt chez l'hôte.	Every game save goes to the host right away.
+À la fin, attendez le message « tout est enregistré » avant de fermer le lanceur.	At the end, wait for “everything is saved” before closing the launcher.
+prépare la partie	getting the game ready
+en jeu	in game
+enregistre son personnage	saving their character
+prêt	ready
+synchronise son personnage	syncing their character
+déconnecté	disconnected
+connecté	connected
+réception de votre personnage	receiving your character
+plus de réponse	no more response
+connexion perdue, nouvel essai…	connection lost, retrying…
+connecté depuis un autre lanceur	connected from another launcher
+L'hôte n'accepte plus de nouveau joueur dans cette aventure.	The host no longer accepts new players in this adventure.
+Vous utilisez la même identité que l'hôte. Créez ou importez la vôtre (page Mon profil).	You use the same identity as the host. Create or import your own (My profile page).
+L'hôte a bloqué l'accès à cette aventure.	The host has blocked access to this adventure.
+Vos versions sont différentes : l'hôte a la {0}, vous avez la {1}. Mettez les deux lanceurs à jour.	Your versions differ: the host has {0}, you have {1}. Update both launchers.
+La partie est pleine ({0} joueurs).	The game is full ({0} players).
+La partie est pleine ({0} joueurs sur {1}).	The game is full ({0} of {1} players).
+L'hôte vous a retiré de la partie.	The host removed you from the game.
+L'hôte a fermé la partie.	The host closed the game.
+L'hôte ne répond plus.	The host no longer responds.
+L'identité de l'hôte n'est pas valide : connexion refusée.	The host's identity is not valid: connection refused.
+Ce code ouvre maintenant une autre aventure.	This code now opens another adventure.
+Connexion annulée : l'hôte de cette aventure n'est plus le même.	Connection cancelled: this adventure's host is no longer the same.
+L'hôte a restauré une version plus ancienne de votre personnage. Fermez le jeu, puis rejoignez de nouveau.	The host restored an older version of your character. Close the game, then join again.
+Le personnage reçu est incomplet. Réessayez.	The character received is incomplete. Try again.
+Sauvegarde pas encore acceptée par l'hôte : {0}	Save not yet accepted by the host: {0:t}
+message illisible	unreadable message
+identité non reçue	identity not received
+identité refusée	identity refused
+envoi illisible	unreadable upload
+# Rules
+Seamless	Seamless
+Survie coopérative	Co-op Survival
+Coopération libre	Free Co-op
+Personnalisé	Custom
+Vivez toute l'aventure ensemble dans un Hyrule partagé, avec chacun son équipement, son inventaire et ses récompenses.	Live the whole adventure together in a shared Hyrule, each with their own gear, inventory and rewards.
+Une aventure plus exigeante : chaque butin n'existe qu'une fois, à vous de le répartir.	A tougher adventure: each piece of loot exists only once, share it out yourselves.
+Le même monde et les mêmes ennemis, mais chacun avance dans sa propre histoire, à son rythme.	Same world and enemies, but each advances their own story, at their own pace.
+Vos propres règles, choisies dans les réglages avancés.	Your own rules, chosen in the advanced settings.
+Histoire	Story
+Commune : chaque étape compte pour tous, même absents.	Shared: each step counts for all, even if away.
+Chacun la sienne : quêtes, sanctuaires, tours.	Each their own: quests, shrines, towers.
+Cinématiques	Cutscenes
+Jouées ensemble quand vous êtes proches.	Played together when you are close.
+Chacun les siennes.	Each their own.
+Dialogues importants	Key dialogues
+Ils attendent l'accord de tous avant de commencer.	They wait for everyone to agree before starting.
+Chacun les siens, sans attendre.	Each their own, no waiting.
+Ennemis	Enemies
+Les mêmes pour tous, avec une vie commune.	Same for everyone, with shared health.
+Coffres	Chests
+Chacun les siens : ouvert chez l'un, il reste fermé chez l'autre.	Each their own: opened by one, still closed for others.
+Communs, un seul contenu : il va à celui qui ouvre.	Shared, one content: it goes to whoever opens.
+Communs : chacun reçoit le contenu, sur place ou plus tard.	Shared: everyone gets the content, now or later.
+Butin	Loot
+Un seul exemplaire, au premier qui le ramasse. Prévu pour deux joueurs.	One copy, first to pick it up. Meant for two players.
+Chacun le sien.	Each their own.
+Objets de quête	Quest items
+Toujours donnés à tous : orbes, paravoile, objets clés.	Always given to all: orbs, paraglider, key items.
+Chacun les siens.	Each their own.
+Inventaires	Inventories
+Chacun le sien, avec ses cœurs et son endurance.	Each their own, with their hearts and stamina.
+Combats de boss	Boss fights
+Les joueurs éloignés reçoivent une invitation.	Distant players get an invitation.
+Pas d'invitation : venez à pied.	No invitation: come on foot.
+Lune de sang	Blood Moon
+Commune, au même moment.	Shared, at the same time.
+Chacun la sienne.	Each their own.
+Voix de Zelda	Zelda's voice
+Entendue par tous, où que vous soyez.	Heard by all, wherever you are.
+Seulement chez celui qui la déclenche.	Only by whoever triggers it.
+Activés : attention à vos coups.	On: watch your swings.
+Désactivés.	Off.
+# Adventures page
+jamais	never
+à l'instant	just now
+il y a {0} min	{0} min ago
+aujourd'hui à {0}	today at {0}
+le {0} à {1}	on {0} at {1}
+moins d'une minute	less than a minute
+{0} min	{0} min
+{0} h {1}	{0} h {1}
+{0} s	{0} s
+Nouvelle partie, pas encore commencée.	New game, not started yet.
+Mode Expert	Master Mode
+Mode Normal	Normal Mode
+Mode {0}	{0:t} mode
+{0} cœurs	{0} hearts
+{0} sanctuaires	{0} shrines
+Aucune créature divine libérée	No Divine Beast freed
+aucune créature divine libérée	no Divine Beast freed
+{0} créature divine libérée	{0} Divine Beast freed
+{0} créatures divines libérées	{0} Divine Beasts freed
+Créatures divines : {0}	Divine Beasts: {0}
+endurance {0}	stamina {0}
+{0} rubis	{0} rupees
+{0} objets	{0} items
+jouée {0}, dernière fois {1}	played {0:t}, last {1:t}
+jouée {0}, jamais ouverte	played {0:t}, never opened
+jamais ouverte	never opened
+{0} joueur connu	{0} known player
+{0} joueurs connus	{0} known players
+Chaque aventure a son monde, ses joueurs et ses copies, dans son propre dossier.	Each adventure has its own world, players and backups, in its own folder.
+Nouvelle aventure	New adventure
+Importer…	Import…
+Renommer…	Rename…
+Exporter…	Export…
+Supprimer…	Delete…
+Copier maintenant	Back up now
+Copie faite : {0}	Backup made: {0}
+Revenir à une copie…	Restore a backup…
+JOUEURS DE CETTE AVENTURE	PLAYERS IN THIS ADVENTURE
+Revenir à une version…	Restore a version…
+Choisissez d'abord une aventure.	Choose an adventure first.
+Cette aventure est ouverte en ce moment : quittez d'abord la partie.	This adventure is open right now: leave the game first.
+Aucune aventure	No adventure
+Aventure illisible : {0}	Unreadable adventure: {0:t}
+Dernière sauvegarde du jeu : {0}	Last game save: {0}
+mod {0}	mod {0}
+{0} copie(s)	{0} backup(s)
+mot de passe	password
+fermée aux nouveaux	closed to newcomers
+identité {0}, version {1}	identity {0}, version {1}
+bloqué	blocked
+Pas encore de personnage enregistré.	No character saved yet.
+Débloquer	Unblock
+Vous partez d'une nouvelle partie. Pour continuer une partie existante, utilisez « Importer » dans Mes aventures.	You start a new game. To continue an existing one, use “Import” in My adventures.
+NOM DE L'AVENTURE	ADVENTURE NAME
+Aventure de {0}	{0}'s adventure
+Aventure créée.	Adventure created.
+Ma partie co-op des versions précédentes	My co-op game from earlier versions
+Partie Savage Wind Co-op	Savage Wind Co-op game
+Partie solo Savage Wind	Savage Wind solo game
+Une aventure exportée…	An exported adventure…
+archive .zip faite par « Exporter », ou copie d'une aventure	.zip made by “Export”, or a backup of an adventure
+Un dossier de sauvegarde…	A save folder…
+celui qui contient « save_0 » (par exemple votre copie de la console)	the one containing “save_0” (for example your copy from the console)
+Importer une aventure	Import an adventure
+L'original n'est que lu : il reste intact, quoi qu'il arrive.	The original is only read: it stays intact, whatever happens.
+Archive d'aventure	Adventure archive
+Aventures (*.zip)|*.zip	Adventures (*.zip)|*.zip
+Dossier qui contient « save_0 »	Folder containing “save_0”
+Mon aventure	My adventure
+Notre aventure	Our adventure
+Aventure importée. L'original n'a pas été modifié.	Adventure imported. The original was not modified.
+Renommer	Rename
+Exporter l'aventure	Export the adventure
+Aventure (*.zip)|*.zip	Adventure (*.zip)|*.zip
+Export de l'aventure	Exporting the adventure
+Aventure exportée, sans son code ni son mot de passe.	Adventure exported, without its code or password.
+Supprimer « {0} », son monde et le personnage de ses {1} joueur(s) ?	Delete “{0}”, its world and the characters of its {1} player(s)?
+Une copie complète est d'abord gardée dans les données du lanceur.	A full backup is first kept in the launcher data.
+Aventure supprimée. Copie gardée : {0}	Adventure deleted. Backup kept: {0}
+faite {0}	made {0:t}
+au début d'une partie	at the start of a session
+à la fin d'une partie	at the end of a session
+pendant une partie	during a session
+avant un retour en arrière	before a restore
+à l'import	on import
+à votre demande	at your request
+Revenir à une copie	Restore a backup
+Le monde et tous les personnages reviennent ensemble à ce moment. L'état actuel est d'abord copié.	The world and all characters go back to that moment together. The current state is backed up first.
+Retour à la copie	Restoring the backup
+Aventure revenue à cette copie. L'état précédent est gardé dans la liste.	Adventure restored to that backup. The previous state is kept in the list.
+Choisissez d'abord un joueur.	Choose a player first.
+{0} est connecté. Attendez qu'il ait quitté la partie.	{0} is connected. Wait until they have left the game.
+Versions de {0}	Versions of {0}
+Le joueur recevra cette version à sa prochaine connexion. L'actuelle reste dans la liste.	The player gets this version at their next connection. The current one stays in the list.
+Version {0}	Version {0}
+remplacée le {0} à {1}	replaced on {0} at {1}
+Version remise. {0} la recevra à sa prochaine connexion.	Version restored. {0} will receive it at their next connection.
+Il ne pourra plus rejoindre cette aventure. Son personnage est gardé.	They can no longer join this adventure. Their character is kept.
+# Profile
+Qui vous êtes pour les autres joueurs, et la langue de votre jeu.	Who you are to other players, and your game's language.
+PSEUDO	NICKNAME
+LANGUE DU JEU	GAME LANGUAGE
+Chaque joueur garde sa langue : les textes et les voix sont lus dans ses propres fichiers.	Each player keeps their language: text and voices are read from their own files.
+Réglages d'affichage	Display settings
+Réglages réseau	Network settings
+MON IDENTITÉ	MY IDENTITY
+C'est elle, et non le pseudo, qui retrouve votre personnage chez l'hôte. Personne ne peut la prendre sans son fichier : elle est protégée sur ce PC par votre compte Windows.	This, not the nickname, finds your character on the host. Nobody can take it without its file: it is protected on this PC by your Windows account.
+Vous changez de PC, ou vous réinstallez Windows ? Exportez-la d'abord, puis importez-la sur l'autre PC.	Changing PC or reinstalling Windows? Export it first, then import it on the other PC.
+Exporter mon identité…	Export my identity…
+Importer une identité…	Import an identity…
+Gardez ce fichier et son mot de passe comme une clé : avec les deux, on joue à votre place. Si vous perdez tout, l'hôte garde votre ancien personnage, mais ne peut pas prouver qu'il est à vous.	Guard this file and its password like a key: with both, someone can play as you. If you lose everything, the host keeps your old character but cannot prove it is yours.
+illisible	unreadable
+Obligatoire pour jouer. 23 lettres au plus.	Required to play. 23 letters at most.
+Affiché au-dessus de votre personnage, dans le salon, les notifications et les invitations.	Shown above your character, in the lobby, notifications and invitations.
+Exporter mon identité	Export my identity
+Choisissez un mot de passe d'au moins 8 caractères. Il sera demandé pour importer ce fichier.	Choose a password of at least 8 characters. It is asked for when importing this file.
+LE MÊME, ENCORE UNE FOIS	THE SAME, ONCE AGAIN
+Les deux mots de passe sont différents.	The two passwords differ.
+Choisissez au moins 8 caractères.	Choose at least 8 characters.
+Fichier d'identité	Identity file
+Identité (*.seamless-id)|*.seamless-id	Identity (*.seamless-id)|*.seamless-id
+Mon identité BOTW.seamless-id	My BOTW identity.seamless-id
+Identité exportée. Rangez ce fichier en lieu sûr.	Identity exported. Store this file somewhere safe.
+Importer une identité	Import an identity
+MOT DE PASSE DU FICHIER	FILE PASSWORD
+C'est déjà votre identité.	This is already your identity.
+Remplacer l'identité de ce PC ({0}) par {1} ?	Replace this PC's identity ({0}) with {1}?
+Les personnages déjà créés avec l'identité actuelle ne seront plus retrouvés par les hôtes. Exportez-la d'abord si vous avez joué avec.	Hosts will no longer find characters created with the current identity. Export it first if you have played with it.
+Identité importée : vos personnages vous attendent chez leurs hôtes.	Identity imported: your characters are waiting on their hosts.
+# Setup page
+prod.keys de votre console	prod.keys from your console
+Dossier d'installation	Installation folder
+INSTALLER	INSTALL
+REPRENDRE	RESUME
+RÉINSTALLER	REINSTALL
+À partir de votre propre copie du jeu. Tout se fait sur ce PC ; vos fichiers d'origine ne sont ni modifiés, ni supprimés, ni envoyés.	From your own copy of the game. All on this PC; your original files are not modified, deleted or sent.
+1.  MES FICHIERS DU JEU (NSP OU XCI)	1.  MY GAME FILES (NSP OR XCI)
+Glissez un NSP complet ou des fichiers séparés	Drop a full NSP or separate files
+Jeu + mise à jour 1.9.0 + DLC facultatifs	Game + update 1.9.0 + optional DLC
+Choisir un dossier…	Choose a folder…
+Tout retirer	Remove all
+2.  MES CLÉS (PROD.KEYS)	2.  MY KEYS (PROD.KEYS)
+Parcourir…	Browse…
+Le fichier que vous avez extrait de votre console. Il est lu sur ce PC pour ouvrir vos NSP : jamais copié, jamais envoyé, jamais mis dans un rapport. Le lanceur n'en fournit pas et n'en télécharge pas.	Extracted from your console, read only on this PC to open your NSPs: never copied or sent. The launcher does not provide or download it.
+3.  OÙ INSTALLER	3.  WHERE TO INSTALL
+Comptez 15 à 40 minutes la première fois selon le PC, puis plus jamais. Vous pouvez arrêter et reprendre.	Allow 15 to 40 minutes the first time, depending on the PC, then never again. You can stop and resume.
+Moteur : Savage Wind {0}, téléchargé chez son auteur.	Engine: Savage Wind {0}, from its author.
+J'ai déjà un Savage Wind prêt…	I already have Savage Wind…
+Votre jeu, sa mise à jour et ses DLC	Your game, its update and its DLC
+Fichiers de jeu (*.nsp;*.xci)|*.nsp;*.xci|Tous les fichiers|*.*	Game files (*.nsp;*.xci)|*.nsp;*.xci|All files|*.*
+Dossier qui contient vos fichiers NSP ou XCI	Folder containing your NSP or XCI files
+Votre fichier prod.keys	Your prod.keys file
+Clés (*.keys)|*.keys|Tous les fichiers|*.*	Keys (*.keys)|*.keys|All files|*.*
+Dossier où installer le jeu (vide ou nouveau)	Folder to install the game in (empty or new)
+BOTW Seamless Coop	BOTW Seamless Coop
+Aucun fichier NSP ou XCI trouvé ici.	No NSP or XCI file found here.
+Indiquez maintenant votre fichier prod.keys : sans lui, vos NSP ne peuvent pas être ouverts.	Now select your prod.keys file: without it, your NSPs cannot be opened.
+Lecture de vos fichiers	Reading your files
+Le DLC sera installé. Jouer ses quêtes à plusieurs est encore expérimental.	The DLC will be installed. Playing its quests together is still experimental.
+Pas de DLC : le jeu marche sans.	No DLC: the game works without it.
+Tous les fichiers nécessaires sont là.	All the required files are here.
+Installation en cours	Installing
+Jeu installé et prêt	Game installed and ready
+Installation à reprendre	Setup to resume
+Jeu pas encore installé	Game not installed yet
+Rien à refaire ici. Vos fichiers NSP ne servent plus au lancement ; gardez-les pour une éventuelle réinstallation.	Nothing to redo here. Your NSPs are not needed to launch; keep them in case you reinstall.
+{0} libres sur {1}	{0:t} free on {1}
+environ {0} nécessaires, dont 5 Go seulement pendant l'installation.	about {0:t} needed, 5 GB of it only during installation.
+Dossier non valide.	Invalid folder.
+Le jeu est prêt.	The game is ready.
+Il ne reste qu'à choisir votre pseudo.	You only need to choose your nickname.
+Vous pouvez héberger ou rejoindre une partie.	You can host or join a game.
+Recherche de Savage Wind	Looking for Savage Wind
+version non compatible (il faut la {0})	incompatible version ({0} is required)
+prêt à l'emploi	ready to use
+Un autre dossier…	Another folder…
+celui qui contient savagewind.exe	the one containing savagewind.exe
+Utiliser un Savage Wind existant	Use an existing Savage Wind
+Le mod s'installe à côté, dans son propre dossier. Vos sauvegardes solo ne changent pas.	The mod installs alongside, in its own folder. Your solo saves do not change.
+Dossier qui contient savagewind.exe	Folder containing savagewind.exe
+Ce Savage Wind n'est pas la version {0}, la seule compatible avec ce mod. Laissez l'assistant en installer une à part : la vôtre restera intacte.	This Savage Wind is not version {0}, the only one compatible with this mod. Let the assistant install a separate one: yours stays intact.
+Savage Wind existant utilisé.	Using your existing Savage Wind.
+# Core errors and progress
+{0} Go	{0} GB
+{0} Mo	{0} MB
+{0} Ko	{0} KB
+Le lanceur est déjà ouvert.	The launcher is already open.
+Le lanceur ne peut pas écrire ses réglages dans :	The launcher cannot write its settings in:
+Le lanceur a rencontré une erreur :	The launcher hit an error:
+Le détail est dans launcher.log.	Details are in launcher.log.
+Désinstaller le lanceur BOTW Seamless Coop ?	Uninstall the BOTW Seamless Coop launcher?
+Le mod et vos sauvegardes co-op, dans le dossier de Savage Wind, sont gardés. Pour retirer aussi le mod, utilisez d'abord « Retirer le mod » dans Maintenance.	The mod and your co-op saves, in the Savage Wind folder, are kept. To remove the mod too, first use “Remove the mod” in Maintenance.
+Donnez un nom à l'aventure.	Give the adventure a name.
+Archive anormalement grande : refusée.	Abnormally large archive: refused.
+Fermez le jeu avant de restaurer une aventure.	Close the game before restoring an adventure.
+Cette archive n'est pas une aventure.	This archive is not an adventure.
+Cette copie vient d'une autre aventure. Utilisez « Importer ».	This backup comes from another adventure. Use “Import”.
+Cette archive n'est pas une aventure exportée par ce lanceur.	This archive is not an adventure exported by this launcher.
+Ce dossier ne contient pas de sauvegarde du jeu (game_data.sav).	This folder has no game save (game_data.sav).
+Cette sauvegarde ne peut pas être utilisée : {0}.	This save cannot be used: {0:t}.
+Fermez le jeu avant de supprimer une aventure.	Close the game before deleting an adventure.
+sauvegarde illisible (version ou taille inattendue)	unreadable save (unexpected version or size)
+sauvegarde incomplète	incomplete save
+sauvegarde abîmée	damaged save
+sauvegarde sans « {0} »	save without “{0}”
+cœurs impossibles	impossible hearts
+rubis impossibles	impossible rupees
+endurance impossible	impossible stamina
+sac illisible	unreadable inventory
+quantité impossible	impossible quantity
+emplacement {0} illisible : {1}	slot {0} unreadable: {1:t}
+fichier raccourci pendant la lecture	file shortened while reading
+la sauvegarde change sans arrêt	the save keeps changing
+trop de fichiers	too many files
+fichier refusé	file refused
+sauvegarde de taille inattendue	save of unexpected size
+bloc incomplet	incomplete block
+empreinte différente : {0}	different checksum: {0}
+sauvegarde reçue incomplète	incomplete save received
+sauvegarde périmée (version {0}, l'hôte a la {1})	outdated save (version {0}, the host has {1})
+sauvegarde refusée : {0}	save refused: {0:t}
+la sauvegarde relue est différente	the save read back differs
+personnage sans copie lisible : {0}	character with no readable backup: {0:t}
+Choisissez un mot de passe d'au moins 8 caractères : qui a ce fichier et ce mot de passe peut jouer à votre place.	Choose a password of at least 8 characters: anyone with this file and password can play as you.
+Ce fichier n'est pas une identité exportée par ce lanceur.	This file is not an identity exported by this launcher.
+Mot de passe incorrect, ou fichier abîmé.	Wrong password, or damaged file.
+Ce fichier d'identité est abîmé.	This identity file is damaged.
+Indiquez d'abord le dossier de Savage Wind dans les paramètres.	First set the Savage Wind folder in the settings.
+Aucune version du mod n'est disponible : rien n'est encore publié et ce lanceur a été copié sans son dossier « mod ». Reprenez l'archive complète.	No mod version is available: nothing is published yet and this launcher was copied without its “mod” folder. Get the full archive again.
+Le jeu est ouvert. Fermez-le avant d'installer ou de mettre à jour.	The game is open. Close it before installing or updating.
+Quittez la partie avant d'installer ou de mettre à jour.	Leave the game before installing or updating.
+Le mod installé ({0}) est plus récent que celui à portée ({1}). Vérifiez votre connexion internet, puis recommencez.	The installed mod ({0}) is newer than the one available ({1}). Check your internet connection, then try again.
+Le jeu est ouvert. Fermez-le avant de mettre à jour.	The game is open. Close it before updating.
+Quittez la partie avant de mettre à jour.	Leave the game before updating.
+Aucune version précédente n'est gardée sur ce PC.	No previous version is kept on this PC.
+Indiquez l'adresse de l'hôte ou son code de session.	Enter the host's address or session code.
+L'hôte a une autre version du mod (protocole {0}, le vôtre est {1}). Les deux joueurs doivent installer la même version.	The host has another mod version (protocol {0}, yours is {1}). Both players must install the same version.
+Le mod n'est pas installé.	The mod is not installed.
+Le port UDP {0} est déjà utilisé par un autre programme. Choisissez-en un autre dans « Multijoueur ».	UDP port {0} is already used by another program. Choose another one in “Multiplayer”.
+Le jeu est déjà ouvert.	The game is already open.
+Préparation	Preparing
+Préparation à partir de vos fichiers du jeu : {0}	Preparing from your game files: {0}
+La préparation du mod a échoué.	Preparing the mod failed.
+Aucun détail.	No details.
+Prêt	Ready
+Impossible d'écrire le journal du jeu dans {0}	Cannot write the game log in {0}
+Windows n'a pas pu démarrer le jeu : {0}	Windows could not start the game: {0}
+Le jeu s'est fermé tout de suite. Son journal : {0}	The game closed right away. Its log: {0}
+{0}/s	{0:t}/s
+reste {0}	{0:t} left
+{0} : {1} sur {2}	{0:t}: {1:t} of {2:t}
+« {0} » est compressé. Décompressez-le en NSP d'abord.	“{0}” is compressed. Decompress it to NSP first.
+« {0} » est illisible : {1}	“{0}” is unreadable: {1:t}
+Il manque le jeu de base (Breath of the Wild, NSP ou XCI).	The base game is missing (Breath of the Wild, NSP or XCI).
+Il manque la mise à jour 1.9.0 du jeu (NSP).	The game's update 1.9.0 is missing (NSP).
+La mise à jour fournie ({0}) n'est pas prise en charge : il faut la 1.9.0.	The update provided ({0}) is not supported: 1.9.0 is required.
+Le fichier de mise à jour est inattendu : utilisez la mise à jour 1.9.0 d'origine.	The update file is unexpected: use the original 1.9.0 update.
+Un seul des deux DLC est fourni : le jeu n'active leur contenu que si les deux sont présents.	Only one of the two DLCs is provided: the game enables their content only if both are present.
+Lecture du contenu du jeu	Reading the game contents
+Préparation des fichiers du jeu	Preparing the game files
+Votre copie du jeu est abîmée : « {0} » ne correspond pas à l'original, et le jeu en a besoin. Refaites la copie depuis votre console.	Your copy of the game is damaged: “{0}” does not match the original, and the game needs it. Copy it again from your console.
+Écriture impossible : {0}	Cannot write: {0}
+Votre copie du jeu a un petit défaut, sans danger pour la partie : un son ou une image peut sauter. Pour le corriger, refaites la copie depuis votre console.	Your copy of the game has a small flaw, harmless for play: a sound or picture may skip. To fix it, copy it again from your console.
+Votre copie du jeu a {0} petits défauts, sans danger pour la partie : un son ou une image peut sauter. Pour le corriger, refaites la copie depuis votre console.	Your copy of the game has {0} small flaws, harmless for play: a sound or picture may skip. To fix it, copy it again from your console.
+Il faut un Windows 64 bits.	64-bit Windows is required.
+Vulkan est absent de ce PC. Installez le dernier pilote de votre carte graphique (NVIDIA, AMD ou Intel), puis réessayez.	Vulkan is missing on this PC. Install the latest graphics driver (NVIDIA, AMD or Intel), then try again.
+Choisissez un dossier sur un disque de ce PC, pas sur le réseau.	Choose a folder on a drive of this PC, not on the network.
+Ce disque n'est pas prêt : {0}	This drive is not ready: {0}
+Ce dossier contient déjà autre chose. Choisissez un dossier vide ou nouveau.	This folder already contains something else. Choose an empty or new folder.
+Il manque de la place sur {0} : {1} libres, {2} nécessaires.	Not enough space on {0}: {1:t} free, {2:t} needed.
+Impossible d'écrire dans ce dossier : {0}	Cannot write in this folder: {0}
+Le jeu est ouvert. Fermez-le avant l'installation.	The game is open. Close it before installing.
+Vérification du PC et de vos fichiers	Checking the PC and your files
+Ce dossier contient un autre Savage Wind (version différente ou incomplète). Choisissez un dossier nouveau : le vôtre reste intact.	This folder holds another Savage Wind (different or incomplete). Choose a new folder: yours stays intact.
+Moteur Savage Wind {0}	Savage Wind engine {0}
+Installation du moteur	Installing the engine
+Le moteur n'est pas complet après l'installation. Un antivirus a peut-être retiré un fichier : regardez son historique, puis réessayez.	The engine is incomplete after installation. An antivirus may have removed a file: check its history, then try again.
+Adaptation du jeu à ce PC : {0} %	Adapting the game to this PC: {0} %
+{0} min {1} s écoulées (étape longue, une seule fois)	{0} min {1} s elapsed (long step, only once)
+La préparation du jeu a échoué. Ce qui est déjà fait est gardé : vous pouvez réessayer.	Preparing the game failed. What is done is kept: you can try again.
+Votre version de Savage Wind n'est pas compatible (bibliothèque {0} ; le mod attend {1}). Mettez Savage Wind à jour, démarrez-le une fois, puis réessayez.	Your Savage Wind version is not compatible (library {0}; the mod expects {1}). Update Savage Wind, start it once, then try again.
+Ce dossier ne contient pas Savage Wind (savagewind.exe).	This folder does not contain Savage Wind (savagewind.exe).
+Savage Wind est incomplet : il manque {0}. Réinstallez-le depuis son archive d'origine.	Savage Wind is incomplete: {0} is missing. Reinstall it from its original archive.
+Savage Wind n'a pas encore vos fichiers du jeu. Ouvrez-le une fois : il vous demandera votre propre copie de Breath of the Wild (1.9.0) et préparera ses fichiers.	Savage Wind does not have your game files yet. Open it once: it will ask for your own copy of Breath of the Wild (1.9.0) and prepare them.
+Le jeu n'est pas encore installé	The game is not installed yet
+Dossier illisible : {0}	Unreadable folder: {0:t}
+Vérification de l'archive	Checking the archive
+L'archive du mod est abîmée ou modifiée (somme SHA-256 différente). Rien n'a été changé.	The mod archive is damaged or altered (different SHA-256). Nothing was changed.
+Décompression	Extracting
+L'archive du mod est incomplète ({0}). Rien n'a été changé.	The mod archive is incomplete ({0}). Nothing was changed.
+Liste de contrôle	Check list
+Mise en place	Putting in place
+Mod installé	Mod installed
+Windows refuse l'écriture dans « {0} ». Déplacez Savage Wind dans un dossier à vous (Documents, par exemple) ou corrigez les droits de ce dossier.	Windows refuses writing in “{0}”. Move Savage Wind to a folder of your own (Documents, for example) or fix this folder's permissions.
+Le jeu est ouvert. Fermez-le avant d'installer, de mettre à jour ou de réparer.	The game is open. Close it before installing, updating or repairing.
+Espace disque insuffisant sur {0} : {1} libres, {2} nécessaires.	Not enough disk space on {0}: {1:t} free, {2:t} needed.
+Archive anormalement grande : installation refusée.	Abnormally large archive: installation refused.
+Archive du mod inattendue. Rien n'a été changé.	Unexpected mod archive. Nothing was changed.
+Archive illisible : {0}	Unreadable archive: {0:t}
+Archive refusée : elle contient un chemin interdit.	Archive refused: it contains a forbidden path.
+Fichier abîmé dans l'archive : {0}. Rien n'a été changé.	Damaged file in the archive: {0}. Nothing was changed.
+Un fichier du mod est utilisé par un autre programme. L'ancienne version a été remise en place.	A mod file is in use by another program. The old version was put back.
+Vérification des fichiers	Verifying files
+Vérification terminée	Verification finished
+Fermez le jeu avant de restaurer une sauvegarde.	Close the game before restoring a save.
+Cette archive ne contient pas de sauvegarde co-op.	This archive has no co-op save.
+Fermez le jeu avant d'importer une sauvegarde.	Close the game before importing a save.
+La restauration a échoué ; votre profil actuel a été remis en place.	Restoring failed; your current profile was put back.
+Adresse illisible. Exemple : 192.168.1.20 ou 192.168.1.20:47000, ou un code de session.	Unreadable address. Example: 192.168.1.20 or 192.168.1.20:47000, or a session code.
+Le port doit être entre 1 et 65535.	The port must be between 1 and 65535.
+Adresse IP illisible : {0}	Unreadable IP address: {0}
+Aucune adresse réseau sur ce PC.	No network address on this PC.
+Mot de passe trop long pour un code de session (32 caractères au plus).	Password too long for a session code (32 characters at most).
+Code de session illisible : vérifiez qu'il est complet.	Unreadable session code: check that it is complete.
+Ce code vient d'une version plus récente du lanceur.	This code comes from a newer launcher.
+Le nom « {0} » est inconnu.	The name “{0}” is unknown.
+Adresse {0} ({1}, {2})	Address {0} ({1:t}, {2})
+Un VPN de confidentialité est actif ({0}). Il empêche souvent les autres de vous rejoindre : coupez-le pour héberger.	A privacy VPN is active ({0}). It often stops others from joining you: turn it off to host.
+Le jeu héberge sur le port UDP {0} : {1} joueur(s) sur {2}.	The game is hosting on UDP port {0}: {1} of {2} player(s).
+Le jeu est ouvert mais n'héberge pas sur le port UDP {0}.	The game is open but not hosting on UDP port {0}.
+Port UDP {0} libre.	UDP port {0} free.
+Port UDP {0} déjà utilisé par un autre programme : choisissez-en un autre.	UDP port {0} already used by another program: choose another.
+Le pare-feu Windows laisse entrer le jeu.	Windows Firewall lets the game in.
+Le pare-feu Windows bloque le jeu : une règle d'interdiction existe. Supprimez-la dans « Pare-feu Windows Defender », règles de trafic entrant.	Windows Firewall blocks the game: a blocking rule exists. Delete it in “Windows Defender Firewall”, inbound rules.
+Aucune règle de pare-feu pour le jeu : Windows demandera à la première partie hébergée. Le bouton « Autoriser le jeu » la crée maintenant.	No firewall rule for the game: Windows will ask at your first hosted game. The “Allow the game” button creates it now.
+État du pare-feu Windows illisible.	Windows Firewall state unreadable.
+Votre box n'ouvre pas de port toute seule (UPnP). Ce n'est pas un problème avec un code court : la liaison passe par le serveur de rendez-vous, directe ou relayée. Un code long demanderait d'ouvrir le port UDP {0}.	Your router does not open ports by itself (UPnP). That is fine with a short code: the link goes through the rendezvous server, direct or relayed. A long code would need UDP port {0} opened.
+La box répond en UPnP mais ne donne pas son adresse publique.	The router answers UPnP but does not give its public address.
+Votre opérateur partage votre adresse publique (CGNAT) ou une deuxième box est en place : on ne peut pas vous rejoindre directement par internet. Utilisez un VPN, ou laissez un autre joueur héberger.	Your provider shares your public address (CGNAT) or there is a second router: nobody can reach you directly over the internet. Use a VPN, or let another player host.
+La box répond en UPnP et a une adresse publique : le jeu lui demandera d'ouvrir le port. Seul l'essai d'un ami depuis chez lui le confirme.	The router answers UPnP and has a public address: the game will ask it to open the port. Only a friend trying from their home confirms it.
+VPN entre amis détecté : le code de session contient aussi son adresse.	VPN between friends detected: the session code also holds its address.
+Pas de VPN entre amis (Tailscale, ZeroTier) : facultatif.	No VPN between friends (Tailscale, ZeroTier): optional.
+Le fichier de clés est introuvable. Choisissez le fichier « prod.keys » de votre console.	Key file not found. Choose your console's “prod.keys” file.
+Ce fichier est trop grand pour être un « prod.keys ».	This file is too big to be a “prod.keys”.
+Ce fichier ne contient pas les clés attendues (« header_key » manque). Choisissez le « prod.keys » complet de votre console.	This file lacks the expected keys (“header_key” missing). Choose your console's full “prod.keys”.
+Fichier du jeu incomplet ou abîmé.	Incomplete or damaged game file.
+Fichier du jeu incomplet : {0}	Incomplete game file: {0}
+Mise à jour du jeu illisible.	Unreadable game update.
+Contenu du jeu illisible.	Unreadable game contents.
+Votre copie du jeu est abîmée : une partie ne correspond pas à l'original. Refaites la copie depuis votre console.	Your copy of the game is damaged: part of it does not match the original. Copy it again from your console.
+Ce fichier n'est pas un NSP lisible (en-tête inattendu).	This file is not a readable NSP (unexpected header).
+Ce fichier du jeu est abîmé.	This game file is damaged.
+Ce fichier est trop petit pour être un fichier du jeu.	This file is too small to be a game file.
+Cette image de cartouche est incomplète.	This cartridge image is incomplete.
+Contenu du jeu illisible : la clé ou la mise à jour ne correspond pas.	Unreadable game contents: the key or update does not match.
+Vos clés n'ouvrent pas ce fichier du jeu. Vérifiez que « prod.keys » vient de votre console et qu'il est complet.	Your keys do not open this game file. Check that “prod.keys” comes from your console and is complete.
+Ce fichier du jeu n'a pas son ticket. Refaites une copie complète de votre jeu (NSP avec ticket), ou placez votre « title.keys » à côté de « prod.keys ».	This game file has no ticket. Make a full copy of your game (NSP with ticket), or put your “title.keys” next to “prod.keys”.
+Votre « prod.keys » est trop ancien pour ce fichier (génération {0}). Relisez les clés de votre console.	Your “prod.keys” is too old for this file (generation {0}). Dump your console's keys again.
+Ce fichier du jeu utilise une protection non prise en charge.	This game file uses an unsupported protection.
+Fichier du jeu inattendu : {0}	Unexpected game file: {0}
+Vos clés n'ouvrent pas ce fichier du jeu. Le ticket ou « prod.keys » ne correspond pas.	Your keys do not open this game file. The ticket or “prod.keys” does not match.
+Il manque le jeu de base : la mise à jour seule ne suffit pas.	The base game is missing: the update alone is not enough.
+Jeu de base	Base game
+Mise à jour {0}	Update {0}
+DLC 1, Les épreuves légendaires	DLC 1, The Master Trials
+DLC 2, L'ode aux Prodiges	DLC 2, The Champions' Ballad
+n° {0}	no. {0}
+« {0} » n'est pas une copie complète d'un jeu Switch.	“{0}” is not a full copy of a Switch game.
+Description du jeu illisible.	Unreadable game description.
+Description du jeu incomplète.	Incomplete game description.
+« {0} » est un autre jeu : il est ignoré.	“{0}” is another game: ignored.
+Liste de contenus incomplète.	Incomplete content list.
+« {0} » est incomplet : il manque une partie du jeu.	“{0}” is incomplete: part of the game is missing.
+« {0} » est incomplet : le programme du jeu manque.	“{0}” is incomplete: the game program is missing.
+Votre personnage n'est pas encore arrivé.	Your character has not arrived yet.
+Quittez la partie avant de changer d'identité.	Leave the game before changing identity.
+Choisissez d'abord votre pseudo (page Mon profil).	Choose your nickname first (My profile page).
+Une partie est déjà ouverte : quittez-la d'abord.	A game is already open: leave it first.
+Ce code n'est pas complet. Il ressemble à « ABC234-DEFGH-JKLMN » : copiez-le en entier.	This code is incomplete. It looks like “ABC234-DEFGH-JKLMN”: copy all of it.
+Ce code court demande le serveur de rendez-vous, que ce lanceur ne connaît pas encore. Connectez-vous à internet et cherchez les mises à jour, ou demandez le code long à l'hôte.	This short code needs the rendezvous server, which this launcher does not know yet. Go online and check for updates, or ask the host for the long code.
+Aucun serveur de rendez-vous connu : cherchez les mises à jour une fois.	No known rendezvous server: check for updates once.
+Le serveur de rendez-vous répond.	The rendezvous server answers.
+Le serveur de rendez-vous ne répond pas.	The rendezvous server does not answer.
+Le serveur de rendez-vous répond et propose son relais.	The rendezvous server answers and offers its relay.
+Le serveur de rendez-vous répond, sans relais pour le moment.	The rendezvous server answers, with no relay for now.
+Le serveur de rendez-vous ne répond pas : une box ou un antivirus bloque peut-être l'UDP sortant. Un code long reste possible en réseau local.	The rendezvous server does not answer: a router or antivirus may block outgoing UDP. A long code still works on a local network.
+Ce code court a besoin du serveur de rendez-vous, qui n'est pas configuré dans ce lanceur. Demandez à l'hôte son code long « SEAM-… ».	This short code needs the rendezvous server, which is not set in this launcher. Ask the host for their long “SEAM-…” code.
+Aucune partie ouverte avec ce code. L'hôte a-t-il lancé son aventure ? Le code a peut-être changé.	No open game with this code. Has the host started their adventure? The code may have changed.
+Le serveur de rendez-vous est complet. Réessayez dans quelques minutes.	The rendezvous server is full. Try again in a few minutes.
+Trop de codes inconnus essayés : attendez une minute.	Too many unknown codes tried: wait a minute.
+Recherche de la partie	Looking for the game
+Ouverture d'un chemin direct	Opening a direct path
+Connexion par le relais	Connecting through the relay
+Connexion directe	Direct connection
+Le serveur de rendez-vous ne répond pas. Demandez à l'hôte son code long « SEAM-… », ou réessayez plus tard.	The rendezvous server does not answer. Ask the host for their long “SEAM-…” code, or try again later.
+Le serveur de rendez-vous n'a pas trouvé la partie.	The rendezvous server did not find the game.
+L'hôte ne répond pas. Sa partie est peut-être fermée, ou un pare-feu bloque la connexion.	The host does not answer. Their game may be closed, or a firewall blocks the connection.
+L'hôte ne répond pas. Sa partie est peut-être fermée, ou un pare-feu bloque la connexion (et aucun relais n'est disponible).	The host does not answer. Their game may be closed, or a firewall blocks the connection (and no relay is available).
+Mot de passe incorrect (ou code mal recopié). Demandez-les à l'hôte.	Wrong password (or mistyped code). Ask the host for both.
+Code incorrect : vérifiez-le caractère par caractère.	Wrong code: check it character by character.
+La version {0} n'est pas signée par le projet : elle est ignorée.	Version {0} is not signed by the project: ignored.
+La version {0} annonce un autre numéro dans son manifeste : elle est ignorée.	Version {0} states another number in its manifest: ignored.
+Le flux d'essai doit être sur ce PC (127.0.0.1).	The test feed must be on this PC (127.0.0.1).
+GitHub limite les demandes pour le moment. Réessayez dans une heure.	GitHub is limiting requests for now. Try again in an hour.
+Le serveur des mises à jour répond {0}.	The update server answers {0}.
+Réponse trop grande du serveur des mises à jour.	Response from the update server is too large.
+Serveur des mises à jour injoignable. Vérifiez votre connexion.	Update server unreachable. Check your connection.
+Le serveur des mises à jour ne répond pas.	The update server does not answer.
+Le fichier reçu est abîmé ou modifié (SHA-256 différent) : il est refusé.	The downloaded file is damaged or altered (different SHA-256): refused.
+Téléchargement coupé : {0}	Download interrupted: {0:t}
+Ce qui est déjà reçu est gardé : réessayez pour continuer.	What was received is kept: try again to continue.
+Téléchargement refusé ({0}).	Download refused ({0}).
+Téléchargement	Downloading
+aucune donnée depuis 30 secondes	no data for 30 seconds
+connexion fermée avant la fin	connection closed before the end
+Le fichier reçu est plus grand qu'annoncé : il est refusé.	The downloaded file is larger than announced: refused.
+Version illisible : {0}	Unreadable version: {0}
+manifeste : fichier mal décrit	manifest: badly described file
+manifeste illisible	unreadable manifest
+manifeste d'un format plus récent : mettez le lanceur à jour à la main	newer manifest format: update the launcher by hand
+manifeste sans mod	manifest without mod
+manifeste : version illisible	manifest: unreadable version
+Windows refuse d'écrire dans le dossier du lanceur. Déplacez-le dans un dossier à vous (Documents, par exemple), puis recommencez.	Windows refuses writing in the launcher folder. Move it to a folder of your own (Documents, for example), then try again.
+La mise à jour n'a pas pu démarrer : un antivirus bloque peut-être le lanceur. Rien n'a été changé.	The update could not start: an antivirus may block the launcher. Nothing was changed.
+la nouvelle version ne s'est pas ouverte sur ce PC	the new version did not open on this PC
+le lanceur est resté ouvert	the launcher stayed open
+le jeu est ouvert	the game is open
+le fichier téléchargé a changé	the downloaded file changed
+la copie est abîmée	the copy is damaged
+Chemin hors du dossier : {0}	Path outside the folder: {0}
+valeur sur plusieurs lignes	value over several lines
+JSON : texte après la fin	JSON: text after the end
+JSON : trop profond	JSON: too deep
+JSON : fin inattendue	JSON: unexpected end
+JSON : valeur illisible	JSON: unreadable value
+JSON : « {0} » attendu	JSON: “{0}” expected
+# Installer window
+Le lanceur est ouvert : fermez-le, puis recommencez.	The launcher is open: close it, then try again.
+contenu inattendu	unexpected content
+Installation de BOTW Seamless Coop	BOTW Seamless Coop Setup
+Installe le lanceur pour votre compte Windows, sans droits d'administrateur. Savage Wind et votre propre copie du jeu sont nécessaires pour jouer ; aucun fichier du jeu n'est fourni ici.	Installs the launcher for your Windows account, without admin rights. Savage Wind and your own copy of the game are needed to play; no game file is included here.
+Raccourci sur le bureau	Desktop shortcut
+Installer	Install
+Installé. Le lanceur va chercher Savage Wind, puis vous proposer d'installer le mod.	Installed. The launcher will look for Savage Wind, then offer to install the mod.
+Ouvrir le lanceur	Open the launcher
+Ce Savage Wind n'a pas été installé par ce lanceur : ouvrez « Mises à jour » pour accepter sa mise à niveau.	This Savage Wind was not installed by this launcher: open “Updates” to accept its upgrade.
+Cette version utilise un moteur plus récent, Savage Wind {0}.	This version uses a newer engine, Savage Wind {0}.
+Le lanceur va le télécharger chez son auteur, puis adapter le jeu à ce PC : 15 à 40 minutes, une seule fois. Vos aventures et vos sauvegardes ne changent pas.	The launcher will download it from its author, then adapt the game to this PC: 15 to 40 minutes, once only. Your adventures and saves do not change.
+Ce Savage Wind n'a pas été installé par ce lanceur : il sera mis à niveau dans son dossier, y compris pour jouer en solo.	This Savage Wind was not installed by this launcher: it will be upgraded in its folder, for single-player too.
+Continuer maintenant ?	Continue now?
+Mise à jour remise à plus tard. Tous les joueurs doivent avoir la même version.	Update postponed. All players need the same version.

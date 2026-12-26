@@ -19,7 +19,7 @@ static class Tests
     static string _root;
     static readonly CancellationToken None = CancellationToken.None;
 
-    static void Check(string name, bool ok) { if (ok) _pass++; else _fail++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
+    internal static void Check(string name, bool ok) { if (ok) _pass++; else _fail++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 
     static void Refuses(string name, Action a, string contains = "")
     {
@@ -120,6 +120,7 @@ static class Tests
                 Basics();
                 Bundles();
                 NewsPage();
+        LangTests.Run();
                 Settings();
                 Codes();
                 Install();
@@ -433,6 +434,19 @@ static class Tests
         Check("retour en arrière proposé", e.CanRollback);
         await e.RollbackAsync(P, None);
         Check("retour à la 1.0.0 sans réseau, sauvegarde gardée", e.Installed == "1.0.0" && File.ReadAllText(Path.Combine(g.SaveDir, "game_data.sav")) == "ma partie");
+        // Un mod fait pour un autre moteur : jamais sans l'accord du joueur, et pas de retour vers ce qui ne démarrerait pas.
+        var (next, nextZip) = FakeMod("2.0.0", null, SavageWind.GameLibs[0]);
+        next.GameLib.Remove("bbbb");
+        VersionStore.Keep(next, nextZip, new[] { "1.0.0" });
+        Check("retour en arrière vers un autre moteur : pas proposé", !new Engine(new LauncherSettings { GameDir = g.Dir, PreviousVersion = "2.0.0" }).CanRollback);
+        Check("dossier du joueur reconnu", !GameSetup.Ours(g.Dir));
+        await Refused("moteur du joueur : pas touché sans son accord", () => new GameSetup(e, g.Dir).UpgradeAsync(false, P, None), "Mises à jour");
+        var lib = Path.Combine(g.Dir, "extracted", "swgame.dll");
+        Directory.CreateDirectory(Path.Combine(g.Dir, ".jeu-ancien"));
+        File.Copy(lib, Path.Combine(g.Dir, ".jeu-ancien", "swgame.dll")); File.Copy(lib + ".id", Path.Combine(g.Dir, ".jeu-ancien", "swgame.dll.id"));
+        File.Delete(lib + ".id");
+        GameSetup.RecoverLib(g.Dir);
+        Check("mise à niveau coupée : ancienne bibliothèque remise", g.GameLibId == "aaaa" && g.Problem() == null);
         SemVer V(string t) => SemVer.Parse(t);
         Check("canaux", Updater.InChannel("beta", V("0.9.0-beta.3"), true) && Updater.InChannel("beta", V("1.0.0"), false) && !Updater.InChannel("stable", V("0.9.0-beta.3"), true)
             && !Updater.InChannel("stable", V("1.0.0"), true) && !Updater.InChannel("beta", V("0.9.0-dev.1"), true) && Updater.InChannel("dev", V("0.9.0-dev.1"), true));

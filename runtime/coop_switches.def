@@ -963,6 +963,7 @@ SW_ON(MINIFOLLOW)
 
 // BOTW Seamless Coop (the fork's own, coop/seamless_*.inc and its hooks)
 SW_ON(DRESS)
+SW_ON(CASTLERESUME)
 SW_ON(BEASTSCENE)
 SW_ON(BOSSKEEPHP)
 SW_ON(AFTERIMAGE)

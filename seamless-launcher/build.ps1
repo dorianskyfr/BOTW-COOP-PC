@@ -53,7 +53,7 @@ $info = Join-Path $obj 'Version.cs'
 $icon = Join-Path $here 'icon.ico'
 function Invoke-Csc([string]$Target, [string]$Exe, [string[]]$Sources, [string[]]$Extra) {
     if ($Break) { $Extra += "/define:$Break" }   # (tests\update-e2e.ps1: a launcher that does not open)
-    $a = @('/nologo', "/target:$Target", '/platform:x64', '/langversion:12', '/optimize+', '/deterministic+', '/debug-', '/unsafe+', '/nostdlib+', '/nowarn:1701,1702',
+    $a = @('/nologo', "/target:$Target", "/resource:$here\src\en.txt,en.txt", '/platform:x64', '/langversion:12', '/optimize+', '/deterministic+', '/debug-', '/unsafe+', '/nostdlib+', '/nowarn:1701,1702',
         '/nullable:disable', '/utf8output', '/warnaserror+', "/pathmap:$repo=.", "/win32manifest:$here\app.manifest", "/out:$Exe")
     if (Test-Path $icon) { $a += "/win32icon:$icon" }
     foreach ($r in 'mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms', 'System.Net.Http', 'System.IO.Compression',
@@ -78,6 +78,7 @@ Invoke-Csc 'winexe' $exe ($core + $ui + (Join-Path $here 'src\Program.cs')) @()
 if ($Test) {
     $t = Join-Path $obj 'launcher-tests.exe'
     Invoke-Csc 'exe' $t ($core + $ui + (Join-Path $here 'src\Program.cs') + (Get-ChildItem (Join-Path $here 'tests') -Filter *.cs | Sort-Object Name).FullName) @('/main:SeamlessLauncher.Tests')
+    $env:SEAMLESS_SOURCE = $here   # (the tests read the sources to find French texts that have no English)
     $runs = foreach ($g in $TestGroups) {
         $o = Join-Path $obj "tests-$g.txt"
         [pscustomobject]@{ Out = $o; P = Start-Process $t $g -NoNewWindow -PassThru -RedirectStandardOutput $o -RedirectStandardError "$o.err" }
@@ -151,7 +152,7 @@ $marker = Join-Path $obj 'portable.txt'
 $portable = Join-Path $Out "BOTW-Seamless-Coop-Portable.zip"
 New-Zip $portable (@($files | ForEach-Object { , @($_[0], "BOTW-Seamless-Coop/$($_[1])") }) + , @($marker, 'BOTW-Seamless-Coop/portable.txt'))
 $setup = Join-Path $Out 'BOTW-Seamless-Coop-Setup.exe'
-Invoke-Csc 'winexe' $setup @((Join-Path $here 'src\Setup\SetupProgram.cs'), (Join-Path $here 'src\Ui\Ui.cs'), (Join-Path $here 'src\Ui\Logo.cs')) @("/resource:$payload,payload.zip", '/nowarn:0649')
+Invoke-Csc 'winexe' $setup @((Join-Path $here 'src\Setup\SetupProgram.cs'), (Join-Path $here 'src\Core\Lang.cs'), (Join-Path $here 'src\Ui\Ui.cs'), (Join-Path $here 'src\Ui\Logo.cs')) @("/resource:$payload,payload.zip", '/nowarn:0649')
 
 $sums = foreach ($f in $exe, $setup, $portable, $modZip, $json, $sig) { if (Test-Path $f) { (Get-FileHash $f).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($f) } }
 [IO.File]::WriteAllText((Join-Path $Out 'SHA256SUMS.txt'), ($sums -join "`n") + "`n")

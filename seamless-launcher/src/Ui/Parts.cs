@@ -13,7 +13,10 @@ sealed class Row
 {
     public string Key = "", Title = "", Detail = "", Right = "";
     public Color Dot = Color.Empty;
-    public override string ToString() => Title + (Detail == "" ? "" : ", " + Detail) + (Right == "" ? "" : ", " + Right);  // (lecteurs d'écran)
+    /// <summary>Le titre est ce qu'un joueur a écrit (nom, fichier, dossier) : jamais traduit.</summary>
+    public bool Raw;
+    public string Shown => Raw ? Title : Lang.T(Title);
+    public override string ToString() => Shown + (Detail == "" ? "" : ", " + Lang.T(Detail)) + (Right == "" ? "" : ", " + Lang.T(Right));  // (lecteurs d'écran)
 }
 
 /// <summary>Liste sombre à deux lignes par élément.</summary>
@@ -81,16 +84,17 @@ sealed class RowList : ListBox
         const TextFormatFlags F = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
         if (r.Right != "")
         {
-            int w = TextRenderer.MeasureText(r.Right, small).Width;
-            TextRenderer.DrawText(g, r.Right, small, new Rectangle(right - w, e.Bounds.Y, w, e.Bounds.Height), Theme.Muted, F);
+            var state = Lang.T(r.Right);
+            int w = TextRenderer.MeasureText(state, small).Width;
+            TextRenderer.DrawText(g, state, small, new Rectangle(right - w, e.Bounds.Y, w, e.Bounds.Height), Theme.Muted, F);
             right -= w + pad;
         }
         int half = e.Bounds.Height / 2;
-        if (r.Detail == "") TextRenderer.DrawText(g, r.Title, title, new Rectangle(x, e.Bounds.Y, right - x, e.Bounds.Height), Theme.Text, F);
+        if (r.Detail == "") TextRenderer.DrawText(g, r.Shown, title, new Rectangle(x, e.Bounds.Y, right - x, e.Bounds.Height), Theme.Text, F);
         else
         {
-            TextRenderer.DrawText(g, r.Title, title, new Rectangle(x, e.Bounds.Y + pad / 2, right - x, half), Theme.Text, F);
-            TextRenderer.DrawText(g, r.Detail, small, new Rectangle(x, e.Bounds.Y + half - pad / 4, right - x, half - pad / 4), Theme.Muted, F);
+            TextRenderer.DrawText(g, r.Shown, title, new Rectangle(x, e.Bounds.Y + pad / 2, right - x, half), Theme.Text, F);
+            TextRenderer.DrawText(g, Lang.T(r.Detail), small, new Rectangle(x, e.Bounds.Y + half - pad / 4, right - x, half - pad / 4), Theme.Muted, F);
         }
     }
 
@@ -99,7 +103,7 @@ sealed class RowList : ListBox
         base.WndProc(ref m);
         if (m.Msg != 0x0F || Items.Count > 0 || Empty == "") return;
         using var g = Graphics.FromHwnd(Handle);
-        TextRenderer.DrawText(g, Empty, Font, new Rectangle(8, 8, Width - 16, Height - 16), Theme.Muted, TextFormatFlags.WordBreak);
+        TextRenderer.DrawText(g, Lang.T(Empty), Font, new Rectangle(8, 8, Width - 16, Height - 16), Theme.Muted, TextFormatFlags.WordBreak);
     }
 }
 
@@ -144,7 +148,7 @@ sealed class DropZone : Painted
         using var path = Theme.Round(new RectangleF(1, 1, Width - 3, Height - 3), 10);
         using (var b = new SolidBrush(_over ? Color.FromArgb(28, 60, 74) : Color.FromArgb(18, 23, 30))) g.FillPath(b, path);
         using (var pen = new Pen(_over || Focused ? Theme.Sheikah : Theme.Border, 1.6f) { DashStyle = DashStyle.Dash }) g.DrawPath(pen, path);
-        TextRenderer.DrawText(g, Text, Font, new Rectangle(12, 6, Width - 24, Height - 12), Enabled ? Theme.Text : Theme.Muted,
+        TextRenderer.DrawText(g, Lang.T(Text), Font, new Rectangle(12, 6, Width - 24, Height - 12), Enabled ? Theme.Text : Theme.Muted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
     }
 }
@@ -181,7 +185,7 @@ sealed class SideBar : Painted
         using var title = Theme.Font(11.5f, semibold: true);
         using var small = Theme.Font(8.5f);
         TextRenderer.DrawText(g, AppPaths.AppName, title, new Rectangle(0, (int)(Head * 0.66f), Width, (int)(Head * 0.18f)), Theme.Text, F);
-        TextRenderer.DrawText(g, Badge, small, new Rectangle(0, (int)(Head * 0.83f), Width, (int)(Head * 0.15f)), Color.FromArgb(150, 205, 225), F);
+        TextRenderer.DrawText(g, Lang.T(Badge), small, new Rectangle(0, (int)(Head * 0.83f), Width, (int)(Head * 0.15f)), Color.FromArgb(150, 205, 225), F);
     }
 }
 
@@ -221,7 +225,7 @@ sealed class NavButton : Painted
         }
         if (Selected) { using var b = new SolidBrush(Theme.Accent); g.FillRectangle(b, 1, Height * 0.24f, 3, Height * 0.52f); }
         int x = Height / 2;
-        TextRenderer.DrawText(g, Text, Font, new Rectangle(x, 0, Width - x, Height), Selected || _hover ? Theme.Text : Color.FromArgb(176, 194, 206), TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(g, Lang.T(Text), Font, new Rectangle(x, 0, Width - x, Height), Selected || _hover ? Theme.Text : Color.FromArgb(176, 194, 206), TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         if (Mark) { using var b = new SolidBrush(Theme.Accent); float d = Height * 0.2f; g.FillEllipse(b, Width - d * 2.4f, (Height - d) / 2, d, d); }
     }
 }
@@ -234,13 +238,14 @@ static class Prompt
         int S(int v) => (int)Math.Round(v * k);
         using var f = new Form
         {
-            Text = title, BackColor = Theme.Bg, ForeColor = Theme.Text, Font = Theme.Font(10f), FormBorderStyle = FormBorderStyle.FixedDialog,
+            Text = Lang.T(title), BackColor = Theme.Bg, ForeColor = Theme.Text, Font = Theme.Font(10f), FormBorderStyle = FormBorderStyle.FixedDialog,
             MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent,
         };
         f.HandleCreated += (_, _) => Theme.DarkTitleBar(f.Handle);
         int y = S(16);
         if (text != "")
         {
+            text = Lang.T(text);
             var h = TextRenderer.MeasureText(text, f.Font, new Size(S(420), 0), TextFormatFlags.WordBreak).Height + S(6);
             f.Controls.Add(new Label { Text = text, AutoSize = false, Bounds = new Rectangle(S(20), y, S(420), h), UseMnemonic = false });
             y += h + S(8);
@@ -248,10 +253,10 @@ static class Prompt
         var boxes = new List<InputBox>();
         foreach (var (label, value, secret) in fields)
         {
-            f.Controls.Add(new Label { Text = label, AutoSize = false, ForeColor = Theme.Muted, Font = Theme.Font(8.5f, semibold: true), Bounds = new Rectangle(S(20), y, S(420), S(18)) });
+            f.Controls.Add(new Label { Text = Lang.T(label), AutoSize = false, ForeColor = Theme.Muted, Font = Theme.Font(8.5f, semibold: true), Bounds = new Rectangle(S(20), y, S(420), S(18)) });
             var b = new InputBox { Text = value, Bounds = new Rectangle(S(18), y + S(20), S(424), S(36)) };
             b.Box.UseSystemPasswordChar = secret;
-            b.Box.AccessibleName = label;
+            b.Box.AccessibleName = Lang.T(label);
             f.Controls.Add(b);
             boxes.Add(b);
             y += S(66);
@@ -275,11 +280,11 @@ static class Prompt
         int S(int v) => (int)Math.Round(v * k);
         using var f = new Form
         {
-            Text = title, BackColor = Theme.Bg, ForeColor = Theme.Text, Font = Theme.Font(10f), FormBorderStyle = FormBorderStyle.FixedDialog,
+            Text = Lang.T(title), BackColor = Theme.Bg, ForeColor = Theme.Text, Font = Theme.Font(10f), FormBorderStyle = FormBorderStyle.FixedDialog,
             MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(S(560), S(430)),
         };
         f.HandleCreated += (_, _) => Theme.DarkTitleBar(f.Handle);
-        f.Controls.Add(new Label { Text = text, AutoSize = false, Bounds = new Rectangle(S(20), S(14), S(520), S(42)), UseMnemonic = false });
+        f.Controls.Add(new Label { Text = Lang.T(text), AutoSize = false, Bounds = new Rectangle(S(20), S(14), S(520), S(42)), UseMnemonic = false });
         var card = new Card { Bounds = new Rectangle(S(18), S(62), S(524), S(300)) };
         var l = new RowList(S(52)) { Bounds = new Rectangle(S(10), S(10), S(504), S(280)), Empty = "Rien à afficher." };
         card.Controls.Add(l);

@@ -171,8 +171,10 @@ static void castle_blight_skip(Cpu *c) {
             nm[i], ok ? "ok" : "failed");
     }
 }
+static void seamless_castle_frame(Cpu *c);  // (BOTW Seamless Coop: seamless_castle.inc)
 static void castle_frame(Cpu *c) {
     if (!castle_on()) return;
+    seamless_castle_frame(c);
     castle_blight_skip(c);
     if (local_in_world()) castle_catch_up(c, plat_now_ns());
     static uint64_t next;

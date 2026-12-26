@@ -17,12 +17,12 @@ namespace SeamlessLauncher;
 /// </summary>
 public static class SavageWind
 {
-    public const string Version = "0.7.1-beta.1";
-    public static readonly ReleaseAsset Asset = new() { Name = "SavageWind-0.7.1-beta.1-windows.zip", Size = 129432615, Sha256 = "293353465b5aa458b77aa010e5cc15513dbfacb992967cde0286aec5de566e87" };
-    public const string Base = "https://github.com/Revivedx/SavageWindRecomp/releases/download/v0.7.1-beta.1/";
+    public const string Version = "0.7.2-beta.1";
+    public static readonly ReleaseAsset Asset = new() { Name = "SavageWind-0.7.2-beta.1-windows.zip", Size = 131291711, Sha256 = "df66d68b10c3732bfeb4ad87ca6f04315300acba776fd9f36d7d1bc61c606073" };
+    public const string Base = "https://github.com/Revivedx/SavageWindRecomp/releases/download/v0.7.2-beta.1/";
     /// <summary>Début du SHA-256 de savagewind.exe dans cette archive : le moteur en place est-il le bon ?</summary>
-    public const string ExeSha256 = "37e689f4";
-    public static readonly string[] GameLibs = { "82b4531e3d8307d8", "4b84ee9f4e2915de" };
+    public const string ExeSha256 = "1c19b18c";
+    public static readonly string[] GameLibs = { "2d9ceb7fd82e381e", "d1e240a454f570cd" };
 }
 
 /// <summary>Arrête aussi tous les programmes lancés par celui qu'on arrête (compilateur du jeu).</summary>
@@ -61,6 +61,48 @@ public sealed class GameSetup
     GameInstall Game => new(Dir);
     string Extracted => Path.Combine(Dir, "extracted");
     string DamagedList => Path.Combine(Dir, "fichiers-abimes.txt");
+    /// <summary>Le dossier du moteur a été créé par ce lanceur : il peut le mettre à niveau.</summary>
+    public static bool Ours(string dir) => File.Exists(Path.Combine(dir, Marker));
+
+    // ---- mise à niveau du moteur d'un jeu déjà installé
+
+    const string OldLib = ".jeu-ancien";
+    static readonly string[] Lib = { "swgame.dll", "swgame.dll.id" };
+
+    /// <summary>
+    /// Passe un jeu installé au moteur attendu, sans redemander les fichiers du joueur. « allowed » : il a accepté, dans la
+    /// fenêtre, que son propre Savage Wind soit mis à niveau. Arrêtée en route, la mise à niveau reprend au prochain essai ;
+    /// la bibliothèque du jeu en place reste utilisable jusqu'au bout.
+    /// </summary>
+    public async Task UpgradeAsync(bool allowed, Action<int, string> progress, CancellationToken stop)
+    {
+        if (GameInstall.GameRunning()) throw new UserError("Le jeu est ouvert. Fermez-le avant de mettre à jour.");
+        if (!allowed && !Ours(Dir)) throw new UserError("Ce Savage Wind n'a pas été installé par ce lanceur : ouvrez « Mises à jour » pour accepter sa mise à niveau.");
+        if (!EngineOk() || !SavageWind.GameLibs.Contains(Game.GameLibId))
+        {
+            long free = Free(Dir), need = BuildBytes + EngineBytes;
+            if (free < need) throw new UserError($"Il manque de la place sur {Path.GetPathRoot(Dir)} : {Files.Size(free)} libres, {Files.Size(need)} nécessaires.");
+        }
+        await EngineAsync((p, t) => progress(p, t), stop, allowed).ConfigureAwait(false);
+        if (SavageWind.GameLibs.Contains(Game.GameLibId)) return;
+        var kept = Path.Combine(Dir, OldLib);
+        Directory.CreateDirectory(kept);
+        foreach (var f in Lib) if (File.Exists(Path.Combine(Extracted, f))) File.Copy(Path.Combine(Extracted, f), Path.Combine(kept, f), true);
+        try { await BuildAsync("--build-game-code", (p, t) => progress(8 + (p - 55) * 92 / 33, t), stop).ConfigureAwait(false); }
+        finally { RecoverLib(Dir); }
+        Files.DeleteTree(kept);
+        Log.Write("moteur mis à niveau : Savage Wind " + SavageWind.Version);
+    }
+
+    /// <summary>Une mise à niveau coupée au mauvais moment : l'ancienne bibliothèque du jeu est remise si elle manque.</summary>
+    public static void RecoverLib(string dir)
+    {
+        var kept = Path.Combine(dir, OldLib);
+        if (!File.Exists(Path.Combine(kept, Lib[0])) || File.Exists(Path.Combine(dir, "extracted", Lib[0])) && File.Exists(Path.Combine(dir, "extracted", Lib[1]))) return;
+        foreach (var f in Lib) if (File.Exists(Path.Combine(kept, f))) File.Copy(Path.Combine(kept, f), Path.Combine(dir, "extracted", f), true);
+        Log.Write("mise à niveau du moteur interrompue : l'ancienne bibliothèque du jeu est remise");
+    }
+
     /// <summary>Après l'installation : les défauts sans gravité trouvés dans la copie du joueur ; null s'il n'y en a pas.</summary>
     public string Warning()
     {
@@ -165,11 +207,11 @@ public sealed class GameSetup
             && Files.Sha256(exe).StartsWith(SavageWind.ExeSha256, StringComparison.Ordinal);
     }
 
-    async Task EngineAsync(Action<int, string> progress, CancellationToken stop)
+    async Task EngineAsync(Action<int, string> progress, CancellationToken stop, bool allowed = false)
     {
         if (EngineOk()) return;
         // Un Savage Wind installé par le joueur n'est jamais remplacé dans son dos.
-        if (File.Exists(Path.Combine(Dir, "savagewind.exe")) && !File.Exists(Path.Combine(Dir, Marker)))
+        if (!allowed && File.Exists(Path.Combine(Dir, "savagewind.exe")) && !Ours(Dir))
             throw new UserError("Ce dossier contient un autre Savage Wind (version différente ou incomplète). Choisissez un dossier nouveau : le vôtre reste intact.");
         string zip;
         using (var u = new Updater(_e.TestFeed))
@@ -178,7 +220,7 @@ public sealed class GameSetup
         await Task.Run(() =>
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(Path.Combine(Dir, Marker), "Dossier créé par BOTW Seamless Coop. Savage Wind " + SavageWind.Version + ", téléchargé chez son auteur.\r\n", Files.Utf8);
+            if (!allowed || Ours(Dir)) File.WriteAllText(Path.Combine(Dir, Marker), "Dossier créé par BOTW Seamless Coop. Savage Wind " + SavageWind.Version + ", téléchargé chez son auteur.\r\n", Files.Utf8);
             var tmp = Path.Combine(Dir, ".moteur-nouveau");
             Files.DeleteTree(tmp);
             Installer.Extract(zip, tmp, p => progress(6 + p * 2 / 100, "Installation du moteur"), stop);
@@ -206,11 +248,25 @@ public sealed class GameSetup
     /// <summary>Savage Wind transforme le programme du jeu en bibliothèque pour ce PC : la seule étape longue, faite une fois.</summary>
     async Task BuildAsync(Action<int, string> progress, CancellationToken stop)
     {
+        // Les fichiers ont déjà été vérifiés un par un pendant leur préparation. Un petit défaut (un son, une image) est
+        // signalé au joueur mais n'empêche pas de jouer ; « --prepare » s'arrêterait là. Le programme du jeu, lui, est
+        // reconnu par son identifiant au chargement de la bibliothèque.
+        try { await BuildAsync(File.Exists(DamagedList) ? "--build-game-code" : $"--prepare --game \"{Extracted}\"", progress, stop).ConfigureAwait(false); }
+        catch (UserError e) when (!File.Exists(DamagedList) && e.Message.Contains(DamagedLine))
+        {
+            Log.Write("défauts trouvés dans les fichiers du jeu : adaptation sans ce contrôle");
+            await BuildAsync("--build-game-code", progress, stop).ConfigureAwait(false);
+        }
+    }
+    const string DamagedLine = "[launcher] game files: ";
+
+    async Task BuildAsync(string command, Action<int, string> progress, CancellationToken stop)
+    {
         // Rien d'autre à télécharger ni à calculer à cette étape : le mod a ses propres réglages.
         var ini = IniFile.Load(Path.Combine(Dir, "savagewind.ini"));
         foreach (var k in new[] { "precompile_shaders", "dlss_download", "xess_download" }) ini[k] = "0";
         ini.Save(Path.Combine(Dir, "savagewind.ini"));
-        var info = new ProcessStartInfo(Path.Combine(Dir, "savagewind.exe"), $"--prepare --game \"{Extracted}\"")
+        var info = new ProcessStartInfo(Path.Combine(Dir, "savagewind.exe"), command)
         {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Dir, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = Files.Utf8, StandardErrorEncoding = Files.Utf8,
@@ -224,9 +280,11 @@ public sealed class GameSetup
         {
             if (string.IsNullOrWhiteSpace(l)) return;
             var m = Regex.Match(l, @"^progress ([0-9.]+) ?(.*)$");
+            var b = Regex.Match(l, @"^\[gamebuild\]\s+(\d+)% ");
             lock (tail)
             {
-                if (m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) done = Math.Min(1, v);
+                if (b.Success) done = Math.Min(1, int.Parse(b.Groups[1].Value) / 100.0);
+                else if (m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) done = Math.Min(1, v);
                 else { tail.Enqueue(l); while (tail.Count > 12) tail.Dequeue(); }
             }
         }

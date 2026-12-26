@@ -373,7 +373,7 @@ static bool ganon_beaten(void) {
     return false;
 }
 static bool boss_keeps(const char *name, bool beaten) {
-    return shared_boss_name(name) && !(beaten && !strncmp(name, "Enemy_Ganon", 11));
+    return shared_boss_name(name) && !(beaten && (!strncmp(name, "Enemy_Ganon", 11) || strstr(name, "_Castle")));
 }
 static void enemies_save_loaded(void) {
     static int kills_c = -1;

@@ -32,7 +32,7 @@ public sealed partial class MainForm : Form
     readonly Label _statusMore = Muted(9.5f);
     readonly FlatButton _go = new() { Kind = FlatButton.Kinds.Primary, Text = "JOUER", Radius = 10 };
     readonly FlatButton _homeHost = new() { Text = "Héberger une partie", Radius = 10 }, _homeJoin = new() { Text = "Rejoindre un ami", Radius = 10 };
-    readonly Label _lastTitle = new() { AutoSize = false, Font = Theme.Font(12f, semibold: true), ForeColor = Theme.Text, UseMnemonic = false }, _last = Muted(9.5f);
+    readonly Label _lastTitle = new() { Tag = Localizer.Raw, AutoSize = false, Font = Theme.Font(12f, semibold: true), ForeColor = Theme.Text, UseMnemonic = false }, _last = Muted(9.5f);
     readonly Card _banner = new() { Visible = false };
     readonly Label _bannerText = new() { AutoSize = false, ForeColor = Theme.Text, Font = Theme.Font(9.5f, semibold: true) };
     Action _goAction;
@@ -47,6 +47,8 @@ public sealed partial class MainForm : Form
     readonly Toggle _min = new() { Text = "Réduire pendant la partie" };
     readonly Toggle _autoLaunch = new() { Text = "Jeu ouvert dès que l'hôte joue" };
     readonly Toggle _history = new() { Text = "Historique local des parties" };
+    readonly Picker _language = new() { AccessibleName = "Langue du lanceur" };
+    static readonly string[] Languages = { "auto", "fr", "en" };
 
     // Mises à jour
     readonly Picker _channel = new() { AccessibleName = "Canal des mises à jour" };
@@ -61,7 +63,7 @@ public sealed partial class MainForm : Form
     // Actualités
     readonly RowList _newsList;
     readonly TextBox _newsBody = TextArea();
-    readonly Label _newsHead = new() { AutoSize = false, Font = Theme.Font(13f, semibold: true), ForeColor = Theme.Text, UseMnemonic = false }, _newsWhen = Muted(8.5f);
+    readonly Label _newsHead = new() { Tag = Localizer.Raw, AutoSize = false, Font = Theme.Font(13f, semibold: true), ForeColor = Theme.Text, UseMnemonic = false }, _newsWhen = Muted(8.5f);
     List<NewsItem> _newsItems = new();
 
     // Maintenance
@@ -140,6 +142,7 @@ public sealed partial class MainForm : Form
             _side.Controls.Add(tab);
         }
         PlaceTabs();
+        Localizer.Apply(this);
 
         LoadForm();
         Log.Line += OnLog;
@@ -275,7 +278,7 @@ public sealed partial class MainForm : Form
         Put(right, _netInfo, 24, 42, 376, 150);
         Caption(right, "PORT UDP PRÉFÉRÉ", 22, 204);
         Put(right, _port, 20, 224, 130, 36);
-        Note(right, "Facultatif : utile seulement si vous l'avez déjà ouvert dans votre box.", 162, 224, 238, 36);
+        Note(right, "Facultatif : utile seulement si vous l'avez déjà ouvert dans votre box.", 162, 224, 238, 50);
         Button(right, "Diagnostic réseau", 20, 282, 382, DiagnoseAsync, 40);
         Put(right, _fw, 20, 330, 382, 40).Click += async (_, _) => await Run(FirewallAsync);
         Note(right, "Aucun port à ouvrir dans la plupart des cas : les deux lanceurs se trouvent par le serveur de rendez-vous, puis se parlent directement. Si vos box l'empêchent, le serveur relaie la partie, chiffrée de bout en bout.\n\nLa liaison directe ne marche pas derrière toutes les box ni tous les opérateurs. Le relais ajoute un peu de latence.", 24, 384, 376, 160);
@@ -304,6 +307,10 @@ public sealed partial class MainForm : Form
         Button(app, "Dossier du jeu", 18, 262, 256, () => OpenPath(_e.NeedGame().Dir));
         Button(app, "Données du lanceur", 18, 306, 256, () => OpenPath(AppPaths.Data));
         Button(app, "Mes aventures (fichiers)", 18, 350, 256, () => OpenPath(Adventure.Root));
+        Caption(app, "LANGUE DU LANCEUR", 20, 408);
+        _language.Items.AddRange(new object[] { Lang.T("Automatique (Windows)"), "Français", "English" });
+        Put(app, _language, 20, 430, 252, 26);
+        _language.SelectedIndexChanged += (_, _) => ChangeLanguage();
     }
 
     void BuildUpdates()
@@ -315,7 +322,7 @@ public sealed partial class MainForm : Form
         Put(left, _update, 20, 322, 320, 46).Click += async (_, _) => await Run(UpdateAsync);
         Put(left, _later, 350, 322, 100, 46).Click += (_, _) => Postpone();
         Caption(left, "CANAL", 22, 386);
-        _channel.Items.AddRange(new object[] { "Stable", "Bêta (conseillé)", "Développement" });
+        _channel.Items.AddRange(new object[] { Lang.T("Stable"), Lang.T("Bêta (conseillé)"), Lang.T("Développement") });
         Put(left, _channel, 22, 408, 228, 26);
         Put(left, _auto, 262, 406, 202, 30);
         Put(left, _rollback, 20, 454, 430, 38).Click += async (_, _) => await Run(RollbackAsync);
@@ -344,7 +351,7 @@ public sealed partial class MainForm : Form
     void LoadNews(bool seen)
     {
         _newsItems = NewsItem.Kept(_e.Settings.Channel);
-        _newsList.Fill(_newsItems.Select(n => new Row { Key = n.Version, Title = n.Version, Detail = n.Date == default ? "" : n.Date.ToLocalTime().ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")), Right = n.Version == Program.Version ? "installée" : n.Beta ? "bêta" : "stable", Dot = n.Version == Program.Version ? Theme.Ok : Color.Empty }));
+        _newsList.Fill(_newsItems.Select(n => new Row { Key = n.Version, Title = n.Version, Raw = true, Detail = n.Date == default ? "" : n.Date.ToLocalTime().ToString("d MMMM yyyy", Lang.Culture), Right = n.Version == Program.Version ? "installée" : n.Beta ? "bêta" : "stable", Dot = n.Version == Program.Version ? Theme.Ok : Color.Empty }));
         _newsWhen.Text = NewsItem.KeptAt == DateTime.MinValue ? "" : "Liste reçue " + Ago(NewsItem.KeptAt) + ".";
         var top = _newsItems.FirstOrDefault()?.Version ?? "";
         if (seen && top != "" && _e.Settings.NewsSeen != top) { _e.Settings.NewsSeen = top; _e.Settings.Save(); }
@@ -356,7 +363,7 @@ public sealed partial class MainForm : Form
     {
         var n = _newsItems.FirstOrDefault(x => x.Version == _newsList.Current?.Key);
         _newsHead.Text = n == null ? "" : n.Title != "" ? n.Title : n.Version;
-        _newsBody.Text = n == null ? "" : n.Text == "" ? "Cette version n'a pas de notes." : n.Text.Replace("\n", "\r\n");
+        _newsBody.Text = n == null ? "" : n.Text == "" ? Lang.T("Cette version n'a pas de notes.") : n.Text.Replace("\n", "\r\n");
     }
 
     void BuildCare()
@@ -400,7 +407,8 @@ public sealed partial class MainForm : Form
     {
         var o = GameOption.All.First(x => x.Key == key);
         var p = new Picker { AccessibleName = o.Label };
-        foreach (var (_, text) in o.Choices) p.Items.Add(text);
+        // (les noms de langues restent ceux que leurs locuteurs lisent)
+        foreach (var (_, text) in o.Choices) p.Items.Add(Lang.T(text));
         _gameControls[key] = p;
         return p;
     }
@@ -433,6 +441,7 @@ public sealed partial class MainForm : Form
         _loading = true;
         var s = _e.Settings;
         _port.Text = s.Port.ToString();
+        _language.SelectedIndex = Math.Max(0, Array.IndexOf(Languages, s.Language));
         _channel.SelectedIndex = s.Channel switch { "stable" => 0, "dev" => 2, _ => 1 };
         _auto.On = s.CheckUpdates; _min.On = s.MinimizeOnPlay; _autoLaunch.On = s.AutoLaunch; _history.On = s.KeepHistory;
         _nick.Text = _joinNick.Text = s.Nickname; _code.Text = s.LastCode;
@@ -464,6 +473,7 @@ public sealed partial class MainForm : Form
         if (_loading || _channel.SelectedIndex < 0) return;
         var s = _e.Settings;
         s.Nickname = LauncherSettings.CleanName(_nick.Text);
+        if (_language.SelectedIndex >= 0) s.Language = Languages[_language.SelectedIndex];
         if (int.TryParse(_port.Text, out var port) && port >= 1024 && port <= 65535) s.Port = port;
         else _port.Text = s.Port.ToString();
         s.Channel = _channel.SelectedIndex switch { 0 => "stable", 2 => "dev", _ => "beta" };
@@ -500,7 +510,7 @@ public sealed partial class MainForm : Form
         void State(Color c, string t, string more, string button, Action go) { (_status.Dot, _status.Text, _statusMore.Text, _go.Text, _goAction) = (c, t, more, button, go); }
         if (session?.Game != null) State(Theme.Sheikah, "Partie en cours", "« " + session.Title + " ». Gardez le lanceur ouvert : la liaison avec les autres joueurs passe par lui.", "VOIR LE SALON", () => ShowPage(Play));
         else if (session != null) State(Theme.Sheikah, "Salon ouvert", "« " + session.Title + " », " + session.Members.Count + " joueur(s).", "REVENIR AU SALON", () => ShowPage(Lobby));
-        else if (problem != null) State(Theme.Warn, problem.Split('.', ':')[0], GameSetup.Unfinished() != null ? "Une installation est commencée : elle reprendra là où elle s'était arrêtée." : "L'assistant prépare tout à partir de votre propre copie du jeu : base, mise à jour 1.9.0 et DLC.", GameSetup.Unfinished() != null ? "REPRENDRE L'INSTALLATION" : "INSTALLER LE JEU", () => ShowPage(Setup));
+        else if (problem != null) State(Theme.Warn, Lang.T(problem).Split('.', ':')[0], GameSetup.Unfinished() != null ? "Une installation est commencée : elle reprendra là où elle s'était arrêtée." : "L'assistant prépare tout à partir de votre propre copie du jeu : base, mise à jour 1.9.0 et DLC.", GameSetup.Unfinished() != null ? "REPRENDRE L'INSTALLATION" : "INSTALLER LE JEU", () => ShowPage(Setup));
         else if (s.Nickname == "") State(Theme.Warn, "Il reste à choisir votre pseudo", "C'est le nom que verront les autres joueurs, au-dessus de votre personnage.", "CHOISIR MON PSEUDO", () => { ShowPage(Profile); _nick.Box.Focus(); });
         else State(Theme.Ok, "Prêt à jouer", installed == "" ? "Le mod sera installé au premier lancement." : "Bonjour " + s.Nickname + ". Mod " + installed + ".", "JOUER", () => ShowPage(Play));
         _go.Enabled = !_busy || session != null;
@@ -528,12 +538,12 @@ public sealed partial class MainForm : Form
         ReleaseInfo news = latest;
         try { news ??= VersionStore.Bundled()?.Info; } catch (Exception e) when (e is IOException || e is FormatException || e is UserError) { }
         _newsTitle.Text = news == null ? "NOUVEAUTÉS" : "NOUVEAUTÉS DE LA VERSION " + news.Version.ToUpperInvariant();
-        _news.Text = news == null ? "Aucune version publiée connue sur ce canal pour l'instant." : news.Notes.Replace("\r\n", "\n").Replace("\n", "\r\n");
+        _news.Text = news == null ? Lang.T("Aucune version publiée connue sur ce canal pour l'instant.") : news.Notes.Replace("\r\n", "\n").Replace("\n", "\r\n");
 
         if (_pages[Home].Page.Visible)
         {
             var a = Adventure.All().FirstOrDefault();
-            _lastTitle.Text = a?.Name ?? "Aucune";
+            _lastTitle.Text = a?.Name ?? Lang.T("Aucune");
             _last.Text = a == null ? "Créez votre première aventure, ou rejoignez celle d'un ami avec son code." : Describe(a);
         }
         if (_pages[Multi].Page.Visible)
@@ -575,7 +585,7 @@ public sealed partial class MainForm : Form
         {
             Log.Write("erreur : " + e.GetBaseException().GetType().Name + " — " + e.Message.Split('\n')[0]);
             _line.Text = e.Message.Split('\n')[0];
-            if (!IsDisposed) MessageBox.Show(this, e is UserError ? e.Message : "Erreur inattendue : " + e.Message + "\n\nLe détail est dans le journal du lanceur.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!IsDisposed) MessageBox.Show(this, Lang.T(e is UserError ? e.Message : "Erreur inattendue : " + e.Message + "\n\nLe détail est dans le journal du lanceur."), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
         {
@@ -592,12 +602,13 @@ public sealed partial class MainForm : Form
         return ok;
     }
 
-    bool Ask(string text) => MessageBox.Show(this, text, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+    bool Ask(string text) => MessageBox.Show(this, Lang.T(text), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
 
     public async Task StartupAsync(bool updated)
     {
         try
         {
+            if (_e.Game != null) GameSetup.RecoverLib(_e.Game.Dir);
             if (_e.Game != null && _e.Game.Problem() == null && Installer.Recover(_e.Game)) _line.Text = "Une installation interrompue a été annulée ; l'ancienne version est en place.";
             var r = SelfUpdate.Finish(AppPaths.Exe);
             for (int i = 0; updated && r == null && i < 40; i++) { await Task.Delay(250); r = SelfUpdate.Finish(AppPaths.Exe); }
@@ -630,6 +641,23 @@ public sealed partial class MainForm : Form
         if (!IsDisposed) RefreshAll();
     }
 
+    /// <summary>La langue vaut pour tous les textes : le lanceur redémarre pour en changer, ou au prochain lancement.</summary>
+    void ChangeLanguage()
+    {
+        if (_loading || _language.SelectedIndex < 0) return;
+        Commit();
+        bool english = Lang.WouldBeEnglish(_e.Settings.Language);
+        if (english == Lang.English) return;
+        // La question est posée dans la langue que le joueur vient de choisir.
+        string In(string t) => english ? Lang.InEnglish(t) : t;
+        if (_busy || _e.Session != null) { MessageBox.Show(this, In("La langue changera au prochain démarrage du lanceur."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (MessageBox.Show(this, In("Redémarrer le lanceur maintenant pour changer de langue ?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        Program.ReleaseSingleInstance();
+        Process.Start(new ProcessStartInfo(AppPaths.Exe) { UseShellExecute = false });
+        _closing = true;
+        Close();
+    }
+
     void Postpone()
     {
         _e.Settings.Postponed = _e.Newest;
@@ -659,7 +687,14 @@ public sealed partial class MainForm : Form
             return;
         }
         if (!Consent()) return;
-        await _e.InstallAsync(Progress, _work.Token);
+        bool engine = _e.EngineUpgrade;
+        if (engine && !Ask($"Cette version utilise un moteur plus récent, Savage Wind {SavageWind.Version}.\n\nLe lanceur va le télécharger chez son auteur, puis adapter le jeu à ce PC : 15 à 40 minutes, une seule fois. Vos aventures et vos sauvegardes ne changent pas."
+            + (GameSetup.Ours(_e.NeedGame().Dir) ? "" : "\n\nCe Savage Wind n'a pas été installé par ce lanceur : il sera mis à niveau dans son dossier, y compris pour jouer en solo.") + "\n\nContinuer maintenant ?"))
+        {
+            _line.Text = "Mise à jour remise à plus tard. Tous les joueurs doivent avoir la même version.";
+            return;
+        }
+        await _e.InstallAsync(Progress, _work.Token, engine);
         _line.Text = "Mod " + _e.Installed + " installé.";
     }
 
@@ -698,7 +733,7 @@ public sealed partial class MainForm : Form
         var r = await Net.DiagnoseAsync(exe, _e.Settings.Port, _work.Token);
         r.Add(await _e.TestRendezvousAsync(_work.Token));
         ShowPage(Care);
-        _log.AppendText("\r\nDiagnostic réseau\r\n" + string.Join("\r\n", r.Select(x => (x.Level == "good" ? "  OK   " : x.Level == "warn" ? "  Info " : "  NON  ") + x.Text)) + "\r\n");
+        _log.AppendText("\r\n" + Lang.T("Diagnostic réseau") + "\r\n" + string.Join("\r\n", r.Select(x => (x.Level == "good" ? "  OK   " : x.Level == "warn" ? "  Info " : Lang.T("  NON  ")) + Lang.T(x.Text))) + "\r\n");
         _line.Text = r.Any(x => x.Level == "bad") ? "Le diagnostic a trouvé un blocage : voir le journal." : "Diagnostic terminé : voir le journal.";
     }
 
@@ -718,7 +753,7 @@ public sealed partial class MainForm : Form
     void RestoreDialog()
     {
         var g = _e.NeedGame();
-        using var d = new OpenFileDialog { Title = "Choisissez la copie à restaurer", InitialDirectory = Directory.Exists(AppPaths.Backups) ? AppPaths.Backups : AppPaths.Data, Filter = "Copies du profil (*.zip)|*.zip" };
+        using var d = new OpenFileDialog { Title = Lang.T("Choisissez la copie à restaurer"), InitialDirectory = Directory.Exists(AppPaths.Backups) ? AppPaths.Backups : AppPaths.Data, Filter = Lang.T("Copies du profil (*.zip)|*.zip") };
         if (d.ShowDialog(this) != DialogResult.OK || !Ask("Remplacer l'ancien profil co-op par cette copie ?\n\nLe profil actuel est d'abord copié, vous pourrez revenir en arrière.")) return;
         Backups.Restore(g, d.FileName);
         _line.Text = "Profil restauré.";
