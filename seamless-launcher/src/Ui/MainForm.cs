@@ -619,7 +619,7 @@ public sealed partial class MainForm : Form
             }
             if (IsDisposed) return;
             RefreshAll();
-            if (!_e.Settings.CheckUpdates) return;
+            if (!_e.Settings.CheckUpdates && !updated) return;
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             await _e.CheckAsync(stop.Token);
             if (!IsDisposed) LoadNews(_pages[News].Page.Visible);

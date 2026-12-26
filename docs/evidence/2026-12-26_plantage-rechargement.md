@@ -29,3 +29,8 @@ Les essais de la bêta 5 avaient été faits dans une Créature divine, où ce b
 
 ## Non vérifié
 Deux PC, longue partie. L'entrée dans un sanctuaire détruit la même scène ; elle n'a pas été essayée avec l'ancien réglage.
+
+## Livraison
+Bêta 8 publiée le 26 décembre. Avec une copie d'essai de la bêta 6 et le vrai serveur de mises à jour : le lanceur se met à
+jour, se rouvre, puis installe le mod bêta 8 ; vérification des fichiers correcte. Avant publication, avec la bêta 8 installée
+par le lanceur, l'hôte puis l'invité ont rechargé leur partie en plein air sans plantage.

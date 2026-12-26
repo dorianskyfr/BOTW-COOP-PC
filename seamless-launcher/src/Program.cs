@@ -148,7 +148,7 @@ public static class Program
                         break;
                     case "find": foreach (var d in GameInstall.Find(none)) o.WriteLine(d); break;
                     case "check": await e.CheckAsync(none); o.WriteLine(e.Latest == null ? "aucune version publiée" : $"publiée {e.Latest.Version}, mise à jour : {e.UpdateAvailable}"); break;
-                    case "install": if (feed != null) await e.CheckAsync(none); await e.InstallAsync(P, none); o.WriteLine($"installé {e.Installed}, lanceur à mettre à jour : {e.LauncherUpdate}"); break;
+                    case "install": try { await e.CheckAsync(none); } catch (UserError off) when (feed == null) { o.WriteLine(off.Message); } await e.InstallAsync(P, none); o.WriteLine($"installé {e.Installed}, lanceur à mettre à jour : {e.LauncherUpdate}"); break;
                     case "update-launcher": await e.CheckAsync(none); if (!e.LauncherUpdate) throw new UserError("lanceur à jour"); await e.UpdateLauncherAsync(P, none); o.WriteLine("assistant lancé"); break;
                     case "verify": var bad = await e.VerifyAsync(P, none); o.WriteLine(bad.Count == 0 ? "fichiers corrects" : "à réparer : " + string.Join(", ", bad)); if (bad.Count > 0) throw new UserError("fichiers à réparer"); break;
                     case "repair": await e.RepairAsync(P, none); o.WriteLine("réparé " + e.Installed); break;

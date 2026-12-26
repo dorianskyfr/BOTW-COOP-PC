@@ -2,6 +2,11 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### Unreleased
+
+- Launcher: the mod package that came with the launcher never replaces a newer installed mod (repairing offline could do it).
+- Launcher: after a launcher update the mod follows even when the automatic search for updates is off.
+
 ### 0.9.0-beta.8 (pre-release, 2026-12-26; protocol 245)
 
 - Crash fixed (betas 5 and 6): loading a save, or a Game Over, in the open world closed the game. The heap given to the

@@ -422,6 +422,10 @@ static class Tests
         feed.Files[key] = good;
         await e.InstallAsync(P, None);
         Check("mise à jour faite, copie du profil créée", e.Installed == "1.3.0" && Backups.List().Any(f => f.EndsWith("_avant-1.3.0.zip", StringComparison.Ordinal)));
+        var last = e.Latest;
+        Unpublish(); await e.CheckAsync(None);
+        await Refused("un paquet plus ancien ne remplace pas le mod installé", () => e.InstallAsync(P, None), "plus récent");
+        Check("toujours la 1.3.0", e.Installed == "1.3.0" && e.Latest.Version == "1.0.0" && last.Version == "1.3.0");
         feed.Files.Clear();
         File.WriteAllText(g.GameExe, "abîmé");
         await e.RepairAsync(P, None);

@@ -75,6 +75,8 @@ public sealed partial class Engine
         if (GameInstall.GameRunning()) throw new UserError("Le jeu est ouvert. Fermez-le avant d'installer ou de mettre à jour.");
         if (Session != null) throw new UserError("Quittez la partie avant d'installer ou de mettre à jour.");
         var (info, zip) = await BestSourceAsync((p, t) => progress(p / 2, t), stop).ConfigureAwait(false);
+        // (le paquet livré avec le lanceur date de son téléchargement : il ne remplace jamais un mod plus récent)
+        if (IsNewer(Installed, info.Version)) throw new UserError($"Le mod installé ({Installed}) est plus récent que celui à portée ({info.Version}). Vérifiez votre connexion internet, puis recommencez.");
         await Task.Run(() => InstallFrom(game, info, zip, (p, t) => progress(50 + p / 2, t), stop)).ConfigureAwait(false);
         try { Files.DeleteTree(Path.Combine(AppPaths.Data, "downloads")); } catch (IOException) { }
     }
