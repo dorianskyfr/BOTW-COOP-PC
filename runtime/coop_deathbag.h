@@ -80,6 +80,27 @@ static inline void bag_diff(const BagItem *want, int wn, const BagItem *have, in
         }
     }
 }
+// Orbs and Korok seeds paid for hearts, stamina and pouch slots. The older save has lost some of those again: what they
+// cost comes back with the rest of the pouch. A purchase is lost when the save's level is below the one it brought.
+#define BAG_PAID_MAX 64
+typedef struct { int32_t amount, level; } BagPaid;
+static inline void bag_paid_note(BagPaid *p, int *n, int32_t before, int32_t now, int32_t level_before, int32_t level) {
+    // A heart sold back (the statue of Hateno): a save made after it is not one from before the purchase.
+    for (int i = 0; i < *n && level < level_before; i++) p[i].level -= level_before - level;
+    if (now >= before || level <= level_before) return;  // (not a purchase: put down, or handed over)
+    if (*n == BAG_PAID_MAX) memmove(p, p + 1, sizeof *p * (size_t)(--*n));
+    p[(*n)++] = (BagPaid){before - now, level};
+}
+static inline int32_t bag_paid_back(BagPaid *p, int *n, int32_t level) {
+    int32_t back = 0;
+    int w = 0;
+    for (int i = 0; i < *n; i++) {
+        if (p[i].level > level) back += p[i].amount;
+        else p[w++] = p[i];
+    }
+    *n = w;
+    return back;
+}
 // Nobody uses up nearly all they carry between two saves: the copy is not our pouch, then. Nothing is taken for it.
 static inline bool bag_doubtful(const BagItem *have, int hn, const BagItem *del, int dn) {
     int kinds = 0, gone = 0;

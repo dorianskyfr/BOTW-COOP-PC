@@ -456,6 +456,7 @@ static bool korok_hold_item_real(const EvItem *it) { (void)it; return false; }
 static bool hostsave_on(void) { return false; }
 static void dbag_forget(void) {}
 static void dbag_soon(void) {}
+static void dbag_paid_forget(void) {}
 static bool hostsave_prohib_ours(void) { return false; }  // (Seamless: hostsave.inc is not part of this test)
 // Stand-ins for weaponbonus.inc (included by gate.inc)
 #include "control.h"

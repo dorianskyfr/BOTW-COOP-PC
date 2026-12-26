@@ -64,6 +64,23 @@ int main(void) {
         CHECK(!bag_put_aside(had, 4, had, 3) && !bag_put_aside(had, 4, had, 2) && !bag_put_aside(had, 0, set, 0));
         CHECK(!bag_taken_kind("Obj_KorokNuts") && !bag_taken_kind("PlayerStole2") && bag_taken_kind("Item_Fruit_A"));
     }
+    {  // orbs: a shrine since the save (4 -> 5), four paid for a heart, then a death. The save has 4 and not the heart
+        BagPaid p[BAG_PAID_MAX];
+        int n = 0;
+        bag_paid_note(p, &n, 4, 5, 8, 8);
+        bag_paid_note(p, &n, 5, 1, 8, 9);
+        CHECK(n == 1 && bag_paid_back(p, &n, 8) == 4 && n == 0);  // 1 + 4 = 5: the save's 4 and the new one
+        bag_paid_note(p, &n, 8, 4, 9, 10), bag_paid_note(p, &n, 4, 0, 10, 11);
+        CHECK(bag_paid_back(p, &n, 10) == 4 && n == 1);  // (saved between the two)
+        CHECK(bag_paid_back(p, &n, 10) == 0);
+        n = 0, bag_paid_note(p, &n, 4, 0, 9, 9);  // (gone for no upgrade: nothing to give back)
+        CHECK(n == 0);
+        bag_paid_note(p, &n, 4, 0, 9, 10), bag_paid_note(p, &n, 0, 0, 10, 9);  // (sold back, saved, then a death)
+        CHECK(n == 1 && bag_paid_back(p, &n, 9) == 0);
+        n = 0;
+        for (int i = 0; i < BAG_PAID_MAX + 3; i++) bag_paid_note(p, &n, 1, 0, i, i + 1);
+        CHECK(n == BAG_PAID_MAX && p[n - 1].level == BAG_PAID_MAX + 3);
+    }
     puts(fails ? "deathbag FAILED" : "deathbag ok");
     return fails != 0;
 }
