@@ -2,6 +2,14 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-26 — non publié : audit de fiabilité
+
+[Relevé complet](docs/evidence/2026-12-26_audit-fiabilite.md). Niveaux E assisté (deux vrais jeux sur un PC) et S (joueurs simulés). Corrigé : événements perdus quand une file réseau est pleine ; journal abîmé par une panne ; récompenses perdues en menu, en combat ou juste après un chargement, ou données deux fois ; partages mélangés à trois joueurs ; objet perdu quand deux invités le ramassent ensemble ; plat perdu quand l'ami part. Trafic divisé par quatre à cinq. Protocole 246 inchangé.
+
+Au château, l'Ombre de foudre n'est plus sautée après celle de feu ([relevé](docs/evidence/2026-12-26_chateau-feu-foudre.md)).
+
+Reste : l'Ombre de foudre du château à vaincre, l'essai entre deux maisons, huit vrais jeux, et les points de la bêta 9 ci-dessous.
+
 ## 2026-12-26 — 0.9.0-beta.9 : mode Expert, lanceur en anglais, Savage Wind 0.7.2
 
 Niveau E assisté, deux instances sur un PC, points préparés. Une aventure Expert neuve commence et reprend en Expert chez les deux joueurs ([relevé](docs/evidence/2026-12-26_mode-expert.md)). Au château, une Ombre vaincue ensemble le reste après une mort ([relevé](docs/evidence/2026-12-26_chateau-ombres.md)). Le fork suit Savage Wind 0.7.2 et Savage Wind Co-op 0.7.6. Rejoués sur cette version : remerciements du roi zora, Ombre de Ruta avec tenues, mort et rechargement, sauvegarde de l'hôte en plein air. Protocole 246.

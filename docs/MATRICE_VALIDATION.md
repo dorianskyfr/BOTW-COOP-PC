@@ -92,3 +92,15 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Déconnexion pendant l'attente | E assisté, 2 instances | idem |
 | Règles du lanceur activées et désactivées | E assisté, 2 instances | idem |
 | Dialogues à trois joueurs et plus | A | `test_coop_talk` |
+
+## Fiabilité (2026-12-26, non publié)
+| Fonction | Niveau | Preuve | Remarques |
+|---|---|---|---|
+| Événements durables sans perte, 2 à 8 joueurs, pertes et gel | S | [audit](evidence/2026-12-26_audit-fiabilite.md) | Un PC, latence et pertes ajoutées |
+| Journal réparé après une panne, écriture atomique | A, E | idem | 12 arrêts forcés en test, un journal abîmé exprès en jeu |
+| Rattrapage après trois arrêts brutaux du jeu | E | idem | Journal préparé, 26 récompenses sur 26 |
+| Récompense reçue en menu ou juste après un chargement | E | idem | Avec des joueurs simulés |
+| Partages mélangés de trois joueurs et plus | A, E | idem | Avec des joueurs simulés |
+| Objet ramassé à deux, plat donné à un joueur parti | E | idem | Avec un joueur simulé |
+| Hôte avec huit joueurs | S | idem | Deux vrais jeux et six simulés, 60 images/s |
+| Château : Ombre de feu, puis foudre qui apparaît | E | [château](evidence/2026-12-26_chateau-feu-foudre.md) | Foudre pas vaincue |
