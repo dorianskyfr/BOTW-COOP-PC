@@ -26,6 +26,10 @@
 - Shrine quests with several pieces (the three giants, the jewels, the seven heroines, the glider's rocks, the Rito children,
   the Zora monuments): pieces placed by different players count together. `SAVAGEWIND_COOP_PIECES=0`: off.
   Tests: `tests/test_seamless_pieces.c`.
+- The Champions' Ballad, the one-hit challenge on the Great Plateau: each player's own. As soon as one player began it, a partner
+  anywhere else was shown the scene of having left it, again and again; the sword could not be taken while a partner was far;
+  a partner beside us got a second sword. The camps beaten, the shrines and the end stay everybody's. Games where it happened are
+  repaired. `SAVAGEWIND_COOP_ONEHIT=0`: off. Tests: `tests/test_seamless_onehit.c`.
 - Important conversations: speaking to the person again shows the invitation again to a partner who let it pass.
 - Bosses: Ganon or a Blight that passed half its life while the partner's game ran it, and missed its half-life scene, no longer
   waits for it for ever. `SAVAGEWIND_COOP_HALFSCENE=0`: off. Tests: `tests/test_seamless_half.c`.

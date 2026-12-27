@@ -200,6 +200,7 @@ static bool story_on(void) {
 // (Demo024: the shared switches trigger them in both games), arriving after a load (Demo025, Demo318), the shrine monk
 // (Demo033: the clear is shared), Demo710 (seen near enemies, unknown).
 static bool story_own(const char *flow) {
+    if (onehit_own_scene(flow)) return true;  // (Seamless)
     // (2026-11-13, now that cutscenes called inside a talk are seen too: an inn's night (Demo007_2, Demo011_0) and a
     // great fairy's armour upgrade (Demo029_0, called by Demo045_0) are each player's own)
     // (2026-11-15, first two-PC session: the host's game softlocked (only the camera moved) while equipping armour,

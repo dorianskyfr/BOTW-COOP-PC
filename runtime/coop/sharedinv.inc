@@ -290,6 +290,7 @@ static int sinv_dish_pouch_count(const CoopDish *d) {
 static bool sharedinv_handles_name(const char *name) {
     if (!name || !name[0]) return false;
     if (!strncmp(name, "Item_Cook_", 10)) return false;
+    if (onehit_own_item(name)) return false;  // (Seamless)
     if (!strcmp(name, "Weapon_Bow_071") || !strcmp(name, "Weapon_Sword_070")) return false;
     if (!strncmp(name, "Item_", 5) || !strncmp(name, "Animal_Insect_", 14) || !strcmp(name, "BeeHome")) return true;
     if (strstr(name, "Arrow") != NULL) return true;

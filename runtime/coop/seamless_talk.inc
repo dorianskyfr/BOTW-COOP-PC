@@ -146,6 +146,8 @@ static bool tk_catch(uint64_t req) {
     if (!(coop_net_world_players(5.0) & ~(1u << (inv_me() & 7)))) return false;  // (nobody else is connected)
     // (Ruta's assault: a player who fell, or comes late, joins those who are fighting; they cannot come and answer)
     if (!strcmp(tk_tab[row].flag, "Water_Relic_Step2") && orbs_partner_fights()) return false;
+    // (the one-hit challenge is each player's own: a partner far away held the sword on its altar for ever, 2026-12-27)
+    if (onehit_altar(flow)) return false;
     uint32_t mark;
     const char *why = tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark);
     // (a visit: its flag is set as it begins, so a game cut in the middle had it noted as lived and everyone's next one

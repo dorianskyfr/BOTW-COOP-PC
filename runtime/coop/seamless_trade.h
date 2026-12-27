@@ -17,6 +17,7 @@
 #ifndef SEAMLESS_TRADE_H
 #define SEAMLESS_TRADE_H
 
+#include "../coop_onehit.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -117,7 +118,7 @@ static bool st_id_ok(const char *s) {
 // the exact actor against the local item database before granting it.
 static bool st_family_ok(const StTrade *t) {
     const char *s = t->item;
-    if (!strcmp(s, "Weapon_Sword_070") || !strcmp(s, "Weapon_Bow_071")) return false;
+    if (!strcmp(s, "Weapon_Sword_070") || !strcmp(s, "Weapon_Bow_071") || onehit_sword(s)) return false;
     switch (t->type) {
         case 0: return !strncmp(s, "Weapon_Sword_", 13) || !strncmp(s, "Weapon_Lsword_", 14) ||
                        !strncmp(s, "Weapon_Spear_", 13);

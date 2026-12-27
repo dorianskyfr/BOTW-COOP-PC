@@ -427,6 +427,7 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
 // or held by QUESTBUSY, and its reward was dropped: held, or five minutes in the menu, or the queue lost with a crash.
 // It waits here with its items like a step caught up; done by ourselves in the meantime, our own reward is the one.
 static bool sj_restore_checked(void);
+static bool onehit_waits(const char *flag);  // (seamless_onehit.inc)
 static bool seamless_live_hold(const EvWorld *w, int origin) {
     if (origin < 0) return false;
     int o = origin & 7;
@@ -436,7 +437,7 @@ static bool seamless_live_hold(const EvWorld *w, int origin) {
     for (int i = 0; i < sj_pend_n; i++) behind |= sj_pend[i].live && sj_pend[i].origin == origin;
     if (!seamless_prog_on() || !seamless_story_flag(w->flag) || !sid_trusted(origin) || gdt_get_bool(w->flag) != 0 ||
         !(behind || local_paused() || save_forbidden_by_game() || !sj_restore_checked() ||
-          (rise_flag(w->flag) && event_running())))
+          (rise_flag(w->flag) && event_running()) || onehit_waits(w->flag)))
         // (right after a load our journal is not open yet, the step would not be in it. A shrine's flag during our own scene
         // of it would take that scene's actor away)
         return false;
@@ -539,6 +540,7 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
         }
         int items = p->restore ? SS_READY : ss_items_state(&p->from, coop_net_player_session(p->from.origin), now - p->at_ns);
         if (items == SS_WAIT) break;  // (its items are still on their way)
+        if (onehit_waits(p->e.flag)) continue;  // (our own one-hit challenge first; also in a save loaded from the middle of it)
         if (items == SS_LATE) {
             if (!p->said) p->said = true, LOG("[seamless] %s from player %d: %d of its %d items since a minute: NOT applied "
                                               "without the rest\n", p->e.flag, p->origin, p->from.got, p->from.want);
@@ -870,6 +872,7 @@ static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_feet.inc"
 #include "seamless_orbs.inc"
 #include "seamless_pieces.inc"
+#include "seamless_onehit.inc"
 
 // Seamless G6: open only after G7 has identified the local profile and mode.
 static void st_profile_frame(void) {
@@ -915,6 +918,7 @@ static void seamless_frame(Cpu *c) {
         feet_frame(c, now);
         orbs_frame(now);
         pieces_frame(c, now);
+        onehit_frame(c, now);
         sj_pending_frame(c, now);
         own_flags_frame(c, now);
         return;
@@ -927,6 +931,7 @@ static void seamless_frame(Cpu *c) {
     feet_frame(c, now);
     orbs_frame(now);
     pieces_frame(c, now);
+    onehit_frame(c, now);
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
     sj_catchup_frame(now);
