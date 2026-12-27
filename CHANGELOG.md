@@ -4,7 +4,7 @@
 
 ### Unreleased
 
-### 1.0.0-rc.1 (release candidate, not published yet; protocol 246)
+### 1.0.0-rc.1 (release candidate, pre-release, 2026-12-27; protocol 246)
 
 - Bosses: a Blight no longer stands still, without any animation, when the player who ran the fight opens the pouch for more
   than 5 s just as it raises its pillars. Seen in the castle, Thunderblight, 9 minutes until somebody struck it.
