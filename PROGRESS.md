@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-27 — après la bêta 12 : assaut extérieur de Naboris
+
+[Relevé complet](docs/evidence/2026-12-27_assaut-naboris.md). Joué à deux jeux sur un PC, du dialogue de Riju à l'entrée dans Naboris. Les quatre pattes sont maintenant communes : avant, chaque joueur menait son propre assaut.
+
 ## 2026-12-27 — après la bêta 12 : Ganon selon les Créatures libérées
 
 [Relevé complet](docs/evidence/2026-12-27_ganon-variantes.md). Avec quatre Créatures libérées, Ganon arrive à 4000 PV chez les deux joueurs, l'attaque des Prodiges n'est pas comptée deux fois. En coopération libre, chacun garde la vie de son propre Ganon. Un Ganon figé à mi-vie est corrigé, déclenchement automatique pas encore vu en jeu.

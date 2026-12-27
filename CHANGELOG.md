@@ -15,6 +15,9 @@
   together as before. Also when a third player joined meanwhile, or when the link is lost before the whole pouch came.
   `SAVAGEWIND_COOP_ONEPOUCH=0`: off. Tests: `tests/test_seamless_onepouch.c`.
 
+- Vah Naboris, the assault beside Riju: one assault for everybody. Each player's bomb arrows only counted in their own game.
+  `SAVAGEWIND_COOP_FEETSYNC=0`: off. Tests: `tests/test_seamless_feet.c`.
+- Important conversations: speaking to the person again shows the invitation again to a partner who let it pass.
 - Bosses: Ganon or a Blight that passed half its life while the partner's game ran it, and missed its half-life scene, no longer
   waits for it for ever. `SAVAGEWIND_COOP_HALFSCENE=0`: off. Tests: `tests/test_seamless_half.c`.
 - Shrines that come up from the ground (42 flags) are there for every player, also far away, back later, or in a game where it

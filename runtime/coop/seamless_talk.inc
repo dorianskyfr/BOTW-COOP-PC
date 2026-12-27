@@ -535,6 +535,7 @@ static void tk_auto_frame(Cpu *c, uint64_t ev, uint64_t now) {
         ok ? "yes" : "refused by the game");
     if (ok) tk.lived[row] = mark, tk.auto_row = 0;
 }
+static uint32_t tk_new_id(uint64_t now, int me) { return (uint32_t)(now / 1000000ull) << 6 | (tk.n++ & 7) << 3 | (uint32_t)me; }
 static bool tk_left(const TkSession *s) { return tk_auto(s->talk) && s->busy[s->initiator & 7] == TK_FAR && tk_dist(s) > TK_LEFT; }
 static void talk_frame(Cpu *c) {
     if (!talksync_on()) return;
@@ -559,6 +560,9 @@ static void talk_frame(Cpu *c) {
             if (tks[p].used && tk_same(&tk_tab[tks[p].talk], &tk_tab[row])) found = p;
         if (found >= 0) {
             if (!tk_auto(row)) tks[found].state[me] = TK_READY;
+            // (two games, 2026-12-27: the partner had let the banner pass, and speaking to Riju again showed them nothing)
+            if (found == me && !tk_auto(row) && tk_ask_again(&tks[me], tk_new_id(now, me), TK_SHOW_NS, now))
+                LOG("[coop] talk: asked again (id %u)\n", tks[me].id);
             tk.beat_ns = 0;
         } else {
             float pos[3];
@@ -567,8 +571,7 @@ static void talk_frame(Cpu *c) {
             // (an automatic scene has no person to stand by: the place is where our player walked in)
             if (!tk_auto(row) && in_guest(actor)) actor_dist(actor, (float[3]){0}, pos);
             else memcpy(pos, (const void *)(uintptr_t)(player_info_ptr() + 0x88), sizeof pos);
-            uint32_t id = (uint32_t)(now / 1000000ull) << 6 | (tk.n++ & 7) << 3 | (uint32_t)me;
-            tk_open(&tks[me], me, id, row, local_area(an, sizeof an), pos, others, now);
+            tk_open(&tks[me], me, tk_new_id(now, me), row, local_area(an, sizeof an), pos, others, now);
             if (tk_auto(row)) tks[me].state[me] = TK_ASKED;  // (the game asked, not our player: they answer as the others do)
             tk.beat_ns = 0;
         }

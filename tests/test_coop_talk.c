@@ -135,6 +135,16 @@ int main(void) {
         seen |= 1 << x;
     }
     OK(seen == 15);
+    // spoken to again after the partner let the banner pass: shown to them again; not while somebody said yes
+    TkSession o, n1 = {0};
+    tk_open(&o, 0, 500, 0, 5, pos, 1u << 1 | 1u << 2, 10 * S);
+    q = ask(&o);
+    OK(tk_heard(&n1, 0, &q, 1, 10 * S) && !tk_ask_again(&o, 501, 25 * S, 20 * S) && o.id == 500);
+    OK(tk_ask_again(&o, 501, 25 * S, 40 * S) && o.id == 501 && o.state[0] == TK_READY);
+    q = ask(&o);
+    OK(tk_heard(&n1, 0, &q, 1, 41 * S) && n1.id == 501 && n1.state[1] == TK_ASKED);
+    r = answer(&n1, TK_READY, TK_FREE);
+    OK(tk_answer(&o, 1, &r, 42 * S) && !tk_ask_again(&o, 502, 25 * S, 90 * S) && o.id == 501);
     // where it waits: the first player walked on 33 m, their partner beside them is there; both gone is gone
     OK(tk_away(true, true, false, 33, 1e9f, 40) == 0 && tk_away(true, false, false, 33, 4, 40) == 4);
     OK(tk_away(true, true, true, 60, 1e9f, 40) == 60 && tk_away(true, false, true, 60, 4, 40) == 60);

@@ -78,7 +78,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Ruta : combat | E assisté ([relevé](evidence/2026-12-21_ombre-eau-pc.md)) |
 | Medoh : combat, libération, Rage de Revali | E assisté ([relevé](evidence/2026-12-21_ombre-vent-pc.md)) |
 | Rudania : combat, libération, Bouclier de Daruk utilisé, relance | E assisté ([relevé](evidence/2026-12-22_ombre-feu-pc.md)) |
-| Naboris : combat, libération, Colère d’Urbosa utilisée, relance (assaut avec Riju non joué sur PC) | E assisté ([relevé](evidence/2026-12-23_naboris-liberee.md)) |
+| Naboris : combat, libération, Colère d’Urbosa utilisée, relance ; assaut avec Riju, pattes communes | E assisté ([relevé](evidence/2026-12-23_naboris-liberee.md), [assaut](evidence/2026-12-27_assaut-naboris.md)) |
 | Pouvoirs des Prodiges | Colère d’Urbosa utilisée par chacun : E assisté ([relevé](evidence/2026-12-23_naboris-liberee.md)). Autres : — |
 | Château, Ganon, Bête du Fléau | Ganon et Bête : E assisté. Fléaux du château : [Ombre du vent battue, reprise après une mort](evidence/2026-12-26_chateau-ombres.md) E assisté ; [feu](evidence/2026-12-26_chateau-feu-foudre.md) et [foudre](evidence/2026-12-27_chateau-foudre.md) et [eau](evidence/2026-12-27_chateau-eau.md) battues, E assisté ; la baisse initiale des PV : — |
 | Épilogue, générique, sauvegardes étoilées | E assisté (2 instances) |
