@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-27 — après la bêta 12 : épreuve de la Tétralame Mort-Subite
+
+[Relevé complet](docs/evidence/2026-12-27_epreuve-mort-subite.md). Première partie de L'Ode aux Prodiges : chaque joueur mène sa propre épreuve. Avant, un joueur qui la commençait gelait l'autre 30 s, en boucle. Prise de l'épée et abandon joués à deux jeux sur un PC ; camps et sanctuaires de l'épreuve pas joués.
+
 ## 2026-12-27 — après la bêta 12 : énigmes à plusieurs pièces
 
 [Relevé complet](docs/evidence/2026-12-27_pieces-partagees.md). Les pièces posées par des joueurs différents (joyaux, géants, héroïnes…) comptent ensemble. Vérifié à deux jeux sur un PC pour les joyaux, drapeaux posés par les outils ; les objets n'ont pas été portés.

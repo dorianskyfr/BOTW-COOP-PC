@@ -77,6 +77,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Sanctuaires, tours | Partage : E assisté ([progression](evidence/2026-12-27_progression-propre-et-sanctuaires.md)). Parcours des 120 sanctuaires : — |
 | Ruta : combat ; assaut avec Sidon, orbes communes, chute et retour | E assisté ([relevé](evidence/2026-12-21_ombre-eau-pc.md), [assaut](evidence/2026-12-27_assaut-ruta.md)) |
 | Énigmes à plusieurs pièces réparties entre les joueurs (joyaux, géants, héroïnes…) | E assisté pour les joyaux ([relevé](evidence/2026-12-27_pieces-partagees.md)) ; les autres : test automatique |
+| L'Ode aux Prodiges : épreuve de la Tétralame Mort-Subite (prise de l'épée, abandon, fin d'un partenaire) | E assisté ([relevé](evidence/2026-12-27_epreuve-mort-subite.md)). Camps, sanctuaires et suite de la quête : — |
 | Medoh : combat, libération, Rage de Revali | E assisté ([relevé](evidence/2026-12-21_ombre-vent-pc.md)) |
 | Rudania : combat, libération, Bouclier de Daruk utilisé, relance | E assisté ([relevé](evidence/2026-12-22_ombre-feu-pc.md)) |
 | Naboris : combat, libération, Colère d’Urbosa utilisée, relance ; assaut avec Riju, pattes communes | E assisté ([relevé](evidence/2026-12-23_naboris-liberee.md), [assaut](evidence/2026-12-27_assaut-naboris.md)) |
