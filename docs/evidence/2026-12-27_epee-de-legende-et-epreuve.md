@@ -1,6 +1,6 @@
 # Épée de légende et Épreuve de l'épée (27 décembre 2026)
 
-Deux instances locales sur un PC (runs `s87` à `s91`), version non publiée après la bêta 12, protocole 246. **Essais assistés** :
+Deux instances locales sur un PC (runs `s87` à `s91`, puis `s96`), version non publiée après la bêta 12, protocole 246. **Essais assistés** :
 sauvegarde préparée avec 13 cœurs, drapeaux de l'épreuve posés au lancement, ennemis vaincus par commande, joueurs posés
 devant les sorties, vie rendue par l'outil. Les combats eux-mêmes n'ont donc pas été gagnés à l'épée.
 
@@ -30,12 +30,15 @@ Une relecture indépendante a trouvé un chemin de plus par lequel l'épée pouv
 | Entrée dans l'épreuve l'un après l'autre | sac mis de côté chez chacun, même premier étage |
 | Descentes séparées | chacun à son étage, retrouvailles à l'étage suivant |
 | Première partie en entier (12 étages et la salle de l'épée) | les deux finissent ; +10 de puissance chacun, sac rendu |
+| Deuxième partie en entier (16 étages et la salle de l'épée) | les deux finissent ; puissance à +20 chacun, sauvegarde de nouveau permise |
+| Troisième partie, premier étage : l'hôte meurt pour de vrai | il revient devant le socle et peut la relancer ; l'invité reste dans son épreuve |
 | Vraies morts dans l'épreuve (Moblin ; Gardien fixe, partie 2) | Game Over, retour devant le socle avec son sac, puissance et partie gagnée gardées |
 
 Tests automatiques : `tests/test_seamless_swordscene.c`, `tests/test_seamless_ownflags.c`, `tests/test_coop_share_idempotency.c`.
 
 ## Limites
 
-- Parties 2 (16 étages) et 3 (23 étages) : commencées à deux, pas finies.
+- Partie 3 (23 étages) : commencée à deux, pas finie. Nos commandes ne détruisent pas les squelettes de son premier étage ; à
+  l'épée, ils se détruisent.
 - Un partenaire resté sur une version plus ancienne peut encore envoyer sa scène.
 - Trois joueurs et plus : pas essayé.
