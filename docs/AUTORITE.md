@@ -14,6 +14,7 @@ Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul j
 | Chevaux, moto | Le cavalier | Après la descente, suivi 120 s au plus à moins de 150 m | `horse.inc`, `cyclefx.inc` |
 | Orbes de Ruta (assaut) | Celui qui tire ; éteinte chez l’un, éteinte chez tous | À chaque changement, puis chaque seconde | `seamless_orbs.inc` |
 | Épreuve de la Tétralame Mort-Subite | Chacun la sienne ; camps, sanctuaires et fin communs. La fin d'un partenaire attend que la nôtre soit finie ou quittée | — | `seamless_onehit.inc` |
+| Essai d'une course ou d'une épreuve | Chacun le sien ; seul un essai gagné est partagé | — | `seamless_attempts.inc` |
 | Personnages non joueurs | Le joueur le plus proche ; de très près, chacun a le sien ; Sidon, Riju et Teba au combat : toujours chacun le sien | 20 m plus près, au plus toutes les 10 s | `npc.inc` |
 | Objets déplacés (Polaris, stase, caisses, boules) | Celui qui les tient ou les pousse | Sans nouvelles pendant 1,5 s, l'objet est libre. Deux joueurs ensemble : le dernier qui agit, puis le plus petit numéro | `objects.inc`, `../coop_net.c` |
 | Interrupteurs, torches | Tous : les appuis s'ajoutent | Relâché après 5 s sans nouvelles | `switches.inc` |
