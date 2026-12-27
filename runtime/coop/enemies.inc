@@ -1476,6 +1476,7 @@ static void yigarep_hooks_init(void) {
 }
 
 static void talk_hooks_init(void);
+static void orbs_hooks_init(void);
 static void heaps_init(void);
 static void newgame_init(void);
 static void foekeep_hooks_init(void);
@@ -1494,6 +1495,7 @@ void coop_hooks_init(void) {
     treelink_hooks_init();
     yigarep_hooks_init();
     talk_hooks_init();  // (Seamless, seamless_talk.inc)
+    orbs_hooks_init();  // (Seamless, seamless_orbs.inc)
     heaps_init();       // (Seamless, seamless_heaps.inc)
     newgame_init();     // (Seamless, seamless_newgame.inc)
     foekeep_hooks_init();  // (Seamless, seamless_foekeep.inc)

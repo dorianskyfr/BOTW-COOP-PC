@@ -6,6 +6,9 @@
 //     100enemy_Clear_Senior, MasterSword_Add_Power + 10 and Open_MasterSword_FullPower.
 //   - RevivalGreatFairy<N>: with it on, that fairy's payment scene is over. FairyRevivalNum (how far armour can be
 //     enhanced, 4 for the last level) goes up only in the scene of the game that pays.
+//   - Water_Relic_Step2 (the assault on Vah Ruta has begun): the only step of a quest the game takes back, when the
+//     assault is left. On while its battle is not running here, Sidon is no longer on the dock and cannot be mounted:
+//     a player who had fallen, or came late, could not join until the others had won (two games, 2026-12-27).
 #ifndef COOP_OWNFLAGS_H
 #define COOP_OWNFLAGS_H
 #include <stdbool.h>
@@ -14,6 +17,7 @@
 
 static inline bool own_flag_name(const char *f) {
     if (!strncmp(f, "RevivalGreatFairy", 17)) return f[17] >= '1' && f[17] <= '5' && !f[18];
+    if (!strcmp(f, "Water_Relic_Step2")) return true;
     return !strcmp(f, "100enemy_Finish") || !strcmp(f, "100enemy_Active2") || !strcmp(f, "100enemy_Active3");
 }
 // A Sheikah Tower: shared as it happens at any distance; kept in the journal too, for who was away.
@@ -32,6 +36,14 @@ static inline int32_t own_fairies(const int on[4], int32_t have) {
 }
 // The trial is "over" here, but its third part was never won here: a partner's.
 static inline bool own_trial_not_ours(int finish, int senior) { return finish == 1 && senior == 0; }
+
+// Water_Relic_Step2 (1 on, 0 off, -1 not readable): what it must become here, -1: right as it is. Off when the assault is
+// neither running nor won; on once it is won (a partner's win: the quest's later steps are written with it on).
+static inline int own_assault(int step2, int battle, int won, int freed) {
+    if (step2 < 0 || battle < 0 || won < 0 || freed < 0) return -1;
+    if (won || freed) return won && !step2 ? 1 : -1;
+    return step2 && !battle ? 0 : -1;
+}
 
 // Shared progression levels the hearts to the highest player's. A Divine Beast's container is given to each player:
 // counted in, everybody's containers added up. So hearts travel with how many of those they hold (0..4), and each

@@ -82,6 +82,14 @@ static void own_flags_frame(Cpu *c, uint64_t now) {
     if (own_trial_not_ours(gdt_get_bool("100enemy_Finish"), gdt_get_bool("100enemy_Clear_Senior")))
         LOG("[seamless] Trial of the Sword: over here by a partner's flag only: ours to win again (%s)\n",
             gdt_set_bool(c, "100enemy_Finish", false) ? "ok" : "failed");
+    static int assault_n;  // (the same answer three times in a row: never between two flags of one scene)
+    int to = own_assault(gdt_get_bool("Water_Relic_Step2"), gdt_get_bool("Water_Relic_BattleTime"),
+                         gdt_get_bool("Water_Relic_Step4"), gdt_get_bool("Clear_RemainsWater"));
+    assault_n = to < 0 ? 0 : assault_n + 1;
+    if (assault_n < 3) return;
+    assault_n = 0;
+    LOG("[seamless] Ruta's assault: begun %s here: %s (%s)\n", to ? "and won, not" : "elsewhere only,",
+        to ? "set" : "Sidon waits on the dock again", gdt_set_bool(c, "Water_Relic_Step2", to != 0) ? "ok" : "failed");
 }
 
 static int32_t sr_check_max;  // a heart container given: the max hearts expected at the next look (0: none)

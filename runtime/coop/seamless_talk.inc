@@ -82,8 +82,8 @@ static const char *tk_person(int row) {  // (after "parler" / "talk to")
     static const char *const who[][3] = {
         {"Npc_King", "au vieil homme", "the old man"}, {"FindDungeon", "au vieil homme", "the old man"}, {"Demo401_0", "à Sidon", "Sidon"}, {"GotoZoraVillage", "à Sidon", "Sidon"}, {"Demo380_0", "à Impa", "Impa"},
         {"Demo344_", "au roi Dorefah", "King Dorephan"}, {"Npc_Kakariko001", "à Impa", "Impa"}, {"AncientDoctor", "à Pru'ha", "Purah"},
-        {"Npc_Zora003", "au roi Dorefah", "King Dorephan"}, {"Water_Relic", "au roi Dorefah", "King Dorephan"},
-        {"Npc_Zora004", "à Meryth", "Muzu"}, {"Npc_ZoraB001", "à Sidon", "Sidon"},
+        {"Npc_Zora003", "au roi Dorefah", "King Dorephan"}, {"Npc_Zora004", "à Meryth", "Muzu"},
+        {"Npc_ZoraB001", "à Sidon", "Sidon"}, {"Water_Relic", "au roi Dorefah", "King Dorephan"},  // (the quest: after its people)
         {"Npc_oasis003", "à Riju", "Riju"}, {"Npc_oasis025", "à Cherisah", NULL}, {"Npc_SmallOasis006", "à Benjamin", NULL},
         {"Npc_SmallOasis008", "à Vivian", NULL}, {"Npc_Goron006", "à Buldo", "Bludo"}, {"Npc_Goron020", "à Yunobo", "Yunobo"},
         {"Npc_Goron030", "à Forjann", NULL}, {"Npc_HighMountain004", "à Kaï", NULL}, {"Npc_HighMountain005", "à Dézelle", NULL},
@@ -144,6 +144,8 @@ static bool tk_catch(uint64_t req) {
     if (row < 0 || !coop_net_on() || coop_net_shared_story() == 0) return false;
     if (!tk_auto(row) && now - tk.a_ns > TK_PRESS_NS) return false;
     if (!(coop_net_world_players(5.0) & ~(1u << (inv_me() & 7)))) return false;  // (nobody else is connected)
+    // (Ruta's assault: a player who fell, or comes late, joins those who are fighting; they cannot come and answer)
+    if (!strcmp(tk_tab[row].flag, "Water_Relic_Step2") && orbs_partner_fights()) return false;
     uint32_t mark;
     const char *why = tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark);
     // (a visit: its flag is set as it begins, so a game cut in the middle had it noted as lived and everyone's next one
