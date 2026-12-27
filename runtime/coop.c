@@ -730,6 +730,7 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/seamless_ending.inc"  // (BOTW Seamless Coop G5) one victory ends the game for everyone
 #include "coop/zelda.inc"  // (BOTW Seamless Coop, ZELDACALL) Zelda's calls heard by every player
 #include "coop/seamless_castle.inc"  // (BOTW Seamless Coop) a Blight beaten together stays beaten after a death
+#include "coop/seamless_half.inc"  // (BOTW Seamless Coop) a boss whose half-life scene never came
 #include "coop/seamless_heaps.inc"  // (BOTW Seamless Coop) room for the partners in the game's small fixed heaps
 #include "coop/seamless_newgame.inc"  // (BOTW Seamless Coop) an Expert adventure's first game, before any save
 #include "coop/seamless_talk.inc"  // (BOTW Seamless Coop, TALKSYNC) the story's conversations started together

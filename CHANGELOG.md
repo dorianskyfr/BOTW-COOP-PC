@@ -15,6 +15,8 @@
   together as before. Also when a third player joined meanwhile, or when the link is lost before the whole pouch came.
   `SAVAGEWIND_COOP_ONEPOUCH=0`: off. Tests: `tests/test_seamless_onepouch.c`.
 
+- Bosses: Ganon or a Blight that passed half its life while the partner's game ran it, and missed its half-life scene, no longer
+  waits for it for ever. `SAVAGEWIND_COOP_HALFSCENE=0`: off. Tests: `tests/test_seamless_half.c`.
 - Shrines that come up from the ground (42 flags) are there for every player, also far away, back later, or in a game where it
   was missing already. `SAVAGEWIND_COOP_RISE=0`: off.
 - Treasure hunts of the DLC: chests opened by different players finish the hunt. Six could never end.
