@@ -488,6 +488,8 @@ static void seamless_note_peer_item(const char *name, int32_t count, int origin)
 static bool seamless_flag_private(const char *actor) { (void)actor; return false; }
 #include "coop_ownflags.h"
 static bool seamless_flag_own(const char *flag) { return own_flag_name(flag); }
+static bool seamless_placed_own(const char *flag) { return own_sword_placed(flag); }
+static bool own_sword_item(const char *item) { return !strcmp(item, "Weapon_Sword_070"); }
 
 // Drive world_flags() cleanly in unit tests via a programmable hook
 static bool fake_world_flags_trigger;
@@ -1358,7 +1360,22 @@ static void test_s14_own_progress(void) {
     printf("PASS test_s14_own_progress\n");
 }
 
+// The Master Sword: whatever an older version sends right beside us, ours stays in its pedestal, and none is given.
+static void test_s15_own_sword(void) {
+    reset_env();
+    Cpu cpu = {0};
+    fake_gdt_set(OWN_SWORD_PLACED, false), fake_gdt_set("Get_MasterSword_Finish", false);
+    fake_gdt_set("Gerudo_Ch_Helmet_Finish", false);
+    send_peer_world_item(&cpu, 0, OWN_SWORD_PLACED, 2427157272u, "Weapon_Sword_070", 1);
+    send_peer_world_item(&cpu, 0, "Get_MasterSword_Finish", 0, "Weapon_Sword_070", 1);
+    send_peer_world_item(&cpu, 0, "Gerudo_Ch_Helmet_Finish", 0, "Weapon_Sword_070", 1);  // (beside another flag)
+    assert(gdt_get_bool(OWN_SWORD_PLACED) == 0 && gdt_get_bool("Get_MasterSword_Finish") == 0);
+    assert(gdt_get_bool("Gerudo_Ch_Helmet_Finish") == 1 && fake_pouch_get("Weapon_Sword_070") <= 0);
+    printf("PASS test_s15_own_sword\n");
+}
+
 int main(void) {
+    test_s15_own_sword();
     test_s14_own_progress();
     test_s2_flag_and_item_together();
     test_s3_save_loaded();

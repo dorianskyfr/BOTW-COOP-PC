@@ -2,6 +2,14 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-27 — après la bêta 12 : mode Expert, réserve de vie
+
+[Relevé complet](docs/evidence/2026-12-27_reserve-expert.md). En Expert, la vie que les ennemis regagnent est maintenant la même chez tous. Chaque jeu avait sa propre réserve. Vérifié à deux jeux sur un PC, avec un seul type d'ennemi.
+
+## 2026-12-27 — après la bêta 12 : Épée de légende et Épreuve de l'épée
+
+[Relevé complet](docs/evidence/2026-12-27_epee-de-legende-et-epreuve.md). Chacun retire sa propre épée avec ses cœurs et mène sa propre épreuve. Première partie finie par les deux joueurs à deux jeux sur un PC, ennemis vaincus par commande ; parties 2 et 3 en cours.
+
 ## 2026-12-27 — après la bêta 12 : essais en cours
 
 [Relevé complet](docs/evidence/2026-12-27_essais-en-cours.md). Toutes les étapes partagées ont été comparées aux scripts du jeu : celles que le jeu efface à l'échec (courses, épreuves de Gaman, camp goron, bouclier de Kolog, Oaki) ne partent plus chez le partenaire tant que l'essai n'est pas gagné. Vérifié avec des drapeaux posés par les outils ; les épreuves elles-mêmes n'ont pas été jouées.

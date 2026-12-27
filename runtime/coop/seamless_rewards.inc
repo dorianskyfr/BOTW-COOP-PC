@@ -32,7 +32,9 @@ static bool seamless_rewards_on(void) {
 
 // A placed actor whose map flag stays each player's own (gate.inc named_seen): heart containers and stamina vessels,
 // so a partner taking theirs does not make ours vanish (upstream shares everything inside a beast).
+static bool own_flags_on(void);
 static bool seamless_flag_private(const char *actor) {
+    if (!strcmp(actor, "Weapon_Sword_070")) return own_flags_on();  // (the Master Sword: coop_ownflags.h)
     return seamless_rewards_on() &&
            (!strcmp(actor, "Obj_HeartUtuwa_A_01") || !strcmp(actor, "Obj_StaminaUtuwa_A_01"));
 }
@@ -45,6 +47,8 @@ static bool own_flags_on(void) {
     static int on = -1;
     return sw_on_c(OWNFLAGS, &on);
 }
+static bool own_sword_item(const char *item) { return !strcmp(item, "Weapon_Sword_070") && own_flags_on(); }
+static bool seamless_placed_own(const char *flag) { return own_sword_placed(flag) && own_flags_on(); }
 static bool seamless_flag_own(const char *flag) {
     if (attempt_own_flag(flag)) return true;  // (seamless_attempts.inc)
     if (onehit_own_flag(flag)) return true;  // (seamless_onehit.inc)
@@ -84,6 +88,12 @@ static void own_flags_frame(Cpu *c, uint64_t now) {
     if (own_trial_not_ours(gdt_get_bool("100enemy_Finish"), gdt_get_bool("100enemy_Clear_Senior")))
         LOG("[seamless] Trial of the Sword: over here by a partner's flag only: ours to win again (%s)\n",
             gdt_set_bool(c, "100enemy_Finish", false) ? "ok" : "failed");
+    static int sword_n;
+    sword_n = own_sword_lost(gdt_get_bool(OWN_SWORD_PLACED), gdt_get_bool("IsGet_Weapon_Sword_070"),
+                             pouch_count_of("Weapon_Sword_070")) ? sword_n + 1 : 0;
+    if (sword_n >= 3 && !(sword_n = 0))
+        LOG("[seamless] Master Sword: gone from its pedestal, never pulled here: back in (%s)\n",
+            gdt_set_bool(c, OWN_SWORD_PLACED, false) ? "ok" : "failed");
     static int assault_n;  // (the same answer three times in a row: never between two flags of one scene)
     int to = own_assault(gdt_get_bool("Water_Relic_Step2"), gdt_get_bool("Water_Relic_BattleTime"),
                          gdt_get_bool("Water_Relic_Step4"), gdt_get_bool("Clear_RemainsWater"));

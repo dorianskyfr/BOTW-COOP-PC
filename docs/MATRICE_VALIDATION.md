@@ -78,6 +78,8 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Ruta : combat ; assaut avec Sidon, orbes communes, chute et retour | E assisté ([relevé](evidence/2026-12-21_ombre-eau-pc.md), [assaut](evidence/2026-12-27_assaut-ruta.md)) |
 | Énigmes à plusieurs pièces réparties entre les joueurs (joyaux, géants, héroïnes…) | E assisté pour les joyaux ([relevé](evidence/2026-12-27_pieces-partagees.md)) ; les autres : test automatique |
 | L'Ode aux Prodiges : épreuve de la Tétralame Mort-Subite (prise de l'épée, abandon, fin dans le dernier sanctuaire) | E assisté ([relevé](evidence/2026-12-27_epreuve-mort-subite.md)). Camps, parcours des sanctuaires et suite de la quête : — |
+| Épée de légende retirée par chacun ; Épreuve de l'épée, première partie | A, E assisté, 2 instances ([relevé](evidence/2026-12-27_epee-de-legende-et-epreuve.md)). Ennemis vaincus par commande. Parties 2 et 3 : pas finies |
+| Mode Expert : réserve de vie des ennemis commune | A, E assisté, 2 instances ([relevé](evidence/2026-12-27_reserve-expert.md)). Un seul type d'ennemi ; à trois joueurs et boss : — |
 | Courses et épreuves qui peuvent échouer (phoques, Gaman, camp goron, bouclier de Kolog, Oaki) | Partage : E assisté ([relevé](evidence/2026-12-27_essais-en-cours.md)). Courues : — |
 | Medoh : combat, libération, Rage de Revali | E assisté ([relevé](evidence/2026-12-21_ombre-vent-pc.md)) |
 | Rudania : combat, libération, Bouclier de Daruk utilisé, relance | E assisté ([relevé](evidence/2026-12-22_ombre-feu-pc.md)) |

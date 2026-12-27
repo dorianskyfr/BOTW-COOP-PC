@@ -9,6 +9,9 @@
 //   - Water_Relic_Step2 (the assault on Vah Ruta has begun): the only step of a quest the game takes back, when the
 //     assault is left. On while its battle is not running here, Sidon is no longer on the dock and cannot be mounted:
 //     a player who had fallen, or came late, could not join until the others had won (two games, 2026-12-27).
+//   - the Master Sword (Get_MasterSword_Finish, and the sword in its pedestal): each player pulls out their own, with their
+//     own thirteen hearts. A partner within 50 m was given one with nothing done, or, in "one world", lost theirs from the
+//     pedestal for good (two games, 2026-12-27).
 #ifndef COOP_OWNFLAGS_H
 #define COOP_OWNFLAGS_H
 #include <stdbool.h>
@@ -17,9 +20,14 @@
 
 static inline bool own_flag_name(const char *f) {
     if (!strncmp(f, "RevivalGreatFairy", 17)) return f[17] >= '1' && f[17] <= '5' && !f[18];
-    if (!strcmp(f, "Water_Relic_Step2")) return true;
+    if (!strcmp(f, "Water_Relic_Step2") || !strcmp(f, "Get_MasterSword_Finish")) return true;
     return !strcmp(f, "100enemy_Finish") || !strcmp(f, "100enemy_Active2") || !strcmp(f, "100enemy_Active3");
 }
+// The Master Sword as it stands in its pedestal: the game's flag of the placed sword.
+#define OWN_SWORD_PLACED "MainField_Weapon_Sword_070_2427157272"
+static inline bool own_sword_placed(const char *f) { return !strncmp(f, "MainField_Weapon_Sword_070_", 27); }
+// Gone from the pedestal here, never had, not carried (flags: 1 on, 0 off, -1 not readable): it goes back in.
+static inline bool own_sword_lost(int gone, int had, int carried) { return gone == 1 && had == 0 && carried == 0; }
 // A Sheikah Tower: shared as it happens at any distance; kept in the journal too, for who was away.
 static inline bool own_tower_flag(const char *f) {
     return !strncmp(f, "MapTower_", 9) && f[9] >= '0' && f[9] <= '1' && f[10] >= '0' && f[10] <= '9' && !f[11] &&

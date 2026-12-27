@@ -18,7 +18,8 @@ Savage Wind Co-op apporte déjà un excellent multijoueur : réseau jusqu'à 8 j
 | Dialogues importants lancés ensemble, quand chaque joueur a dit oui | Testé en jeu à deux (Plateau, Impa, Dorefah, Kaï) |
 | Identité de joueur persistante, personnages enregistrés chez l'hôte | Testé en jeu à deux |
 | Échanges d'objets durables (durabilité et bonus conservés, sans perte ni doublon) | Désactivés par défaut |
-| Mode Expert et DLC en coop, chat textuel, monde encore plus partagé | À venir |
+| Mode Expert à plusieurs | Création, reprise et vie des ennemis testées en jeu à deux ; longue partie pas encore jouée |
+| DLC à plusieurs : Épreuve de l'épée, Ode aux Prodiges | En partie testé à deux ([matrice](docs/MATRICE_VALIDATION.md)) |
 
 L'ordre de travail est dans [ROADMAP.md](ROADMAP.md) et le journal de bord dans [PROGRESS.md](PROGRESS.md).
 

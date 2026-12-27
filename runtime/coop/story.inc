@@ -183,6 +183,7 @@ static void event_dev_frame(Cpu *c) {
 // map's event tag on their own). Verified first on the plateau: Npc_King_Parasail004/Appear started by name plays the
 // old man's appearance (then his conversation, answered by each player). SAVAGEWIND_COOP_STORY=0 turns this off.
 #define EV_STORY 7
+#include "../coop_swordscene.h"  // (Seamless)
 #define STORY_RADIUS 50.0f
 #define STORY_WAIT_NS 150000000000ull  // (2026-11-13: longer than the partner waits for us, STORY_HOLD_NS)
 #define STORY_DEDUP_NS 60000000000ull
@@ -201,6 +202,8 @@ static bool story_on(void) {
 // (Demo033: the clear is shared), Demo710 (seen near enemies, unknown).
 static bool story_own(const char *flow) {
     if (onehit_own_scene(flow)) return true;  // (Seamless)
+    static int swordscene_c = -1;  // (Seamless, SWORDSCENE: ../coop_swordscene.h)
+    if (sword_own_scene(flow) && sw_on_c(SWORDSCENE, &swordscene_c)) return true;
     // (2026-11-13, now that cutscenes called inside a talk are seen too: an inn's night (Demo007_2, Demo011_0) and a
     // great fairy's armour upgrade (Demo029_0, called by Demo045_0) are each player's own)
     // (2026-11-15, first two-PC session: the host's game softlocked (only the camera moved) while equipping armour,
