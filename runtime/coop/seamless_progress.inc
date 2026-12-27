@@ -365,6 +365,10 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
         orbs_ev(data, len, origin);
         return true;
     }
+    if (type == COOP_EV_SEAMLESS_POOL) {  // (seamless_pool.inc: the enemies' reserve of life in Expert)
+        pool_ev(data, len, origin);
+        return true;
+    }
     if (type == 205) {  // (COOP_EV_SEAMLESS_ZELDA, zelda.inc: Zelda's calls)
         zelda_ev(data, len, origin);
         return true;

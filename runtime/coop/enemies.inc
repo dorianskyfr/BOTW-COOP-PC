@@ -138,6 +138,7 @@ static bool fardead_take(uint32_t h) {
     for (int k = 0; k < 64; k++) if (h && fardead_hash[k] == h) { fardead_hash[k] = 0; return true; }
     return false;
 }
+#include "../coop_pool.h"  // (Seamless)
 static struct Enemy {
     uint32_t hash;
     uint64_t actor, unit;  // 0: not loaded here now (dead, unloaded, or not seen yet since a load)
@@ -279,6 +280,9 @@ static struct Enemy {
     uint64_t hitfx_ns;     // (HITFX) last partner-hit XLink spark/sound trigger (rate-limited)
     uint32_t hitfx_remote; // (HITFX) remote damage total last shown with sparks/sound (prevents repeat loops)
     char name[48];
+    PoolSide pool;  // (Seamless, seamless_pool.inc) Expert: its reserve of life
+    uint64_t pool_actor;
+    uint32_t pool_id;
 } enemies[ENEMY_TABLE];
 static int enemy_count;
 

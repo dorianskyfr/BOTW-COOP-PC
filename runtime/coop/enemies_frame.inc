@@ -1,4 +1,5 @@
 // Part of runtime/coop.c (included there, same translation unit): per-frame work of the shared enemies (uses the world and gate code above).
+#include "seamless_pool.inc"  // (BOTW Seamless Coop) Expert: the reserve of life of an enemy, one for all
 // The bool flags that turned on since the last look: one of ours opens an acquisition.
 // (FARQUEST) A scene can take Link out of "the world" for a few seconds: the baseline is dropped and a quest step that
 // turns on then was never seen as new. True when only a few quest steps turned on since the last look and none turned
@@ -785,6 +786,7 @@ static bool stal_skull_hit(Cpu *c, struct Enemy *e) {
 }
 
 static void enemies_frame(Cpu *c) {
+    pool_send(plat_now_ns());  // (Seamless)
     hpmax_publish();  // (HPGAUGE, GitHub #118 bug 7: last frame's scaled enemies for the health bar's max life)
     // (dev) `coop flinch <actor hex | 0>`: the partner-hit feedback on that enemy (0: the nearest shared enemy)
     if (flinch_dev_actor && local_in_world() && player_info_ptr()) {
@@ -1231,6 +1233,9 @@ static void enemies_frame(Cpu *c) {
             // reaction, enemy_kick), so the hit is not shown twice.
             if (e->spawned) e->mine = e->native;  // (the native side always runs a run-time enemy)
             else enemy_owner(c, e, now, local_busy);
+            // (Seamless: a burn, or the knock copied from the runner's, is not our player's, as for the life above)
+            pool_enemy(e, life, (our_attack_ns && now - our_attack_ns < 1500000000ull) ||
+                       (!e->apart_ns && !((e->elem_native | e->elem_remote) & COOP_ENEMY_BURNING)), now);
             int64_t target = (int64_t)e->base - (e->own - e->own_base) - (remote - (remote >= e->remote_base ? e->remote_base : remote));
             if (target < 0) target = 0;
             // (PEERKILL, gate.inc world_event) the partner's game said it died there right after their hit: dead here too
@@ -1672,11 +1677,13 @@ static void enemies_frame(Cpu *c) {
                     advance_applied = false;
                 } else if (host && peer_kill && !e->inject_ns) {
                     // (PEERKILL) ours runs it: the killing blow as a received hit, so the game plays its death
+                    pool_spent(e);  // (Seamless)
                     if (enemy_hit(e->actor, (int)life)) e->inject_ns = now;
                     e->last = 0;
                     LOG("[coop] enemy %s %u: the partner's game killed it after their hit: life %d -> 0 here as a hit "
                         "(PEERKILL)\n", e->name, e->hash, life);
                 } else if (host && remote > e->applied_remote && flinch_on()) {
+                    pool_spent(e);  // (Seamless)
                     // (2026-12-01) enemy_hit: a class without a damage receiver at +0x840 (a Stal head among them)
                     // gets the life written instead; otherwise the game applies the hit itself.
                     // (HITKIND) the partner's game said what kind of hit it was: the same one here (a knock-down hit
