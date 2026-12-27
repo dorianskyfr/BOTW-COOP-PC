@@ -80,6 +80,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | L'Ode aux Prodiges : épreuve de la Tétralame Mort-Subite (prise de l'épée, abandon, fin dans le dernier sanctuaire) | E assisté ([relevé](evidence/2026-12-27_epreuve-mort-subite.md)). Camps, parcours des sanctuaires et suite de la quête : — |
 | Épée de légende retirée par chacun ; Épreuve de l'épée, parties 1 et 2 | A, E assisté, 2 instances ([relevé](evidence/2026-12-27_epee-de-legende-et-epreuve.md)). Ennemis vaincus par commande. Partie 3 : commencée, pas finie |
 | Ennemi renforcé tué ensemble : mort chez tous, et après la mort et le rechargement de l'hôte | A, E assisté, 3 instances ([relevé](evidence/2026-12-27_ennemis-renforces.md)) |
+| Huit places occupées, 60 s | Simulé en partie : 3 vrais jeux et 5 joueurs simulés ([relevé](evidence/2026-12-27_huit-joueurs.md)) |
 | Prière de Mipha utilisée par chacun, tir de Gardien | E assisté, 2 instances ([relevé](evidence/2026-12-27_priere-de-mipha.md)) |
 | Mode Expert : réserve de vie des ennemis commune | A, E assisté, 2 instances ([relevé](evidence/2026-12-27_reserve-expert.md)). Un seul type d'ennemi ; à trois joueurs et boss : — |
 | Courses et épreuves qui peuvent échouer (phoques, Gaman, camp goron, bouclier de Kolog, Oaki) | Partage : E assisté ([relevé](evidence/2026-12-27_essais-en-cours.md)). Courues : — |
