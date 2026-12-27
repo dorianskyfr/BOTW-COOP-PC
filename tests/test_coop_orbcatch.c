@@ -23,6 +23,10 @@ int main(void) {
     orbcatch_reset(); clear(1, 4); is("4 shrines, both already bought a heart", take(), 4);
     orbcatch_reset(); orbcatch_upgrade(8, 0, 1); orbcatch_flag("Clear_RemainsWater", "MainField", 1); clear(1, 5);
     is("5 shrines, a bought heart and a beast's heart", take(), 1);
+    // (the partner says which hearts are its beasts': only the bought ones came, and they were paid)
+    orbcatch_reset(); orbcatch_told(true); orbcatch_upgrade(8, 0, 1); orbcatch_flag("Clear_RemainsWater", "MainField", 1); clear(1, 8);
+    is("8 shrines, two bought hearts, a beast apart", take(), 0);
+    orbcatch_told(true); orbcatch_flag("Clear_RemainsFire", "MainField", 1); clear(9, 12); is("still told, 4 more shrines", take(), 4);
     orbcatch_reset(); orbcatch_upgrade(12, 0, 1); clear(1, 2); is("never negative", take(), 0);
     orbcatch_reset(); clear(7, 7); orbcatch_orb("Dungeon007"); is("the orb came after the flag", take(), 0);
     orbcatch_reset(); orbcatch_orb("Dungeon007"); clear(7, 7); is("the orb came before the flag (#31)", take(), 0);

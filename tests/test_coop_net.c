@@ -777,6 +777,9 @@ static int events_main(void) {
       b=pr; b.val2=800; assert(!coop_sharedinv_ok(&b));
       b=pr; b.val2=3200; assert(!coop_sharedinv_ok(&b));
       b=pr; strcpy(b.name,"x"); assert(!coop_sharedinv_ok(&b));
+      b=pr; b.name[1]=5; assert(coop_sharedinv_ok(&b));   // (Seamless: four Divine Beast containers among the hearts)
+      b=pr; b.name[1]=6; assert(!coop_sharedinv_ok(&b));
+      b=pr; b.pad[0]=1; assert(!coop_sharedinv_ok(&b));  // (refused by every version: never used to tell more)
       CoopSharedInv sr={COOP_SINV_SYNC_REQ,0,{0,0},3,0,""};  // (107) reconciliation kinds; (108) bit 4 = rupees
       assert(coop_sharedinv_ok(&sr));
       b=sr; b.delta=0; assert(!coop_sharedinv_ok(&b));

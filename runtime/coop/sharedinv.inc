@@ -338,12 +338,18 @@ static bool sinv_gdt_set_f32(const char *name, float val) {
     return false;
 }
 
+#include "../coop_ownflags.h"
+static int sr_beast_hearts(void);  // (seamless_rewards.inc: the Divine Beasts' heart containers this save has)
 static struct {
     struct PouchCount prev[POUCH_MAX];
     int prev_n;
     bool inv_was_on;
 
     int32_t prev_life;   // quarter hearts (12..120), 0 = no baseline
+    int prev_beast;      // (Seamless) Divine Beast containers among them, -1 = not readable
+    int32_t rise_life;   // (Seamless) a rise seen, sent once it has settled: a container's own flag may come later
+    uint64_t rise_ns;
+    bool rising;
     int32_t prev_stam;   // 1000..3000, 0 = no baseline
     int32_t prev_orbs;   // Obj_DungeonClearSeal count, -1 = unknown
     int32_t orb_drop;    // (STATUEORBS) orbs lost while max hearts/stamina stayed the same, not yet sent
@@ -1134,13 +1140,16 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
             if (shared_rupees_on()) sinv_apply_rupee(c, ev);
         } else if (ev->kind == COOP_SINV_POUCH && sinv_pouch_on()) {
             sinv_apply_pouch(c, ev);
+        } else if (ev->kind == COOP_SINV_PROG && shared_prog_on() && event_running() && sr_beast_hearts() > sinv.prev_beast) {
+            // (Seamless: our beast's container is counted by its flag, the scene has not given its heart yet: after it)
+            if (sinv.in_n < SINV_Q_MAX) sinv.in_q[sinv.in_n++] = *ev;
         } else if (ev->kind == COOP_SINV_PROG && shared_prog_on()) {
             int32_t cur_life = 0;
             float cur_stam_f = 0.0f;
             gdt_get_s32("MaxHartValue", &cur_life);
             sinv_gdt_get_f32("StaminaMax", &cur_stam_f);
             int32_t cur_stam = (int32_t)lroundf(cur_stam_f);
-            int32_t want_life = ev->delta > cur_life ? ev->delta : cur_life;
+            int32_t want_life = own_hearts(ev->delta, (int)ev->name[1] - 1, cur_life, sr_beast_hearts());  // (Seamless)
             int32_t want_stam = ev->val2 > cur_stam ? ev->val2 : cur_stam;
             if (want_life != cur_life) {
                 bool ok = sinv_apply_hearts(c, want_life);
@@ -1150,6 +1159,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
                 bool ok = sinv_apply_stamina(c, want_stam);
                 LOG("[coop] sharedinv: applied max stamina %d -> %d%s\n", cur_stam, want_stam, ok ? "" : " (failed)");
             }
+            orbcatch_told(ev->name[1] > 0 && sr_beast_hearts() >= 0);
             if (!ev->orb_delta) orbcatch_upgrade(want_life - cur_life, want_stam - cur_stam, plat_now_ns());
             if (ev->orb_delta < 0 && !shared_inv_on()) {
                 int32_t had_orbs = pouch_count_of("Obj_DungeonClearSeal");
@@ -1159,7 +1169,9 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
                 LOG("[coop] sharedinv: deducted %d spirit orbs for shared upgrade (pouch %d -> %d)\n",
                     -ev->orb_delta, had_orbs, now_orbs);
             }
-            sinv.prev_life = want_life;
+            // (Seamless: a rise of ours still settling stays to be sent)
+            bool rising = sinv.prev_life && cur_life > sinv.prev_life && want_life - cur_life + sinv.prev_life >= 12;
+            sinv.prev_life = rising ? sinv.prev_life + want_life - cur_life : want_life;
             sinv.prev_stam = want_stam;
             sinv.prev_orbs = pouch_count_of("Obj_DungeonClearSeal");
         }
@@ -1460,7 +1472,7 @@ static void sinv_pace_out(uint64_t now) {
             budget--;
         } else return;
     }
-    if (sinv.send_prog_stats && shared_prog_on() && budget > 0) {
+    if (sinv.send_prog_stats && shared_prog_on() && budget > 0 && !sinv.rising && !event_running()) {
         int32_t life = 0;
         float stam_f = 0.0f;
         bool have_l = gdt_get_s32("MaxHartValue", &life) && life >= 12 && life <= 120 && (life % 4) == 0;
@@ -1470,6 +1482,7 @@ static void sinv_pace_out(uint64_t now) {
             CoopSharedInv ev = {0};
             ev.kind = COOP_SINV_PROG;
             ev.orb_delta = 0;
+            ev.name[1] = (char)(sr_beast_hearts() + 1);
             ev.delta = life;
             ev.val2 = stam;
             if (coop_sharedinv_ok(&ev)) {
@@ -1518,7 +1531,8 @@ static void sinv_pace_out(uint64_t now) {
         sinv.snap_pos++;
         budget--;
     }
-    while (sinv.prog_flag_pos < sinv.prog_flag_n && shared_prog_on() && budget > 0) {
+    // (Seamless: after the hearts, never before: shrines alone would be paid as orbs to a newcomer who gets the hearts too)
+    while (!sinv.send_prog_stats && sinv.prog_flag_pos < sinv.prog_flag_n && shared_prog_on() && budget > 0) {
         EvWorld w = {0};
         char area[96];
         w.area = local_area(area, sizeof area);
@@ -1669,9 +1683,12 @@ static bool sinv_reload_restore(Cpu *c) {
         sw_on_c(PROGRELOAD, &progreload_c)) {
         int32_t life = 0;
         float stam = 0.0f;
-        if (gdt_get_s32("MaxHartValue", &life) && life < sinv.prev_life)
-            LOG("[coop] sharedinv: back from a death's older save: max hearts %d -> %d%s\n", life, sinv.prev_life,
-                sinv_apply_hearts(c, sinv.prev_life) ? "" : " (failed)");
+        // (Seamless: a beast's container this save does not have is given again by itself, seamless_rewards.inc)
+        int beast = sr_beast_hearts();
+        int32_t back = beast < 0 || sinv.prev_beast < 0 ? sinv.prev_life : sinv.prev_life - 4 * (sinv.prev_beast - beast);
+        if (gdt_get_s32("MaxHartValue", &life) && life < back)
+            LOG("[coop] sharedinv: back from a death's older save: max hearts %d -> %d%s\n", life, back,
+                sinv_apply_hearts(c, back) ? "" : " (failed)");
         if (sinv_gdt_get_f32("StaminaMax", &stam) && (int32_t)lroundf(stam) < sinv.prev_stam)
             LOG("[coop] sharedinv: back from a death's older save: max stamina %d -> %d%s\n", (int)lroundf(stam),
                 sinv.prev_stam, sinv_apply_stamina(c, sinv.prev_stam) ? "" : " (failed)");
@@ -1870,7 +1887,7 @@ static void sharedinv_frame(Cpu *c) {
     if (!prog_on) {
         sinv.prev_life = 0;
         sinv.prev_stam = 0;
-        sinv.prev_orbs = -1, sinv.orb_drop = 0;
+        sinv.prev_orbs = -1, sinv.orb_drop = 0, sinv.rising = false;
         sinv.prog_was_on = false;
         memset(sinv.prog_peer_sess, 0, sizeof sinv.prog_peer_sess);
         sinv.prog_flag_n = sinv.prog_flag_pos = 0;
@@ -1887,6 +1904,7 @@ static void sharedinv_frame(Cpu *c) {
         if (have_l && have_s) {
             if (!sinv.prog_was_on || !sinv.prev_life || !sinv.prev_stam) {
                 sinv.prev_life = life;
+                sinv.prev_beast = sr_beast_hearts();
                 sinv.prev_stam = stam;
                 sinv.prev_orbs = orbs;
                 sinv.prog_was_on = true;
@@ -1899,7 +1917,11 @@ static void sharedinv_frame(Cpu *c) {
                 static int statue_orbs = -1;
                 bool orbs_early = sw_on_c(STATUEORBS, &statue_orbs);
                 if (sinv.orb_drop && now - sinv.orb_drop_ns > 60000000000ull) sinv.orb_drop = 0;
-                if (life != sinv.prev_life || stam != sinv.prev_stam) {
+                // (Seamless: bought with orbs, it is not a container and goes at once: a partner at the statue too paid twice)
+                bool bought = sinv.orb_drop > 0 || (orbs >= 0 && sinv.prev_orbs >= 0 && orbs < sinv.prev_orbs);
+                if (life != sinv.rise_life || event_running()) sinv.rise_life = life, sinv.rise_ns = now;
+                sinv.rising = life > sinv.prev_life && !bought && now - sinv.rise_ns < 3000000000ull;
+                if (!sinv.rising && (life != sinv.prev_life || stam != sinv.prev_stam)) {
                     int8_t orb_d = 0;
                     int32_t lost = (orbs >= 0 && sinv.prev_orbs >= 0 && orbs < sinv.prev_orbs) ? sinv.prev_orbs - orbs : 0;
                     if (orbs_early) lost += sinv.orb_drop;
@@ -1909,6 +1931,7 @@ static void sharedinv_frame(Cpu *c) {
                     CoopSharedInv ev = {0};
                     ev.kind = COOP_SINV_PROG;
                     ev.orb_delta = orb_d;
+                    ev.name[1] = (char)(sr_beast_hearts() + 1);
                     ev.delta = life;
                     ev.val2 = stam;
                     if (coop_sharedinv_ok(&ev)) {
@@ -1917,6 +1940,7 @@ static void sharedinv_frame(Cpu *c) {
                             sinv.prev_life, life, sinv.prev_stam, stam, (int)orb_d, sent ? "sent" : "not sent");
                     }
                     sinv.prev_life = life;
+                    sinv.prev_beast = sr_beast_hearts();
                     sinv.prev_stam = stam;
                     sinv.prev_orbs = orbs;
                 } else if (orbs >= 0) {

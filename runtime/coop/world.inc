@@ -221,6 +221,36 @@ static void mod_quests_add(void) {
     if (!said++) LOG("[coop] mod quests: %d flag(s) from coop_quests.txt shared", n);
 }
 
+// (Seamless, RISE) The shrines that are not there at first: a quest's puzzle, a trial of the DLC, the shrine under the castle.
+// The map creates the entrance, its terminal and its travel gate from one saved flag, set at the end of the scene that
+// shows the shrine come up. That flag was never shared while the quest's own steps were: a partner who was away, or who
+// only watched, had the quest over and no shrine there. (Read in the game's map data, 2026-12-27: every flag the maps
+// create an entrance from, less those that are shared already.) SAVAGEWIND_COOP_RISE=0: off.
+static const char *const rise_flags[] = {
+    "Animal_Forest_step1", "BalladOfHeroGerudo_AppearDungeon01", "BalladOfHeroGerudo_AppearDungeon02",
+    "BalladOfHeroGerudo_AppearDungeon03", "BalladOfHeroGoron_AppearDungeon01", "BalladOfHeroGoron_AppearDungeon02",
+    "BalladOfHeroGoron_AppearDungeon03", "BalladOfHeroRito_AppearDungeon01", "BalladOfHeroRito_AppearDungeon02",
+    "BalladOfHeroRito_AppearDungeon03", "BalladOfHeroZora_AppearDungeon01", "BalladOfHeroZora_AppearDungeon02",
+    "BalladOfHeroZora_AppearDungeon03", "CastleHarbor_DungeonAppear", "CursedStatue_StatueBroken", "DarkWoods_Dungeon",
+    "Dungeon109_Appear", "FourJewel_Dungeon", "Gaman_DungeonArrival", "GodTree_Dis_Tree2", "GoronsRock_Break",
+    "KnightDoll_Dungeon", "Lock_OneHitDungeon001", "Lock_OneHitDungeon002", "Lock_OneHitDungeon003",
+    "Lock_OneHitDungeon004", "NakedIsland_AppearDungeon", "NightStoneDungeonAppear", "Relief_Landing_Act",
+    "Remains_Fancier_Appearance", "RitoSongMystery_PanelOn", "Rito_BrosRock_Dungeon", "SandwormDef_Dungeon",
+    "SearchStone_Dungeon", "SecretofObject_Step1", "SeekerEye_Step1", "Shadow_Sign_Dungeon", "StatueofZora_Dungeon",
+    "StolenBook_DungeonGenerate", "SunazarashiRace_Dungeon", "TwoWheels_Dungeon", "giant_dungeon",
+};
+static bool rise_flag(const char *f) {
+    static int on = -1;
+    if (!sw_on_c(RISE, &on)) return false;
+    for (size_t i = 0; i < sizeof rise_flags / sizeof *rise_flags; i++)
+        if (!strcmp(f, rise_flags[i])) return true;
+    return false;
+}
+
+// (Seamless) Set by the map a moment after something else gave the reward (a hunt's chest, a shrine's puzzle): never the
+// flag an item came with. Taken for it, the chest's content went to a partner at any distance, who still had the chest.
+static bool flag_alone(const char *f) { return !strncmp(f, "TreasureHunt", 12) || !strncmp(f, "bf2_collabo_", 12) || rise_flag(f); }
+
 // The fixed progress flags: shrines, towers, Divine Beasts, and quests (seen_ns UINT64_MAX: never replaced).
 static void named_story(void) {
     static const char *const kinds[] = {"Open_Dungeon", "Clear_Dungeon", "CompleteTreasure_Dungeon"};
@@ -236,7 +266,7 @@ static void named_story(void) {
         "MapTower_02_Info", "MapTower_07_Demo", "MapTower_DemoFirst", "MiniMapSensor_Demo", "NPC_Goron017_Golem",
         "NPC_Goron023_Go", "Npc_HatenoSee00_Get",
         "Npc_King_Parasail002_Appear", "Npc_King_Parasail004_Appear", "Npc_Zora005_Go", "Npc_oasis050_Go",
-        "Open_StartPoint", "PowerFirstDemoKill", "RemainsElectric_2nd", "RevivalGreatFairy3",
+        "Open_StartPoint", "PowerFirstDemoKill", "RemainsElectric_2nd",
         "Rito_NPC010p_Go_UMiiVillage", "Water_Relic_ArmorSend", "WisdomFirstDemoKill",
     };
     static const char *const quest_steps[] = {
@@ -322,11 +352,14 @@ static void named_story(void) {
         "SunazarashiRace_mini:Ready", "TabantaBridgeMini_Sundial:Ready,Activated,Finish,Play",
         "Threebros_giant:Ready,Activated,Finish", "Thunder_Sword:Ready,Activated,Finish,Step010",
         "TreasureHunt01:Ready,Activated,Finish,Step01", "TreasureHunt02:Ready,Activated,Finish,Step01",
-        "TreasureHunt03:Ready,Activated,Finish,Step01", "TreasureHunt04:Ready,Activated,Finish,Step01",
+        "TreasureHunt03:Ready,Activated,Finish,Step01,Open01,Open02",
+        "TreasureHunt04:Ready,Activated,Finish,Step01,Open01,Open02,Open03",  // (OpenNN: one chest of several, each in its own region)
         "TreasureHunt_touzoku01:Ready,Activated,Finish,Step01", "TreasureHunt_touzoku02:Ready,Activated,Finish,Step01",
-        "TreasureHunt_touzoku03:Ready,Activated,Finish,Step01", "TreasureHunt_touzoku04:Ready,Activated,Finish,Step01",
+        "TreasureHunt_touzoku03:Ready,Activated,Finish,Step01,Open01,Open02,Open03",
+        "TreasureHunt_touzoku04:Ready,Activated,Finish,Step01,Open01,Open02,Open03",
         "TreasureHunt_touzoku05:Ready,Activated,Finish,Step01", "TreasureHunt_touzoku06:Ready,Activated,Finish,Step01",
-        "TreasureHunt_touzoku07:Ready,Activated,Finish,Step01", "TreasureHunt_touzoku08:Ready,Activated,Finish,Step01",
+        "TreasureHunt_touzoku07:Ready,Activated,Finish,Step01",
+        "TreasureHunt_touzoku08:Ready,Activated,Finish,Step01,Open01,Open02,Open03",
         "TutorialDungeon:Ready,Finish", "TwoWheels:Ready,Activated,Finish",
         "UMiiMini_GiveCake:Ready,Activated,Finish,Give",
         "UMiiMini_MakeVillage:Ready,Activated,Finish,Invite01,Invite02,Invite03,Invite04,Wood01,LookFor01,Wood02,LookFor02,Wood03,LookFor03,Wood04,LookFor04,LookFor05,Invite05,Marry",
@@ -337,7 +370,7 @@ static void named_story(void) {
         "Wind_Relic:Ready,Activated,Finished,Dungeon,Saki,Step1,Parashawl,ParashawlPlaying,ParashawlFinished,Battle,BattlePlaying,BattleFinished",
         "ZoraMini_DiveChallenge:Ready,Activated,Finish,Step1,Step2", "ZoraMini_FlowedWife:Ready,Activated,Finish",
         "ZoraMini_HarvestingStone:Ready,Activated,Finish", "ZoraMini_ReliefSearch:Ready,Activated,Finish,SearchRelief",
-        "Zora_FlogMini:Ready,Activated,Finish", "bf2_collabo:Ready,Activated,Finish",
+        "Zora_FlogMini:Ready,Activated,Finish", "bf2_collabo:Ready,Activated,Finish,open01,open02,open03",
         "isso_treasure_mini:Ready,Activated,Finish,open,Step2",
     };
     char s[96];
@@ -364,6 +397,8 @@ static void named_story(void) {
         }
     for (size_t i = 0; i < sizeof quest_deps / sizeof *quest_deps; i++)
         named_add(quest_deps[i], 0, UINT64_MAX), far_quest_add(quest_deps[i]);
+    for (size_t i = 0; i < sizeof rise_flags / sizeof *rise_flags; i++)
+        if (rise_flag(rise_flags[i])) named_add(rise_flags[i], 0, UINT64_MAX), far_quest_add(rise_flags[i]);
     // (2026-12-03, RUNESHARE; players asked: "if one of us does a Plateau shrine, does everyone get the rune?") The
     // four Plateau runes were never shared (each player had to take each rune at its pedestal). Now like the camera
     // and sensor flags above: for a partner near or in the same shrine, and at any distance with Shared progression

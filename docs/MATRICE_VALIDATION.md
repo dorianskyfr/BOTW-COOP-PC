@@ -74,12 +74,12 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Plateau du Prélude, 4 runes, paravoile | voir plus haut (2 instances) |
 | Cocorico : Impa | E assisté ([relevé](evidence/2026-12-23_dialogues-et-regles.md)) |
 | Elimith, souvenirs | — |
-| Sanctuaires, tours | — |
+| Sanctuaires, tours | Partage : E assisté ([progression](evidence/2026-12-27_progression-propre-et-sanctuaires.md)). Parcours des 120 sanctuaires : — |
 | Ruta : combat | E assisté ([relevé](evidence/2026-12-21_ombre-eau-pc.md)) |
 | Medoh : combat, libération, Rage de Revali | E assisté ([relevé](evidence/2026-12-21_ombre-vent-pc.md)) |
 | Rudania : combat, libération, Bouclier de Daruk utilisé, relance | E assisté ([relevé](evidence/2026-12-22_ombre-feu-pc.md)) |
 | Naboris : combat, libération, Colère d’Urbosa utilisée, relance (assaut avec Riju non joué sur PC) | E assisté ([relevé](evidence/2026-12-23_naboris-liberee.md)) |
-| Pouvoirs des Prodiges | — |
+| Pouvoirs des Prodiges | Colère d’Urbosa utilisée par chacun : E assisté ([relevé](evidence/2026-12-23_naboris-liberee.md)). Autres : — |
 | Château, Ganon, Bête du Fléau | Ganon et Bête : E assisté. Fléaux du château : [Ombre du vent battue, reprise après une mort](evidence/2026-12-26_chateau-ombres.md) E assisté ; [feu](evidence/2026-12-26_chateau-feu-foudre.md) et [foudre](evidence/2026-12-27_chateau-foudre.md) et [eau](evidence/2026-12-27_chateau-eau.md) battues, E assisté ; la baisse initiale des PV : — |
 | Épilogue, générique, sauvegardes étoilées | E assisté (2 instances) |
 
@@ -117,3 +117,6 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Inventaire partagé : ancienne sauvegarde choisie, ou reprise après un plantage | A, S (4 joueurs), E (2 et 3 instances) | [un seul sac](evidence/2026-12-26_un-seul-sac.md) | Objets et achat posés par l'outil de test ; nouveau joueur arrivé entre-temps : joué à 3 |
 | Mort sur l'Île Finalis : sac gardé, sac de l'ami intact | A, E (2 instances) | [épreuves](evidence/2026-12-26_epreuves-et-achats.md) | Épreuve pas menée au bout ; Épée de légende et DLC pas joués |
 | Après une mort : achats et cadeaux uniques, emblèmes et noix dépensés | A, E (2 instances) | [épreuves](evidence/2026-12-26_epreuves-et-achats.md) | Une vraie prière, le reste posé par commande |
+| Sanctuaires cachés, tours, chasses du DLC : partage à distance et après une absence | A, E assisté (2 instances) | [progression](evidence/2026-12-27_progression-propre-et-sanctuaires.md) | Drapeaux posés par commande |
+| Fées, épreuve de l'Épée, cœurs des Bêtes propres à chacun | A, E assisté (2 instances) | [progression](evidence/2026-12-27_progression-propre-et-sanctuaires.md) | Drapeaux posés par commande |
+| Jeu tué 3 s après une récompense | E assisté (2 instances) | [progression](evidence/2026-12-27_progression-propre-et-sanctuaires.md) | Pas de coupure de courant réelle |

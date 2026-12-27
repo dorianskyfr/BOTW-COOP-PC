@@ -15,6 +15,15 @@
   together as before. Also when a third player joined meanwhile, or when the link is lost before the whole pouch came.
   `SAVAGEWIND_COOP_ONEPOUCH=0`: off. Tests: `tests/test_seamless_onepouch.c`.
 
+- Shrines that come up from the ground (42 flags) are there for every player, also far away, back later, or in a game where it
+  was missing already. `SAVAGEWIND_COOP_RISE=0`: off.
+- Treasure hunts of the DLC: chests opened by different players finish the hunt. Six could never end.
+- Great fairies and the Trial of the Sword stay each player's own. A partner's took away the last armor level, or the sword's
+  power; games where it happened are repaired. `SAVAGEWIND_COOP_OWNFLAGS=0`: off.
+- Towers done while a player was away are caught up when they come back.
+- Shared progression: a Divine Beast's heart is counted once for each player, and is not taken for a bought one.
+- Tests: `tests/test_seamless_ownflags.c`, `tests/test_coop_share_idempotency.c`, `tests/test_coop_orbcatch.c`.
+
 ### 0.9.0-beta.12 (pre-release, 2026-12-26; protocol 246)
 
 - Challenges that take our things away (Eventide Island, the Trial of the Sword, the DLC's Blights): a death there no longer

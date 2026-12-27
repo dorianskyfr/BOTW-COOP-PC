@@ -65,10 +65,12 @@ static bool sj_own_on(void) { return !seamless_prog_on() && ownstory_on(); }
 static void sj_catchup_again(int p);
 #include "seamless_identity.inc"
 
-// Progress the journal keeps besides the quest lists: a Divine Beast freed (its rewards: seamless_rewards.inc).
+#include "../coop_ownflags.h"
+// Progress the journal keeps besides the quest lists: a Divine Beast freed (its rewards: seamless_rewards.inc), a tower.
 static bool seamless_story_flag(const char *f) {
     if (seamless_flag_own(f)) return false;  // (an old journal's entry: each game keeps its own)
-    return far_quest_flag(f) || !strncmp(f, "Clear_Remains", 13) || !strcmp(f, "IsPlayed_Demo147_0");  // (G5 victory)
+    return far_quest_flag(f) || !strncmp(f, "Clear_Remains", 13) || own_tower_flag(f) ||
+           !strcmp(f, "IsPlayed_Demo147_0");  // (G5 victory)
 }
 static bool seamless_ending_entry(const char *flag);  // (seamless_ending.inc)
 static void seamless_ending_owed(const char *why);
@@ -423,8 +425,10 @@ static bool seamless_live_hold(const EvWorld *w, int origin) {
     bool behind = false;  // (one held already: the next one behind it, in order)
     for (int i = 0; i < sj_pend_n; i++) behind |= sj_pend[i].live && sj_pend[i].origin == origin;
     if (!seamless_prog_on() || !seamless_story_flag(w->flag) || !sid_trusted(origin) || gdt_get_bool(w->flag) != 0 ||
-        !(behind || local_paused() || save_forbidden_by_game() || !sj_restore_checked()))  // (right after a load: our journal
-        // is not open yet, the step would not be in it)
+        !(behind || local_paused() || save_forbidden_by_game() || !sj_restore_checked() ||
+          (rise_flag(w->flag) && event_running())))
+        // (right after a load our journal is not open yet, the step would not be in it. A shrine's flag during our own scene
+        // of it would take that scene's actor away)
         return false;
     bool again;
     int k = sj_pend_add(SJ_KIND_FLAG, w->flag, origin, false, false, 0, &again);
@@ -720,7 +724,9 @@ static void sj_catchup_frame(uint64_t now) {
 // ---- a save loaded: the journal's steps it lacks are set again (same playthrough only)
 static int sj_on_flag(const char *flag, void *ctx) {
     (void)ctx;
-    return gdt_get_bool(flag);
+    // (own flags may be off here for good; a tower or a shrine seeded from our own save says nothing of whose
+    // playthrough it is)
+    return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) ? -1 : gdt_get_bool(flag);
 }
 // (2026-12-20, reconnect test nab-helm3: a caught-up quest flag made the game set a step's trigger by itself before
 // this check ran, so the step's other flags were never set again.) Nothing received is applied and no step of ours
@@ -749,6 +755,19 @@ static void sj_seed_story(void) {
         if (gdt_get_bool(beasts[b]) == 1 && sj_find(&sj, beasts[b], sj_crc) < 0 &&
             sj_record(SJ_KIND_FLAG, beasts[b], NULL, 0, coop_net_my_id()) >= 0)
             LOG("[seamless] journal: %s (in our save, not in the journal yet)\n", beasts[b]);
+    int towers = 0;
+    for (int t = 1; t <= 15; t++) {
+        char f[16];
+        snprintf(f, sizeof f, "MapTower_%02d", t);
+        if (gdt_get_bool(f) == 1 && sj_find(&sj, f, sj_crc) < 0 &&
+            sj_record(SJ_KIND_FLAG, f, NULL, 0, coop_net_my_id()) >= 0) towers++;
+    }
+    if (towers) LOG("[seamless] journal: %d towers (in our save, not in the journal yet)\n", towers);
+    int rises = 0;  // (the quests before this rule: a partner may have them over with no shrine)
+    for (size_t i = 0; i < sizeof rise_flags / sizeof *rise_flags; i++)
+        if (rise_flag(rise_flags[i]) && gdt_get_bool(rise_flags[i]) == 1 && sj_find(&sj, rise_flags[i], sj_crc) < 0 &&
+            sj_record(SJ_KIND_FLAG, rise_flags[i], NULL, 0, coop_net_my_id()) >= 0) rises++;
+    if (rises) LOG("[seamless] journal: %d risen shrines (in our save, not in the journal yet)\n", rises);
 }
 static bool dbag_returning(void);  // (seamless_deathbag.inc)
 static bool sj_restore_checked(void) {
@@ -810,7 +829,7 @@ static void sj_restore_frame(uint64_t now) {
     int missing = 0, items = 0;
     bool own_pouch = !shared_inv_on() && !dbag_returning();
     for (int i = 0; i < sj.n; i++) {
-        if (gdt_get_bool(sj.e[i].flag) != 0) continue;
+        if (gdt_get_bool(sj.e[i].flag) != 0 || seamless_flag_own(sj.e[i].flag)) continue;
         // (journal order: a step's earlier steps come back first)
         bool again;
         int k = sj_pend_add(sj.e[i].kind, sj.e[i].flag, sj.e[i].origin, false, true, 0, &again);
@@ -866,6 +885,7 @@ static void st_profile_frame(void) {
     if (audit) st_audit_pouch();
 }
 
+static void own_flags_frame(Cpu *c, uint64_t now);  // (seamless_rewards.inc)
 static void seamless_frame(Cpu *c) {
     if (!(seamless_prog_on() || sj_own_on()) || !coop_net_on()) return;
     uint64_t now = plat_now_ns();
@@ -875,6 +895,7 @@ static void seamless_frame(Cpu *c) {
         dbag_frame(c, now);
         walls_frame(c, now);
         sj_pending_frame(c, now);
+        own_flags_frame(c, now);
         return;
     }
     sj_restore_frame(now);
@@ -886,5 +907,6 @@ static void seamless_frame(Cpu *c) {
     sj_steps_watch(c, now);
     sj_catchup_frame(now);
     sr_frame(c, now);
+    own_flags_frame(c, now);
     se_frame(now);
 }

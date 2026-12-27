@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-27 — après la bêta 12 : quêtes à étapes réparties
+
+[Relevé complet](docs/evidence/2026-12-27_progression-propre-et-sanctuaires.md). Sanctuaires cachés, chasses au trésor du DLC, tours, grandes fées, épreuve de l'Épée et cœurs des Bêtes : le partage est corrigé et vérifié à deux jeux sur un PC, avec des drapeaux posés par les outils de test. Les quêtes elles-mêmes n'ont pas été jouées. [Qui décide de quoi](docs/AUTORITE.md) décrit le joueur responsable de chaque élément.
+
 ## 2026-12-26 — après la bêta 12 : un seul sac, une seule fois
 
 [Relevé complet](docs/evidence/2026-12-26_un-seul-sac.md). Inventaire et rubis partagés : un coffre de rubis ouvert à deux ne paie qu'une fois, et une vieille sauvegarde (choisie, ou après un plantage) ne vide ni ne regarnit plus le sac du groupe. Plus de limite aux récompenses en attente. Vérifié avec deux et trois jeux sur un PC, et en simulation jusqu'à quatre joueurs.
