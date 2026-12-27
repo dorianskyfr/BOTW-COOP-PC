@@ -191,6 +191,9 @@ static bool far_quest_crc(uint32_t crc) {
     return false;
 }
 static bool far_quest_flag(const char *f) { return far_quest_crc(crc_of(f)); }
+static bool onehit_own_item(const char *item);  // (seamless_onehit.inc: the One-Hit Obliterator, lent by its challenge)
+static bool onehit_altar(const char *flow);     // (where it is taken)
+static bool onehit_own_scene(const char *flow);
 static bool seamless_flag_own(const char *flag);  // (seamless_rewards.inc: a progress flag each game keeps to itself)
 
 // (MODQUESTS, 2026-12-15, so Second Wind's quests are shared too) The quests a mod adds (and new steps

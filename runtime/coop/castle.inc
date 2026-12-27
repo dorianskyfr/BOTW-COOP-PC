@@ -50,6 +50,7 @@ static float castle_enemy_radius(const char *name, float def) {
 static bool castle_flag_private(const char *actor) { return castle_on() && !strcmp(actor, "Weapon_Bow_071"); }
 // A pouch gain that is not shared even while an acquisition is open (gate.inc world_frame).
 static bool castle_item_own(const char *item) {
+    if (onehit_own_item(item)) return true;  // (Seamless)
     if (!castle_on()) return false;
     if (!strcmp(item, "Weapon_Bow_071")) return true;
     return !strcmp(item, "Weapon_Sword_070") && castle_zone((const float *)(uintptr_t)(player_info_ptr() + 0x88)) != 0;
