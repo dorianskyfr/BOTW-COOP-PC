@@ -31,4 +31,6 @@ titre et passe directement à une nouvelle partie. Corrigé dans `runtime/coop/s
 
 ![Première partie d'une aventure Expert, hôte et invité](2026-12-26_expert-premiere-partie.jpg)
 
-Pas encore essayé : régénération des ennemis partagée, ennemis dorés, boss en Expert, longue partie Expert, joueur sans DLC (le lanceur doit refuser de lancer le jeu ; écrit, jamais essayé).
+Régénération des ennemis : voir le [relevé du 27 décembre](2026-12-27_reserve-expert.md).
+
+Pas encore essayé : ennemis dorés, boss en Expert, longue partie Expert, joueur sans DLC (le lanceur doit refuser de lancer le jeu ; écrit, jamais essayé).

@@ -33,6 +33,11 @@
 - Races and trials that can be lost (the sand seals, Gaman, the Goron camp, the shield of Kolog, Oaki): a try that has only begun, or
   was lost, is no longer sent to the partners nor kept in the journal. The quest could look finished for them as soon as the try
   began. `SAVAGEWIND_COOP_ATTEMPTS=0`: off. Tests: `tests/test_seamless_attempts.c`.
+- The Master Sword: each player pulls out their own, with their own hearts. A partner within 50 m was given it, or was held in the
+  scene. The Trial of the Sword is each player's own too: a partner's descent no longer takes us along.
+  `SAVAGEWIND_COOP_SWORDSCENE=0`: off. Tests: `tests/test_seamless_swordscene.c`, `tests/test_seamless_ownflags.c`.
+- Expert: the life enemies get back is one for everybody. Each game kept its own reserve, so an enemy one player had worn down was
+  fresh for the other. `SAVAGEWIND_COOP_POOLSYNC=0`: off. Tests: `tests/test_seamless_pool.c`.
 - Important conversations: speaking to the person again shows the invitation again to a partner who let it pass.
 - Bosses: Ganon or a Blight that passed half its life while the partner's game ran it, and missed its half-life scene, no longer
   waits for it for ever. `SAVAGEWIND_COOP_HALFSCENE=0`: off. Tests: `tests/test_seamless_half.c`.
