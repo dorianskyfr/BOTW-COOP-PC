@@ -46,6 +46,7 @@ static bool own_flags_on(void) {
     return sw_on_c(OWNFLAGS, &on);
 }
 static bool seamless_flag_own(const char *flag) {
+    if (attempt_own_flag(flag)) return true;  // (seamless_attempts.inc)
     if (onehit_own_flag(flag)) return true;  // (seamless_onehit.inc)
     if (own_flags_on() && own_flag_name(flag)) return true;  // (the trial's end, a fairy awake: coop_ownflags.h)
     return seamless_rewards_on() && !strncmp(flag, "Find_4Relic_", 12) && strlen(flag) == 20 &&

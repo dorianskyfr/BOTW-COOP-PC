@@ -476,6 +476,7 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     (void)c, (void)type, (void)data, (void)len, (void)origin;
     return false;
 }
+static bool attempt_keep(void) { return false; }  // (tests/test_seamless_attempts.c)
 static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n, int32_t rupees) {
     (void)flag, (void)hashid, (void)items, (void)n, (void)rupees;
 }

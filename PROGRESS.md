@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-27 — après la bêta 12 : essais en cours
+
+[Relevé complet](docs/evidence/2026-12-27_essais-en-cours.md). Toutes les étapes partagées ont été comparées aux scripts du jeu : celles que le jeu efface à l'échec (courses, épreuves de Gaman, camp goron, bouclier de Kolog, Oaki) ne partent plus chez le partenaire tant que l'essai n'est pas gagné. Vérifié avec des drapeaux posés par les outils ; les épreuves elles-mêmes n'ont pas été jouées.
+
 ## 2026-12-27 — après la bêta 12 : épreuve de la Tétralame Mort-Subite
 
 [Relevé complet](docs/evidence/2026-12-27_epreuve-mort-subite.md). Première partie de L'Ode aux Prodiges : chaque joueur mène sa propre épreuve. Avant, un joueur qui la commençait gelait l'autre 30 s, en boucle. Prise de l'épée et abandon joués à deux jeux sur un PC ; camps et sanctuaires de l'épreuve pas joués.

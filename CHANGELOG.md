@@ -30,6 +30,9 @@
   anywhere else was shown the scene of having left it, again and again; the sword could not be taken while a partner was far;
   a partner beside us got a second sword. The camps beaten, the shrines and the end stay everybody's. Games where it happened are
   repaired. `SAVAGEWIND_COOP_ONEHIT=0`: off. Tests: `tests/test_seamless_onehit.c`.
+- Races and trials that can be lost (the sand seals, Gaman, the Goron camp, the shield of Kolog, Oaki): a try that has only begun, or
+  was lost, is no longer sent to the partners nor kept in the journal. The quest could look finished for them as soon as the try
+  began. `SAVAGEWIND_COOP_ATTEMPTS=0`: off. Tests: `tests/test_seamless_attempts.c`.
 - Important conversations: speaking to the person again shows the invitation again to a partner who let it pass.
 - Bosses: Ganon or a Blight that passed half its life while the partner's game ran it, and missed its half-life scene, no longer
   waits for it for ever. `SAVAGEWIND_COOP_HALFSCENE=0`: off. Tests: `tests/test_seamless_half.c`.
