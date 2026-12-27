@@ -39,6 +39,7 @@ static void seamless_note_peer_item(const char *name, int32_t count, int origin)
 static bool seamless_live_hold(const EvWorld *w, int origin);
 static bool seamless_live_item(const EvItem *it, int origin);
 static bool seamless_flag_private(const char *actor);  // (seamless_rewards.inc: each player's own heart container)
+static bool seamless_placed_own(const char *flag);     // (seamless_rewards.inc: ... and Master Sword)
 static int seamless_ev_origin = -1;  // (the player the world event being handled comes from)
 // (TOWERSOLO, 2026-12-11, user: GitHub #110) With Shared progression a tower starts with the partner far away: they
 // get MapTower_NN at any distance (the region and the travel point), without the scene. Not the Great Plateau's (both
@@ -998,6 +999,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         if (!sp_replaying) seamless_live_hold(NULL, seamless_ev_origin);  // (Seamless: the items to come are this flag's)
         if (ownstory_on() && ownstory_theirs(w.flag)) { peer_world_taken = false; return; }  // (Seamless: free co-op)
         if (!w.hashid && seamless_flag_own(w.flag)) { peer_world_taken = false; return; }  // (Seamless: an older version's)
+        if (seamless_placed_own(w.flag)) { peer_world_taken = false; return; }  // (Seamless: theirs, not ours)
         // (BEASTCATCHUP, beast.inc) the partner's boss fight is on: never set raw here, our own start is played
         if (beast_appear_from_partner(w.flag, w.area)) { peer_world_taken = false; return; }
         // (FARTRAVEL, sharedinv.inc) a travel point the partner unlocked, with Shared progression: ours too, anywhere
@@ -1364,6 +1366,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         it.name[sizeof it.name - 1] = 0;
         if (korok_hold_item(&it)) return;  // (KOROKOWN: kept with its held flag)
         if (!peer_world_taken || it.count <= 0 || it.count > 999) return;
+        if (own_sword_item(it.name)) return;  // (Seamless: an older version's; each player pulls out their own)
         if (!sp_replaying && seamless_live_item(&it, seamless_ev_origin)) return;  // (Seamless: kept with its step)
         seamless_note_peer_item(it.name, it.count, seamless_ev_origin);  // (Seamless: journal)
         if (!strcmp(it.name, FOUND_KEY_NAME)) sp_keys_from(seamless_ev_origin);  // (Seamless)
