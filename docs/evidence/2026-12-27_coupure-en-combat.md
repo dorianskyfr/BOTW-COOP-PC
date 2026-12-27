@@ -32,6 +32,12 @@ L'invité continue seul pendant la coupure (deux essais). Quatre secondes après
 coup compte une fois : 1800 et 1800, puis 1849 et 1849. La scène de mi-vie est jouée chez les deux. L'Ombre est battue au total des
 coups (1048 + 952 = 2000), puis Ganon arrive à 5000/5000 dans les deux jeux, avec trois Créatures libérées (drapeaux par commande).
 
+## Ganon, deux joueurs, quatre Créatures libérées
+
+Vrais tirs à l'arc des deux joueurs (essai s153). Coupure de 20 s à 3600 de vie : l'invité continue seul et descend à 3300 dans son
+jeu. Quatre secondes après le retour, 3150 chez les deux, sans coup perdu ni compté deux fois. Le combat s'est arrêté à 2850 : Ganon
+passe en armure et le pilote automatique ne sait pas la percer. Il ne montre donc pas une victoire.
+
 ## Défauts trouvés : l'Ombre après une mort contre Ganon
 
 Un joueur qui meurt contre Ganon recharge et repasse par la salle de l'Ombre, déjà battue à deux.

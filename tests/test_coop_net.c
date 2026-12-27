@@ -1671,12 +1671,13 @@ static int startstop_main(void) {
 
 // (Seamless, 2026-12-27) a rare access violation in mswsock.dll (once in some hundreds of runs, only its exit code was
 // left; probably the network thread still running while the test exits): says which thread, whether the test was over, and the callers (offsets in this program: addr2line).
-static DWORD crash_main;
 static volatile bool crash_over;
 static void crash_done(void) {
     crash_over = true;
     coop_net_stop();  // (the network thread does not outlive main: the game itself ends with plat_terminate)
 }
+#ifdef _WIN32
+static DWORD crash_main;
 static LONG CALLBACK crash_said(EXCEPTION_POINTERS *x) {
     void *at[24];
     int n = CaptureStackBackTrace(0, 24, at, NULL);
@@ -1692,9 +1693,12 @@ static LONG CALLBACK crash_said(EXCEPTION_POINTERS *x) {
     fflush(stderr);
     return EXCEPTION_CONTINUE_SEARCH;
 }
+#endif
 int main(int argc, char **argv) {
+#ifdef _WIN32
     crash_main = GetCurrentThreadId();
     SetUnhandledExceptionFilter(crash_said);
+#endif
     atexit(crash_done);
     _putenv("SAVAGEWIND_COOP_BIND=127.0.0.1");
     // (the fake guests never send a full-size packet: after 2.5 s MTUCHUNK would split what they get, which they cannot join)
