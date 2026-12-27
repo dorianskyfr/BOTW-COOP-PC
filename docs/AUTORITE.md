@@ -1,0 +1,47 @@
+# Qui décide de quoi
+
+Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul jeu décide et les autres suivent. Cette table vient de la lecture du code (27 décembre 2026) ; ce n'est pas une liste d'essais. Les essais sont dans la [matrice](MATRICE_VALIDATION.md).
+
+## Le monde
+
+| Chose | Qui décide | Quand cela change | Code (`runtime/coop/`) |
+|---|---|---|---|
+| Notre personnage | Nous. Les autres affichent une copie | Jamais | `horse.inc`, `pvp.inc` |
+| Ennemis | Un seul jeu les fait bouger, l'hôte au départ. L'hôte le confie au joueur le plus proche ou qui frappe | Joueur plus proche de 6 m, au plus toutes les 3 s. Sans nouvelles pendant 1 s, ou en menu : un autre joueur reprend | `enemies.inc` |
+| Vie des ennemis | Chaque jeu compte les coups de son joueur, la vie est calculée avec le total | Un coup n'est jamais compté deux fois | `enemies.inc` |
+| Fléaux, Ganon, Bête | Un seul jeu pour tout le combat | Seulement s'il ne répond plus depuis 5 s ; la vie du boss est gardée | `enemies.inc` (BOSSLOCK) |
+| Petits animaux | L'hôte, tant que les joueurs sont proches (60 à 80 m) | Plus loin, chacun a les siens | `fauna.inc`, `wildlife.inc` |
+| Chevaux, moto | Le cavalier | Après la descente, suivi 120 s au plus à moins de 150 m | `horse.inc`, `cyclefx.inc` |
+| Personnages non joueurs | Le joueur le plus proche ; de très près, chacun a le sien | 20 m plus près, au plus toutes les 10 s | `npc.inc` |
+| Objets déplacés (Polaris, stase, caisses, boules) | Celui qui les tient ou les pousse | Sans nouvelles pendant 1,5 s, l'objet est libre. Deux joueurs ensemble : le dernier qui agit, puis le plus petit numéro | `objects.inc`, `../coop_net.c` |
+| Interrupteurs, torches | Tous : les appuis s'ajoutent | Relâché après 5 s sans nouvelles | `switches.inc` |
+| Plateformes et minuteries | L'hôte, sauf si un joueur les a déclenchées | Hôte absent : non vérifié | `water.inc`, `beast.inc` |
+| Décor cassé, ennemis déjà morts | Celui qui casse ou tue ; les autres rattrapent | La Lune de sang remet à neuf | `gone.inc` |
+| Projectiles d'un ennemi | Le jeu qui fait bouger cet ennemi | Avec lui | `shots.inc` |
+| Coups entre joueurs | Le jeu de la victime ; pour une flèche, celui du tireur. L'hôte peut tout couper | Jamais | `pvp.inc`, `arrows.inc` |
+| Heure, météo, Lune de sang | L'hôte | Un invité en retard est remis à l'heure ; une Lune manquée est rejouée une fois | `world.inc`, `weather.inc` |
+
+## La progression et les récompenses
+
+| Chose | Qui décide | Joueur absent | Code |
+|---|---|---|---|
+| Dialogue important | Tous les joueurs proches disent oui | Sans réponse, l'invitation se ferme après 45 s | `seamless_talk.inc` |
+| Scène | Celui qui la lance ; jouée aussi par qui est à moins de 50 m et libre | Pas de téléportation | `story.inc` |
+| Étape de quête | Celui qui la fait ; elle vaut pour tous | Rattrapée à la connexion, une seule fois, avec sa récompense | `seamless_progress.inc` |
+| Cœur et pouvoir d'une Créature divine | Chaque jeu donne les siens | Donnés à la connexion | `seamless_rewards.inc` |
+| Tours | Celui qui active la tour ; elle vaut pour tous | Rattrapées à la connexion | `gate.inc`, `seamless_progress.inc` |
+| Sanctuaires terminés | Celui qui réussit ; un emblème chacun | Pas rattrapés, sauf avec « progression partagée » : le joueur absent peut les refaire et gagner son emblème | `gate.inc`, `sharedinv.inc` |
+| Grandes Fées, fin de l'Épreuve de l'épée | Chacun les siennes : elles vont avec un nombre propre au joueur | Sans objet | `../coop_ownflags.h` |
+| Coffre | Le premier qui l'ouvre à proximité ; chacun reçoit le contenu, et le coffre se ferme pour tous. Trop loin, chacun ouvre le sien | Sans objet | `gate.inc`, `seamless_shares.inc` |
+| Objet au sol | Premier arrivé ; à égalité, le plus petit numéro | Sans objet | `drops.inc`, `seamless_race.h` |
+| Sac et rubis partagés (options de l'hôte) | Chacun envoie ses gains et ses dépenses. Celui qui revient d'une vieille sauvegarde prend le sac du groupe | Le sac du groupe | `sharedinv.inc`, `seamless_onepouch.inc` |
+| Repos | Vote de tous, ou l'hôte seul | 15 s pour voter | `rest.inc` |
+| Sauvegarde | Chacun la sienne, sauf si l'hôte sauvegarde pour tous | L'invité peut de nouveau sauvegarder 10 s après la perte de l'hôte | `hostsave.inc` |
+| Règles de la partie | L'hôte | Reçues à la connexion | `../coop_net.c` |
+
+## Si quelqu'un part
+
+- **Un invité** : ses ennemis et objets passent à un autre joueur. Sa place reste réservée, et ce qu'il a manqué l'attend ; si la salle est pleine, elle est rendue après 30 s et il revient avec un rattrapage complet.
+- **L'hôte** : la partie s'arrête d'être commune. **Aucun invité ne devient hôte.** Chacun continue seul dans son monde, sans rien perdre, et la partie reprend quand l'hôte relance la sienne.
+
+Pourquoi pas de changement d'hôte : l'heure, les règles, l'arbitrage des ennemis et le relais entre invités passent par lui. Le remplacer en cours de jeu demanderait un nouveau protocole. Ce n'est pas prévu pour la 1.0.

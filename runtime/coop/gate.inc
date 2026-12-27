@@ -289,8 +289,9 @@ static bool acq_allows_item(const char *flag, const char *item) {
 static void world_flag_open_acq(const char *flag, uint32_t hashid, uint64_t now, const float *me) {
     char area[96];
     uint32_t here = local_area(area, sizeof area);
-    if (acq.open && acq.opened_ns == now &&
-        world_flag_priority(flag, hashid) < world_flag_priority(acq.w.flag, acq.w.hashid)) {
+    if ((!hashid && flag_alone(flag)) ||
+        (acq.open && acq.opened_ns == now &&
+         world_flag_priority(flag, hashid) < world_flag_priority(acq.w.flag, acq.w.hashid))) {
         EvWorld w;
         memset(&w, 0, sizeof w);
         memcpy(w.pos, me, 12);
@@ -301,8 +302,8 @@ static void world_flag_open_acq(const char *flag, uint32_t hashid, uint64_t now,
         seamless_note_local(w.flag, w.hashid, NULL, 0, 0);  // (Seamless: journal)
         bool ok = coop_net_send_event(EV_WORLD, &w, sizeof w);
         (void)ok;
-        LOG("[coop] share: %s turned on here (same tick as %s: sent as flag only%s)\n",
-            w.flag, acq.w.flag, ok ? "" : ", NOT sent");
+        LOG("[coop] share: %s turned on here (beside %s: sent as flag only%s)\n",
+            w.flag, acq.open ? acq.w.flag : "nothing", ok ? "" : ", NOT sent");
         return;
     }
     acq_send();  // (one still open goes first)
@@ -994,6 +995,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         if (w.pos[0] == SP_DONE_POS) { peer_world_taken = false; sp_done_rx(&w); return; }  // (Seamless, ONEPOUCH)
         if (!sp_replaying) seamless_live_hold(NULL, seamless_ev_origin);  // (Seamless: the items to come are this flag's)
         if (ownstory_on() && ownstory_theirs(w.flag)) { peer_world_taken = false; return; }  // (Seamless: free co-op)
+        if (!w.hashid && seamless_flag_own(w.flag)) { peer_world_taken = false; return; }  // (Seamless: an older version's)
         // (BEASTCATCHUP, beast.inc) the partner's boss fight is on: never set raw here, our own start is played
         if (beast_appear_from_partner(w.flag, w.area)) { peer_world_taken = false; return; }
         // (FARTRAVEL, sharedinv.inc) a travel point the partner unlocked, with Shared progression: ours too, anywhere

@@ -2179,7 +2179,7 @@ bool coop_sharedinv_ok(const CoopSharedInv *e) {
         if (e->orb_delta < -4 || e->orb_delta > 0) return false;
         if (e->delta < 12 || e->delta > 120 || (e->delta % 4) != 0) return false;
         if (e->val2 < 1000 || e->val2 > 3000 || (e->val2 % 200) != 0) return false;
-        if (e->name[0] != 0) return false;
+        if (e->name[0] != 0 || (unsigned char)e->name[1] > 5) return false;
         return true;
     }
     if (e->kind == COOP_SINV_SYNC_REQ) {

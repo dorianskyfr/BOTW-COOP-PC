@@ -40,9 +40,48 @@ static bool seamless_flag_private(const char *actor) {
 // A progress flag each game keeps to itself: the "N Divine Beasts freed" steps of the main quest. Each game sets the
 // next one when a beast is freed there (or here, on catch-up), so one shared from a partner who freed another beast
 // first made ours skip a step (live test s4-ruta-lib, 2026-12-21: J1's first liberation recorded as the 2nd).
+#include "../coop_ownflags.h"
+static bool own_flags_on(void) {
+    static int on = -1;
+    return sw_on_c(OWNFLAGS, &on);
+}
 static bool seamless_flag_own(const char *flag) {
+    if (own_flags_on() && own_flag_name(flag)) return true;  // (the trial's end, a fairy awake: coop_ownflags.h)
     return seamless_rewards_on() && !strncmp(flag, "Find_4Relic_", 12) && strlen(flag) == 20 &&
            !strcmp(flag + 15, "Clear");  // (Find_4Relic_1stClear .. 4thClear)
+}
+
+// The Divine Beasts' heart containers this save has (0..4; -1: not readable).
+static int sr_beast_hearts(void) {
+    int n = 0;
+    for (int b = 0; b < 4; b++) {
+        char heart[40];
+        snprintf(heart, sizeof heart, "Get_HeartUtuwa_%s", sr_tab[b].beast);
+        int on = gdt_get_bool(heart);
+        if (on < 0) return -1;
+        n += on == 1;
+    }
+    return n;
+}
+
+// (OWNFLAGS) Saves that took such a flag from a partner before: put right once a second, out of any scene.
+static void own_flags_frame(Cpu *c, uint64_t now) {
+    static uint64_t next_ns;
+    if (now < next_ns || !own_flags_on() || !sj_calm() || !sj_restore_checked()) return;
+    next_ns = now + 1000000000ull;
+    int on[4];
+    for (int i = 0; i < 4; i++) {
+        char f[24];
+        snprintf(f, sizeof f, "RevivalGreatFairy%d", i + 1);
+        on[i] = gdt_get_bool(f);
+    }
+    int32_t have = 0, want;
+    if (gdt_get_s32("FairyRevivalNum", &have) && (want = own_fairies(on, have)) != have)
+        LOG("[seamless] great fairies: %d counted, %d awake: set (%s)\n", (int)have, (int)want,
+            gdt_set_s32(c, "FairyRevivalNum", want) ? "ok" : "failed");
+    if (own_trial_not_ours(gdt_get_bool("100enemy_Finish"), gdt_get_bool("100enemy_Clear_Senior")))
+        LOG("[seamless] Trial of the Sword: over here by a partner's flag only: ours to win again (%s)\n",
+            gdt_set_bool(c, "100enemy_Finish", false) ? "ok" : "failed");
 }
 
 static int32_t sr_check_max;  // a heart container given: the max hearts expected at the next look (0: none)

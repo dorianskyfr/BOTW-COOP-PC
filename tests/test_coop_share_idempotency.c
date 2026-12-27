@@ -485,7 +485,8 @@ static void korok_hold_of(int o, bool keep) { (void)o, (void)keep; }
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin) { (void)flag, (void)hashid, (void)origin; }
 static void seamless_note_peer_item(const char *name, int32_t count, int origin) { (void)name, (void)count, (void)origin; }
 static bool seamless_flag_private(const char *actor) { (void)actor; return false; }
-static bool seamless_flag_own(const char *flag) { (void)flag; return false; }
+#include "coop_ownflags.h"
+static bool seamless_flag_own(const char *flag) { return own_flag_name(flag); }
 
 // Drive world_flags() cleanly in unit tests via a programmable hook
 static bool fake_world_flags_trigger;
@@ -1312,7 +1313,52 @@ static void test_s10_trial(void) {
     printf("PASS test_s10_trial\n");
 }
 
+// A flag that goes with a number of the player's own is never a partner's; a hunt's chests are everybody's.
+static void test_s14_own_progress(void) {
+    reset_env();
+    Cpu cpu = {0};
+    static const char *const own[] = {"RevivalGreatFairy3", "100enemy_Finish", "100enemy_Active2", "100enemy_Active3"};
+    for (int i = 0; i < 4; i++) {
+        assert(!far_quest_flag(own[i]));
+        for (int k = 0; k < named_n; k++) assert(strcmp(named[k].name, own[i]));
+        fake_gdt_set(own[i], false);
+        send_peer_world_item(&cpu, 0, own[i], 0, NULL, 0);  // (an older version still sends it, right beside us)
+        assert(gdt_get_bool(own[i]) == 0);
+    }
+    static const char *const hunt[] = {"TreasureHunt03_Open01", "TreasureHunt03_Open02", "TreasureHunt04_Open03",
+        "TreasureHunt_touzoku03_Open03", "TreasureHunt_touzoku04_Open01", "TreasureHunt_touzoku08_Open02", "bf2_collabo_open03"};
+    for (int i = 0; i < 7; i++) {
+        assert(far_quest_flag(hunt[i]));
+        fake_gdt_set(hunt[i], false);
+        send_peer_world_item(&cpu, 0, hunt[i], 0, NULL, 0);
+        assert(gdt_get_bool(hunt[i]) == 1);
+    }
+    for (size_t i = 0; i < sizeof rise_flags / sizeof *rise_flags; i++) {  // (a shrine that comes up: there for everybody)
+        assert(far_quest_flag(rise_flags[i]));
+        fake_gdt_set(rise_flags[i], false);
+        send_peer_world_item(&cpu, 0, rise_flags[i], 0, NULL, 0);
+        assert(gdt_get_bool(rise_flags[i]) == 1);
+    }
+    // The map sets a hunt's chest flag a moment after the chest's own flag, whose content is not in the pouch yet: the
+    // chest keeps its content, and a hunt's flag never takes one (it would go to a partner who still has the chest).
+    float pos[3] = {0, 0, 0};
+    acq.open = false, sent_ev_n = 0;
+    fake_now_ns += 500000000ull;
+    world_flag_open_acq("MainField_TBox_Field_Iron_123", 123, fake_now_ns, pos);
+    fake_now_ns += 200000000ull;
+    world_flag_open_acq("TreasureHunt03_Open01", 0, fake_now_ns, pos);
+    assert(acq.open && acq.w.hashid == 123 && sent_ev_n == 1);
+    acq.open = false, sent_ev_n = 0;
+    world_flag_open_acq("TreasureHunt03_Open02", 0, fake_now_ns, pos);
+    assert(!acq.open && sent_ev_n == 1);
+    world_flag_open_acq(rise_flags[0], 0, fake_now_ns, pos);
+    assert(!acq.open && sent_ev_n == 2);
+    assert(!rise_flag("Enter_Dungeon043") && !rise_flag("ShieldofKolog_Minigame") && named_n < NAMED_MAX);
+    printf("PASS test_s14_own_progress\n");
+}
+
 int main(void) {
+    test_s14_own_progress();
     test_s2_flag_and_item_together();
     test_s3_save_loaded();
     test_s4_long_session();

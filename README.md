@@ -48,6 +48,7 @@ Voir [AGENTS.md](AGENTS.md) et [docs/CHECKPOINTS.md](docs/CHECKPOINTS.md).
 - [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md) : comparaison des deux projets, manques G1 à G15.
 - [MIGRATION_PLAN.md](MIGRATION_PLAN.md) : les phases.
 - [docs/MATRICE_VALIDATION.md](docs/MATRICE_VALIDATION.md) : niveau réel de chaque fonction (compilé, tests automatiques, essai en jeu, LAN…).
+- [docs/AUTORITE.md](docs/AUTORITE.md) : quel joueur décide de quoi (ennemis, boss, objets, heure, règles), et ce qui se passe si quelqu'un part.
 - [docs/evidence/](docs/evidence/) : preuves des essais.
 - [CHANGELOG.md](CHANGELOG.md) : section « BOTW Seamless Coop » en tête.
 - [docs/upstream/README-SavageWind-Coop.md](docs/upstream/README-SavageWind-Coop.md) : README d'origine de Savage Wind Co-op, avec toutes ses fonctions.

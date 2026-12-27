@@ -930,6 +930,8 @@ typedef struct {
     int32_t delta;     // ITEM: -999..999 !=0; PROG: max_life (12..120 step 4); SYNC_REQ: mask 1..7; ITEM_FLOOR: 1..999; KOROK_COUNT: 0..900; RUPEE_DELTA: -999..999 !=0; RUPEE_FLOOR: 0..999999
     int32_t val2;      // PROG: max_stamina (1000..3000 step 200); others: 0
     char name[48];     // ITEM / ITEM_FLOOR: actor name (letters/digits/_ only, NUL-terminated); others: ""
+                       // (Seamless) PROG: name[0] 0, name[1] the sender's Divine Beast heart containers + 1 (0: not told; older
+                       // versions do not look at it, and refuse a pad that is not 0)
 } CoopSharedInv;
 bool coop_sharedinv_ok(const CoopSharedInv *e);  // (the receiver's validation; tests)
 // (116, GONE; ONEWORLD) A placed enemy killed / breakable broken in the sender's game (runtime/coop/gone.inc): the

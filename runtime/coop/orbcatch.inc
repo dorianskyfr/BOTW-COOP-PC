@@ -12,6 +12,7 @@ static struct {
     bool got[ORBCATCH_N];   // the partner's orb of this shrine came (it can come before the clear flag)
     int32_t upgrades;       // hearts + stamina steps risen to a partner's
     int32_t beasts;         // Divine Beasts newly marked
+    bool apart;             // (Seamless) the partner tells its beasts' hearts apart (own_hearts): none in `upgrades`
     uint64_t last_ns;       // the last of any of these
 } orbcatch;
 static void orbcatch_drop(void) {
@@ -51,12 +52,13 @@ static void orbcatch_upgrade(int32_t life_up, int32_t stam_up, uint64_t now) {
     if (stam_up > 0) orbcatch.upgrades += stam_up / 200;
     if (life_up > 0 || stam_up > 0) orbcatch.last_ns = now;
 }
+static void orbcatch_told(bool apart) { orbcatch.apart = apart; }
 // Once nothing came for a while: the orbs to give now (0: none). Clears the batch. *shrines / *paid for the log.
 static int32_t orbcatch_take(uint64_t now, int32_t *shrines, int32_t *paid) {
     *shrines = *paid = 0;
     if (!orbcatch.last_ns || now - orbcatch.last_ns < ORBCATCH_SETTLE_NS) return 0;
     for (int i = 0; i < ORBCATCH_N; i++) *shrines += orbcatch.due[i];
-    int32_t up = orbcatch.upgrades - orbcatch.beasts;
+    int32_t up = orbcatch.upgrades - (orbcatch.apart ? 0 : orbcatch.beasts);
     *paid = up > 0 ? up * 4 : 0;
     orbcatch_drop();
     return *shrines > *paid ? *shrines - *paid : 0;
