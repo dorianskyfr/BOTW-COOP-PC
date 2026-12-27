@@ -38,6 +38,9 @@
   `SAVAGEWIND_COOP_SWORDSCENE=0`: off. Tests: `tests/test_seamless_swordscene.c`, `tests/test_seamless_ownflags.c`.
 - Expert: the life enemies get back is one for everybody. Each game kept its own reserve, so an enemy one player had worn down was
   fresh for the other. `SAVAGEWIND_COOP_POOLSYNC=0`: off. Tests: `tests/test_seamless_pool.c`.
+- Enemies the game makes stronger as the adventure goes on (a blue Bokoblin where a red one was): their death is told to every
+  player, also far away, and stays after a Game Over. It was looked for under a name the game does not use, so they came back
+  for one player only. `SAVAGEWIND_COOP_MAPNAME=0`: off. Tests: `tests/test_seamless_mapname.c`.
 - Important conversations: speaking to the person again shows the invitation again to a partner who let it pass.
 - Bosses: Ganon or a Blight that passed half its life while the partner's game ran it, and missed its half-life scene, no longer
   waits for it for ever. `SAVAGEWIND_COOP_HALFSCENE=0`: off. Tests: `tests/test_seamless_half.c`.

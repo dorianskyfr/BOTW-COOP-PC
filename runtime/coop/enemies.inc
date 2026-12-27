@@ -138,6 +138,7 @@ static bool fardead_take(uint32_t h) {
     for (int k = 0; k < 64; k++) if (h && fardead_hash[k] == h) { fardead_hash[k] = 0; return true; }
     return false;
 }
+#include "../coop_mapname.h"  // (Seamless: MAPNAME)
 #include "../coop_pool.h"  // (Seamless)
 static struct Enemy {
     uint32_t hash;
@@ -280,6 +281,7 @@ static struct Enemy {
     uint64_t hitfx_ns;     // (HITFX) last partner-hit XLink spark/sound trigger (rate-limited)
     uint32_t hitfx_remote; // (HITFX) remote damage total last shown with sparks/sound (prevents repeat loops)
     char name[48];
+    char map_name[64];  // (Seamless, MAPNAME) the name its flag has: the map's, not the stronger one shown
     PoolSide pool;  // (Seamless, seamless_pool.inc) Expert: its reserve of life
     uint64_t pool_actor;
     uint32_t pool_id;
@@ -863,6 +865,8 @@ static bool enemy_set_up(uint64_t a) {  // (LYNELTWIN) past the game's dormant f
 }
 
 static void enemy_death_share(Cpu *c, struct Enemy *e);  // (DEADSAVE: enemies_frame.inc)
+#include "seamless_mapname.inc"
+static const char *enemy_map_name(const struct Enemy *e) { return e->map_name[0] ? e->map_name : e->name; }
 static bool erag_thrown(uint32_t hash);  // (ENEMYRAG: enemyrag.inc)
 static bool erag_on(void);  // (ENEMYRAG: enemyrag.inc)
 static bool eragdie_on(void);  // (ERAGDIE: enemyrag.inc)
@@ -955,6 +959,7 @@ static void enemy_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     }
     // (Re)attached: a new copy of this enemy (first sight, or loaded again). Its life now is not damage.
     e->actor = a, e->unit = LD64(a + PROC_UNIT), e->unit_id = LD32(a + PROC_ID);
+    map_name_of(a, e->name, e->hash, e->map_name, sizeof e->map_name);  // (Seamless, MAPNAME)
     e->hp_pct = 0;  // (ENEMYHP) a new actor has the game's own life
     e->skull_off = false, e->skull_body = 0, e->skulldie_ns = 0, e->stalgone_ns = 0;  // (STALSKULL: linked the game's way)
     e->wake_buried = 0;
@@ -998,7 +1003,7 @@ static void enemy_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     static int deadsave_c = -1;
     char dsflag[96];
     if (!e->spawned && !twin && !enemy_set_up(a) && sw_on_c(DEADSAVE, &deadsave_c) &&
-        snprintf(dsflag, sizeof dsflag, "MainField_%s_%u", e->name, e->hash) > 0 && gdt_get_bool(dsflag) == 1) {
+        snprintf(dsflag, sizeof dsflag, "MainField_%s_%u", enemy_map_name(e), e->hash) > 0 && gdt_get_bool(dsflag) == 1) {
         LOG("[coop] enemy %s %u: dead in our save (dormant here): told to the partners\n", e->name, e->hash);
         enemy_death_share(c, e);
     }

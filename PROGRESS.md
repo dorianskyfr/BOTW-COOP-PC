@@ -2,13 +2,21 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-27 — après la bêta 12 : ennemis renforcés
+
+[Relevé complet](docs/evidence/2026-12-27_ennemis-renforces.md). La mort d'un ennemi que le jeu a renforcé n'était annoncée à personne : il revenait chez le seul joueur qui rechargeait. Corrigé, vérifié à trois jeux sur un PC.
+
+## 2026-12-27 — après la bêta 12 : Prière de Mipha
+
+[Relevé complet](docs/evidence/2026-12-27_priere-de-mipha.md). Chaque joueur utilise la sienne, à deux jeux sur un PC. Les quatre pouvoirs des Prodiges ont maintenant été vus en jeu à deux. Aucun code changé.
+
 ## 2026-12-27 — après la bêta 12 : mode Expert, réserve de vie
 
 [Relevé complet](docs/evidence/2026-12-27_reserve-expert.md). En Expert, la vie que les ennemis regagnent est maintenant la même chez tous. Chaque jeu avait sa propre réserve. Vérifié à deux jeux sur un PC, avec un seul type d'ennemi.
 
 ## 2026-12-27 — après la bêta 12 : Épée de légende et Épreuve de l'épée
 
-[Relevé complet](docs/evidence/2026-12-27_epee-de-legende-et-epreuve.md). Chacun retire sa propre épée avec ses cœurs et mène sa propre épreuve. Première partie finie par les deux joueurs à deux jeux sur un PC, ennemis vaincus par commande ; parties 2 et 3 en cours.
+[Relevé complet](docs/evidence/2026-12-27_epee-de-legende-et-epreuve.md). Chacun retire sa propre épée avec ses cœurs et mène sa propre épreuve. Parties 1 et 2 finies par les deux joueurs à deux jeux sur un PC, ennemis vaincus par commande ; partie 3 commencée, pas finie.
 
 ## 2026-12-27 — après la bêta 12 : essais en cours
 
