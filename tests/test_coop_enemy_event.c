@@ -228,6 +228,7 @@ bool coop_net_enemy_pos_of(int pid, uint32_t hash, float pos[3], float rot[4], d
 #ifndef RT_ON_RESET
 #define RT_ON_RESET(fn) __attribute__((unused)) static void fn(void)
 #endif
+static void orbs_hooks_init(void) {}
 static void talk_hooks_init(void) {}     // (Seamless: seamless_talk / heaps / foekeep.inc are not in this test)
 static void heaps_init(void) {}
 static void newgame_init(void) {}

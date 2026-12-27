@@ -23,6 +23,7 @@
 // Cap: the NPC_SYNC_MAX nearest NPCs within NPC_RADIUS m of our player.
 // SAVAGEWIND_COOP_NPC=0: off (each game runs its own NPCs, as before). Dev: `coop npc` logs the table;
 // SAVAGEWIND_COOP_NPCLOG=1 logs every tracked NPC's position once a second (tests).
+#include "../coop_companions.h"
 #define NPC_SYNC_MAX 16
 #define NPC_SEND_MAX 10
 #define NPC_RADIUS 60.0f
@@ -45,7 +46,7 @@ static bool npclog_on(void) {
     return on;
 }
 static bool npc_name(const char *n) {
-    if (strncmp(n, "Npc_", 4)) return false;
+    if (strncmp(n, "Npc_", 4) || npc_companion(n)) return false;  // (Seamless: each player's own companion)
     static const char *const skip[] = {
         "Npc_King",         // the old man (story, paraglider)
         "Npc_DressFairy",   // Great Fairies

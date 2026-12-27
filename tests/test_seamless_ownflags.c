@@ -31,6 +31,12 @@ int main(void) {
     CHECK(own_flag_name("100enemy_Active2") && own_flag_name("100enemy_Active3"));
     CHECK(!own_flag_name("RevivalGreatFairy") && !own_flag_name("RevivalGreatFairy33") && !own_flag_name("100enemy_ToDeku"));
     CHECK(!own_flag_name("100enemy_Active") && !own_flag_name("TreasureHunt03_Finish") && !own_flag_name("Clear_RemainsWater"));
+    CHECK(own_flag_name("Water_Relic_Step2") && !own_flag_name("Water_Relic_Step4") && !own_flag_name("Water_Relic_Step1_2"));
+    CHECK(own_assault(1, 0, 0, 0) == 0);                                    // begun by a partner, or left: again from the dock
+    CHECK(own_assault(1, 1, 0, 0) == -1 && own_assault(0, 0, 0, 0) == -1);  // running here; not begun
+    CHECK(own_assault(0, 0, 1, 0) == 1 && own_assault(1, 0, 1, 0) == -1);   // won by the others; won here
+    CHECK(own_assault(1, 0, 0, 1) == -1 && own_assault(0, 0, 0, 1) == -1);  // Ruta is free
+    CHECK(own_assault(-1, 0, 0, 0) == -1 && own_assault(1, -1, 0, 0) == -1);
     CHECK(own_tower_flag("MapTower_01") && own_tower_flag("MapTower_09") && own_tower_flag("MapTower_15"));
     CHECK(!own_tower_flag("MapTower_00") && !own_tower_flag("MapTower_16") && !own_tower_flag("MapTower_07_Demo"));
     CHECK(!own_tower_flag("MapTower_1") && !own_tower_flag("MapTower_DemoFirst"));

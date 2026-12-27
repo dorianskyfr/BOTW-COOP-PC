@@ -336,6 +336,7 @@ static void zelda_ev(const uint8_t *data, int len, int origin);  // (zelda.inc)
 static void talk_ev(const uint8_t *data, int len, int origin);   // (seamless_talk.inc)
 static void walls_ev(const uint8_t *data, int len);               // (seamless_walls.inc)
 static void feet_ev(const uint8_t *data, int len, int origin);    // (seamless_feet.inc)
+static void orbs_ev(const uint8_t *data, int len, int origin);  // (seamless_orbs.inc)
 // The network side (gate.inc world_event_from): true when the event was ours.
 static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin) {
     (void)c;
@@ -358,6 +359,10 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     }
     if (type == 208) {  // (COOP_EV_SEAMLESS_FEET: Naboris's feet in the sender's assault)
         feet_ev(data, len, origin);
+        return true;
+    }
+    if (type == 209) {  // (COOP_EV_SEAMLESS_ORBS: Ruta's orbs in the sender's assault)
+        orbs_ev(data, len, origin);
         return true;
     }
     if (type == 205) {  // (COOP_EV_SEAMLESS_ZELDA, zelda.inc: Zelda's calls)
@@ -731,7 +736,7 @@ static int sj_on_flag(const char *flag, void *ctx) {
     (void)ctx;
     // (own flags may be off here for good; a tower or a shrine seeded from our own save says nothing of whose
     // playthrough it is)
-    return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) ? -1 : gdt_get_bool(flag);
+    return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) || piece_flag(flag) ? -1 : gdt_get_bool(flag);
 }
 // (2026-12-20, reconnect test nab-helm3: a caught-up quest flag made the game set a step's trigger by itself before
 // this check ran, so the step's other flags were never set again.) Nothing received is applied and no step of ours
@@ -772,6 +777,11 @@ static void sj_seed_story(void) {
     for (size_t i = 0; i < sizeof rise_flags / sizeof *rise_flags; i++)
         if (rise_flag(rise_flags[i]) && gdt_get_bool(rise_flags[i]) == 1 && sj_find(&sj, rise_flags[i], sj_crc) < 0 &&
             sj_record(SJ_KIND_FLAG, rise_flags[i], NULL, 0, coop_net_my_id()) >= 0) rises++;
+    for (int s = 0; s < PIECE_SETS; s++)
+        for (int i = 0; i < PIECE_MAX && piece_sets[s].piece[i]; i++) {
+            const char *f = piece_sets[s].piece[i];
+            if (piece_flag(f) && gdt_get_bool(f) == 1 && sj_find(&sj, f, sj_crc) < 0) sj_record(SJ_KIND_FLAG, f, NULL, 0, coop_net_my_id());
+        }
     if (rises) LOG("[seamless] journal: %d risen shrines (in our save, not in the journal yet)\n", rises);
 }
 static bool dbag_returning(void);  // (seamless_deathbag.inc)
@@ -858,6 +868,8 @@ static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_deathbag.inc"
 #include "seamless_walls.inc"
 #include "seamless_feet.inc"
+#include "seamless_orbs.inc"
+#include "seamless_pieces.inc"
 
 // Seamless G6: open only after G7 has identified the local profile and mode.
 static void st_profile_frame(void) {
@@ -901,6 +913,8 @@ static void seamless_frame(Cpu *c) {
         dbag_frame(c, now);
         walls_frame(c, now);
         feet_frame(c, now);
+        orbs_frame(now);
+        pieces_frame(c, now);
         sj_pending_frame(c, now);
         own_flags_frame(c, now);
         return;
@@ -911,6 +925,8 @@ static void seamless_frame(Cpu *c) {
     dbag_frame(c, now);
     walls_frame(c, now);
     feet_frame(c, now);
+    orbs_frame(now);
+    pieces_frame(c, now);
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
     sj_catchup_frame(now);

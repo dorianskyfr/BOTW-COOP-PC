@@ -247,9 +247,15 @@ static bool rise_flag(const char *f) {
     return false;
 }
 
+#include "../coop_pieces.h"
+static bool piece_flag(const char *f) {  // (Seamless, PIECES: seamless_pieces.inc)
+    static int on = -1;
+    return sw_on_c(PIECES, &on) && piece_name(f);
+}
+
 // (Seamless) Set by the map a moment after something else gave the reward (a hunt's chest, a shrine's puzzle): never the
 // flag an item came with. Taken for it, the chest's content went to a partner at any distance, who still had the chest.
-static bool flag_alone(const char *f) { return !strncmp(f, "TreasureHunt", 12) || !strncmp(f, "bf2_collabo_", 12) || rise_flag(f); }
+static bool flag_alone(const char *f) { return !strncmp(f, "TreasureHunt", 12) || !strncmp(f, "bf2_collabo_", 12) || rise_flag(f) || piece_flag(f); }
 
 // The fixed progress flags: shrines, towers, Divine Beasts, and quests (seen_ns UINT64_MAX: never replaced).
 static void named_story(void) {
@@ -399,6 +405,9 @@ static void named_story(void) {
         named_add(quest_deps[i], 0, UINT64_MAX), far_quest_add(quest_deps[i]);
     for (size_t i = 0; i < sizeof rise_flags / sizeof *rise_flags; i++)
         if (rise_flag(rise_flags[i])) named_add(rise_flags[i], 0, UINT64_MAX), far_quest_add(rise_flags[i]);
+    for (int s = 0; s < PIECE_SETS; s++)
+        for (int i = 0; i < PIECE_MAX && piece_sets[s].piece[i]; i++)
+            if (piece_flag(piece_sets[s].piece[i])) named_add(piece_sets[s].piece[i], 0, UINT64_MAX), far_quest_add(piece_sets[s].piece[i]);
     // (2026-12-03, RUNESHARE; players asked: "if one of us does a Plateau shrine, does everyone get the rune?") The
     // four Plateau runes were never shared (each player had to take each rune at its pedestal). Now like the camera
     // and sensor flags above: for a partner near or in the same shrine, and at any distance with Shared progression
