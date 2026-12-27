@@ -8,11 +8,12 @@ Preuve : **vu** = essayé en jeu, à deux ou trois jeux sur un PC, avec des outi
 |---|---|---|---|---|---|
 | Champignon, plante, objet posé par la carte | Une fois pris par l'un, il disparaît pour tous et chacun en reçoit un | Au premier | Chacun le sien | Un pour le groupe | [vu](evidence/2026-12-27_ramassage-simultane.md) |
 | Fruit sur l'arbre ou tombé | Chacun sa part | Au premier | Chacun sa part (code) | Un pour le groupe | [vu](evidence/2026-12-27_ramassage-simultane.md) |
-| Bois et glands d'un arbre abattu | L'arbre tombe chez tous, chacun sa part | Au premier | Chacun sa part (code) | Un pour le groupe | vu en classique, code pour le reste |
+| Fruit d'un arbre abattu, branche tombée | L'arbre tombe chez tous, chacun sa part | Au premier | Chacun sa part | Un pour le groupe | [vu](evidence/2026-12-28_modes-butin.md), code pour le sac commun |
+| Glands et branches trouvés au sol, créés par le jeu | Chacun les siens | Chacun les siens | Chacun les siens | Chacun les siens, le sac additionne | vu, code pour le sac commun |
 | Poisson, insecte ou oiseau posé par la carte | Attrapé par l'un, il disparaît chez l'autre | Au premier | Comme en classique (code) | Un pour le groupe | vu en sac commun, code pour le reste |
 | Petits animaux créés par le jeu autour de Link | Chacun les siens | Chacun les siens | Chacun les siens | Chacun les siens, le sac additionne | code |
-| Gibier (sanglier, cerf…) | L'animal est commun ; chacun ramasse sa viande | Un seul butin (code) | Comme en classique (code) | Chacun ramasse la sienne et le sac additionne : deux joueurs rapportent deux fois la viande | vu en sac commun |
-| Butin d'un ennemi | Chacun le sien | Un seul | Chacun le sien (code) | Le sac additionne | code |
+| Gibier (sanglier, cerf…) | L'animal est commun ; chacun ramasse sa viande | Un seul butin | Comme en classique | Chacun ramasse la sienne et le sac additionne : deux joueurs rapportent deux fois la viande | [vu](evidence/2026-12-28_modes-butin.md) |
+| Butin d'un ennemi | Chacun le sien | Un seul | Chacun le sien | Le sac additionne | [vu](evidence/2026-12-28_modes-butin.md) en survie et en coopération libre, code pour le sac commun |
 | Objet posé ou jeté par un joueur | Un seul, au premier ; solidité gardée | Pareil | Pareil (code) | Pareil | vu en classique |
 | Épée et bouclier d'un joueur qui meurt | Reviennent avec sa sauvegarde, jamais chez l'autre | Pareil | Pareil | Pareil | vu en classique |
 | Korogu trouvé ensemble | Une noix chacun | Une noix chacun (code) | Une noix chacun (code) | Une noix pour le groupe | [vu](evidence/2026-12-27_ramassage-simultane.md) |

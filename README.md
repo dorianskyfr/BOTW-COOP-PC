@@ -1,19 +1,19 @@
-[![BOTW-COOP-PC ? Acc?der au lecteur de la bande-annonce](docs/media/botw-coop-pc.jpg)](#bande-annonce)
+[![BOTW-COOP-PC · Accéder au lecteur de la bande-annonce](docs/media/botw-coop-pc.jpg)](#bande-annonce)
 
 # BOTW-COOP-PC
 
 Explorez *Breath of the Wild* à plusieurs sur PC. Partez ensemble ou prenez des chemins différents. Quand un ami rejoint la partie, il retrouve son personnage et récupère les étapes de quête que le groupe a déjà franchies.
 
-**[Télécharger le lanceur Windows](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.1/BOTW-Seamless-Coop.exe)** · [Guide de démarrage](docs/GUIDE_DEMARRAGE.md) · [Notes de la RC.1](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/tag/v1.0.0-rc.1) · [Voir la bande-annonce](#bande-annonce)
+**[Télécharger le lanceur Windows](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.2/BOTW-Seamless-Coop.exe)** · [Guide de démarrage](docs/GUIDE_DEMARRAGE.md) · [Notes de la RC.2](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/tag/v1.0.0-rc.2) · [Voir la bande-annonce](#bande-annonce)
 
 > [!IMPORTANT]
-> **Version d’essai 1.0.0-rc.1** · Le mod est conçu pour 2 à 8 joueurs. L’essai à huit a réuni trois instances du jeu et cinq joueurs simulés sur un seul PC. Une partie complète entre deux foyers reste à valider. Gardez une copie de vos sauvegardes avant de commencer.
+> **Version d’essai 1.0.0-rc.2** · Le mod est conçu pour 2 à 8 joueurs. L’essai à huit a réuni trois instances du jeu et cinq joueurs simulés sur un seul PC. Une partie complète entre deux foyers reste à valider. Gardez une copie de vos sauvegardes avant de commencer.
 
 ## Bande-annonce
 
 https://github.com/user-attachments/assets/175bc768-055e-4d38-bde1-f6d13595da72
 
-**1 min 50** ? Activez le son dans le lecteur pour ?couter la musique. [T?l?charger en 1080p60 ? 253 Mo](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.1/BOTW-COOP-PC-1080p60.mp4)
+**1 min 50** · Activez le son dans le lecteur pour écouter la musique. [Télécharger en 1080p60 · 253 Mo](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.1/BOTW-COOP-PC-1080p60.mp4)
 
 ## Jouer avec des amis
 
