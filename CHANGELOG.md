@@ -4,6 +4,8 @@
 
 ### Unreleased (protocol 246)
 
+- Bosses: a Blight no longer stands still, without any animation, when the player who ran the fight opens the pouch for more
+  than 5 s just as it raises its pillars. Seen in the castle, Thunderblight, 9 minutes until somebody struck it.
 - Share rupees: a chest of rupees two players open at the same moment pays once.
 - Rewards: there is no limit any more to what waits for the end of a menu or a scene (it was 256).
 - Shared inventory: a save chosen from the menu no longer takes from the group what it found since, nor gives back what it

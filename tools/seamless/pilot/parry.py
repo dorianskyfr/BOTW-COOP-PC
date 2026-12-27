@@ -12,7 +12,7 @@ mem.attach(port)
 def boss():
     s = os.path.getsize(LOG); send(port, "coop actors SiteBoss"); time.sleep(.4)
     with open(LOG, encoding="utf8", errors="ignore") as f:
-        f.seek(s); m = re.search(r"actor Enemy_SiteBoss_Sword\s.*\((\w+)\)", f.read())
+        f.seek(s); m = re.search(r"actor Enemy_SiteBoss_Sword(?:_Castle)?\s.*\((\w+)\)", f.read())
     return int(m.group(1), 16) if m else None
 A, I = boss(), int(me()["player_info"], 16)
 def dist():
@@ -20,6 +20,7 @@ def dist():
     return math.dist((m[3], m[7], m[11]), p) if m and p else 99
 pairs = [tuple(map(float, a.split(","))) for a in sys.argv[5:]] or [(2.0, .04), (2.0, 0), (2.0, .07), (2.9, .14)]
 STUN = ("Down", "Stagger", "Faint", "Piyo", "Shock", "BigDamage", "Damage", "SmallDamage", "Miss")
+COMBO, LEAD, last, step = bool(os.environ.get("BLIGHT_COMBO")), [float(v) for v in os.environ.get("BLIGHT_COMBO", ".12").split(",")], 0, 0
 t0 = time.time(); turn = 0; life0 = None; ate = 0
 def say(*a): print("%.1f" % (time.time() - t0), *a, flush=True)
 if not A: sys.exit("boss not loaded")
@@ -44,14 +45,21 @@ while time.time() - t0 < secs:
             h = tb.hearts(); ate = time.time()
             if h and h < tb.low: tb.eat(min(4, (15 - h) // 3)); send(port, "hold zl"); continue
         tb.aim(p, 1)
-    if not act.startswith(("Wait", "Run")): continue
+    if not act.startswith(("Wait", "Run")) or os.environ.get("BLIGHT_STRIKE"): continue   # (BLIGHT_STRIKE: the friend guards, this one strikes)
     end = time.time() + .45   # (from here to the blow, only the memory is read)
     while time.time() < end and dist() > 5: time.sleep(.003)
     if dist() > 5: continue
     near, delay = pairs[turn % len(pairs)]; end = time.time() + .7
-    while time.time() < end and dist() > near: time.sleep(.002)
-    if dist() > near: continue
-    if delay: time.sleep(delay)
+    if COMBO:   # (phase 2 in the castle, measured on 2026-12-26: three dashes in a row, each blow at a fixed time after it came within 5 m)
+        came = time.time(); time.sleep(.2); gap = came - last; last = came
+        step = 0 if dist() < 2.7 or gap > 7 else step + 1
+        if step > 2: continue
+        near, delay = step, LEAD[step % len(LEAD)]
+        while time.time() < came + (.72, .52, .95)[step] - delay: time.sleep(.002)
+    else:
+        while time.time() < end and dist() > near: time.sleep(.002)
+        if dist() > near: continue
+        if delay: time.sleep(delay)
     send(port, "press a 3"); time.sleep(.3); seen = []
     for _ in range(5):
         n = quick()

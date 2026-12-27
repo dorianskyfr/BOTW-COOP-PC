@@ -1784,6 +1784,7 @@ static void enemies_frame(Cpu *c) {
                 // This also covers the host taking an enemy back after the asleep fallback (the guest's hit is recent).
                 char shown[64];
                 player_as_name(c, e->actor, shown, sizeof shown);
+                bool awake = copy_awake(e, e->following, shown);  // (Seamless)
                 // (ALERTSWAP, split test 3 2026-12-03: a copy NOTICE handed over for a mere "?" - Notice, Doubt -
                 // got this 0-damage hit, played SmallDamage and went on full alert: the "?" became a fight. An alert
                 // alone is no fight here; its own AI, given back by enemy_wake, already notices our player.)
@@ -1841,7 +1842,8 @@ static void enemies_frame(Cpu *c) {
                         e->tgt_partner = false, e->tgt_ns = now, e->peer_hit_ns = 0;
                     if (wake_on() || battle) e->wake_ns = now, e->wake_tries = 0, e->wake_battle = battle;
                 }
-                enemy_stuck_start(c, e, now);
+                if (awake) e->stuck_as[0] = 0;
+                else enemy_stuck_start(c, e, now);
             } else if (e->wake_ns && e->last > 0) {
                 enemy_wake_check(c, e, now);
             }

@@ -130,7 +130,7 @@ static void play_anim(Cpu *c, uint64_t a, const char *name, int slot) {
     play_anim_calls++;
 }
 static void stop_anim_l(Cpu *c, uint64_t a, int slot, int layer) { (void)c, (void)a, (void)slot, (void)layer; }
-static void stop_anim(Cpu *c, uint64_t a, int slot) { (void)c, (void)a, (void)slot; }
+static void stop_anim(Cpu *c, uint64_t a, int slot) { (void)c, (void)a, (void)slot; fake_actor_as[0] = 0; }
 static uint64_t as_layer_rec(uint64_t a, int l, int s) { (void)a, (void)l, (void)s; return 0; }
 static const char *as_layer_name(uint64_t r) { (void)r; return ""; }
 static void as_list(Cpu *c, uint64_t a, char *out, size_t cap) { (void)c, (void)a; if (out && cap) out[0] = 0; }
@@ -547,6 +547,43 @@ static void test_seamless_locked_boss_and_events(void) {
     printf("PASS test_seamless_locked_boss_and_events\n");
 }
 
+// (Seamless) The watch for a move stuck since a take-over: not for a copy whose own AI had already chosen another move (it
+// left a castle Thunderblight without any AS, still for minutes); and a slot stopped without a new AS is not "free": hit.
+static void test_seamless_stuck_watch(void) {
+    reset_env();
+    Cpu cpu = {0};
+    struct Enemy b = {0};
+    snprintf(b.name, sizeof b.name, "Enemy_SiteBoss_Sword_Castle");
+    b.hash = 78u, b.base = 2000, b.last = 756, b.mine = true;
+    b.actor = make_actor(b.name, 5.0f, 0.0f, 0.0f, 756, true);
+    snprintf(b.playing, sizeof b.playing, "Wait");
+    snprintf(b.own_as, sizeof b.own_as, "Run_Start");
+    assert(copy_awake(&b, false, "Chemical_Attack"));   // its own move, begun before the take-over
+    assert(!copy_awake(&b, true, "Chemical_Attack"));   // still followed: the other side's move
+    assert(!copy_awake(&b, false, "Wait") && !copy_awake(&b, false, "Run_Start") && !copy_awake(&b, false, ""));
+    snprintf(fake_actor_as, sizeof fake_actor_as, "Attack");
+    snprintf(b.playing, sizeof b.playing, "Attack");
+    b.own_as[0] = 0;
+    enemy_stuck_start(&cpu, &b, fake_now_ns);
+    assert(b.stuck_as[0]);
+    int hits = 0;
+    uint64_t rcv = fake_alloc(0x200);
+    ST64(b.actor + ENEMY_RECEIVER, rcv);
+    for (int i = 0; i < 12 && b.stuck_as[0]; i++) {
+        fake_now_ns += 3100000000ull;
+        int32_t life = (int32_t)LD32(b.actor + ENEMY_LIFE);
+        enemy_stuck_check(&cpu, &b, fake_now_ns);
+        if ((int32_t)LD32(b.actor + ENEMY_LIFE) != life) hits++, ST32(b.actor + ENEMY_LIFE, (uint32_t)life);
+    }
+    assert(!fake_actor_as[0] && hits == 4 && !b.stuck_as[0]);   // stopped, hit while it shows nothing, then given up
+    snprintf(b.stuck_as, sizeof b.stuck_as, "Attack");
+    b.stuck_step = 2;
+    snprintf(fake_actor_as, sizeof fake_actor_as, "Run_Start");
+    enemy_stuck_check(&cpu, &b, fake_now_ns);
+    assert(!b.stuck_as[0]);   // a new AS: free
+    printf("PASS test_seamless_stuck_watch\n");
+}
+
 // B2 send guard + enemies_frame.inc wiring checks
 static void test_b2_send_pos_guard_and_frame_wiring(void) {
     assert(enemy_should_send_pos(true, false));
@@ -573,6 +610,8 @@ static void test_b2_send_pos_guard_and_frame_wiring(void) {
     assert(strstr(buf, "enemy_owner(c, e, now, local_busy)") != NULL);
     assert(strstr(buf, "enemy_event_release(c, e)") != NULL);
     assert(strstr(buf, "!local_ev && e->mine && !e->following) enemy_stuck_check") != NULL);
+    assert(strstr(buf, "bool awake = copy_awake(e, e->following, shown);") != NULL);
+    assert(strstr(buf, "if (awake) e->stuck_as[0] = 0;") != NULL);
     assert(strstr(buf, "!local_ev && e->mine && !e->following && e->last > 0 && !e->animal) enemy_target_frame") != NULL);
     assert(strstr(buf, "!coop_net_is_host() && enemy_local_busy()) o->flags |= COOP_ENEMY_BUSY") != NULL);
     free(buf);
@@ -585,6 +624,7 @@ int main(void) {
     test_b2_host_busy_yields_and_avoids_false_handfail();
     test_b3_busy_guest_is_not_blocked();
     test_seamless_locked_boss_and_events();
+    test_seamless_stuck_watch();
     test_b2_send_pos_guard_and_frame_wiring();
     printf("PASS all enemy event/pause tests\n");
     return 0;

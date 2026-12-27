@@ -2945,6 +2945,13 @@ static bool stuck_oneshot(const char *as) {
            strstr(as, "PullOut") || !strcmp(as, "Catch") || !strcmp(as, "SmallDamage");
 }
 static bool boss_on(const struct Enemy *e);  // (BOSSHOLD, below)
+// (Seamless, 2026-12-27) The guest who ran the castle Thunderblight opened the pouch: its copy here had its own AI back for
+// 5 s and had begun the pillars (Chemical_Attack, a long one-shot) when it became ours. The watch below took that move for a
+// stuck one and stopped its slot: no AS any more, still until somebody struck it (9 min). A copy that already runs by itself
+// and shows neither the other side's last AS nor the one given back to it chose that move: awake, not watched.
+static bool copy_awake(const struct Enemy *e, bool followed, const char *shown) {
+    return !followed && shown[0] && strcmp(shown, e->playing) && strcmp(shown, e->own_as);
+}
 static void enemy_stuck_start(Cpu *c, struct Enemy *e, uint64_t now) {
     char cur[64];
     e->stuck_as[0] = 0;
@@ -2959,7 +2966,7 @@ static void enemy_stuck_check(Cpu *c, struct Enemy *e, uint64_t now) {
     if (!e->stuck_as[0]) return;
     char cur[64];
     player_as_name(c, e->actor, cur, sizeof cur);
-    if (strcmp(cur, e->stuck_as)) {
+    if (strcmp(cur, e->stuck_as) && (cur[0] || !e->stuck_step)) {  // (Seamless: no AS at all after a step is not free: hit)
         if (e->stuck_step)
             LOG("[coop] enemy %s %u stuck: free again (AS %s) after step %d\n", e->name, e->hash, cur[0] ? cur : "-", e->stuck_step);
         e->stuck_as[0] = 0;
@@ -2976,14 +2983,14 @@ static void enemy_stuck_check(Cpu *c, struct Enemy *e, uint64_t now) {
         e->stuck_step = 2;
         stop_anim(c, e->actor, 0);
         did = "the slot stopped";
-    } else if (e->stuck_step == 3) {
+    } else if (e->stuck_step == 3 || (!cur[0] && e->stuck_step <= 6)) {
         enemy_kick(e, now);
         did = "hit";
     } else {
         e->stuck_as[0] = 0;
     }
     LOG("[coop] enemy %s %u stuck in %s since the take-over (own AS %s, flags %02x, life %d): %s\n", e->name, e->hash,
-        cur, e->own_as[0] ? e->own_as : "-", LD8(e->actor + ENEMY_FLAGS), (int32_t)LD32(e->actor + ENEMY_LIFE), did);
+        cur[0] ? cur : "-", e->own_as[0] ? e->own_as : "-", LD8(e->actor + ENEMY_FLAGS), (int32_t)LD32(e->actor + ENEMY_LIFE), did);
 }
 // ---- the partner as a target (2026-11-14, combat2). In the game that runs an enemy, the other player is only the
 // avatar (a puppet), so the enemy fought only the local Link. Found with Ghidra (not yet seen live):
