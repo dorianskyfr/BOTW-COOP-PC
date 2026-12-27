@@ -8,7 +8,7 @@ Journal des étapes, de la plus récente à la plus ancienne. Le détail des niv
 
 ## 2026-12-27 — après la bêta 12 : épreuve de la Tétralame Mort-Subite
 
-[Relevé complet](docs/evidence/2026-12-27_epreuve-mort-subite.md). Première partie de L'Ode aux Prodiges : chaque joueur mène sa propre épreuve. Avant, un joueur qui la commençait gelait l'autre 30 s, en boucle. Prise de l'épée et abandon joués à deux jeux sur un PC ; camps et sanctuaires de l'épreuve pas joués.
+[Relevé complet](docs/evidence/2026-12-27_epreuve-mort-subite.md). Première partie de L'Ode aux Prodiges : chaque joueur mène sa propre épreuve. Avant, un joueur qui la commençait gelait l'autre 30 s, en boucle. Prise de l'épée, abandon et fin avec le dernier moine joués à deux jeux sur un PC, depuis des points préparés ; camps et parcours des sanctuaires pas joués.
 
 ## 2026-12-27 — après la bêta 12 : énigmes à plusieurs pièces
 
