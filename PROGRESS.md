@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-27 — après la bêta 12 : Ganon selon les Créatures libérées
+
+[Relevé complet](docs/evidence/2026-12-27_ganon-variantes.md). Avec quatre Créatures libérées, Ganon arrive à 4000 PV chez les deux joueurs, l'attaque des Prodiges n'est pas comptée deux fois. En coopération libre, chacun garde la vie de son propre Ganon. Un Ganon figé à mi-vie est corrigé, déclenchement automatique pas encore vu en jeu.
+
 ## 2026-12-27 — après la bêta 12 : quêtes à étapes réparties
 
 [Relevé complet](docs/evidence/2026-12-27_progression-propre-et-sanctuaires.md). Sanctuaires cachés, chasses au trésor du DLC, tours, grandes fées, épreuve de l'Épée et cœurs des Bêtes : le partage est corrigé et vérifié à deux jeux sur un PC, avec des drapeaux posés par les outils de test. Les quêtes elles-mêmes n'ont pas été jouées. [Qui décide de quoi](docs/AUTORITE.md) décrit le joueur responsable de chaque élément.
