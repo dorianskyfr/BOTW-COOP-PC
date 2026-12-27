@@ -14,6 +14,8 @@
 #define A_EVT_PARAM_BOOL 0x70011138f8ull  // (x0 list, x1 const u8 *value, x2 SafeString *name)
 static bool seamless_ending_not_ours(const char *entry);  // (seamless_ending.inc)
 static bool seamless_castle_passed(const char *flow, const char *entry);  // (seamless_castle.inc)
+static bool seamless_bossend_ours(const char *flow, const char *entry);  // (seamless_castle.inc)
+#include "seamless_bossend.h"  // (Seamless)
 static bool seamless_half_passed(const char *flow, const char *entry);  // (seamless_half.inc)
 static struct { bool on; float m[12]; } evt_req;  // (STORYSPOT) when on, the request's matrix (row-major 3x4)
 static uint64_t evt_mem;  // guest scratch: metadata 0x200, request 0x60, two names 0x80 each; arguments from +0x400
@@ -703,6 +705,9 @@ static void story_frame(Cpu *c) {
         return;
     }
     if (talk_scene_due(e->flow, now)) return;  // (Seamless) our own conversation is about to call it
+    static uint64_t own_for, own_since;  // (Seamless) our copy of that boss is about to: waited for from the first free frame
+    if (own_for != story_in.at) own_for = story_in.at, own_since = now;
+    if (now - own_since < SS_BOSSEND_OWN_NS && seamless_bossend_ours(e->flow, e->entry)) return;
     if (!story_in.idle_since) story_in.idle_since = now;
     uint64_t link = LD64(player_info_ptr() + 0x60), pa = memories_actor(c, e->flow, e->entry, link);  // (memories.inc)
     bool monk = story_monk(e->flow, e->entry) && monk_signal(c);

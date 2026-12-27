@@ -141,6 +141,7 @@ static bool fardead_take(uint32_t h) {
 }
 #include "../coop_mapname.h"  // (Seamless: MAPNAME)
 #include "../coop_pool.h"  // (Seamless)
+#include "seamless_owndeath.h"  // (Seamless)
 static struct Enemy {
     uint32_t hash;
     uint64_t actor, unit;  // 0: not loaded here now (dead, unloaded, or not seen yet since a load)
@@ -2459,6 +2460,14 @@ static void enemy_follow(Cpu *c, struct Enemy *e, int32_t life) {
             if (said++ < 40)
                 LOG("[coop] enemy %s %u: our hit knocked it down here (%s); the runner's %s not played yet (KNOCKHOLD)\n",
                     e->name, e->hash, cur, as);
+            return;
+        }
+        // (Seamless, OWNDEATH, seamless_owndeath.h) ours has begun to die: the runner's older AS does not stop it
+        static int owndeath_c = -1;
+        if (ss_own_death(life, cur, as) && !stal_body_name(e->name) && sw_on_c(OWNDEATH, &owndeath_c)) {
+            static int said;
+            if (said++ < 40)
+                LOG("[coop] enemy %s %u: dying here (%s): the runner's %s not played (OWNDEATH)\n", e->name, e->hash, cur, as);
             return;
         }
         if (strcmp(cur, as)) {

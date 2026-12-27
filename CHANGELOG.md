@@ -15,6 +15,11 @@
   partner's change arrives at that moment. (Not replayed in the game.)
 - The co-op costs about half as much per frame: 0.4 ms instead of 0.8 with two games on one PC. Every read of a game flag looked
   through 42 000 of them. `SAVAGEWIND_COOP_FLAGIDX=0`: off. Tests: `tests/test_seamless_flagidx.c`.
+- An enemy one player killed dies in every game, also when the last word of the player who ran it still said it was alive. A Hinox
+  stayed asleep at 0 life for the third player. `SAVAGEWIND_COOP_OWNDEATH=0`: off. Tests: `tests/test_seamless_owndeath.c`.
+- Castle: a player who died against Ganon and came back no longer meets the Blight the group had beaten. It could then fall during
+  the room's first scene and stand at 0 life for good, with no way on to Ganon: its death scene is now started, and it plays once,
+  not twice. `SAVAGEWIND_COOP_BOSSEND=0`: off. Tests: `tests/test_seamless_castle.c`, `tests/test_seamless_bossend.c`.
 - A sword and shield that fall from a dying player's hands are not copied to the partner any more.
   `SAVAGEWIND_COOP_DEATHDROP=0`: off.
 - A bundle of arrows two players take at once is given back by one of them.

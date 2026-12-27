@@ -52,12 +52,44 @@ static void seamless_castle_frame(Cpu *c) {
         snprintf(flag[0], sizeof flag[0], "IsHyruleCastlePGanon%sDead", sc_beast[i]);
         snprintf(flag[1], sizeof flag[1], "IsPlayed_Demo141_%d", i);
         // (the scene's flag alone may have come from the partner: only the Blight standing here says its fight has begun)
-        if (gdt_get_bool(flag[0]) != 0 || !castle_blight_spent(sc_kind[i])) continue;
+        // (2026-12-27, s149: the partner's "dead" flag alone came back first, and the flow fought it again: it wants both)
+        if ((gdt_get_bool(flag[0]) != 0 && gdt_get_bool(flag[1]) != 0) || !castle_blight_spent(sc_kind[i])) continue;
         bool ok = true;
         for (int k = 0; k < 2; k++) {  // (as flags from a partner: not sent back)
             applied_add(flag[k]);
             ok = gdt_set_bool(c, flag[k], true) && ok;
         }
         LOG("[coop] castle: %sblight was beaten together already: not fought again (%s)\n", sc_beast[i], ok ? "ok" : "failed");
+    }
+}
+
+// (BOSSEND, seamless_bossend.h) our own copy of that Blight has fallen here and will ask for this death scene itself
+static bool seamless_bossend_ours(const char *flow, const char *entry) {
+    static int on = -1;
+    if (strncmp(flow, "Demo712_", 8) || strncmp(entry, "Die", 3) || !sw_on_c(BOSSEND, &on)) return false;
+    char f[16], n[16];
+    for (int i = 0; i < enemy_count; i++)
+        if (enemies[i].actor && in_guest(enemies[i].actor) && ss_blight_end(enemies[i].name, f, n) && !strcmp(f, flow) &&
+            !strcmp(n, entry) && enemies[i].base > 1 && (int32_t)LD32(enemies[i].actor + ENEMY_LIFE) <= 0)
+            return true;
+    return false;
+}
+static void seamless_bossend_frame(Cpu *c) {
+    static int on = -1;
+    static SsBossEnd end;
+    if (reload_guard()) { end = (SsBossEnd){0}; return; }
+    for (int i = 0; i < enemy_count; i++) {
+        struct Enemy *e = &enemies[i];
+        char flow[16], entry[16], as[64];
+        if (!e->actor || !in_guest(e->actor) || e->base <= 1 || (int32_t)LD32(e->actor + ENEMY_LIFE) > 0 ||
+            !ss_blight_end(e->name, flow, entry) || !sw_on_c(BOSSEND, &on)) continue;
+        player_as_name(c, e->actor, as, sizeof as);
+        uint64_t mgr = g_site.event_mgr ? LD64(g_site.event_mgr) : 0, link = LD64(player_info_ptr() + 0x60);
+        bool busy = !local_in_world() || (in_guest(mgr) && in_guest(LD64(mgr + 0x1d2b8)));
+        if (!ss_bossend_step(&end, e->actor, !strncmp(as, "Damage_Last", 11), busy, plat_now_ns())) return;
+        bool ok = event_start(c, link, flow, entry);
+        LOG("[seamless] boss %s %u: at 0 life, its death scene never came: %s / %s %s (BOSSEND)\n", e->name, e->hash, flow,
+            entry, ok ? "started" : "refused");
+        return;  // (one such boss at a time)
     }
 }

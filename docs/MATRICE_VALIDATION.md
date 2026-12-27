@@ -129,7 +129,8 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Épée et bouclier tombés à la mort | A, E (2 instances) | idem | Plus copiés chez le partenaire |
 | Mort sur l'Île Finalis : sac gardé, sac de l'ami intact | A, E (2 instances) | [épreuves](evidence/2026-12-26_epreuves-et-achats.md) | Épreuve pas menée au bout ; Épée de légende et DLC pas joués |
 | Après une mort : achats et cadeaux uniques, emblèmes et noix dépensés | A, E (2 instances) | [épreuves](evidence/2026-12-26_epreuves-et-achats.md) | Une vraie prière, le reste posé par commande |
-| Ganon avec aucune ou quatre Créatures libérées, et joueurs différents en coopération libre | A, E assisté (2 instances) | [variantes](evidence/2026-12-27_ganon-variantes.md) | Drapeaux posés par commande ; une à trois Créatures pas jouées |
+| Ganon avec aucune, trois ou quatre Créatures libérées, et joueurs différents en coopération libre | A, E assisté (2 instances) | [variantes](evidence/2026-12-27_ganon-variantes.md) | Drapeaux posés par commande ; trois : arrivée de Ganon seulement ; une ou deux pas jouées |
 | Sanctuaires cachés, tours, chasses du DLC : partage à distance et après une absence | A, E assisté (2 instances) | [progression](evidence/2026-12-27_progression-propre-et-sanctuaires.md) | Drapeaux posés par commande |
 | Fées, épreuve de l'Épée, cœurs des Bêtes propres à chacun | A, E assisté (2 instances) | [progression](evidence/2026-12-27_progression-propre-et-sanctuaires.md) | Drapeaux posés par commande |
 | Jeu tué 3 s après une récompense | E assisté (2 instances) | [progression](evidence/2026-12-27_progression-propre-et-sanctuaires.md) | Pas de coupure de courant réelle |
+| Coupure de 20 s en plein combat (Hinox, Bokoblin, Ombre du vent) et retour après une mort contre Ganon | A, E assisté (2 et 3 instances, ligne lente simulée) | [coupure en combat](evidence/2026-12-27_coupure-en-combat.md) | Ombres du DLC non couvertes |

@@ -1669,7 +1669,33 @@ static int startstop_main(void) {
     return bad != 0;
 }
 
+// (Seamless, 2026-12-27) a rare access violation in mswsock.dll (once in some hundreds of runs, only its exit code was
+// left; probably the network thread still running while the test exits): says which thread, whether the test was over, and the callers (offsets in this program: addr2line).
+static DWORD crash_main;
+static volatile bool crash_over;
+static void crash_done(void) {
+    crash_over = true;
+    coop_net_stop();  // (the network thread does not outlive main: the game itself ends with plat_terminate)
+}
+static LONG CALLBACK crash_said(EXCEPTION_POINTERS *x) {
+    void *at[24];
+    int n = CaptureStackBackTrace(0, 24, at, NULL);
+    char *base = (char *)GetModuleHandleA(NULL);
+    fprintf(stderr, "crash %08lx at %p on the %s thread, test %s; callers:", x->ExceptionRecord->ExceptionCode,
+            x->ExceptionRecord->ExceptionAddress, GetCurrentThreadId() == crash_main ? "main" : "network",
+            crash_over ? "over (exiting)" : "running");
+    for (int i = 0; i < n; i++) {
+        long long d = (char *)at[i] - base;
+        if (d > 0 && d < 0x200000) fprintf(stderr, " +%llx", d);
+    }
+    fputc('\n', stderr);
+    fflush(stderr);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
 int main(int argc, char **argv) {
+    crash_main = GetCurrentThreadId();
+    SetUnhandledExceptionFilter(crash_said);
+    atexit(crash_done);
     _putenv("SAVAGEWIND_COOP_BIND=127.0.0.1");
     // (the fake guests never send a full-size packet: after 2.5 s MTUCHUNK would split what they get, which they cannot join)
     if (argc > 1 && !strncmp(argv[1], "multi", 5)) _putenv("SAVAGEWIND_COOP_MTU=0");

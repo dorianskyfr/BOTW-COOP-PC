@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-27 — après la rc.1 : coupures en combat, retour contre Ganon
+
+[Relevé complet](docs/evidence/2026-12-27_coupure-en-combat.md). Un ennemi battu pendant une coupure meurt partout au retour (un Hinox restait endormi à 0 de vie). Un joueur mort contre Ganon ne retrouve plus l'Ombre déjà battue, et une Ombre à 0 de vie ne bloque plus l'accès à Ganon. Vérifié à deux et trois jeux sur un PC, ligne lente simulée. Pas publié.
+
 ## 2026-12-27 — après la rc.1 : ramasser la même chose en même temps
 
 [Relevé complet](docs/evidence/2026-12-27_ramassage-simultane.md), [règles par mode](docs/INTERACTIONS.md). Avec un sac commun ou un butin unique, une chose prise par deux ou trois joueurs au même instant comptait plusieurs fois. Et deux gains très rapprochés laissaient les sacs différents. Corrigé, vérifié à deux et trois jeux sur un PC avec une ligne lente simulée. Un Korogu trouvé à trois donnait trois noix au sac commun : une seule maintenant. [Longue partie et coût](docs/evidence/2026-12-27_longue-partie-et-cout.md) : 41 minutes à trois sans plantage, coût du mod divisé par deux (environ 0,4 ms par image à deux). Pas publié.

@@ -174,8 +174,10 @@ static void castle_blight_skip(Cpu *c) {
 }
 static void seamless_castle_frame(Cpu *c);  // (BOTW Seamless Coop: seamless_castle.inc)
 static void seamless_half_frame(Cpu *c);  // (BOTW Seamless Coop: seamless_half.inc)
+static void seamless_bossend_frame(Cpu *c);  // (BOTW Seamless Coop: seamless_castle.inc)
 static void castle_frame(Cpu *c) {
     seamless_half_frame(c);
+    seamless_bossend_frame(c);
     if (!castle_on()) return;
     seamless_castle_frame(c);
     castle_blight_skip(c);
