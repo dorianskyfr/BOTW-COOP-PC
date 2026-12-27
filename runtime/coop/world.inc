@@ -191,6 +191,8 @@ static bool far_quest_crc(uint32_t crc) {
     return false;
 }
 static bool far_quest_flag(const char *f) { return far_quest_crc(crc_of(f)); }
+#include "../coop_attempts.h"
+#include "../coop_onehit.h"
 static bool onehit_own_item(const char *item);  // (seamless_onehit.inc: the One-Hit Obliterator, lent by its challenge)
 static bool onehit_altar(const char *flow);     // (where it is taken)
 static bool onehit_own_scene(const char *flow);

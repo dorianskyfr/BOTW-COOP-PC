@@ -226,9 +226,11 @@ static void korok_found(const char *flag, uint32_t hid, const float me[3]);  // 
 static void sp_chest_ours(const EvWorld *w, const EvItem *items, int n, int32_t rupees);  // (seamless_shares.inc)
 static bool sp_rupee_chest(const EvWorld *w);
 static bool shared_rupees_on(void);
+static bool attempt_keep(void);  // (seamless_attempts.inc)
 static void acq_send(void) {
     if (!acq.open) return;
     acq.open = false;
+    if (attempt_keep()) return;  // (Seamless: a try is running)
     session_flag_record(acq.w.flag, acq.w.hashid, acq.w.area);
     if (acq.keys > 0) session_flag_keys(acq.w.flag);
     if (acq.rupees > 0) session_flag_money(acq.w.flag);
@@ -290,7 +292,7 @@ static void world_flag_open_acq(const char *flag, uint32_t hashid, uint64_t now,
     char area[96];
     uint32_t here = local_area(area, sizeof area);
     if ((!hashid && flag_alone(flag)) ||
-        (acq.open && acq.opened_ns == now &&
+        (acq.open && !attempt_result(flag) && acq.opened_ns == now &&
          world_flag_priority(flag, hashid) < world_flag_priority(acq.w.flag, acq.w.hashid))) {
         EvWorld w;
         memset(&w, 0, sizeof w);

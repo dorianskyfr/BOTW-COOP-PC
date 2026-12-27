@@ -747,11 +747,13 @@ static uint64_t sj_restored_placed;
 static bool sj_loading;
 static uint64_t sj_settle_since;
 
+static void attempts_forget(void);  // (seamless_attempts.inc)
 static void sj_load_started(void) {
     // A same-area reload may retain last_local.placed_since_ns and the old
     // GameData values during teardown. Invalidate before any profile can reopen.
     sj_restored_placed = sj_settle_since = 0;
     sj_loading = true;
+    attempts_forget();
 }
 
 RT_ON_RESET(seamless_progress_load_reset) {
@@ -873,6 +875,7 @@ static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_orbs.inc"
 #include "seamless_pieces.inc"
 #include "seamless_onehit.inc"
+#include "seamless_attempts.inc"
 
 // Seamless G6: open only after G7 has identified the local profile and mode.
 static void st_profile_frame(void) {
@@ -919,6 +922,7 @@ static void seamless_frame(Cpu *c) {
         orbs_frame(now);
         pieces_frame(c, now);
         onehit_frame(c, now);
+        attempts_frame(c, now);
         sj_pending_frame(c, now);
         own_flags_frame(c, now);
         return;
@@ -932,6 +936,7 @@ static void seamless_frame(Cpu *c) {
     orbs_frame(now);
     pieces_frame(c, now);
     onehit_frame(c, now);
+    attempts_frame(c, now);
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
     sj_catchup_frame(now);
