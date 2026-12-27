@@ -2228,9 +2228,13 @@ static bool fruit_queue(Cpu *c, uint64_t a, uint32_t h) {
 // hanging fruit's actor only within ~42-46 m of our Link (a fallen one lies on to 78 m), so ours is put there from
 // then on; a stand-in made farther was deleted by the game within a second (from ~50 m): none. SAVAGEWIND_COOP_FRUITZONE=0:
 // no memory of far fruits nor LIVE (FRUITFAR off too).
-// Limits: two players picking the same one up within the network delay both have it.
+// (Seamless, ONETAKE) One fruit for all with one pouch too (fruit_one): each game's own copy put two in it. Two players
+// picking the same one up within the network delay both had it: the race rule of the dropped items decides (seamless_race.h),
+// the other's goes back. Heard while our pouch has one more but our copy is still there: it waits FRUIT_RACE_NS to see
+// whether our Link is taking it.
 // SAVAGEWIND_COOP_FRUITONE=0: each game keeps its own fallen copy (FRUITMOVE and FRUITFAR go with it).
 #define FRUIT_HANG 64
+#define FRUIT_RACE_NS 400000000ull
 #define FRUIT_LIVE 32
 #define FRUIT_REST_NS 1000000000ull
 #define FRUIT_STILL_M 0.03f
@@ -2253,6 +2257,8 @@ static bool fruitone_on(void) {
     if (on < 0) on = sw_on(FRUITONE);
     return on && fruitfall_on();
 }
+static bool fruit_one(void) { return enemyloot_on() || (shared_inv_on() && onetake_on()); }
+static struct SsTakes fruit_takes;
 // The fruits near us that hang (or hung) on a tree: their map spot is over a watched tree's base. Rebuilt every
 // FRUIT_HANG_NS; world_flags (no Cpu there) looks a hash up in it.
 static struct { uint32_t hash; uint64_t actor; char name[32]; } fruit_hang[FRUIT_HANG];
@@ -2324,6 +2330,8 @@ static struct FruitLive {
     int mv_n;                      // (samples applied: logged on the first)
     bool far;                      // (FRUITFAR: its want put at once, not when ours lies still)
     uint64_t live_ns;              // (FRUITZONE: last LIVE sent)
+    float from[3];                 // (where it was when we began to watch it)
+    uint64_t theirs_ns;            // (ONETAKE: a partner took it, ours may be on its way into our pouch)
     uint8_t kept;                  // (times the game deleted it near us and it was put back: FRUIT_SELF_KEEPS)
 } fruit_live[FRUIT_LIVE];
 static struct FruitLive *fruit_live_add(uint64_t a, uint32_t h, const char *name, bool ours);
@@ -2410,6 +2418,7 @@ static struct FruitLive *fruit_live_add(uint64_t a, uint32_t h, const char *name
     e->actor = a, e->hash = h, e->ours = ours, e->add_ns = e->still_ns = now;
     snprintf(e->name, sizeof e->name, "%s", name);
     e->last[0] = LDF32(a + ACTOR_MTX + 12), e->last[1] = LDF32(a + ACTOR_MTX + 28), e->last[2] = LDF32(a + ACTOR_MTX + 44);
+    memcpy(e->from, e->last, 12);
     e->pouch = pouch_count_of(name);
     return e;
 }
@@ -2433,7 +2442,7 @@ static void fruit_send_move(uint32_t h, const float pos[3], const float rot[4], 
     }
     if (coop_fruit_ok(&e)) coop_net_send_event(COOP_EV_FRUIT, &e, sizeof e);
 }
-static struct { CoopFruit e; bool on; } fruit_rx[8];
+static struct { CoopFruit e; bool on; int origin; } fruit_rx[8];
 static struct { CoopFruit e; bool on; uint64_t ns; } fruit_mv[16];
 static void fruit_ev(const uint8_t *data, int len) {
     if (!fruitone_on() || !local_in_world() || len != (int)sizeof(CoopFruit)) return;
@@ -2452,7 +2461,7 @@ static void fruit_ev(const uint8_t *data, int len) {
     }
     for (int k = 0; k < 8; k++)
         if (!fruit_rx[k].on) {
-            fruit_rx[k].e = e, fruit_rx[k].on = true;
+            fruit_rx[k].e = e, fruit_rx[k].on = true, fruit_rx[k].origin = world_ev_origin;
             return;
         }
 }
@@ -2463,7 +2472,102 @@ static void fruit_find_one(Cpu *c, uint64_t a, const char *name, void *ctx) {
     f->a = a;
     snprintf(f->name, sizeof f->name, "%s", name);
 }
-static void fruit_rx_one(Cpu *c, const CoopFruit *e) {
+// (ONETAKE) Player `other` took the fruit we took too. True: settled.
+static bool fruit_race(Cpu *c, uint32_t hash, int other, uint64_t now) {
+    if (!onetake_on()) return false;
+    const char *name = "";
+    int r = ss_take_theirs(&fruit_takes, hash, now, coop_net_my_id(), other, coop_net_is_host(), &name);
+    if (r == SS_TAKE_THEIRS) return false;
+    LOG("[seamless] fruit: %s %u picked up in both games at once: %s\n", name, hash, r == SS_TAKE_KEEP ? "we keep it" : "ours goes back");
+    if (r == SS_TAKE_GIVE) drop_give_back_soon(c, name, now);
+    return true;
+}
+// (ONETAKE) Picked straight off its branch: its flag comes on as if it had dropped, but its actor is on its way out already,
+// so nobody was told it was taken and the others' fell for them. Our pouch got one of its name about then: we took it.
+#define FRUIT_OFF_NS 1000000000ull
+static struct { uint32_t hash; char name[32]; uint64_t ns; bool late; } fruit_off[8];
+// A partner took one that still hangs here within reach of our Link: his hand may be on it already (it goes by itself then).
+static struct { uint32_t hash; uint64_t actor, ns; char name[32]; } fruit_reach[8];
+static void fruit_took(Cpu *c, uint32_t hash, const char *name, uint64_t now) {
+    ss_take_note(&fruit_takes, hash, name, now);
+    for (int j = 0; j < FRUIT_LIVE && onetake_on(); j++)  // (that one is not the next one's)
+        if (fruit_live[j].actor && fruit_live[j].hash != hash && !strcmp(fruit_live[j].name, name)) fruit_live[j].pouch++;
+    if (fruit_one()) fruit_send(hash, COOP_FRUIT_TAKEN, NULL, NULL);
+    int other;
+    if (ss_take_claimed(&fruit_takes, hash, now, &other)) fruit_race(c, hash, other, now);
+}
+static struct { char name[32]; int32_t count; uint64_t rose_ns; } fruit_has[8];  // (how many of each kind near us our pouch had)
+static void fruit_has_look(const char *name, uint64_t now) {
+    int k = 0;
+    while (k < 8 && fruit_has[k].name[0] && strcmp(fruit_has[k].name, name)) k++;
+    if (k == 8) return;
+    int32_t n = pouch_count_of(name);
+    if (!fruit_has[k].name[0]) snprintf(fruit_has[k].name, sizeof fruit_has[k].name, "%s", name);
+    else if (n > fruit_has[k].count) fruit_has[k].rose_ns = now;
+    fruit_has[k].count = n;
+}
+// late: we deleted it, a partner having taken it, but our Link's hand was on it: one more of its name that nothing else
+// explains is that one.
+#define FRUIT_LATE_NS 800000000ull
+static void fruit_off_add(uint32_t hash, const char *name, bool late) {
+    if (!onetake_on() || ss_take_known(&fruit_takes, hash, plat_now_ns())) return;
+    int k = 0;
+    for (int i = 0; i < 8; i++)
+        if (fruit_off[i].hash == hash) return;
+    for (int i = 0; i < 8; i++) {
+        if (!fruit_off[i].hash) { k = i; break; }
+        if (fruit_off[i].ns < fruit_off[k].ns) k = i;
+    }
+    memset(&fruit_off[k], 0, sizeof fruit_off[k]);
+    fruit_off[k].hash = hash, fruit_off[k].ns = plat_now_ns(), fruit_off[k].late = late;
+    snprintf(fruit_off[k].name, sizeof fruit_off[k].name, "%s", name);
+}
+static bool fruit_off_live(const struct FruitLive *e, uint64_t now) {  // (it went from where it hung, by our Link)
+    return ss_since(now, e->add_ns) < FRUIT_OFF_NS && dist3(e->last, e->from) < 0.3f && dist3(e->last, tree_me) < FRUIT_TAKE_M;
+}
+static void fruit_has_took(const char *name) {  // (that one was told already)
+    for (int j = 0; j < 8; j++)
+        if (!strcmp(fruit_has[j].name, name)) fruit_has[j].rose_ns = 0;
+}
+static void fruit_off_tick(Cpu *c, uint64_t now) {
+    for (int k = 0; k < fruit_hang_n; k++) {
+        int j = 0;
+        while (j < k && strcmp(fruit_hang[j].name, fruit_hang[k].name)) j++;
+        if (j == k) fruit_has_look(fruit_hang[k].name, now);
+    }
+    for (int k = 0; k < 8; k++) {
+        uint64_t a = fruit_reach[k].actor;
+        if (!a) continue;
+        if (!in_guest(a) || actor_hash(c, a) != fruit_reach[k].hash || LD8(a + PROC_STATE) == 3)
+            fruit_off_add(fruit_reach[k].hash, fruit_reach[k].name, false);
+        else if (ss_since(now, fruit_reach[k].ns) < FRUIT_RACE_NS) continue;
+        else {
+            bool ok = despawn_now(c, a, ACTOR_DELETE_REASON);
+            LOG("[coop] fruit: %u picked up in the other game: ours %s\n", fruit_reach[k].hash, ok ? "deleted" : "NOT deleted");
+            fruit_off_add(fruit_reach[k].hash, fruit_reach[k].name, true);
+        }
+        fruit_reach[k].actor = 0;
+    }
+    for (int k = 0; k < 8; k++) {
+        if (!fruit_off[k].hash) continue;
+        for (int j = 0; j < 8; j++) {
+            if (strcmp(fruit_has[j].name, fruit_off[k].name) || !fruit_has[j].rose_ns ||
+                fruit_has[j].rose_ns + FRUIT_OFF_NS < fruit_off[k].ns ||
+                (fruit_off[k].late && ss_since(now, fruit_has[j].rose_ns) < FRUIT_LATE_NS)) continue;
+            fruit_has[j].rose_ns = 0;  // (one fruit each)
+            LOG("[seamless] fruit: %s %u picked off its branch here%s\n", fruit_off[k].name, fruit_off[k].hash,
+                fruit_one() ? ": gone for the others too" : ": our share");
+            CoopFruit t = {0};
+            t.hash = fruit_off[k].hash, t.kind = COOP_FRUIT_TAKEN;
+            fruit_far_put(&t);
+            fruit_took(c, t.hash, fruit_off[k].name, now);
+            fruit_off[k].hash = 0;
+            break;
+        }
+        if (fruit_off[k].hash && ss_since(now, fruit_off[k].ns) > FRUIT_OFF_NS + (fruit_off[k].late ? FRUIT_LATE_NS : 0)) fruit_off[k].hash = 0;
+    }
+}
+static void fruit_rx_one(Cpu *c, const CoopFruit *e, int origin) {
     struct FruitLive *l = fruit_live_find(e->hash);
     uint64_t a = l ? l->actor : 0;
     if (l && (!in_guest(a) || actor_hash(c, a) != e->hash || LD8(a + PROC_STATE) == 3)) a = 0;
@@ -2478,16 +2582,34 @@ static void fruit_rx_one(Cpu *c, const CoopFruit *e) {
         if (!l) fruit_far_put(e);  // (we hold it too: REST / MOVE keep them together; else fruit_tick puts ours there)
         return;
     }
-    if (e->kind == COOP_FRUIT_TAKEN && !enemyloot_on()) {  // (each player has a share: not one world)
+    if (e->kind == COOP_FRUIT_TAKEN && !fruit_one()) {  // (each player has a share: not one world)
         LOG("[coop] fruit: %u picked up in the other game: ours stays (SAVAGEWIND_COOP_ONEWORLD=1: one)\n", e->hash);
         return;
     }
     if (e->kind == COOP_FRUIT_TAKEN) {
         fruit_far_put(e);  // (gone for good: a LIVE in flight does not bring it back)
+        if (fruit_race(c, e->hash, origin, plat_now_ns())) return;
+        if (l && !a && fruit_off_live(l, plat_now_ns())) fruit_off_add(l->hash, l->name, false), l->actor = 0;
+        if (l && onetake_on() && pouch_count_of(l->name) > l->pouch && dist3(l->last, tree_me) < FRUIT_TAKE_M) {
+            if (!l->theirs_ns) l->theirs_ns = plat_now_ns();  // (fruit_live_tick settles it)
+            return;
+        }
         if (l) l->actor = 0;
         if (!a) {
             LOG("[coop] fruit: %u picked up in the other game: not loaded here (remembered)\n", e->hash);
             return;
+        }
+        float at[3] = {LDF32(a + ACTOR_MTX + 12), LDF32(a + ACTOR_MTX + 28), LDF32(a + ACTOR_MTX + 44)};
+        const char *nm = l ? l->name : name;
+        if (onetake_on() && nm[0] && dist3(at, tree_me) < FRUIT_TAKE_M) {
+            int k = 0;
+            while (k < 8 && fruit_reach[k].actor && fruit_reach[k].hash != e->hash) k++;
+            if (k < 8) {
+                if (!fruit_reach[k].actor) fruit_reach[k].ns = plat_now_ns();
+                fruit_reach[k].hash = e->hash, fruit_reach[k].actor = a;
+                snprintf(fruit_reach[k].name, sizeof fruit_reach[k].name, "%s", nm);
+                return;  // (fruit_off_tick settles it)
+            }
         }
         bool ok = despawn_now(c, a, ACTOR_DELETE_REASON);
         LOG("[coop] fruit: %u picked up in the other game: ours at %.1f %.1f %.1f %s\n", e->hash, LDF32(a + ACTOR_MTX + 12),
@@ -2549,7 +2671,10 @@ static bool fruit_flag_send(const char *flag, uint32_t hashid, const float *me) 
     session_flag_record(w.flag, w.hashid, w.area);
     bool ok = coop_net_send_event(EV_WORLD, &w, sizeof w);
     uint64_t a = fruit_hang[k].actor;
+    float at[3] = {1e9f, 0, 0};
+    if (in_guest(a)) memcpy(at, (float[3]){LDF32(a + ACTOR_MTX + 12), LDF32(a + ACTOR_MTX + 28), LDF32(a + ACTOR_MTX + 44)}, 12);
     if (in_guest(a) && LD8(a + PROC_STATE) != 3) fruit_live_add(a, hashid, fruit_hang[k].name, true);
+    else if (!in_guest(a) || dist3(at, me) < FRUIT_TAKE_M) fruit_off_add(hashid, fruit_hang[k].name, false);
     LOG("[coop] fruit: %s dropped here: sent at once%s\n", flag, ok ? "" : " (NOT sent: no peer or queue full)");
     return true;
 }
@@ -2597,8 +2722,8 @@ static void fruit_live_tick(Cpu *c, uint64_t now) {
             if (took) {
                 // (one world only, SAVAGEWIND_COOP_ONEWORLD=1: whoever picks it up first has it; without it each
                 // player has a share - only this game's is gone)
-                if (enemyloot_on()) fruit_send(e->hash, COOP_FRUIT_TAKEN, NULL, NULL);
-                else LOG("[coop] fruit: %u picked up here: our share (the others keep theirs)\n", e->hash);
+                fruit_took(c, e->hash, e->name, now);
+                if (!fruit_one()) LOG("[coop] fruit: %u picked up here: our share (the others keep theirs)\n", e->hash);
                 CoopFruit t = {0};
                 t.hash = e->hash, t.kind = COOP_FRUIT_TAKEN;
                 fruit_far_put(&t);  // (a partner's LIVE in flight does not bring it back here)
@@ -2623,6 +2748,15 @@ static void fruit_live_tick(Cpu *c, uint64_t now) {
                 took   ? "picked up here: gone in the other game too"
                 : self ? "gone here by itself with our Link near: kept where it lay, until the game makes it again"
                        : "gone here by itself: forgotten");
+            if (took) fruit_has_took(e->name);
+            else if (fruit_off_live(e, now)) fruit_off_add(e->hash, e->name, false);
+            e->actor = 0;
+            continue;
+        }
+        if (e->theirs_ns && ss_since(now, e->theirs_ns) >= FRUIT_RACE_NS) {  // (our Link did not take it)
+            bool ok = despawn_now(c, a, ACTOR_DELETE_REASON);
+            LOG("[coop] fruit: %u picked up in the other game: ours %s\n", e->hash, ok ? "deleted" : "NOT deleted");
+            fruit_off_add(e->hash, e->name, true);
             e->actor = 0;
             continue;
         }
@@ -2742,6 +2876,19 @@ static void fruit_move_frame(Cpu *c) {
                 d > FRUIT_SNAP_M ? ": put there" : "");
     }
 }
+// (Seamless, one pouch for all) `d` more of `name` came from another player: not something our Link picked up here.
+static void critter_given(const char *name, int32_t d);  // (critters.inc)
+static void takes_given(const char *name, int32_t d) {
+    critter_given(name, d);
+    for (int k = 0; k < 8; k++)
+        if (!strcmp(fruit_has[k].name, name)) fruit_has[k].count += d;
+    for (int i = 0; i < drop_race_n; i++)
+        if (!drop_race[i].owed && !strcmp(drop_pouch_name(drop_race[i].name), name)) drop_race[i].base += d;
+    for (int i = 0; i < drop_n; i++)
+        if (!strcmp(drop_pouch_name(drops[i].name), name)) drops[i].base += d;
+    for (int k = 0; k < FRUIT_LIVE; k++)
+        if (fruit_live[k].actor && !strcmp(fruit_live[k].name, name)) fruit_live[k].pouch += d;
+}
 static uint64_t fruit_hang_ns;
 static void fruit_tick(Cpu *c, uint64_t now) {
     for (int k = 0; k < 8; k++) {
@@ -2792,8 +2939,9 @@ static void fruit_tick(Cpu *c, uint64_t now) {
     for (int k = 0; k < 8; k++)
         if (fruit_rx[k].on) {
             fruit_rx[k].on = false;
-            fruit_rx_one(c, &fruit_rx[k].e);
+            fruit_rx_one(c, &fruit_rx[k].e, fruit_rx[k].origin);
         }
+    fruit_off_tick(c, now);
     fruit_live_tick(c, now);
 }
 static void fruit_moon(void) { memset(fruit_far, 0, sizeof fruit_far); }
@@ -2801,6 +2949,7 @@ static void fruit_reset(void) {
     memset(fruit_pend, 0, sizeof fruit_pend), memset(fruit_live, 0, sizeof fruit_live), memset(fruit_rx, 0, sizeof fruit_rx);
     memset(fruit_mv, 0, sizeof fruit_mv), memset(fruit_far, 0, sizeof fruit_far);
     fruit_hang_n = 0, fruit_hang_ns = 0;
+    memset(&fruit_takes, 0, sizeof fruit_takes), memset(fruit_off, 0, sizeof fruit_off), memset(fruit_reach, 0, sizeof fruit_reach), memset(fruit_has, 0, sizeof fruit_has);
     memset(fruit_kind, 0, sizeof fruit_kind);
 }
 

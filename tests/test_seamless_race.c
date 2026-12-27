@@ -1,6 +1,72 @@
 // Who keeps a thing two players took at the same moment (runtime/coop/seamless_race.h): exactly one of them.
 #include <stdio.h>
 #include "coop/seamless_race.h"
+#include <string.h>
+#define S 1000000000ull
+// One fruit picked up by `n` players at once, each hearing of every other twice: how many are left.
+static int left_told(int n, const int *ids, int early) {
+    int have = 0;
+    for (int i = 0; i < n; i++) {
+        struct SsTakes s = {0};
+        const char *name = "";
+        int mine = 1, other;
+        for (int j = 0; j < early; j++)  // (told by these before we know we took it)
+            if (j % n != i) ss_take_theirs(&s, 77, 100 * S, ids[i], ids[j % n], ids[i] == 0, &name);
+        ss_take_note(&s, 77, "Item_Fruit_A", 100 * S);
+        if (ss_take_claimed(&s, 77, 100 * S, &other) && ss_take_theirs(&s, 77, 100 * S, ids[i], other, ids[i] == 0, &name) == SS_TAKE_GIVE) mine--;
+        if (!ss_take_known(&s, 77, 101 * S) || ss_take_known(&s, 78, 101 * S)) return -1;
+        for (int j = early; j < 2 * n; j++)
+            if (j % n != i && ss_take_theirs(&s, 77, 101 * S, ids[i], ids[j % n], ids[i] == 0, &name) == SS_TAKE_GIVE)
+                mine -= !strcmp(name, "Item_Fruit_A") ? 1 : 100;
+        if (mine < 0) return -1;
+        have += mine;
+    }
+    return have;
+}
+static int left(int n, const int *ids) {  // (whatever was heard before our own pick-up was known: the same)
+    int one = left_told(n, ids, 0);
+    for (int e = 1; e <= 2 * n; e++)
+        if (left_told(n, ids, e) != one) return -1;
+    return one;
+}
+static int takes(void) {
+    int bad = 0;
+    bad += left(2, (int[]){0, 1}) != 1;
+    bad += left(3, (int[]){2, 0, 1}) != 1;
+    bad += left(3, (int[]){3, 1, 2}) != 1;  // (guests only)
+    bad += left(8, (int[]){7, 6, 5, 4, 3, 2, 1, 0}) != 1;
+    struct SsTakes s = {0};
+    const char *name = "";
+    bad += ss_take_theirs(&s, 77, 1 * S, 1, 0, false, &name) != SS_TAKE_THEIRS;    // (not ours: theirs)
+    bad += ss_take_theirs(&s, 0, 1 * S, 1, 0, false, &name) != SS_TAKE_THEIRS;
+    ss_take_note(&s, 77, "Item_Fruit_A", 100 * S);
+    bad += ss_take_theirs(&s, 77, 104 * S, 1, 0, false, &name) != SS_TAKE_THEIRS;  // (long ago: it grew again)
+    for (uint32_t h = 1; h <= SS_TAKES + 1; h++) ss_take_note(&s, h, "x", (200 + h) * S / 10);
+    bad += ss_take_theirs(&s, SS_TAKES + 1, (201 + SS_TAKES) * S / 10, 1, 0, false, &name) != SS_TAKE_GIVE;
+    return bad;
+}
+// Two games with one pouch, each looking at its own changes every few steps and told of the other's a little later: whatever
+// each took or used meanwhile, both end with the same count.
+static int pouches(void) {
+    int bad = 0;
+    for (unsigned seed = 1; seed <= 500; seed++) {
+        unsigned rnd = seed;
+        int32_t has[2] = {20, 20}, base[2] = {20, 20}, on_way[2][64] = {0}, sum = 20;
+        for (int t = 0; t < 64; t++)
+            for (int p = 0; p < 2; p++) {
+                rnd = rnd * 1103515245u + 12345u;
+                if (t < 40 && (rnd >> 16) % 3 == 0) {
+                    int32_t d = (rnd >> 20) % 2 ? 1 : has[p] > 0 ? -1 : 0;
+                    if (sum + d >= 4) has[p] += d, sum += d;
+                }
+                int32_t d = on_way[p][t], had = has[p];
+                if (d) has[p] += d, base[p] = ss_base_moved(base[p], had, has[p]);
+                if (t % 3 == p && t + 4 < 64) on_way[!p][t + 4] += has[p] - base[p], base[p] = has[p];
+            }
+        bad += has[0] != sum || has[1] != sum;
+    }
+    return bad + (ss_base_moved(3, 4, 5) != 4) + (ss_base_moved(0, 0, 0) != 0) + (ss_base_moved(1, 3, 1) != 0) + (ss_base_moved(2, -1, 5) != 5);
+}
 int main(void) {
     int bad = 0;
     for (int a = 0; a < 8; a++)
@@ -13,6 +79,14 @@ int main(void) {
                         (ss_race_keep(c, a, !c) && ss_race_keep(c, b, !c)) != 1) bad++;
     if (!ss_race_keep(0, 1, true) || ss_race_keep(1, 0, false)) bad++;            // (two players: the host, as before)
     if (!ss_race_keep(-1, -1, true) || ss_race_keep(3, -1, false)) bad++;         // (number unknown: the host)
+    bad += takes();
+    int o[3] = {2, 0, 1}, first = -1;  // (told by three before we know we took it too: compared with the one who keeps it)
+    for (int i = 0; i < 3; i++) first = ss_race_first(first, o[i]);
+    bad += first != 0 || ss_race_first(3, -1) != 3 || ss_race_keep(1, first, false);
+    bad += pouches();
+    bad += ss_since(5, 6) != 0 || ss_since(6, 5) != 1;
+    bad += ss_dying(true, false, false, 12) || ss_dying(true, true, true, 12);  // (alive; back from a death)
+    bad += !ss_dying(true, true, false, 12) || !ss_dying(false, false, false, 0) || !ss_dying(true, false, false, 0);
     printf("test_seamless_race: %s\n", bad ? "FAILED" : "ok");
     return bad != 0;
 }

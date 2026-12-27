@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-27 — après la rc.1 : ramasser la même chose en même temps
+
+[Relevé complet](docs/evidence/2026-12-27_ramassage-simultane.md), [règles par mode](docs/INTERACTIONS.md). Avec un sac commun ou un butin unique, une chose prise par deux ou trois joueurs au même instant comptait plusieurs fois. Et deux gains très rapprochés laissaient les sacs différents. Corrigé, vérifié à deux et trois jeux sur un PC avec une ligne lente simulée. Pas publié.
+
 ## 2026-12-27 — candidate 1.0.0-rc.1 publiée (préversion)
 
 Huit places occupées par trois vrais jeux et cinq joueurs simulés ([relevé](docs/evidence/2026-12-27_huit-joueurs.md)). Mise à jour publique depuis la bêta 12 vérifiée, reprise et rechargement vérifiés à deux jeux sur un PC, 60 images par seconde. Il reste avant la 1.0 l'essai par internet entre deux maisons ([guide](docs/DEUX_PC.md)).

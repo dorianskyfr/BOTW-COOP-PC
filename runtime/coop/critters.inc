@@ -32,7 +32,7 @@ static bool critter_name(const char *n) {
         if (!strncmp(n + 7, kinds[i], strlen(kinds[i]))) return true;
     return false;
 }
-struct Critter { uint64_t actor, unit; uint32_t unit_id, hash; float pos[3]; int32_t life; bool seen; };
+struct Critter { uint64_t actor, unit; uint32_t unit_id, hash; float pos[3]; int32_t life; bool seen; char item[24]; int32_t had; };
 static struct Critter critters[CRITTER_MAX];
 static int critter_n;
 static struct { uint64_t actor; uint32_t unit_id; } critter_nohash[256];  // run-time critters (HashId 0): not asked again
@@ -43,6 +43,34 @@ static struct { uint32_t hash; uint64_t until_ns; } critter_wait[CRITTER_WAIT];
 static volatile uint64_t critter_kill_dev;  // `coop critterkill <actor>`
 static float critter_me[3];
 
+// (Seamless, ONETAKE) One pouch for all, or unique loot: a placed insect or fish two players catch at once is one. item: what
+// it is in the pouch, had: how many we had while it was still there.
+static struct SsTakes critter_takes;
+static bool fruit_one(void);  // (trees.inc)
+static void drop_give_back_soon(Cpu *c, const char *name, uint64_t now);  // (drops.inc)
+static void critter_item(struct Critter *k, const char *name) {
+    if (!strncmp(name, "Animal_Insect_", 14)) snprintf(k->item, sizeof k->item, "%s", name);
+    else if (!strncmp(name, "Animal_Fish_", 12)) snprintf(k->item, sizeof k->item, "Item_FishGet_%s", name + 12);
+    if (k->item[0]) k->had = pouch_count_of(k->item);
+}
+static void critter_given(const char *name, int32_t d) {  // (from a partner's pouch: not caught by us)
+    for (int i = 0; i < critter_n; i++)
+        if (!strcmp(critters[i].item, name)) critters[i].had += d;
+}
+static bool critter_got(const struct Critter *k) { return k->item[0] && onetake_on() && pouch_count_of(k->item) > k->had; }
+static bool critter_race(Cpu *c, uint32_t hash, int other, uint64_t now) {  // (true: we caught it too, settled)
+    const char *item = "";
+    int r = ss_take_theirs(&critter_takes, hash, now, coop_net_my_id(), other, coop_net_is_host(), &item);
+    if (r == SS_TAKE_THEIRS) return false;
+    LOG("[seamless] critters: %s %u caught by two at once: %s\n", item, hash, r == SS_TAKE_KEEP ? "we keep it" : "ours goes back");
+    if (r == SS_TAKE_GIVE) drop_give_back_soon(c, item, now);
+    return true;
+}
+static void critter_took(Cpu *c, const struct Critter *k, uint64_t now) {
+    int other;
+    ss_take_note(&critter_takes, k->hash, k->item, now);
+    if (fruit_one() && ss_take_claimed(&critter_takes, k->hash, now, &other)) critter_race(c, k->hash, other, now);
+}
 static bool critter_was_applied(uint32_t h) {
     for (int i = 0; i < 32; i++)
         if (critter_applied[i] == h) return true;
@@ -73,6 +101,7 @@ static void critter_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     k->actor = a, k->unit = LD64(a + PROC_UNIT), k->unit_id = LD32(a + PROC_ID), k->hash = h, k->seen = true;
     k->life = (int32_t)LD32(a + ENEMY_LIFE);
     memcpy(k->pos, p, 12);
+    critter_item(k, name);
     for (int w = 0; w < CRITTER_WAIT; w++)  // (the other player caught it before it loaded here)
         if (critter_wait[w].hash == h && plat_now_ns() < critter_wait[w].until_ns) {
             critter_wait[w].hash = 0;
@@ -122,8 +151,10 @@ static void critters_frame(Cpu *c) {
         if (!alive) {
             float dx = k->pos[0] - critter_me[0], dy = k->pos[1] - critter_me[1], dz = k->pos[2] - critter_me[2];
             float d2 = dx * dx + dy * dy + dz * dz;
-            if (k->actor && !applied && d2 < CRITTER_CATCH_M * CRITTER_CATCH_M)
+            if (k->actor && !applied && d2 < CRITTER_CATCH_M * CRITTER_CATCH_M) {
                 critter_send(k, "caught", here);
+                if (critter_got(k)) critter_took(c, k, now);
+            }
             else if (k->actor && !applied && d2 < 100.0f)  // (diagnostic: gone near us but not at hand)
                 LOG("[coop] critters: %u gone %.1f m from us: no catch\n", k->hash, sqrtf(d2));
             critters[i--] = critters[--critter_n];
@@ -134,6 +165,7 @@ static void critters_frame(Cpu *c) {
         float p[3];
         actor_dist(k->actor, critter_me, p);
         memcpy(k->pos, p, 12);
+        if (k->item[0]) k->had = pouch_count_of(k->item);
     }
 }
 
@@ -145,6 +177,14 @@ static void critter_ev(Cpu *c, const uint8_t *data, int len) {
     if (!coop_critter_ok(&e)) { LOG("[coop] critters: bad event dropped\n"); return; }
     char area[96];
     if (e.area != local_area(area, sizeof area)) return;
+    for (int i = 0; i < critter_n; i++) {  // (caught here too, since our last look)
+        struct Critter *k = &critters[i];
+        if (k->hash != e.hash || !k->actor || critter_alive(k) || dist3(k->pos, critter_me) >= CRITTER_CATCH_M || !critter_got(k)) continue;
+        critter_send(k, "caught", e.area);
+        critter_took(c, k, plat_now_ns());
+        k->actor = 0;
+    }
+    if (fruit_one() && critter_race(c, e.hash, world_ev_origin, plat_now_ns())) return;
     critter_applied[critter_applied_next] = e.hash, critter_applied_next = (critter_applied_next + 1) % 32;
     struct HashHit hit = {e.hash, 0};
     for (int i = 0; i < critter_n && !hit.a; i++)

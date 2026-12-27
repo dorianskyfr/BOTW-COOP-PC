@@ -309,8 +309,9 @@ static bool castle_item_own(const char *n) { (void)n; return false; }
 static bool shared_prog_on(void) { return fake_shared_prog; }
 static bool shared_inv_on(void) { return fake_shared_inv; }
 static bool shared_rupees_on(void) { return fake_shared_rupees; }
-static bool sharedinv_handles_name(const char *n) { return fake_shared_inv && strncmp(n, "CurrentRupee", 12) && strncmp(n, "SmallKey", 8); }
+static bool sharedinv_handles_name(const char *n) { return (fake_shared_inv || fake_oneworld) && strncmp(n, "CurrentRupee", 12) && strncmp(n, "SmallKey", 8); }
 static int32_t sinv_pouch_remove(Cpu *c, const char *name, int32_t count);
+static void drop_pouch_now(const char *n) { (void)n; }
 static void sharedinv_note_applied(const char *n, int32_t d) { (void)n, (void)d; }
 static void sharedinv_ev(const uint8_t *d, int l, int o) { (void)d, (void)l, (void)o; }
 static void sharedinv_dish_ev(const uint8_t *d, int l, int o) { (void)d, (void)l, (void)o; }
@@ -1114,6 +1115,32 @@ static void test_s8_one_pouch(void) {
     assert(fake_pouch_get("Item_Ore_A") == 1 && fake_pouch_get("Item_Fruit_A") == 1);
     printf("PASS test_s8_one_pouch\n");
 }
+// s16 (ONETAKE): the same placed thing taken by two at once. Shared pouch or unique loot: once in all, the higher number's
+// goes back. Classic: each keeps their share. A Korok's seed and an orb are everybody's in unique loot.
+static void test_s16_one_take(void) {
+    static const char *const flags[] = {"MainField_Item_Mushroom_E_501", "MainField_Weapon_Sword_004_501", CHEST, "MainField_Npc_HiddenKorok_501"};
+    static const char *const names[] = {"Item_Mushroom_E", "Weapon_Sword_004", "Item_Ore_A", "Obj_KorokNuts"};
+    Cpu cpu = {0};
+    for (int mode = 0; mode < 3; mode++)
+        for (int f = 0; f < 4; f++)
+            for (int origin = 0; origin < 4; origin += 3) {  // (we are player 2)
+                reset_env();
+                fake_shared_inv = mode == 1, fake_oneworld = mode == 2;
+                fake_pouch_set(names[f], 2);
+                fake_gdt_set(flags[f], true);
+                float me[3] = {0};
+                world_flag_open_acq(flags[f], 501, fake_now_ns, me);
+                acq.n = 1, acq.items[0].count = 1;
+                snprintf(acq.items[0].name, sizeof acq.items[0].name, "%s", names[f]);
+                acq_send();
+                send_peer_world_item(&cpu, origin, flags[f], 501, names[f], 1);
+                send_peer_world_item(&cpu, origin, flags[f], 501, names[f], 1);
+                shares_frames(&cpu);
+                assert(fake_pouch_get(names[f]) == (mode && f < 3 && origin < 2 ? 1 : 2));
+            }
+    reset_env();
+    printf("PASS test_s16_one_take\n");
+}
 // s9: a chest's share that waited is not taken for the reward of a quest step that waits too; what comes while we lie on
 // the ground waits; an event of our own (a Korok put back, nobody's) does not cut player 7's share; and another game
 // begins (a restart, a save loaded with co-op off): nothing of the session is left.
@@ -1383,6 +1410,7 @@ int main(void) {
     test_s5_small_key();
     test_s7_refused_drop();
     test_s8_one_pouch();
+    test_s16_one_take();
     test_s9_second_review();
     test_s10_trial();
     test_s11_one_wallet();

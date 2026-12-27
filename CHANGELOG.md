@@ -4,6 +4,16 @@
 
 ### Unreleased
 
+- One pouch for all, or unique loot: a plant, a fruit, a placed fish or insect that two or three players take at the same moment
+  is one. Each kept theirs. `SAVAGEWIND_COOP_ONETAKE=0`: off. Tests: `tests/test_seamless_race.c`.
+- Shared inventory: two players who take or use the same kind of thing within a quarter of a second end with the same pouch.
+  The change of one of them was never told. `SAVAGEWIND_COOP_INVFLUSH=0`: off.
+- A sword and shield that fall from a dying player's hands are not copied to the partner any more.
+  `SAVAGEWIND_COOP_DEATHDROP=0`: off.
+- A bundle of arrows two players take at once is given back by one of them.
+- Tests: the parts of `run_tests.ps1` run side by side (75 s instead of 116 s). `run_multi.ps1 -PeerPort` and
+  `tools/seamless/pilot/udp_lag.py`: a slow or lossy line between games on one PC.
+
 ### 1.0.0-rc.1 (release candidate, pre-release, 2026-12-27; protocol 246)
 
 - Bosses: a Blight no longer stands still, without any animation, when the player who ran the fight opens the pouch for more

@@ -2,6 +2,7 @@
 // SAVAGEWIND_COOP_SIM's delay, jitter and loss. Every player sends numbered events like the game (a few per frame) and
 // checks that each other player's arrive once each, in order. A simulation on one PC, not a test over the internet.
 //   test_coop_netload                       the short set (CI)
+//   test_coop_netload 1..4                  one test of the short set (they can run at the same time)
 //   test_coop_netload PLAYERS EVENTS PER_FRAME SIM SECONDS [FREEZE_S] [EFFECTS_PER_FRAME]
 //     FREEZE_S: the last guest stops completely (network thread too) for that long while the others go on;
 //       SxN: every guest does, N times each, not all at the same moment
@@ -14,6 +15,7 @@
 #ifndef _WIN32
 #include <sys/resource.h>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <time.h>
 #else
 #include <process.h>
@@ -152,7 +154,7 @@ static int player(int argc, char **argv) {
 static int run(const char *exe, int n, const char *events, const char *per, const char *sim, const char *secs, const char *freeze,
                const char *effects) {
     static int port = 0;
-    if (!port) port = 42000 + (int)(plat_now_ns() / 1000000 % 6000);
+    if (!port) port = 42000 + (int)((plat_now_ns() / 1000000 + (uint64_t)getpid() * 37) % 6000);
     port += 7;
     printf("== %d players, %s events each, %s per frame, network %s, freeze %s s, effects %s\n", n, events, per, sim, freeze, effects);
     fflush(stdout);
@@ -192,10 +194,10 @@ int main(int argc, char **argv) {
 #endif
     if (argc >= 6)
         return run(exe, atoi(argv[1]), argv[2], argv[3], argv[4], argv[5], argc > 6 ? argv[6] : "0", argc > 7 ? argv[7] : "0");
-    int bad = 0;
-    bad += run(exe, 2, "600", "4", "60,20,10", "20", "0", "2");
-    bad += run(exe, 4, "400", "2", "60,20,5", "25", "6", "2");
-    bad += run(exe, 8, "150", "1", "40,10,3", "25", "0", "1");
-    bad += run(exe, 5, "300", "1", "80,80,10,10", "40", "2x3", "1");  // (packets out of order, lost, twice; every guest away 3 times)
+    int bad = 0, only = argc == 2 ? atoi(argv[1]) : 0;
+    if (!only || only == 1) bad += run(exe, 2, "600", "4", "60,20,10", "20", "0", "2");
+    if (!only || only == 2) bad += run(exe, 4, "400", "2", "60,20,5", "25", "6", "2");
+    if (!only || only == 3) bad += run(exe, 8, "150", "1", "40,10,3", "25", "0", "1");
+    if (!only || only == 4) bad += run(exe, 5, "300", "1", "80,80,10,10", "40", "2x3", "1");  // (packets out of order, lost, twice; every guest away 3 times)
     return bad != 0;
 }

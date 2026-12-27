@@ -252,12 +252,12 @@ static struct {
 } drop_pending[8];
 static int drop_pending_n;
 // our recent pick-ups of shared drops (id: the drop's id when we told the other game, 0 = not told / race settled)
-static struct { char name[COOP_DROP_NAME]; uint64_t at_ns; uint32_t id; } drop_picked[16];  // (Seamless: was 4)
-static void drop_picked_note(const char *name, uint32_t id, uint64_t now) {
+static struct { char name[COOP_DROP_NAME]; uint64_t at_ns; uint32_t id; int32_t n; } drop_picked[16];  // (Seamless: was 4)
+static void drop_picked_note(const char *name, uint32_t id, int32_t n, uint64_t now) {  // (n: how many it gave: an arrow bundle)
     int k = 0;
     for (int j = 1; j < 16; j++) if (drop_picked[j].at_ns < drop_picked[k].at_ns) k = j;
     snprintf(drop_picked[k].name, sizeof drop_picked[k].name, "%s", name), drop_picked[k].at_ns = now;
-    drop_picked[k].id = id;
+    drop_picked[k].id = id, drop_picked[k].n = n;
 }
 #include "seamless_race.h"
 static bool drop_race_ours(void) { return ss_race_keep(coop_net_my_id(), world_ev_origin, coop_net_is_host()); }  // (Seamless)
@@ -279,7 +279,7 @@ static bool droprace_on(void) {
     if (on < 0) on = sw_on(DROPRACE);
     return on;
 }
-static struct { uint32_t id; char name[COOP_DROP_NAME]; int32_t base; uint64_t until_ns; bool give; } drop_race[16];
+static struct { uint32_t id; char name[COOP_DROP_NAME]; int32_t base; uint64_t until_ns; bool give; int32_t owed; } drop_race[16];  // (owed: known to be ours to give back, once no menu is open)
 static int drop_race_n;
 // dev (a two-game test): SAVAGEWIND_COOP_DROPGONE_DELAY_MS=<ms> holds every received DROP_GONE that long, so two
 // pick-ups "at the same moment" can be staged with real input.
@@ -342,7 +342,8 @@ static bool treedrop_on(void) {
     if (on < 0) on = sw_on(TREEDROP);
     return on && drops_on();
 }
-static bool treedrop_one(void) { return enemyloot_on(); }  // (SAVAGEWIND_COOP_ONEWORLD=1: one per world, gate.inc)
+// (SAVAGEWIND_COOP_ONEWORLD=1: one per world, gate.inc. Seamless: with one pouch for all too, else it holds two of it)
+static bool treedrop_one(void) { return enemyloot_on() || (shared_inv_on() && onetake_on()); }
 static bool treedrop_name(const char *n) {
     return !strcmp(n, "Item_Fruit_K") || !strcmp(n, "Weapon_Sword_044") || !strcmp(n, "Weapon_Lsword_056");
 }
@@ -958,9 +959,32 @@ static void drop_mtx_from_pose(const float pos[3], const float q[4], float m[12]
     m[4] = r[3], m[5] = r[4], m[6] = r[5], m[7] = pos[1];
     m[8] = r[6], m[9] = r[7], m[10] = r[8], m[11] = pos[2];
 }
+// (Seamless) SAVAGEWIND_COOP_DEATHDROP=0: what a dying Link lets go of is shared, as before.
+static bool drop_dying(void) {
+    static int on = -1;
+    uint64_t pa = LD64(player_info_ptr() + 0x60);
+    return sw_on_c(DEATHDROP, &on) &&
+           ss_dying(downed_is_alive(), revive.pending, revive.since_ns != 0, in_guest(pa) ? (int32_t)LD32(pa + 0x848) : 1);
+}
 static bool drop_quat_set(const float q[4]) { return q[0] || q[1] || q[2] || q[3]; }
 
 // (race) The guest's side: give back one `name` (game thread, not paused). True if the pouch lost one.
+// (Seamless: a bundle of arrows lies under another name than the pouch's: nothing was given back, both kept the arrows)
+static bool drop_give_back(Cpu *c, const char *name);
+static void takes_given(const char *name, int32_t d);  // (trees.inc)
+static void drop_pouch_now(const char *name) {  // (what left our pouch is not to be looked for on the ground)
+    for (int j = 0; j < drop_pouch_n; j++)
+        if (!strcmp(drop_pouch[j].name, name)) drop_pouch[j].count = pouch_count_of(name);
+}
+static bool drop_give_back_n(Cpu *c, const char *name, int32_t n) {
+    if (!drop_arrow_name(name)) return drop_give_back(c, name);
+    const char *in = drop_pouch_name(name);
+    int32_t had = pouch_count_of(in), took = n > 0 ? sinv_pouch_remove(c, in, n) : 0;
+    drop_pouch_now(in);
+    takes_given(in, pouch_count_of(in) - had);
+    LOG("[coop] drops: picked up in both games at once: gave our %s x%d back: pouch %d -> %d\n", in, (int)took, had, pouch_count_of(in));
+    return took > 0;
+}
 static bool drop_give_back(Cpu *c, const char *name) {
     uint64_t mgr = LD64(A_POUCH_MGR), s = world_safestring(name);
     if (!in_guest(mgr) || !s) return false;
@@ -981,14 +1005,25 @@ static bool drop_give_back(Cpu *c, const char *name) {
     }
     for (int j = 0; j < drop_pouch_n; j++)  // (not a drop of ours: the pouch poll must not look for its actor)
         if (!strcmp(drop_pouch[j].name, name)) drop_pouch[j].count = now_has;
+    takes_given(name, now_has - had);
     LOG("[coop] drops: picked up in both games at once: gave our %s back (%s): pouch %d -> %d%s\n", name, how, had,
         now_has, now_has < had ? "" : " - NOTHING REMOVED");
     return now_has < had;
 }
+// (Seamless, ONETAKE) One `name` we took goes back, now or once our menu closes.
+static void drop_race_add(const struct Drop *d, int32_t base, bool give, uint64_t now);
+static void drop_give_back_soon(Cpu *c, const char *name, uint64_t now) {
+    if (!local_paused()) { drop_give_back(c, name); return; }
+    struct Drop tmp;
+    memset(&tmp, 0, sizeof tmp);
+    snprintf(tmp.name, sizeof tmp.name, "%s", name);
+    drop_race_add(&tmp, 0, true, now);
+    drop_race[drop_race_n - 1].owed = 1;
+}
 static void drop_race_add(const struct Drop *d, int32_t base, bool give, uint64_t now) {
     if (drop_race_n == 16) drop_race[0] = drop_race[--drop_race_n];
     drop_race[drop_race_n].id = d->id, drop_race[drop_race_n].base = base, drop_race[drop_race_n].give = give;
-    drop_race[drop_race_n].until_ns = now + DROP_RACE_NS;
+    drop_race[drop_race_n].until_ns = now + DROP_RACE_NS, drop_race[drop_race_n].owed = 0;
     snprintf(drop_race[drop_race_n].name, sizeof drop_race[0].name, "%s", d->name);
     drop_race_n++;
 }
@@ -1009,15 +1044,23 @@ static void drops_race_frame(Cpu *c, uint64_t now, bool paused) {
             drop_gone_replay = false;
         }
     for (int i = 0; i < drop_race_n; i++) {
+        if (drop_race[i].owed) {  // (Seamless: a menu open longer than DROP_RACE_NS, or two at once, left both with it)
+            if (paused) continue;
+            int32_t n = pouch_count_of(drop_pouch_name(drop_race[i].name));
+            if (n > 0) drop_give_back_n(c, drop_race[i].name, n < drop_race[i].owed ? n : drop_race[i].owed);
+            drop_race[i--] = drop_race[--drop_race_n];
+            continue;
+        }
         if (now >= drop_race[i].until_ns) {
             LOG("[coop] drops: %s (id %08x): our pouch did not rise - we did not pick it up, no race\n",
                 drop_race[i].name, drop_race[i].id);
             drop_race[i--] = drop_race[--drop_race_n];
             continue;
         }
-        if (paused || pouch_count_of(drop_race[i].name) <= drop_race[i].base) continue;
+        int32_t rose = pouch_count_of(drop_pouch_name(drop_race[i].name)) - drop_race[i].base;
+        if (paused || rose <= 0) continue;
         if (drop_race[i].give) {
-            drop_give_back(c, drop_race[i].name);
+            drop_give_back_n(c, drop_race[i].name, rose);
         } else {  // (host: keep it, and tell the guest we have it too - it gives its one back)
             struct Drop tmp;
             memset(&tmp, 0, sizeof tmp);
@@ -1025,7 +1068,7 @@ static void drops_race_frame(Cpu *c, uint64_t now, bool paused) {
             snprintf(tmp.name, sizeof tmp.name, "%s", drop_race[i].name);
             LOG("[coop] drops: %s (id %08x) picked up in both games at once: we keep it\n", tmp.name, tmp.id);
             drop_gone_send(&tmp, COOP_DROP_PICKED);
-            drop_picked_note(tmp.name, tmp.id, now);  // (Seamless: a third player's pick-up may still come)
+            drop_picked_note(tmp.name, tmp.id, rose, now);  // (Seamless: a third player's pick-up may still come)
         }
         drop_race[i--] = drop_race[--drop_race_n];
     }
@@ -1066,20 +1109,21 @@ static void drops_ev(Cpu *c, uint16_t type, const uint8_t *data, int len) {
                     return;
                 }
                 drop_picked[k].id = 0;
-                if (!local_paused()) drop_give_back(c, drop_picked[k].name);
+                if (!local_paused()) drop_give_back_n(c, drop_picked[k].name, drop_picked[k].n);
                 else {  // (menu open: given back once it closes)
                     struct Drop tmp;
                     memset(&tmp, 0, sizeof tmp);
                     tmp.id = g.id;
                     snprintf(tmp.name, sizeof tmp.name, "%s", drop_picked[k].name);
-                    drop_race_add(&tmp, pouch_count_of(tmp.name) - 1, true, now);
+                    drop_race_add(&tmp, 0, true, now);
+                    drop_race[drop_race_n - 1].owed = drop_picked[k].n;
                 }
                 return;
             }
         }
         if (g.reason == COOP_DROP_PICKED && !drop_race_ours())  // (Seamless: a third player took it too while we watch our pouch)
             for (int k = 0; k < drop_race_n; k++)
-                if (drop_race[k].id == g.id) drop_race[k].give = true;
+                if (drop_race[k].id == g.id && g.id) drop_race[k].give = true;
         treedrop_gone_add(g.id);  // (TREEDROP: picked up / gone there: never made again here)
         struct Drop *d = drop_by_id(g.id);
         int fk = d ? -1 : drop_far_find(g.id);
@@ -1549,6 +1593,7 @@ static void drops_frame(Cpu *c) {
         if (drop_n || drop_pending_n) LOG("[coop] drops: %d tracked items forgotten (area change / load)\n", drop_n);
         drop_n = 0, drop_pending_n = 0, drop_pouch_n = -1, area_was = here, drop_hold_n = 0, drop_far_n = 0;
         drops_cook_until_ns = 0;
+        if (reload_guard() && !shared_inv_on()) drop_race_n = 0;  // (Seamless: the save's pouch never had what we still owed)
         memset(&drop_pots_now, 0, sizeof drop_pots_now);
         memset(drop_held_was, 0, sizeof drop_held_was);  // (actor addresses are reused after a load)
         return;
@@ -1745,7 +1790,10 @@ static void drops_frame(Cpu *c) {
                 else LOG("[coop] drops: we picked up our %s again (id %08x, never shared)\n", d->name, d->id);
                 LOG("[coop] drops: picked up %s: pouch %d -> %d (its durability was %d)\n", d->name, d->base, now_has,
                     d->life);
-                drop_picked_note(d->name, d->sent && one ? d->id : 0, now);
+                int32_t gave = drop_arrow_name(d->name) ? now_has - d->base : 1;
+                for (int j = 0; j < drop_n && gave > 0 && drop_arrow_name(d->name); j++)  // (Seamless: the next bundle counts its own)
+                    if (&drops[j] != d && drop_arrow_name(drops[j].name)) drops[j].base += gave;
+                drop_picked_note(d->name, d->sent && one ? d->id : 0, gave, now);
                 drop_forget(d), i--;
                 continue;
             }
@@ -1833,7 +1881,7 @@ static void drops_frame(Cpu *c) {
                 if (!vel_ready && now - d->made_ns < 100000000ull) may = false;
             }
         }
-        bool send_new = may && !d->sent, send_upd = false, send_mid = false;
+        bool send_new = may && !d->sent && (d->tree || !drop_dying()), send_upd = false, send_mid = false;
         if (may && d->sent && early && d->resting && !paused && d->updates < DROP_UPDATES_MAX)
             send_upd = d->sent_moving || dist3(d->sent_pos, p) > 1.0f;
         else if (smooth_throw_on() && may && d->sent && d->flying && !d->resting && !paused &&

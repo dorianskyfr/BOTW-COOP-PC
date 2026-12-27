@@ -393,6 +393,10 @@ static struct {
     int32_t dev_val;
 } sinv;
 
+static bool invflush_on(void) {
+    static int on = -1;
+    return sw_on_c(INVFLUSH, &on);
+}
 static void sharedinv_dish_resync(void) {
     int n = sinv_dish_read(sinv.dish_base);
     if (n < 0) return;
@@ -452,6 +456,7 @@ static void sinv_dish_drain(Cpu *c) {
     uint64_t mgr = LD64(A_POUCH_MGR);
     if (!in_guest(mgr)) return;
     bool changed = false;
+    if (invflush_on() && shared_dish_on() && sinv.dish_base_have) sinv_dish_poll(true);  // (Seamless: ours first, see sinv_partner_moved)
     for (int i = 0; i < sinv.dish_q_n; i++) {
         const CoopSharedDish *e = &sinv.dish_q[i];
         if (e->kind == COOP_SDISH_ADD) {
@@ -512,6 +517,23 @@ static void sinv_sync_other_baselines(const char *name, int32_t now_has) {
     sinv_set_baseline_count(pouch_prev, &pouch_prev_n, POUCH_MAX, name, now_has);
     for (int j = 0; j < drop_pouch_n; j++)
         if (!strcmp(drop_pouch[j].name, name)) drop_pouch[j].count = now_has;
+    wb_sync(name);
+}
+
+// (Seamless, INVFLUSH) A partner's change was applied: `had` -> `now_has`. What we took or used ourselves since the last look
+// stays to be told: a baseline set to now_has swallowed it, and the shared pouches ended different (two players who pick
+// up the same kind within a quarter of a second). SAVAGEWIND_COOP_INVFLUSH=0: as before.
+static void sinv_partner_moved(const char *name, int32_t had, int32_t now_has) {
+    if (!invflush_on()) { sinv_sync_other_baselines(name, now_has); return; }
+    struct { struct PouchCount *arr; int *n; } base[2] = {{sinv.prev, &sinv.prev_n}, {pouch_prev, &pouch_prev_n}};
+    for (int b = 0; b < 2; b++) {
+        int32_t was = 0;
+        for (int j = 0; j < *base[b].n; j++)
+            if (!strcmp(base[b].arr[j].name, name)) { was = base[b].arr[j].count; break; }
+        sinv_set_baseline_count(base[b].arr, base[b].n, POUCH_MAX, name, ss_base_moved(was, had, now_has));
+    }
+    for (int j = 0; j < drop_pouch_n; j++)
+        if (!strcmp(drop_pouch[j].name, name)) drop_pouch[j].count = ss_base_moved(drop_pouch[j].count, had, now_has);
     wb_sync(name);
 }
 
@@ -1051,6 +1073,7 @@ static int32_t sinv_twin_local(Cpu *c, const char *name, int32_t delta, uint64_t
 
 #include "armorswap.inc"  // (ARMORSWAP, #178) an armor piece we wear, upgraded or sold by the partner
 
+static void sinv_inv_poll(Cpu *c, uint64_t now);
 static void sinv_drain_in(Cpu *c, uint64_t now) {
     if (!sinv.in_n) { sinv.calm_ns = 0; return; }
     if (!local_in_world() || spawn_hold()) { sinv.calm_ns = 0; return; }
@@ -1072,7 +1095,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
                 int32_t had = pouch_count_of(ev->name);
                 if (sinv_try_paused_stack_edit(c, ev->name, ev->delta)) {
                     int32_t now_has = pouch_count_of(ev->name);
-                    sinv_sync_other_baselines(ev->name, now_has);
+                    sinv_partner_moved(ev->name, had, now_has), takes_given(ev->name, now_has - had);
                     LOG("[coop] sharedinv: live-paused %s %+d (pouch %d -> %d)\n", ev->name, ev->delta, had, now_has);
                     changed = true;
                     continue;
@@ -1090,6 +1113,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
     if (!sinv.calm_ns) { sinv.calm_ns = now; return; }
     if (now - sinv.calm_ns < SINV_SETTLE_NS) return;
 
+    if (invflush_on() && shared_inv_on()) sinv_inv_poll(c, now);  // (Seamless: our own changes first, weapons with their bonuses)
     int n = sinv.in_n;
     static CoopSharedInv batch[SINV_Q_MAX];
     memcpy(batch, sinv.in_q, sizeof batch[0] * (size_t)n);
@@ -1109,7 +1133,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
             int32_t now_has = pouch_count_of(ev->name);
             if (delta < 0 && now_has > 0 && now_has > had + delta && armor_lose_worn(c, ev->name, now)) now_has = pouch_count_of(ev->name);
             if (delta > 0 && now_has > had) armor_gained(c, ev->name, now);
-            sinv_sync_other_baselines(ev->name, now_has);
+            sinv_partner_moved(ev->name, had, now_has), takes_given(ev->name, now_has - had);
             if (delta > 0 && now_has > had && pickup_toast_on() && getdemo_mode() >= 0)
                 getdemo_push(ev->name);
             LOG("[coop] sharedinv: applied %s %+d (pouch %d -> %d)\n", ev->name, delta, had, now_has);
@@ -1127,7 +1151,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
                 }
                 sinv_pouch_add(c, ev->name, ev->delta - had, miss, mn);
                 int32_t now_has = pouch_count_of(ev->name);
-                sinv_sync_other_baselines(ev->name, now_has);
+                sinv_partner_moved(ev->name, had, now_has), takes_given(ev->name, now_has - had);
                 LOG("[coop] sharedinv: floor %s target %d (pouch %d -> %d)\n", ev->name, ev->delta, had, now_has);
             }
         } else if (ev->kind == COOP_SINV_KOROK_COUNT && shared_inv_on()) {
@@ -1754,59 +1778,7 @@ static void sinv_orbcatch_frame(Cpu *c, uint64_t now) {
     if (pickup_toast_on() && has > had && getdemo_mode() >= 0) getdemo_push("Obj_DungeonClearSeal");
 }
 #include "seamless_onepouch.inc"
-static void sharedinv_frame(Cpu *c) {
-    coop_net_set_share_prog(g_settings.coop_share_prog);
-    coop_net_set_share_inv(g_settings.coop_share_inv);
-    coop_net_set_share_rupees(g_settings.coop_share_rupees);
-    coop_net_set_shared_story(g_settings.coop_shared_story);  // (111) host options sent with the names
-    coop_net_set_player_damage(g_settings.coop_player_damage);
-    {  // (117) the host's "Live world in menus" (SAVAGEWIND_COOP_LIVEWORLD=0/1 overrides the setting)
-        const char *e = sw_text(LIVEWORLD);
-        coop_net_set_liveworld(e && *e ? atoi(e) != 0 : g_settings.coop_liveworld != 0);
-        coop_net_set_lwhits(g_settings.coop_lwhits != 0);
-    }
-    {  // (118, HOSTSAVE) the host's "Host saves for everyone" (SAVAGEWIND_COOP_HOSTSAVE=0/1 overrides the setting)
-        const char *e = sw_text(HOSTSAVE);
-        coop_net_set_hostsave(e && *e ? atoi(e) != 0 : g_settings.coop_hostsave != 0);
-    }
-    sinv_dev_frame(c);
-    worn_dev_frame(c);
-    quest_take_frame(c);
-
-    op_watch();  // (Seamless, ONEPOUCH)
-    sinv_reload_watch();
-    uint64_t now = plat_now_ns();
-    bool placed = last_local.placed_since_ns && now - last_local.placed_since_ns > 3000000000ull;
-    if (!local_in_world() || !placed) {  // (108) keep the baselines and peer sessions: a short pause or reload is no resync
-        sinv.calm_ns = 0;
-        return;
-    }
-    if (trial_on()) { sinv.calm_ns = 0; return; }  // (Seamless, TRIALBAG: this pouch is not the shared one)
-    if (op_loading() || op_waiting(now)) return;  // (Seamless, ONEPOUCH: a save loads / the group's list is on its way)
-    if (sinv_reload_restore(c)) return;
-    if (op_on() && (!op_told(now) || op_frame(now))) return;
-
-    sinv_drain_in(c, now);
-    sinv_orbcatch_frame(c, now);
-    sinv_dish_drain(c);
-
-    if (sinv.want_inv_snap && shared_inv_on() && (!sinv.last_inv_snap_ns || now - sinv.last_inv_snap_ns > SINV_SNAP_COOLDOWN_NS)) {
-        sinv.want_inv_snap = false;
-        sinv_start_inv_snapshot(now, false);
-    }
-    if (sinv.want_prog_snap && shared_prog_on() && (!sinv.last_prog_snap_ns || now - sinv.last_prog_snap_ns > SINV_SNAP_COOLDOWN_NS)) {
-        sinv.want_prog_snap = false;
-        sinv_start_prog_snapshot(now, false);
-    }
-    sinv_pace_out(now);
-    sinv_loc_frame(c);  // (SHARELOC)
-    sinv_travel_frame(c, now);  // (FARTRAVEL)
-
-    static uint64_t next_ns;
-    if (now < next_ns) return;
-    next_ns = now + 250000000ull;
-    sinv_twin_watch(now);  // (#39)
-
+static void sinv_inv_poll(Cpu *c, uint64_t now) {
     // 1. Shared inventory delta poll
     bool inv_on = shared_inv_on();
     if (!inv_on) {
@@ -1882,6 +1854,62 @@ static void sharedinv_frame(Cpu *c) {
             if (new_peer) sinv_start_inv_snapshot(now, true);  // (108) once per peer session, not on every stale packet gap
         }
     }
+}
+static void sharedinv_frame(Cpu *c) {
+    coop_net_set_share_prog(g_settings.coop_share_prog);
+    coop_net_set_share_inv(g_settings.coop_share_inv);
+    coop_net_set_share_rupees(g_settings.coop_share_rupees);
+    coop_net_set_shared_story(g_settings.coop_shared_story);  // (111) host options sent with the names
+    coop_net_set_player_damage(g_settings.coop_player_damage);
+    {  // (117) the host's "Live world in menus" (SAVAGEWIND_COOP_LIVEWORLD=0/1 overrides the setting)
+        const char *e = sw_text(LIVEWORLD);
+        coop_net_set_liveworld(e && *e ? atoi(e) != 0 : g_settings.coop_liveworld != 0);
+        coop_net_set_lwhits(g_settings.coop_lwhits != 0);
+    }
+    {  // (118, HOSTSAVE) the host's "Host saves for everyone" (SAVAGEWIND_COOP_HOSTSAVE=0/1 overrides the setting)
+        const char *e = sw_text(HOSTSAVE);
+        coop_net_set_hostsave(e && *e ? atoi(e) != 0 : g_settings.coop_hostsave != 0);
+    }
+    sinv_dev_frame(c);
+    worn_dev_frame(c);
+    quest_take_frame(c);
+
+    op_watch();  // (Seamless, ONEPOUCH)
+    sinv_reload_watch();
+    uint64_t now = plat_now_ns();
+    bool placed = last_local.placed_since_ns && now - last_local.placed_since_ns > 3000000000ull;
+    if (!local_in_world() || !placed) {  // (108) keep the baselines and peer sessions: a short pause or reload is no resync
+        sinv.calm_ns = 0;
+        return;
+    }
+    if (trial_on()) { sinv.calm_ns = 0; return; }  // (Seamless, TRIALBAG: this pouch is not the shared one)
+    if (op_loading() || op_waiting(now)) return;  // (Seamless, ONEPOUCH: a save loads / the group's list is on its way)
+    if (sinv_reload_restore(c)) return;
+    if (op_on() && (!op_told(now) || op_frame(now))) return;
+
+    sinv_drain_in(c, now);
+    sinv_orbcatch_frame(c, now);
+    sinv_dish_drain(c);
+
+    if (sinv.want_inv_snap && shared_inv_on() && (!sinv.last_inv_snap_ns || now - sinv.last_inv_snap_ns > SINV_SNAP_COOLDOWN_NS)) {
+        sinv.want_inv_snap = false;
+        sinv_start_inv_snapshot(now, false);
+    }
+    if (sinv.want_prog_snap && shared_prog_on() && (!sinv.last_prog_snap_ns || now - sinv.last_prog_snap_ns > SINV_SNAP_COOLDOWN_NS)) {
+        sinv.want_prog_snap = false;
+        sinv_start_prog_snapshot(now, false);
+    }
+    sinv_pace_out(now);
+    sinv_loc_frame(c);  // (SHARELOC)
+    sinv_travel_frame(c, now);  // (FARTRAVEL)
+
+    static uint64_t next_ns;
+    if (now < next_ns) return;
+    next_ns = now + 250000000ull;
+    sinv_twin_watch(now);  // (#39)
+
+    bool inv_on = shared_inv_on();
+    sinv_inv_poll(c, now);
 
     // 2. Shared progression stats poll (MaxHartValue + StaminaMax)
     bool prog_on = shared_prog_on();

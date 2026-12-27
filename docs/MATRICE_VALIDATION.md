@@ -123,6 +123,9 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Un seul emblème par joueur au sanctuaire | A, E (2 instances) | [coffres](evidence/2026-12-26_coffres-et-duplications.md) | Un sanctuaire, invité en menu |
 | Inventaire partagé : coffre ouvert à deux ou de loin ; petites clés | A, E (2 instances) | [coffres](evidence/2026-12-26_coffres-et-duplications.md), [un seul sac](evidence/2026-12-26_un-seul-sac.md) | En jeu : rubis et petite clé ouverts à deux ; de loin : test |
 | Inventaire partagé : ancienne sauvegarde choisie, ou reprise après un plantage | A, S (4 joueurs), E (2 et 3 instances) | [un seul sac](evidence/2026-12-26_un-seul-sac.md) | Objets et achat posés par l'outil de test ; nouveau joueur arrivé entre-temps : joué à 3 |
+| Même objet pris au même instant (plante, fruit, poisson posé par la carte) | A, E (2 et 3 instances, retard simulé) | [ramassage simultané](evidence/2026-12-27_ramassage-simultane.md) | Une seule chose avec un sac commun ou un butin unique, une chacun sinon |
+| Sac commun : gains et pertes rapprochés | A, E (2 et 3 instances, 5 % de pertes simulées) | idem | Sacs égaux ; plats cuisinés : code seulement |
+| Épée et bouclier tombés à la mort | A, E (2 instances) | idem | Plus copiés chez le partenaire |
 | Mort sur l'Île Finalis : sac gardé, sac de l'ami intact | A, E (2 instances) | [épreuves](evidence/2026-12-26_epreuves-et-achats.md) | Épreuve pas menée au bout ; Épée de légende et DLC pas joués |
 | Après une mort : achats et cadeaux uniques, emblèmes et noix dépensés | A, E (2 instances) | [épreuves](evidence/2026-12-26_epreuves-et-achats.md) | Une vraie prière, le reste posé par commande |
 | Ganon avec aucune ou quatre Créatures libérées, et joueurs différents en coopération libre | A, E assisté (2 instances) | [variantes](evidence/2026-12-27_ganon-variantes.md) | Drapeaux posés par commande ; une à trois Créatures pas jouées |

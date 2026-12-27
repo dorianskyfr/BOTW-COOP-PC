@@ -1,6 +1,6 @@
 # Qui décide de quoi
 
-Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul jeu décide et les autres suivent. Cette table vient de la lecture du code (27 décembre 2026) ; ce n'est pas une liste d'essais. Les essais sont dans la [matrice](MATRICE_VALIDATION.md).
+Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul jeu décide et les autres suivent. Cette table vient de la lecture du code (27 décembre 2026) ; ce n'est pas une liste d'essais. Les essais sont dans la [matrice](MATRICE_VALIDATION.md). Ce que chacun reçoit selon le mode est dans [Ce que chacun reçoit](INTERACTIONS.md).
 
 ## Le monde
 
@@ -11,7 +11,9 @@ Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul j
 | Vie des ennemis | Chaque jeu compte les coups de son joueur, la vie est calculée avec le total | Un coup n'est jamais compté deux fois | `enemies.inc` |
 | Réserve de vie des ennemis en mode Expert | Le jeu qui fait bouger l'ennemi ; les coups des autres la vident aussi | Avec l'ennemi, répétée chaque seconde | `seamless_pool.inc` |
 | Fléaux, Ganon, Bête | Un seul jeu pour tout le combat | Seulement s'il ne répond plus depuis 5 s ; la vie du boss est gardée | `enemies.inc` (BOSSLOCK) |
-| Petits animaux | L'hôte, tant que les joueurs sont proches (60 à 80 m) | Plus loin, chacun a les siens | `fauna.inc`, `wildlife.inc` |
+| Petits animaux créés par le jeu (insectes, oiseaux, poissons) | Chacun les siens | Jamais (`SAVAGEWIND_COOP_FAUNALOCAL=0` : ceux de l'hôte) | `fauna.inc`, `wildlife.inc` |
+| Petits animaux posés par la carte | Le premier qui attrape ; il disparaît chez les autres | — | `critters.inc` |
+| Gibier | Comme les ennemis | Comme les ennemis | `enemies.inc` |
 | Chevaux, moto | Le cavalier | Après la descente, suivi 120 s au plus à moins de 150 m | `horse.inc`, `cyclefx.inc` |
 | Orbes de Ruta (assaut) | Celui qui tire ; éteinte chez l’un, éteinte chez tous | À chaque changement, puis chaque seconde | `seamless_orbs.inc` |
 | Épreuve de la Tétralame Mort-Subite | Chacun la sienne ; camps, sanctuaires et fin communs. La fin d'un partenaire attend que la nôtre soit finie ou quittée | — | `seamless_onehit.inc` |

@@ -173,10 +173,14 @@ static void sp_money_from(int origin) { session_flag_money(sp_last_flag[origin &
 // ---- One pouch for all (Shared inventory): a chest two players open at the same moment gives its content once. Each game
 // gave its own and passed it on: everyone had it twice. The player with the higher number puts theirs back. (Armor is
 // paired by ARMORTWIN already.)
+// (ONETAKE) The same for a placed item (a mushroom, an apple on the ground, a sword on a stand), and with unique loot
+// (ONEWORLD), where only the pouch of whoever took it counts: both had taken it before either heard of the other.
+// SAVAGEWIND_COOP_ONETAKE=0: chests with one pouch only, as before.
 #define SP_TWIN_NS 60000000000ull
 static struct { uint32_t hid; uint64_t ns; bool ours; int n, tn; EvItem it[ACQ_ITEMS + 1], their[ACQ_ITEMS + 1]; } sp_twin[8];  // (+ rupees)
 static int sp_twin_next;
 static int32_t sinv_pouch_remove(Cpu *c, const char *name, int32_t count);  // (sharedinv.inc)
+static void drop_pouch_now(const char *name);  // (drops.inc)
 static int sp_twin_of(uint32_t hid, uint64_t now) {
     for (int i = 0; i < 8; i++)
         if (sp_twin[i].hid == hid && now - sp_twin[i].ns < SP_TWIN_NS) return i;
@@ -186,16 +190,30 @@ static int sp_twin_of(uint32_t hid, uint64_t now) {
     sp_twin[i].hid = hid, sp_twin[i].ns = now;
     return i;
 }
-static bool sp_twin_on(const EvWorld *w) {
-    return w->hashid && strstr(w->flag, "_TBox_") && (shared_inv_on() || shared_rupees_on()) && sp_on();
+static bool onetake_on(void) {
+    static int on = -1;
+    return sw_on_c(ONETAKE, &on);
 }
+static bool sp_twin_on(const EvWorld *w) {
+    if (!w->hashid || !sp_on()) return false;
+    if (!onetake_on()) return strstr(w->flag, "_TBox_") && (shared_inv_on() || shared_rupees_on());
+    if (strstr(w->flag, "_TBox_")) return shared_inv_on() || shared_rupees_on() || enemyloot_on();
+    return (shared_inv_on() || enemyloot_on()) && (strstr(w->flag, "_Item_") || strstr(w->flag, "_Weapon_"));
+}
+// (what exists once: with unique loot alone, orbs, seeds and key items are still everybody's)
+static bool sp_twin_name(const char *name) {
+    if (!sharedinv_handles_name(name)) return false;
+    if (shared_inv_on()) return strncmp(name, "Armor_", 6) != 0;
+    return enemyloot_on() && onetake_on() && (!strncmp(name, "Item_", 5) || !strncmp(name, "Weapon_", 7) || !strncmp(name, "Armor_", 6));
+}
+static bool sp_twin_money(void) { return shared_rupees_on() || (enemyloot_on() && onetake_on()); }
 static bool sp_rupee_chest(const EvWorld *w) { return shared_rupees_on() && sp_twin_on(w); }
 static void sp_chest_ours(const EvWorld *w, const EvItem *items, int n, int32_t rupees) {
     if (!sp_twin_on(w)) return;
     int t = sp_twin_of(w->hashid, plat_now_ns());
     sp_twin[t].ours = true, sp_twin[t].n = n;
     memcpy(sp_twin[t].it, items, sizeof *items * (size_t)n);
-    if (rupees > 0 && shared_rupees_on()) sp_twin[t].it[sp_twin[t].n++] = (EvItem){rupees, FOUND_RUPEE_NAME};
+    if (rupees > 0 && sp_twin_money()) sp_twin[t].it[sp_twin[t].n++] = (EvItem){rupees, FOUND_RUPEE_NAME};
 }
 static void sp_chest_theirs(const EvWorld *w, int origin) {
     if (!sp_twin_on(w) || origin < 0 || origin >= coop_net_my_id()) return;
@@ -226,16 +244,16 @@ static void sp_twin_frame(Cpu *c) {
             EvItem it = sp_twin[i].it[k];
             wb_unpack(it.name, sizeof it.name, b);
             bool money = !strcmp(it.name, FOUND_RUPEE_NAME);
-            if (!money && (!shared_inv_on() || !sharedinv_handles_name(it.name) || !strncmp(it.name, "Armor_", 6))) continue;
+            if (!money && !sp_twin_name(it.name)) continue;
             int t = 0;
             while (t < sp_twin[i].tn && strcmp(sp_twin[i].their[t].name, it.name)) t++;
             if (t == sp_twin[i].tn || it.count <= 0) continue;
             sp_twin[i].it[k].count = 0;  // (once)
             int32_t took = it.count < sp_twin[i].their[t].count ? it.count : sp_twin[i].their[t].count, has = 0;
-            if (!money) took = sinv_pouch_remove(c, it.name, took);
-            else if (!shared_rupees_on() || !sinv_rupee_now(&has)) continue;
+            if (!money) took = sinv_pouch_remove(c, it.name, took), drop_pouch_now(it.name);
+            else if (!sp_twin_money() || !sinv_rupee_now(&has)) continue;
             else sinv_rupee_set(c, has - took, NULL);  // (goes to the others as anything we spend)
-            LOG("[seamless] chest %u opened by two at once, one pouch: our %s x%d put back\n", sp_twin[i].hid, it.name, took);
+            LOG("[seamless] %u taken by two at once: our %s x%d put back\n", sp_twin[i].hid, it.name, took);
         }
     }
 }

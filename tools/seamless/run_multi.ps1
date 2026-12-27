@@ -13,12 +13,15 @@
 #   -Keep                 an instance folder that exists is reused as it is (save, journal)
 #   -RestartAt S -RestartWho I [-RestartAfter D]  instance I is stopped at S seconds and started again D seconds later
 #                         (default 20), same folder: a reconnect test
+#   -PeerPort P           the others join over port P: pilot/udp_lag.py there is a slow, lossy line to the host
+#   -Ini "key=value;..."  settings of every instance (coop_share_inv=1)
 param([string]$Name = "duo1", [int]$Count = 2, [int]$Seconds = 300, [string]$Warp = "plateau",
       [string]$Code = "seamless-local-test", [string]$ShotAt = "3000,6000,9000", [int]$StaggerSec = 0,
       [string]$Saves = "", [string]$Exe = "", [switch]$Keep, [string]$Keys = "900:A:8,1400:A:8,1900:A:8",
       [int]$RestartAt = 0, [int]$RestartWho = 1, [int]$RestartAfter = 20,
       [string]$Langs = "", [string]$Overlay = "", [switch]$Audio, [int]$Only = -1,
-      [ValidateRange(0,65528)][int]$ControlBase = 0)
+      [ValidateRange(0,65528)][int]$ControlBase = 0,
+      [int]$PeerPort = 47000, [string]$Ini = "")
 $ErrorActionPreference = "Stop"
 $sw   = $(if ($env:SEAMLESS_SW_DIR) { $env:SEAMLESS_SW_DIR } else { Join-Path $PSScriptRoot "..\..\..\sw071\Savage Wind" })
 $coop = "$sw\Co-op"
@@ -41,6 +44,11 @@ function Start-Instance([int]$i, [bool]$reuse) {
         }
         foreach ($d in "colour-luts", "cache") { if (Test-Path "$coop\play\$d") { Copy-Item "$coop\play\$d" "$run" -Recurse -Force } }
         Copy-Item "$coop\play\*.ttf" $run -Force
+        foreach ($kv in $Ini.Split(";", [StringSplitOptions]::RemoveEmptyEntries)) {
+            $k = $kv.Split("=")[0].Trim()
+            $rest = @(Get-Content "$run\savagewind.ini" | ? { $_ -notmatch "^$([regex]::Escape($k))\s*=" })
+            $rest + $kv | Set-Content "$run\savagewind.ini" -Encoding ascii
+        }
         $lang = @($Langs.Split(";"))[$i]
         if ($lang) {
             (Get-Content "$run\savagewind.ini") -replace "^text_language\s*=.*", "text_language = $lang" |
@@ -68,7 +76,7 @@ function Start-Instance([int]$i, [bool]$reuse) {
     $env:SAVAGEWIND_COOP_CODE        = $Code
     $env:SAVAGEWIND_COOP_NAME        = "Test$i"
     if ($i -eq 0) { $env:SAVAGEWIND_COOP_PORT = "47000"; $env:SAVAGEWIND_COOP_PEER = "" }
-    else          { $env:SAVAGEWIND_COOP_PORT = "";      $env:SAVAGEWIND_COOP_PEER = "127.0.0.1:47000" }
+    else          { $env:SAVAGEWIND_COOP_PORT = "";      $env:SAVAGEWIND_COOP_PEER = "127.0.0.1:$PeerPort" }
     if (-not $env:PATH.StartsWith("$sw;")) { $env:PATH = "$sw;$env:PATH" }
     Start-Process -FilePath $Exe -ArgumentList "`"$sw\extracted`"", "--play" -WorkingDirectory $run -PassThru `
         -RedirectStandardError "$run\savagewind.log" -RedirectStandardOutput "$run\stdout.log"
