@@ -2,6 +2,14 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-27 — après la bêta 12 : énigmes à plusieurs pièces
+
+[Relevé complet](docs/evidence/2026-12-27_pieces-partagees.md). Les pièces posées par des joueurs différents (joyaux, géants, héroïnes…) comptent ensemble. Vérifié à deux jeux sur un PC pour les joyaux, drapeaux posés par les outils ; les objets n'ont pas été portés.
+
+## 2026-12-27 — après la bêta 12 : assaut extérieur de Ruta
+
+[Relevé complet](docs/evidence/2026-12-27_assaut-ruta.md). Joué deux fois à deux jeux sur un PC, du dialogue de Sidon à la fin de l'assaut, une fois avec la chute, la mort et le retour d'un joueur. Les quatre orbes sont communes. Chacun garde son propre Sidon : il partait chez l'autre joueur. Même défaut corrigé pour Riju et Teba, leurs assauts n'ont pas été rejoués depuis.
+
 ## 2026-12-27 — après la bêta 12 : assaut extérieur de Naboris
 
 [Relevé complet](docs/evidence/2026-12-27_assaut-naboris.md). Joué à deux jeux sur un PC, du dialogue de Riju à l'entrée dans Naboris. Les quatre pattes sont maintenant communes : avant, chaque joueur menait son propre assaut.
