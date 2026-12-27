@@ -1,62 +1,76 @@
-# BOTW Seamless Coop — PC natif
+[![BOTW-COOP-PC — Une aventure à partager. Télécharger la bande-annonce de 1 min 50](docs/media/botw-coop-pc.jpg)](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.1/BOTW-COOP-PC-1080p60.mp4)
 
-**Zelda: Breath of the Wild en coopération seamless, en natif sur PC, jusqu'à 8 joueurs.** Toute l'aventure se joue à plusieurs dans un même monde : les quêtes avancent pour toute l'équipe, une victoire compte pour tous, et un joueur qui arrive en retard ou se reconnecte récupère ce qu'il a manqué.
+# BOTW-COOP-PC
 
-> ⚠️ **Projet en développement.** Une [version d'essai](https://github.com/dorianskyfr/BOTW-COOP-PC/releases) est disponible, sans version stable pour l'instant. Ce qui est annoncé ci-dessous est marqué avec son niveau de validation réel. Le détail se trouve dans [docs/MATRICE_VALIDATION.md](docs/MATRICE_VALIDATION.md). Rien n'est « fini » tant que ce n'est pas validé en jeu.
+Explorez *Breath of the Wild* à plusieurs sur PC. Partez ensemble ou prenez des chemins différents. Quand un ami rejoint la partie, il retrouve son personnage et récupère les étapes de quête que le groupe a déjà franchies.
 
-C'est la suite PC de mon projet Switch [BOTW-COOP-mod](https://github.com/dorianskyfr/BOTW-COOP-mod). Le moteur est [Savage Wind Co-op](https://github.com/Jaumjvrs/SavageWind-Coop), le coop de la recompilation statique [Savage Wind](https://github.com/Revivedx/SavageWindRecomp). Le jeu tourne nativement, sans émulateur.
+**[Télécharger le lanceur Windows](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.1/BOTW-Seamless-Coop.exe)** · [Guide de démarrage](docs/GUIDE_DEMARRAGE.md) · [Notes de la RC.1](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/tag/v1.0.0-rc.1) · [Bande-annonce MP4](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.1/BOTW-COOP-PC-1080p60.mp4)
 
-## Pourquoi ce projet
-Savage Wind Co-op apporte déjà un excellent multijoueur : réseau jusqu'à 8 joueurs, ennemis partagés, écran partagé, voix, réanimation. Il ne le refait pas. Il y ajoute ce que le projet Switch a construit pour l'**aventure entière** :
+> [!IMPORTANT]
+> **Version d’essai 1.0.0-rc.1** · Le mod est conçu pour 2 à 8 joueurs. L’essai à huit a réuni trois instances du jeu et cinq joueurs simulés sur un seul PC. Une partie complète entre deux foyers reste à valider. Gardez une copie de vos sauvegardes avant de commencer.
 
-| Apport Seamless | État |
-|---|---|
-| **Progression collective** : un journal persistant des étapes de quête avec leurs objets. Les retardataires et les joueurs qui se reconnectent rattrapent ce qu'ils ont manqué. La progression compte à toute distance. | Testé en jeu (exemple du casque du Tonnerre) |
-| **Étapes de quête collectives** : une action d'un joueur fait avancer la quête de toute l'équipe, avec tous ses effets. Un objet remis à un PNJ disparaît de chaque inventaire. | Rudania, Medoh, Naboris : testé en jeu à deux |
-| **Rétablissement après chargement** : les étapes manquantes d'une sauvegarde plus ancienne sont rétablies. | Testé en jeu |
-| Victoire collective sur les Créatures divines et Ganon ; réceptacles et pouvoirs de Prodige pour chaque joueur ; fin du jeu et sauvegarde étoilée pour tous | Testé en jeu à deux |
-| Dialogues importants lancés ensemble, quand chaque joueur a dit oui | Testé en jeu à deux (Plateau, Impa, Dorefah, Kaï) |
-| Identité de joueur persistante, personnages enregistrés chez l'hôte | Testé en jeu à deux |
-| Échanges d'objets durables (durabilité et bonus conservés, sans perte ni doublon) | Désactivés par défaut |
-| Mode Expert à plusieurs | Création, reprise et vie des ennemis testées en jeu à deux ; longue partie pas encore jouée |
-| DLC à plusieurs : Épreuve de l'épée, Ode aux Prodiges | En partie testé à deux ([matrice](docs/MATRICE_VALIDATION.md)) |
+## Jouer avec des amis
 
-L'ordre de travail est dans [ROADMAP.md](ROADMAP.md) et le journal de bord dans [PROGRESS.md](PROGRESS.md).
+Chaque joueur doit disposer de Windows 10 ou 11 en 64 bits, d’une carte graphique compatible Vulkan et de sa propre copie Switch de *Breath of the Wild* mise à jour en **1.9.0**. Le jeu tourne nativement sur PC, sans émulateur. Le lanceur installe la version compatible de Savage Wind. Aucun fichier du jeu n’est fourni.
 
-## Ce qu'il faut
-- **Ta propre copie** de *Breath of the Wild* pour Switch, en version 1.9.0, extraite de ta console. Aucun fichier du jeu n'est fourni ici et aucun ne le sera.
-- Savage Wind 0.7.2-beta.1 exactement pour ce code source (les versions publiées jusqu'à la 0.9.0-beta.8 demandent la 0.7.1-beta.1), installé et préparé avec ton dump (voir le projet Savage Wind).
-- Windows 10 ou 11 et une carte graphique Vulkan.
+1. **Tous les joueurs** ouvrent le lanceur, choisissent **Installer le jeu**, puis définissent leur pseudo dans **Mon profil**. Vérifiez que vous utilisez tous la même version du mod.
+2. **L’hôte** sélectionne **Héberger une aventure**, crée une partie ou reprend la précédente, puis clique sur **Ouvrir la partie**. Envoyez le code en privé à vos amis.
+3. **Les invités** choisissent **Rejoindre un ami**, collent le code et cliquent sur **Rejoindre**. L’hôte lance le jeu en premier. Gardez le lanceur ouvert pendant la partie.
 
-Mesuré sur un Ryzen 5 5600X, une RTX 3070 et 32 Go de RAM : 60 FPS dans le monde ; environ 6,5 Go de RAM par instance ([mesures](docs/evidence/2026-12-20_phase2-3-lancement-et-instances-locales.md)).
+Pour une nouvelle aventure, passez l’introduction ensemble et restez proches jusqu’à la paravoile. Pour reprendre plus tard, l’hôte rouvre la même aventure.
 
-## Compiler et essayer
-Pour jouer, téléchargez `BOTW-Seamless-Coop.exe` dans la [dernière version d'essai](https://github.com/dorianskyfr/BOTW-COOP-PC/releases) et suivez le [guide de démarrage](docs/GUIDE_DEMARRAGE.md). Pour compiler depuis le code source :
+[Installation pas à pas](docs/GUIDE_DEMARRAGE.md) · [Essai sur deux PC](docs/DEUX_PC.md) · [Toutes les versions](https://github.com/dorianskyfr/BOTW-COOP-PC/releases)
+
+## Ce que vous partagez
+
+| En jeu | Ce qui se passe |
+| --- | --- |
+| **Exploration** | Un arbre abattu tombe aussi chez votre partenaire. Un pilier de glace créé par l’un peut servir de marche à l’autre. |
+| **Combat** | Les ennemis ont une réserve de vie commune. Une victoire sur une Créature divine peut donner à chacun son réceptacle et son pouvoir. |
+| **Quêtes** | Le mod conserve les étapes accomplies par le groupe. Un joueur qui se reconnecte ou charge une ancienne sauvegarde récupère les étapes manquantes. |
+| **Dialogues** | Pour certaines scènes importantes, chaque joueur confirme qu’il est prêt avant le lancement collectif. |
+| **Coffres** | En mode normal, les joueurs proches reçoivent le même contenu. En coopération libre, chacun garde son butin. Avec l’inventaire partagé, le contenu rejoint le sac commun une seule fois. |
+
+### Dans la bande-annonce
+
+**[Télécharger la vidéo](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.1/BOTW-COOP-PC-1080p60.mp4)** · 1 min 50 · 1080p à 60 images/s · 253 Mo
+
+Les vues **Hôte** et **Invité** proviennent de deux instances locales filmées simultanément. Comparez la chute du pin à **0:38**, le pilier de glace à **0:47**, le camp ennemi à **1:12** et le coucher de soleil dans deux régions à **1:30**.
+
+Les prises utilisent une caméra libre adaptée pour le tournage et des commandes de test pour déclencher certaines actions. Le coucher de soleil est accéléré. La musique et les bruitages ont été créés pour le montage.
+
+### Où en sont les essais ?
+
+Les essais assistés ont couvert le Plateau du Prélude, plusieurs quêtes, des combats de boss et la reprise de partie. Le mode Expert et les DLC restent partiellement testés, notamment la dernière partie de l’Épreuve de l’épée et la suite de l’Ode aux Prodiges. Les échanges directs d’objets sont désactivés par défaut.
+
+[État de chaque fonctionnalité](docs/MATRICE_VALIDATION.md) · [Comptes rendus des essais](docs/evidence/) · [Règles de synchronisation](docs/AUTORITE.md)
+
+## Aider le projet
+
+Pour [signaler un problème](https://github.com/dorianskyfr/BOTW-COOP-PC/issues), indiquez la version, le rôle de chaque joueur, le lieu et les actions qui ont précédé le problème. Retirez les codes de partie, mots de passe et données personnelles des captures et des journaux.
+
+<details>
+<summary><strong>Compiler et tester sous Windows</strong></summary>
+
+Cette branche cible **Savage Wind 0.7.2-beta.1** et le **protocole 246**. Les versions d’origine de Savage Wind Co-op ne peuvent pas rejoindre ces parties.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File Co-op\build_coop.ps1 -Setup   # outils (MSYS2, Python) puis compilation
+powershell -ExecutionPolicy Bypass -File Co-op\build_coop.ps1 -Setup
 ```
 
-Le dossier obtenu, `build/coop-dist/Co-op`, se place dans le dossier de Savage Wind. On lance ensuite `Co-op\Savage Wind Co-op.exe`. Tous les joueurs d'une partie doivent avoir la même version : le protocole Seamless (246) refuse les versions upstream de Savage Wind Co-op.
+Placez le dossier `build/coop-dist/Co-op` dans le dossier de Savage Wind, puis lancez `Co-op\Savage Wind Co-op.exe`.
 
-Pour les tests :
-- `tools/seamless/run_tests.ps1` lance tous les tests automatiques.
+- `tools/seamless/run_tests.ps1` exécute les tests automatiques.
 - `tools/seamless/run_multi.ps1` lance plusieurs instances locales.
 
-Voir [AGENTS.md](AGENTS.md) et [docs/CHECKPOINTS.md](docs/CHECKPOINTS.md).
+[Contribution](CONTRIBUTING.md) · [Consignes du dépôt](AGENTS.md) · [Points de contrôle](docs/CHECKPOINTS.md) · [Mesures de performances](docs/evidence/2026-12-20_phase2-3-lancement-et-instances-locales.md)
 
-## Documentation
-- [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md) : comparaison des deux projets, manques G1 à G15.
-- [MIGRATION_PLAN.md](MIGRATION_PLAN.md) : les phases.
-- [docs/MATRICE_VALIDATION.md](docs/MATRICE_VALIDATION.md) : niveau réel de chaque fonction (compilé, tests automatiques, essai en jeu, LAN…).
-- [docs/AUTORITE.md](docs/AUTORITE.md) : quel joueur décide de quoi (ennemis, boss, objets, heure, règles), et ce qui se passe si quelqu'un part.
-- [docs/evidence/](docs/evidence/) : preuves des essais.
-- [CHANGELOG.md](CHANGELOG.md) : section « BOTW Seamless Coop » en tête.
-- [docs/upstream/README-SavageWind-Coop.md](docs/upstream/README-SavageWind-Coop.md) : README d'origine de Savage Wind Co-op, avec toutes ses fonctions.
+</details>
+
+[Feuille de route](ROADMAP.md) · [Journal de développement](PROGRESS.md) · [Historique des versions](CHANGELOG.md) · [Audit](MIGRATION_AUDIT.md) · [Plan de migration](MIGRATION_PLAN.md)
 
 ## Crédits et licence
-- **Savage Wind** : Revivedx et ses contributeurs.
-- **Savage Wind Co-op** : Jaumjvrs et ses contributeurs (liste complète dans le [README d'origine](docs/upstream/README-SavageWind-Coop.md#credits-and-license)).
-- **BOTW Seamless Coop** : dorianskyfr. Les étapes de quête et les recherches viennent du projet Switch BOTW-COOP-mod.
 
-Licence MIT ([LICENSE](LICENSE)), comme le projet d'origine. *The Legend of Zelda: Breath of the Wild* est © Nintendo. Ce projet n'est ni affilié à Nintendo ni approuvé par Nintendo.
+**BOTW Seamless Coop** est développé par [dorianskyfr](https://github.com/dorianskyfr) dans la continuité de [BOTW-COOP-mod sur Switch](https://github.com/dorianskyfr/BOTW-COOP-mod). La progression collective s’appuie sur le multijoueur de **[Savage Wind Co-op](https://github.com/Jaumjvrs/SavageWind-Coop)**, créé par Jaumjvrs et ses [contributeurs](docs/upstream/README-SavageWind-Coop.md#credits-and-license), et sur **[Savage Wind](https://github.com/Revivedx/SavageWindRecomp)** de Revivedx et ses contributeurs.
+
+Code sous [licence MIT](LICENSE). *The Legend of Zelda: Breath of the Wild* © Nintendo. Projet communautaire non officiel, sans affiliation avec Nintendo ni approbation de sa part.
