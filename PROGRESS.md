@@ -2,9 +2,9 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
-## 2026-12-27 — candidate 1.0.0-rc.1 préparée, pas publiée
+## 2026-12-27 — candidate 1.0.0-rc.1 publiée (préversion)
 
-Huit places occupées par trois vrais jeux et cinq joueurs simulés ([relevé](docs/evidence/2026-12-27_huit-joueurs.md)). Il reste avant la 1.0 l'essai par internet entre deux maisons ([guide](docs/DEUX_PC.md)).
+Huit places occupées par trois vrais jeux et cinq joueurs simulés ([relevé](docs/evidence/2026-12-27_huit-joueurs.md)). Mise à jour publique depuis la bêta 12 vérifiée, reprise et rechargement vérifiés à deux jeux sur un PC, 60 images par seconde. Il reste avant la 1.0 l'essai par internet entre deux maisons ([guide](docs/DEUX_PC.md)).
 
 ## 2026-12-27 — après la bêta 12 : ennemis renforcés
 
