@@ -30,6 +30,7 @@ Règle : chaque joueur dit d'abord qui il est et quel sac il a. Le numéro du sa
 | Jeu de l'invité tué, toutes ses sauvegardes remises à une version plus ancienne | Sac du groupe rendu, coffre resté ouvert, rien ne change chez l'hôte |
 | Trois jeux, celui de l'hôte tué et relancé sur une ancienne sauvegarde | Même sac chez les trois |
 | Jeu de l'invité figé 70 s pendant que l'hôte joue et meurt | Même sac chez les deux à la fin |
+| Invité planté, un joueur **nouveau** arrive pendant son absence, l'invité revient sur une vieille sauvegarde (27 décembre) | Même sac chez les trois, rien de rendu ni de compté deux fois |
 | Sans partage : jeu de l'invité tué juste après un coffre | Coffre fermé et rubis absents ensemble ; rouvert, 100 rubis chez l'invité, rien de plus chez l'hôte |
 
 Le simulateur échoue quand la correction est coupée. Il couvre aussi une liste reçue incomplète, une place reprise par un autre joueur et le partage coupé puis remis.
@@ -37,6 +38,8 @@ Le simulateur échoue quand la correction est coupée. Il couvre aussi une liste
 ## Revues
 
 Une revue indépendante a relu ce travail deux fois. La première version était fausse à trois joueurs et pour les rubis et les plats : elle a été réécrite. La deuxième a trouvé deux défauts sérieux, corrigés, et ces cas sont dans le simulateur. Un défaut de cette dernière correction n'a été vu qu'en jeu ; il est corrigé et ajouté au simulateur.
+
+Troisième lecture (27 décembre) : deux duplications reproductibles à trois joueurs, corrigées. Un joueur arrivé pendant l'absence d'un autre ne savait pas que celui-ci revenait d'une vieille sauvegarde ; et un joueur qui perdait la connexion avant d'avoir reçu tout le sac n'était plus reconnu comme en retard. Celui qui sait prévient maintenant les autres, et le joueur qui revient attend leur réponse (8 secondes au plus) avant de parler de ses objets. Sans ces règles, le simulateur échoue. Reste connu : à trois, un changement fait pendant l'aller-retour de la liste peut manquer chez le joueur revenu.
 
 ## Pas couvert
 

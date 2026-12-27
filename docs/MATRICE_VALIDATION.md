@@ -80,7 +80,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Rudania : combat, libération, Bouclier de Daruk utilisé, relance | E assisté ([relevé](evidence/2026-12-22_ombre-feu-pc.md)) |
 | Naboris : combat, libération, Colère d’Urbosa utilisée, relance (assaut avec Riju non joué sur PC) | E assisté ([relevé](evidence/2026-12-23_naboris-liberee.md)) |
 | Pouvoirs des Prodiges | — |
-| Château, Ganon, Bête du Fléau | Ganon et Bête : E assisté. Fléaux du château : [Ombre du vent battue, reprise après une mort](evidence/2026-12-26_chateau-ombres.md) E assisté ; [feu](evidence/2026-12-26_chateau-feu-foudre.md) et [foudre](evidence/2026-12-27_chateau-foudre.md) battues, E assisté ; l'eau jusqu'au bout et la baisse initiale des PV : — |
+| Château, Ganon, Bête du Fléau | Ganon et Bête : E assisté. Fléaux du château : [Ombre du vent battue, reprise après une mort](evidence/2026-12-26_chateau-ombres.md) E assisté ; [feu](evidence/2026-12-26_chateau-feu-foudre.md) et [foudre](evidence/2026-12-27_chateau-foudre.md) et [eau](evidence/2026-12-27_chateau-eau.md) battues, E assisté ; la baisse initiale des PV : — |
 | Épilogue, générique, sauvegardes étoilées | E assisté (2 instances) |
 
 ## Dialogues et règles (0.9.0-beta.4)
@@ -105,6 +105,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Hôte avec huit joueurs | S | idem | Deux vrais jeux et six simulés, 60 images/s |
 | Château : Ombre de feu, puis foudre qui apparaît | E | [château](evidence/2026-12-26_chateau-feu-foudre.md) | |
 | Château : Ombre de foudre vaincue à deux, puis Ganon ; morts pendant et après | E assisté | [foudre](evidence/2026-12-27_chateau-foudre.md) | Une maison |
+| Château : Ombre d'eau vaincue à deux, puis l'Ombre de feu ; morts pendant et après | E assisté | [eau](evidence/2026-12-27_chateau-eau.md) | Une maison |
 | Retour d'un joueur dont la place a été rendue | A, E | [1.0](evidence/2026-12-26_production-1.0.md) | Un vrai invité figé, un joueur simulé à sa place |
 | Copie d'étape sans récompense remplacée par la copie entière | A, E | idem | 2 vrais jeux, 2 joueurs simulés |
 | Plat donné pendant une reconnexion | A | idem | En jeu : dons normaux et croisés seulement |
@@ -113,6 +114,6 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Coffre et contenu reçus ensemble : menu, mort, ancienne sauvegarde, ouverture simultanée, coupure de 31 s | A, E (2 instances) | [coffres](evidence/2026-12-26_coffres-et-duplications.md) | Points préparés |
 | Un seul emblème par joueur au sanctuaire | A, E (2 instances) | [coffres](evidence/2026-12-26_coffres-et-duplications.md) | Un sanctuaire, invité en menu |
 | Inventaire partagé : coffre ouvert à deux ou de loin ; petites clés | A, E (2 instances) | [coffres](evidence/2026-12-26_coffres-et-duplications.md), [un seul sac](evidence/2026-12-26_un-seul-sac.md) | En jeu : rubis et petite clé ouverts à deux ; de loin : test |
-| Inventaire partagé : ancienne sauvegarde choisie, ou reprise après un plantage | A, S (4 joueurs), E (2 et 3 instances) | [un seul sac](evidence/2026-12-26_un-seul-sac.md) | Objets et achat posés par l'outil de test |
+| Inventaire partagé : ancienne sauvegarde choisie, ou reprise après un plantage | A, S (4 joueurs), E (2 et 3 instances) | [un seul sac](evidence/2026-12-26_un-seul-sac.md) | Objets et achat posés par l'outil de test ; nouveau joueur arrivé entre-temps : joué à 3 |
 | Mort sur l'Île Finalis : sac gardé, sac de l'ami intact | A, E (2 instances) | [épreuves](evidence/2026-12-26_epreuves-et-achats.md) | Épreuve pas menée au bout ; Épée de légende et DLC pas joués |
 | Après une mort : achats et cadeaux uniques, emblèmes et noix dépensés | A, E (2 instances) | [épreuves](evidence/2026-12-26_epreuves-et-achats.md) | Une vraie prière, le reste posé par commande |
