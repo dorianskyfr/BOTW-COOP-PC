@@ -182,19 +182,28 @@ static void s4(void) {
 }
 static int waits;
 static void wait_ms(int ms) { (void)ms; waits++; }
+static bool put(const char *data, size_t n) {  // (an antivirus may hold the file for a moment: refused, tried again)
+    for (int i = 0; i < 40; i++) {
+        if (ss_write_file(P, data, n)) return true;
+#ifdef _WIN32
+        Sleep(25);
+#endif
+    }
+    return false;
+}
 static void s5(void) {
     char id[SJ_UID_LEN];
     clean();
     CHECK(ss_id_file(P, "uid", id, wait_ms) == SS_ID_NONE && !id[0] && !waits);
-    CHECK(ss_write_file(P, "# x\nuid=0123456789abcdef0123456789abcdef\n", 41) && ss_id_file(P, "uid", id, wait_ms) == SS_ID_OK && id[0]);
-    CHECK(ss_write_file(P, "", 0) && ss_id_file(P, "uid", id, wait_ms) == SS_ID_BAD && size_of(P ".damaged") == 0);
+    CHECK(put("# x\nuid=0123456789abcdef0123456789abcdef\n", 41) && ss_id_file(P, "uid", id, wait_ms) == SS_ID_OK && id[0]);
+    CHECK(put("", 0) && ss_id_file(P, "uid", id, wait_ms) == SS_ID_BAD && size_of(P ".damaged") == 0);
 #ifdef _WIN32
     HANDLE h = CreateFileA(P, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);  // (nobody else may open it)
     CHECK(ss_id_file(P, "uid", id, wait_ms) == SS_ID_HELD && waits == 20);
     memset(&k, 0, sizeof k);
     SsRead r;
     CHECK(!ss_journal_open(&k, P, crc, &r) && r.unreadable);
-    CHECK(!ss_write_file(P, "x", 1));
+    CHECK(!put("x", 1));
     CloseHandle(h);
 #endif
 }

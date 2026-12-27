@@ -7,5 +7,5 @@ Deux jeux sur un PC, joueurs pilotés, points préparés. Aucun PV de boss ni dr
 - **Défaut trouvé dans les bêtas 8 et 9** : après l'Ombre de feu, celle de foudre était sautée, et les joueurs arrivaient devant Ganon. Les
   noms des deux Ombres étaient inversés dans `seamless_castle.inc`. Après correction, la foudre apparaît bien, et une mort y ramène sans
   refaire le feu. Test : `tests/test_seamless_castle.c`.
-- **Non fait** : l'Ombre de foudre n'est pas vaincue. En 170 s de pilotage, 91 coups portés sans dégât. La cause (pilotage ou jeu) n'est
+- (Fait depuis : [2026-12-27](2026-12-27_chateau-foudre.md).) **Non fait** : l'Ombre de foudre n'est pas vaincue. En 170 s de pilotage, 91 coups portés sans dégât. La cause (pilotage ou jeu) n'est
   pas connue. L'Ombre d'eau du château n'est pas essayée jusqu'au bout.

@@ -48,7 +48,7 @@ t0 = time.time(); idle = {}; q = None
 mem.attach(port); ME = int(me()["player_info"], 16)
 size = os.path.getsize(LOG); send(port, "coop actors SiteBoss"); time.sleep(.4)
 with open(LOG, encoding="utf-8", errors="ignore") as f:
-    f.seek(size); BOSS = int(re.search(r"actor Enemy_SiteBoss_Sword\s.*\((\w+)\)", f.read())[1], 16)
+    f.seek(size); BOSS = int(re.search(r"actor Enemy_SiteBoss_Sword(?:_Castle)?\s.*\((\w+)\)", f.read())[1], 16)
 def say(*a): print("%.1f" % (time.time() - t0), *a, flush=True)
 while time.time() - t0 < secs:
     q = quick()
@@ -59,7 +59,7 @@ while time.time() - t0 < secs:
     if q[1] != "Chemical_Attack": idle = piles(); time.sleep(.05); continue
     # (the pillars fall in the first 1.7 s, the nearest first, then the lightning takes them in the same order: run from the
     #  first ones towards the far end of the drum, the last to land in reach is ours)
-    m = me(); send(port, "look %.1f 5" % (0 if m["z"] < -14 else 180)); send(port, "stick l 0 1 100"); send(port, "hold b")
+    m = me(); send(port, "look %.1f 5" % (math.degrees(math.atan2(tb.CX - m["x"], tb.CZ - m["z"])) if tb.CASTLE else 0 if m["z"] < -14 else 180)); send(port, "stick l 0 1 100"); send(port, "hold b")
     started = time.time(); ok = False; prev = {k: mem.pos(int(k, 16)) for k in idle}; pick = None; landed = []
     while time.time() - started < 1.95:
         time.sleep(.04)

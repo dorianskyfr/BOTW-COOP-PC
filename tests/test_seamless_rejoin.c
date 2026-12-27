@@ -140,10 +140,26 @@ static int player(const char *role, const char *mode, int port) {
            ended ? "came" : "NEVER came", coop_net_my_id()), fflush(stdout);
     _Exit(!(ended && !wrong && renewed == !old));
 }
+// (Windows keeps ranges of ports for itself: a GitHub runner refused 52528 and 52535, 2026-12-26)
+static bool port_free(int port) {
+    struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((uint16_t)port)};
+#ifdef _WIN32
+    WSADATA w;
+    if (WSAStartup(MAKEWORD(2, 2), &w)) return false;
+    SOCKET s = socket(AF_INET, SOCK_DGRAM, 0);
+    bool ok = s != INVALID_SOCKET && !bind(s, (struct sockaddr *)&a, sizeof a);
+    if (s != INVALID_SOCKET) closesocket(s);
+#else
+    int s = socket(AF_INET, SOCK_DGRAM, 0);
+    bool ok = s >= 0 && !bind(s, (struct sockaddr *)&a, sizeof a);
+    if (s >= 0) close(s);
+#endif
+    return ok;
+}
 static int run(const char *exe, const char *mode) {
     static int port;
-    if (!port) port = 48000 + (int)(plat_now_ns() / 1000000 % 6000);
-    port += 7;
+    if (!port) port = 20000 + (int)(plat_now_ns() / 1000000 % 20000);
+    for (int i = 0; i < 200; i++) if (port_free(port += 7)) break;
     char po[8];
     snprintf(po, sizeof po, "%d", port);
     const char *roles[] = {"host", "guest", "other"};
