@@ -94,8 +94,9 @@ static void gone_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     if (actor_dist(a, x->me, p) > GONE_NAME_M) return;
     uint32_t hid = actor_hash(c, a);
     if (!hid) return;
-    char f[96];
-    if (snprintf(f, sizeof f, "MainField_%s_%u", name, hid) >= (int)sizeof f) return;
+    char f[96], placed[64];
+    map_name_of(a, name, hid, placed, sizeof placed);  // (Seamless: MAPNAME)
+    if (!map_flag_make(f, sizeof f, placed, hid)) return;
     uint32_t crc = crc_of(f);
     for (int i = 0; i < gone_n; i++)
         if (gone_w[i].crc == crc) {
@@ -208,7 +209,7 @@ static void gone_pend_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     if (x->n == 16) return;
     uint32_t hid = 0;
     for (int i = 0; i < gone_pend_n; i++) {
-        if (strcmp(gone_pend[i].actor, name)) continue;
+        if (!map_name_may_match(gone_pend[i].actor, name, mapname_on())) continue;  // (Seamless: MAPNAME)
         if (!hid && !(hid = actor_hash(c, a))) return;
         if (gone_pend[i].hash == hid) { x->a[x->n] = a, x->k[x->n++] = i; return; }
     }

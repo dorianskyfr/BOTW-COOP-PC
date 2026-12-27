@@ -88,7 +88,7 @@ static void enemy_death_share(Cpu *c, struct Enemy *e) {
     for (int k = 0; k < 64; k++) if (sent[k] == e->hash) return;
     EvWorld w;
     memset(&w, 0, sizeof w);
-    snprintf(w.flag, sizeof w.flag, "MainField_%s_%u", e->name, e->hash);
+    snprintf(w.flag, sizeof w.flag, "MainField_%s_%u", enemy_map_name(e), e->hash);  // (Seamless: MAPNAME)
     if (gdt_get_bool(w.flag) < 0) return;  // (no such flag: not a placed enemy)
     sk_record(w.flag, e->hash);  // (SESSIONKILLS, gate.inc: kept until the blood moon)
     if (in_guest(e->actor))
@@ -965,7 +965,7 @@ static void enemies_frame(Cpu *c) {
             // (only while its flag is still set: a blood moon clears it and the enemy lives again)
             char fdflag[96];
             if (life > 1 && !e->spawned && (fardead_take(e->hash) || sk_dead(e->hash)) &&
-                snprintf(fdflag, sizeof fdflag, "MainField_%s_%u", e->name, e->hash) > 0 && gdt_get_bool(fdflag) == 1) {
+                snprintf(fdflag, sizeof fdflag, "MainField_%s_%u", enemy_map_name(e), e->hash) > 0 && gdt_get_bool(fdflag) == 1) {
                 LOG("[coop] enemy %s %u: the partner killed it far away; set up here now (life %d): it dies here too\n",
                     e->name, e->hash, life);
                 ST32(e->actor + ENEMY_LIFE, 0);
