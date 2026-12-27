@@ -335,6 +335,7 @@ static void sj_restores_forget(void) {
 static void zelda_ev(const uint8_t *data, int len, int origin);  // (zelda.inc)
 static void talk_ev(const uint8_t *data, int len, int origin);   // (seamless_talk.inc)
 static void walls_ev(const uint8_t *data, int len);               // (seamless_walls.inc)
+static void feet_ev(const uint8_t *data, int len, int origin);    // (seamless_feet.inc)
 // The network side (gate.inc world_event_from): true when the event was ours.
 static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin) {
     (void)c;
@@ -353,6 +354,10 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     }
     if (type == 207) {  // (COOP_EV_SEAMLESS_WALLS: the walls broken in the sender's shrine)
         walls_ev(data, len);
+        return true;
+    }
+    if (type == 208) {  // (COOP_EV_SEAMLESS_FEET: Naboris's feet in the sender's assault)
+        feet_ev(data, len, origin);
         return true;
     }
     if (type == 205) {  // (COOP_EV_SEAMLESS_ZELDA, zelda.inc: Zelda's calls)
@@ -852,6 +857,7 @@ static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_trade_give.inc"
 #include "seamless_deathbag.inc"
 #include "seamless_walls.inc"
+#include "seamless_feet.inc"
 
 // Seamless G6: open only after G7 has identified the local profile and mode.
 static void st_profile_frame(void) {
@@ -894,6 +900,7 @@ static void seamless_frame(Cpu *c) {
         sj_restore_frame(now);
         dbag_frame(c, now);
         walls_frame(c, now);
+        feet_frame(c, now);
         sj_pending_frame(c, now);
         own_flags_frame(c, now);
         return;
@@ -903,6 +910,7 @@ static void seamless_frame(Cpu *c) {
     st_give_frame(c, now);
     dbag_frame(c, now);
     walls_frame(c, now);
+    feet_frame(c, now);
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
     sj_catchup_frame(now);

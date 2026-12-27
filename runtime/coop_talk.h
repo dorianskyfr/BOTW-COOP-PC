@@ -103,6 +103,15 @@ static inline bool tk_members(TkSession *s, uint32_t members) {
     memset(s->state, TK_ASKED, sizeof s->state);
     return true;
 }
+// The initiator speaks to them again (wait: how long the first invitation was shown). True: it is asked again under a new
+// id, so it is shown again to those who let it pass; not while somebody already said yes to it.
+static inline bool tk_ask_again(TkSession *s, uint32_t id, uint64_t wait, uint64_t now) {
+    if (!s->used || now - s->made_ns < wait) return false;
+    for (int p = 0; p < TK_PLAYERS; p++)
+        if (p != s->initiator && (s->members >> p & 1) && s->state[p] != TK_ASKED) return false;
+    s->id = id, s->rev = 1, s->made_ns = now;
+    return true;
+}
 static inline bool tk_alone(const TkSession *s) { return s->members == 1u << s->initiator; }
 // An answer; false: not for this invitation as it stands.
 static inline bool tk_answer(TkSession *s, int from, const TkWire *w, uint64_t now) {
