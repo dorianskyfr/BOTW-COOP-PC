@@ -23,7 +23,9 @@ static void rules(void) {
     CHECK(!op_seen_back(&s, 7, 10, 9));  // first time here
     CHECK(!op_seen_back(&s, 7, 10, 9));  // the connection alone was lost: it kept playing
     CHECK(op_seen_back(&s, 7, 11, 9));   // its game was started again
-    CHECK(!op_seen_back(&s, 7, 11, 9) && !op_seen_back(&s, 8, 11, 9));
+    CHECK(op_seen_back(&s, 7, 11, 9) && !op_seen_back(&s, 8, 11, 9));  // still behind until it has the list
+    op_seen_set(&s, 7, false);
+    CHECK(!op_seen_back(&s, 7, 11, 9));
     for (uint64_t i = 100; i < 200; i++) CHECK(!op_seen_back(&s, i, 5, 9));
     CHECK(s.n == OP_SEEN_MAX && op_seen_back(&s, 199, 6, 9));
     CHECK(!op_seen_back(&s, 199, 7, 9 + OP_AWAY_NS) && op_seen_back(&s, 199, 8, 10 + OP_AWAY_NS));  // away for long: not "behind"
@@ -36,11 +38,11 @@ static void rules(void) {
     static const struct { int what; int32_t v; const char *name; bool ok; } m[] = {
         {OP_BEGIN, 200, "0123456789abcdef", true}, {OP_BEGIN, 200, "", false}, {OP_BEGIN, 200, "0123456789abcdeg", false},
         {OP_BEGIN, 1000, "0123456789abcdef", false}, {OP_BEGIN, 1, "0123456789abcdef0", false},
-        {OP_HERE, 1, "0123456789abcdef0123456789abcdef", true}, {OP_HERE, 3, "0123456789abcdef0123456789abcdef", true}, {OP_HERE, 4, "0123456789abcdef0123456789abcdef", false},
+        {OP_HERE, 1, "0123456789abcdef0123456789abcdef", true}, {OP_HERE, 3, "0123456789abcdef0123456789abcdef", true}, {OP_HERE, 7, "0123456789abcdef0123456789abcdef", true}, {OP_HERE, 8, "0123456789abcdef0123456789abcdef", false}, {OP_BEHIND, 0, "0123456789abcdef", true}, {OP_BEHIND, 0, "", false},
         {OP_HERE, 1, "0123456789abcdef", false}, {OP_DONE, 0, "0123456789abcdef", true}, {OP_AGAIN, 1, "0123456789abcdef", false},
         {OP_ITEM, 3, "Item_Ore_A", true}, {OP_ITEM, 3, "", false}, {OP_ITEM, 0, "Item_Ore_A", false}, {OP_ITEM, 1000, "Item_Ore_A", false},
         {OP_END, 3, "", true}, {OP_END, 3, "Item_Ore_A", false}, {OP_RUPEES, 999999, "", true}, {OP_RUPEES, 1000000, "", false},
-        {OP_RUPEES, -1, "", false}, {0, 0, "", false}, {OP_AGAIN + 1, 0, "", false}, {-1, 0, "", false},
+        {OP_RUPEES, -1, "", false}, {0, 0, "", false}, {OP_BEHIND + 1, 0, "", false}, {-1, 0, "", false},
     };
     for (int i = 0; i < (int)(sizeof m / sizeof *m); i++) {
         CoopSharedInv e = {.kind = COOP_SINV_GROUP, .orb_delta = (int8_t)m[i].what, .delta = m[i].v};
@@ -243,16 +245,18 @@ static void frame(void) {  // (sharedinv_frame, in short; one frame is 50 ms)
         int32_t d = bag[i] - prev_of(things[i]);
         if (d) say(COOP_SINV_ITEM, things[i], d), prev_set(things[i], bag[i]);
     }
-    if (sinv.prev_rupees < 0) sinv.prev_rupees = wallet, sinv.rupees_was_on = true;
+    sinv.rupees_was_on = true;
+    if (sinv.prev_rupees < 0) sinv.prev_rupees = wallet;
     else if (wallet != sinv.prev_rupees) say(COOP_SINV_RUPEE_DELTA, NULL, wallet - sinv.prev_rupees), sinv.prev_rupees = wallet;
     if (sinv_peer_sessions(sinv.inv_peer_sess)) sinv.sync_req = sinv.want_snap = true;  // (asked a frame later, as the game does)
     if (sinv_peer_sessions(sinv.rupee_peer_sess)) say(COOP_SINV_RUPEE_FLOOR, NULL, wallet);
 }
+static int busy = -1;  // (in a menu: it reads nothing and says nothing)
 static void run(double s) {
     for (double t = 0; t < s; t += 0.05) {
         T += 50000000ull;
         for (int a = 0; a < PLAYERS; a++) for (int b = 0; b < PLAYERS; b++) if (sess[a] && sess[b] && (sess[0] || !a == !b)) if (sess[0]) heard[a][b] = T;
-        for (int p = 0; p < PLAYERS; p++) if (sess[p]) be(p), frame();
+        for (int p = 0; p < PLAYERS; p++) if (sess[p] && p != busy) be(p), frame();
     }
 }
 static void chest(int p, const char *flag) {
@@ -310,6 +314,41 @@ static void players(void) {
     run(20);
     be(0); CHECK(bag[2] == 5 && bag[3] == 4);
     be(1); CHECK(bag[2] == 5 && bag[3] == 4);
+
+    for (int k = 0; k < 3; k++) {  // somebody joined while it was away and does not know it: they do not take its old counts
+        meet(2);
+        leave(1), run(6);
+        start(2, (const int32_t[4]){0, 0, 0, 0}, 0);
+        run(20);
+        start(1, save0, 500);
+        busy = k ? 0 : -1;
+        run(k == 2 ? 6 : 2);
+        busy = -1;
+        run(30);
+        ALL(12, 0, 2, 0, 150);
+    }
+    for (int k = 0; k < 2; k++) {  // it loses the link before the group's list is there (same game, same pouch)
+        meet(2);
+        leave(1), run(6);
+        start(1, save0, 500);
+        if (k) busy = 0;
+        run(k ? 1 : 0.1);
+        be(0);
+        for (int i = 0; i < link_n[0]; i++) if (link_q[0][i].type != EV_WORLD) op_event(&link_q[0][i].e, link_q[0][i].from);
+        link_n[0] = 0;
+        be(1), sess[1] = 0, link_n[1] = 0;
+        busy = -1;
+        run(k ? 35 : 3);
+        be(1), sess[1] = 4242;
+        run(30);
+        ALL(12, 0, 2, 0, 150);
+        be(1), bag[2] += 1;  // and what it finds then counts for all, a lost link included
+        run(1), be(1), sess[1] = 0;
+        run(8);
+        be(1), sess[1] = 4343;
+        run(20);
+        ALL(12, 0, 3, 0, 150);
+    }
 
     meet(3);  // the list does not come through whole: asked again
     leave(1), run(6);

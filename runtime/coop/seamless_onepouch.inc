@@ -10,11 +10,14 @@
 //   knew that player with another tag do not take their counts, and send their own list and chests. A player who only
 //   lost the connection has the same tag: both kept playing, the counts are raised as before. So they are at a first
 //   meeting, and between players who all start from a save (nobody is "the group" for the first 10 s).
+//   Who starts keeps their pouch to themselves until everybody has answered (OP_ANSWER_NS at most), and who knew them says
+//   so to all (OP_BEHIND): a player who joined meanwhile took the old counts and passed them on.
 // Older versions drop these messages and do as before. SAVAGEWIND_COOP_ONEPOUCH=0: off.
 #include "../coop_onepouch.h"
 #define OP_BACK_NS 180000000000ull   // the counts of who comes back are not taken for so long, or until OP_DONE
 #define OP_SETTLE_NS 10000000000ull
 #define OP_PART_NS 15000000000ull
+#define OP_ANSWER_NS 8000000000ull
 #define OP_OWN_NS 180000000000ull    // a save played on alone for so long (its load too) is not just an older one
 static bool op_switch(void) {
     static int on = -1;
@@ -25,7 +28,7 @@ static const char *sid_uid_of(int slot);  // (seamless_identity.inc)
 static void sid_load(void);
 static uint64_t sid_seed(void);
 static OpSeen op_seen;
-static struct { uint64_t id, tag, session, back_ns; bool send, flags; int flag_pos; } op_peer[COOP_MAX_PLAYERS];
+static struct { uint64_t id, tag, session, back_ns; bool send, flags, tell; int flag_pos; } op_peer[COOP_MAX_PLAYERS];
 static struct {
     int to, pos, dish_pos;  // to -1: nothing on its way
     int n, dish_n;
@@ -46,8 +49,10 @@ static struct {
 } op_in = {.from = -1};
 static struct {
     uint64_t tag, had, born_ns, meet_ns, off_ns, sess[COOP_MAX_PLAYERS];  // had: the tag whose list came
+    uint64_t asked_ns, behind_ns;                                // behind: the group's list is to come, ours stays here
+    uint32_t answers;
     int here, tries;                                             // here: OP_HERE to say, 1: and asks theirs, 2: an answer
-    bool settled, done_say;
+    bool settled, done_say, answer;
 } op_me;
 static bool op_load;    // a save we chose is loading
 static bool op_keep;    // it was, and the group's pouch comes back after it, whoever is still there
@@ -71,6 +76,7 @@ static bool op_say_tag(int to, int what, int32_t v, uint64_t tag) {
 // Our pouch is a save's from here on, with nobody of the group there: it is another one for them.
 static void op_new_pouch(void) {
     op_me.tag = 0, op_me.settled = op_me.done_say = false, op_me.meet_ns = 0, op_me.born_ns = plat_now_ns();
+    op_me.asked_ns = op_me.behind_ns = 0, op_me.answers = 0, op_keep = false;
     if (!op_switch()) return;
     sinv.inv_was_on = false, sinv.prev_n = -1;  // (or the save's difference would go out as things used up)
     sinv.rupees_was_on = false, sinv.prev_rupees = -1;
@@ -95,6 +101,16 @@ static bool op_waiting(uint64_t now) {
     if (op_me.tries++ < 3) op_say_tag(-1, OP_AGAIN, 0, op_me.tag);
     return false;
 }
+// Nothing of our pouch goes out yet: we have just started and not everybody has said whether they knew us, or the group's
+// list is to come.
+static bool op_hold(uint64_t now) {
+    if (op_me.behind_ns && (op_me.had == op_me.tag || now - op_me.behind_ns >= OP_BACK_NS)) op_me.behind_ns = 0;
+    uint32_t there = coop_net_players(5.0);
+    op_me.answers &= there;
+    if (!there) return false;
+    if (op_me.behind_ns) return true;
+    return !op_me.settled && op_me.asked_ns && now - op_me.asked_ns < OP_ANSWER_NS && (there & ~op_me.answers);
+}
 // Before anything of our pouch is sent to somebody new. false: it has to wait.
 static bool op_told(uint64_t now) {
     sid_load();  // (once: free co-op reads it later)
@@ -109,13 +125,21 @@ static bool op_told(uint64_t now) {
         else if (now - op_me.meet_ns > OP_SETTLE_NS) op_me.settled = true;
     }
     const char *uid = sid_uid_of(coop_net_my_id());
-    if (!op_me.here || !uid || !uid[0]) return true;
+    if (!uid || !uid[0]) return true;
+    for (int p = 0; p < COOP_MAX_PLAYERS; p++)
+        if (op_peer[p].tell) {
+            if (!op_say_tag(-1, OP_BEHIND, 0, op_peer[p].tag)) return !there;
+            op_peer[p].tell = false;
+        }
+    if (!op_me.here) return !op_hold(now);
     char me[33];
     snprintf(me, sizeof me, "%016llx%016llx", (unsigned long long)op_id(uid), (unsigned long long)op_me.tag);
-    int32_t v = (op_me.here == 1 ? OP_ASK : 0) | (now - op_me.born_ns > OP_OWN_NS ? OP_OWN : 0);
+    int32_t v = (op_me.here == 1 ? OP_ASK : 0) | (now - op_me.born_ns > OP_OWN_NS ? OP_OWN : 0) |
+                (op_me.answer ? OP_ANS : 0);
     if (!op_say(-1, OP_HERE, v, me)) return !there;
-    op_me.here = 0;
-    return true;
+    if (op_me.here == 1) op_me.asked_ns = now;
+    op_me.here = 0, op_me.answer = false;
+    return !op_hold(now);
 }
 
 static void op_list_done(void) {
@@ -140,14 +164,29 @@ static void op_here_rx(const CoopSharedInv *ev, int origin, uint64_t now) {
     uint64_t id, tag, session = coop_net_player_session(origin);  // (0 on a guest for another guest)
     if (!op_hex(ev->name, 0, &id) || !op_hex(ev->name, 16, &tag)) return;
     if ((ev->delta & OP_ASK) && !op_me.here) op_me.here = 2;
-    bool back = op_seen_back(&op_seen, id, tag, now) && !(ev->delta & OP_OWN);
+    if (ev->delta & OP_ASK) op_me.answer = true;
+    if (ev->delta & OP_ANS) op_me.answers |= 1u << origin;
+    bool back = op_seen_back(&op_seen, id, tag, now);
+    if (back && (!op_me.settled || (ev->delta & OP_OWN))) op_seen_set(&op_seen, id, back = false);
     if (op_peer[origin].id != id || op_peer[origin].tag != tag) memset(&op_peer[origin], 0, sizeof op_peer[origin]);
     else if (!(ev->delta & OP_ASK)) return;
     op_peer[origin].id = id, op_peer[origin].tag = tag, op_peer[origin].session = session;
     op_peer[origin].flags = true, op_peer[origin].flag_pos = 0;
-    if (!back || !op_me.settled) return;
+    if (!back) return;
     LOG("[seamless] one pouch: player %d was here before and starts from a save: our pouch counts\n", origin);
-    op_peer[origin].send = true, op_peer[origin].back_ns = now;
+    op_peer[origin].send = op_peer[origin].tell = true, op_peer[origin].back_ns = now;
+}
+static void op_behind_rx(uint64_t tag, uint64_t now) {
+    if (tag == op_me.tag) {
+        if (op_me.had == tag) op_me.done_say = true;  // (we have the list since: they missed it)
+        else op_me.behind_ns = now;
+        return;
+    }
+    for (int p = 0; p < COOP_MAX_PLAYERS; p++) {
+        if (op_peer[p].tag != tag || op_peer[p].back_ns) continue;
+        op_peer[p].back_ns = now, op_seen_set(&op_seen, op_peer[p].id, true);
+        op_peer[p].send = op_me.settled && !op_me.behind_ns;
+    }
 }
 // true: this message ends here.
 static bool op_event(const CoopSharedInv *ev, int origin) {
@@ -157,12 +196,15 @@ static bool op_event(const CoopSharedInv *ev, int origin) {
     if (ev->kind != COOP_SINV_GROUP) return false;
     int what = ev->orb_delta;
     if (what == OP_HERE) op_here_rx(ev, origin, now);
-    else if (what == OP_DONE || what == OP_AGAIN) {
-        if (!op_hex(ev->name, 0, &tag) || op_peer[origin].tag != tag || !op_peer[origin].back_ns) return true;
-        if (what == OP_DONE) op_peer[origin].back_ns = 0, op_peer[origin].send = false;
+    else if (what == OP_BEHIND) {
+        if (op_hex(ev->name, 0, &tag)) op_behind_rx(tag, now);
+    } else if (what == OP_DONE || what == OP_AGAIN) {
+        if (!op_hex(ev->name, 0, &tag) || op_peer[origin].tag != tag) return true;
+        if (what == OP_DONE) op_peer[origin].back_ns = 0, op_peer[origin].send = false, op_seen_set(&op_seen, op_peer[origin].id, false);
+        else if (!op_peer[origin].back_ns) return true;
         else op_peer[origin].send = true, op_peer[origin].back_ns = now;
     } else if (what == OP_BEGIN) {
-        if (!op_hex(ev->name, 0, &tag) || tag != op_me.tag || op_me.had == tag || op_waiting(now)) return true;  // (another's, or one is enough)
+        if (!op_hex(ev->name, 0, &tag) || tag != op_me.tag || op_me.had == tag || (op_waiting(now) && origin != op_in.from)) return true;  // (another's, or one is enough)
         op_in.from = origin, op_in.ns = now, op_in.n = op_in.dish_n = op_in.wb.n = 0;
         op_in.want = ev->delta, op_in.rupees = -1;
         int w = 0;  // (what waited here is in that list already)
@@ -242,7 +284,8 @@ static bool op_frame(uint64_t now) {
         uint64_t session = coop_net_player_session(p);
         if (session && op_peer[p].session && session != op_peer[p].session && op_peer[p].tag)
             memset(&op_peer[p], 0, sizeof op_peer[p]);  // (somebody else, or the same one again: they say who first)
-        if (op_peer[p].send && (coop_net_players(5.0) >> p & 1) && !sinv.in_n && !sinv.dish_q_n && sinv.inv_was_on && sinv.prev_n >= 0) {
+        if (op_peer[p].send && (coop_net_players(5.0) >> p & 1) && !sinv.in_n && !sinv.dish_q_n && sinv.inv_was_on && sinv.prev_n >= 0 &&
+            (!shared_rupees_on() || sinv.rupees_was_on)) {
             op_peer[p].send = false;
             op_out.to = p, op_out.pos = op_out.dish_pos = op_out.n = 0;
             op_out.begun = op_out.rupees_sent = false, op_out.since_ns = now;
@@ -292,6 +335,7 @@ static void op_watch(void) {
 }
 // A save we chose is loading. true: we stay with the group's pouch and chests.
 static bool op_save_chosen(void) {
+    op_keep = false;  // (an earlier load's)
     op_load = op_loading() && sinv.inv_was_on && !hostsave_on() && coop_net_players(30.0);
     if (op_load) dbag_load_chosen();
     else if (!op_me.settled) op_me.born_ns = plat_now_ns();  // (the first save of this game, read with the others there already)

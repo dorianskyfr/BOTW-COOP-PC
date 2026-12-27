@@ -1825,7 +1825,7 @@ static void enemies_frame(Cpu *c) {
                     !strcmp(shown, e->playing) && sw_on_c(DEAFAI, &deafai_c)) {
                     stop_anim(c, e->actor, 0);
                     LOG("[coop] enemy %s %u released mirrored %s after local hit\n", e->name, e->hash, shown);
-                } else {
+                } else if (!awake) {
                     enemy_wake(c, e);
                 }
                 LOG("[coop] enemy %s %u: this side runs it now (AI on)%s%s\n", e->name, e->hash,

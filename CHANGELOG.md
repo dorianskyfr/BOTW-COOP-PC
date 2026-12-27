@@ -12,7 +12,8 @@
   used. The group's pouch stays, the session's chests stay open, what was bought once stays bought.
 - Shared inventory: a player whose game crashed and starts from an older save gets the group's pouch. Things sold or eaten
   came back for everybody, and the session's chests gave their content again. After a lost connection the pouches are put
-  together as before. `SAVAGEWIND_COOP_ONEPOUCH=0`: off. Tests: `tests/test_seamless_onepouch.c`.
+  together as before. Also when a third player joined meanwhile, or when the link is lost before the whole pouch came.
+  `SAVAGEWIND_COOP_ONEPOUCH=0`: off. Tests: `tests/test_seamless_onepouch.c`.
 
 ### 0.9.0-beta.12 (pre-release, 2026-12-26; protocol 246)
 
