@@ -40,7 +40,7 @@ static int takes(void) {
     bad += ss_take_theirs(&s, 77, 1 * S, 1, 0, false, &name) != SS_TAKE_THEIRS;    // (not ours: theirs)
     bad += ss_take_theirs(&s, 0, 1 * S, 1, 0, false, &name) != SS_TAKE_THEIRS;
     ss_take_note(&s, 77, "Item_Fruit_A", 100 * S);
-    bad += ss_take_theirs(&s, 77, 104 * S, 1, 0, false, &name) != SS_TAKE_THEIRS;  // (long ago: it grew again)
+    bad += ss_take_theirs(&s, 77, 111 * S, 1, 0, false, &name) != SS_TAKE_THEIRS;  // (long ago: it grew again)
     for (uint32_t h = 1; h <= SS_TAKES + 1; h++) ss_take_note(&s, h, "x", (200 + h) * S / 10);
     bad += ss_take_theirs(&s, SS_TAKES + 1, (201 + SS_TAKES) * S / 10, 1, 0, false, &name) != SS_TAKE_GIVE;
     return bad;
@@ -67,6 +67,36 @@ static int pouches(void) {
     }
     return bad + (ss_base_moved(3, 4, 5) != 4) + (ss_base_moved(0, 0, 0) != 0) + (ss_base_moved(1, 3, 1) != 0) + (ss_base_moved(2, -1, 5) != 5);
 }
+// `n` players share a count of 100; each uses up `use` and one finds 5, heard of in a different order by each. The counts
+// left are the same, and nobody has less than without the rule.
+static int shorts(int n, int use) {
+    struct SsShorts q[3] = {0};
+    int32_t have[3], cut[3];
+    char name[64];
+    int bad = 0;
+    for (int i = 0; i < n; i++) {
+        have[i] = 100 - use + (i == 0 ? 5 : 0);  // (own use, and the find of the first)
+        ss_short_move(&q[i], "Item_Fruit_A", 100, 0, 1 * S);
+        for (int j = 0; j < n; j++)
+            for (int k = 0; j != i && k < 2; k++) {
+                int32_t d = k ? (j ? 0 : 5) : -use;
+                ss_short_move(&q[i], "Item_Fruit_A", have[i], d, 2 * S);
+                have[i] = have[i] + d > 0 ? have[i] + d : 0;
+            }
+        cut[i] = have[i];
+    }
+    for (int i = 0; i < n; i++) {
+        if (ss_short_due(&q[i], 2 * S + SS_SHORT_NS - 1, name)) bad++;  // (not before it is quiet)
+        if (!ss_short_due(&q[i], 2 * S + SS_SHORT_NS, name)) continue;
+        if (strcmp(name, "Item_Fruit_A") || ss_short_due(&q[i], 9 * S, name)) bad++;
+        for (int j = 0; j < n; j++)
+            if (have[j] < cut[i]) have[j] = cut[i];
+    }
+    for (int i = 0; i < n; i++) bad += have[i] != have[0] || have[i] < cut[i];
+    if (use == 80 && n == 2 && cut[0] == cut[1]) bad++;  // (the case the rule is for)
+    if (use == 10 && cut[0] != 105 - 10 * n) bad++;      // (enough for all: nothing to tell)
+    return bad;
+}
 int main(void) {
     int bad = 0;
     for (int a = 0; a < 8; a++)
@@ -84,6 +114,22 @@ int main(void) {
     for (int i = 0; i < 3; i++) first = ss_race_first(first, o[i]);
     bad += first != 0 || ss_race_first(3, -1) != 3 || ss_race_keep(1, first, false);
     bad += pouches();
+    {   // (a rise explains a thing still there at once, or as long as its window stays open)
+        uint64_t open = 0;
+        bad += ss_rise_end(0, 5 * S) != 0 || ss_rise_end(10 * S, 0) != 10 * S + SS_RISE_NS;
+        ss_rise_look(10 * S, &open, true, 14 * S);  // (a window opened much later: not its own)
+        bad += open != 0;
+        for (uint64_t t = 101; t <= 180; t += 2) ss_rise_look(10 * S, &open, true, t * S / 10);
+        ss_rise_look(10 * S, &open, false, 18 * S);
+        bad += open != 179 * S / 10 || ss_rise_end(10 * S, open) != 179 * S / 10 + SS_RISE_NS;
+    }
+    bad += shorts(2, 80) + shorts(3, 80) + shorts(2, 10) + shorts(3, 10);
+    {
+        struct SsShorts q = {0};
+        char name[64];
+        ss_short_move(&q, "a", 5, -5, S), ss_short_move(&q, "a", -1, -5, S);  // (just enough; unknown)
+        bad += ss_short_due(&q, 99 * S, name);
+    }
     bad += ss_since(5, 6) != 0 || ss_since(6, 5) != 1;
     bad += ss_dying(true, false, false, 12) || ss_dying(true, true, true, 12);  // (alive; back from a death)
     bad += !ss_dying(true, true, false, 12) || !ss_dying(false, false, false, 0) || !ss_dying(true, false, false, 0);

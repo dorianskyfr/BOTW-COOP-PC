@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 static bool ss_race_keep(int me, int other, bool host) {
     if (me < 0 || other < 0 || me == other) return host;
     return me < other;
@@ -24,10 +25,10 @@ static int ss_race_first(int known, int other) { return known < 0 || (other >= 0
 static uint64_t ss_since(uint64_t now, uint64_t then) { return now > then ? now - then : 0; }
 // The things we took a moment ago, by their HashId (a tree's fallen fruits). A partner says they took one too: nobody
 // raced (theirs), we keep ours, or ours goes back. Given back once, whoever else says so; kept known while it is ours.
-#define SS_TAKES 16
-#define SS_TAKE_NS 3000000000ull
+#define SS_TAKES 32
+#define SS_TAKE_NS 10000000000ull  // (a "new item" window may be read for a while; a caught fish comes back later than that)
 // c: what others said they took before we knew that we did: whichever comes first, the same one keeps it.
-#define SS_CLAIMS 8
+#define SS_CLAIMS 16
 struct SsTakes {
     struct { uint32_t hash; uint64_t ns; char name[32]; bool given; } t[SS_TAKES];
     struct { uint32_t hash; uint64_t ns; int other; } c[SS_CLAIMS];
@@ -77,4 +78,46 @@ static int ss_take_theirs(struct SsTakes *s, uint32_t hash, uint64_t now, int me
     }
     if (hash) ss_take_claim(s, hash, now, other);
     return SS_TAKE_THEIRS;
+}
+
+// The pouch rose while a thing at hand is still there. The first of a kind shows its "new item" window, and the thing stays as
+// long as that: the rise can be that thing. Without a window it goes at once, so an older rise came from somewhere else (a
+// chest, something on the ground).
+#define SS_RISE_NS 1500000000ull
+static uint64_t ss_rise_end(uint64_t rose_ns, uint64_t open_ns) {
+    return !rose_ns ? 0 : (open_ns > rose_ns ? open_ns : rose_ns) + SS_RISE_NS;
+}
+// At each look: open_ns goes on as long as the window that came with the rise stays open.
+static void ss_rise_look(uint64_t rose_ns, uint64_t *open_ns, bool open, uint64_t now) {
+    if (open && now <= ss_rise_end(rose_ns, *open_ns)) *open_ns = now;
+}
+
+// A shared count cannot go below nothing: two players who use up the last ones at once are each asked for more than is left.
+// What is cut off there differs with the order in which each hears of it, and the pouches stayed different (100 rupees, two
+// buys of 80 and 5 found: 0 here, 5 there). Whoever had to cut tells their count once nothing has moved for a while, and
+// everybody below is raised to it. Nobody loses anything by it.
+#define SS_SHORTS 16
+#define SS_SHORT_NS 3000000000ull
+struct SsShorts { struct { char name[64]; uint64_t ns; } s[SS_SHORTS]; };
+// `name` moves by `delta` from `had`: noted if that is more than there is, and what is noted waits again.
+static void ss_short_move(struct SsShorts *q, const char *name, int32_t had, int32_t delta, uint64_t now) {
+    int at = -1, use = 0;
+    for (int i = 0; i < SS_SHORTS; i++) {
+        if (q->s[i].name[0] && !strcmp(q->s[i].name, name)) at = i;
+        if (!q->s[i].name[0]) use = i;
+        else if (q->s[use].name[0] && q->s[i].ns < q->s[use].ns) use = i;
+    }
+    if (at < 0 && (had < 0 || had + delta >= 0)) return;
+    if (at < 0) snprintf(q->s[at = use].name, sizeof q->s[0].name, "%s", name);
+    q->s[at].ns = now;
+}
+// The next count to tell (taken off the list).
+static bool ss_short_due(struct SsShorts *q, uint64_t now, char name[64]) {
+    for (int i = 0; i < SS_SHORTS; i++)
+        if (q->s[i].name[0] && ss_since(now, q->s[i].ns) >= SS_SHORT_NS) {
+            memcpy(name, q->s[i].name, sizeof q->s[i].name);
+            q->s[i].name[0] = 0;
+            return true;
+        }
+    return false;
 }

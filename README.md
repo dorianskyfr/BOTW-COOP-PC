@@ -25,7 +25,7 @@ Chaque joueur doit disposer de Windows 10 ou 11 en 64 bits, d’une carte graphi
 
 Pour une nouvelle aventure, passez l’introduction ensemble et restez proches jusqu’à la paravoile. Pour reprendre plus tard, l’hôte rouvre la même aventure.
 
-[Installation pas à pas](docs/GUIDE_DEMARRAGE.md) · [Essai sur deux PC](docs/DEUX_PC.md) · [Toutes les versions](https://github.com/dorianskyfr/BOTW-COOP-PC/releases)
+[Installation pas à pas](docs/GUIDE_DEMARRAGE.md) · [Dépannage](docs/DEPANNAGE.md) · [Essai sur deux PC](docs/DEUX_PC.md) · [Toutes les versions](https://github.com/dorianskyfr/BOTW-COOP-PC/releases)
 
 ## Ce que vous partagez
 

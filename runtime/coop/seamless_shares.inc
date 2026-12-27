@@ -198,6 +198,7 @@ static bool sp_twin_on(const EvWorld *w) {
     if (!w->hashid || !sp_on()) return false;
     if (!onetake_on()) return strstr(w->flag, "_TBox_") && (shared_inv_on() || shared_rupees_on());
     if (strstr(w->flag, "_TBox_")) return shared_inv_on() || shared_rupees_on() || enemyloot_on();
+    if (strstr(w->flag, "_Npc_HiddenKorok")) return shared_inv_on();  // (its scene played for each of us: a seed each)
     return (shared_inv_on() || enemyloot_on()) && (strstr(w->flag, "_Item_") || strstr(w->flag, "_Weapon_"));
 }
 // (what exists once: with unique loot alone, orbs, seeds and key items are still everybody's)

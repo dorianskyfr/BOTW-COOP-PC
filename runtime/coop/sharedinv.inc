@@ -397,6 +397,12 @@ static bool invflush_on(void) {
     static int on = -1;
     return sw_on_c(INVFLUSH, &on);
 }
+// (Seamless, INVSHORT) Counts cut off at nothing: seamless_race.h. SAVAGEWIND_COOP_INVSHORT=0: off.
+static struct SsShorts sinv_short;
+static void sinv_short_move(const char *name, int32_t had, int32_t delta) {
+    static int on = -1;
+    if (sw_on_c(INVSHORT, &on)) ss_short_move(&sinv_short, name, had, delta, plat_now_ns());
+}
 static void sharedinv_dish_resync(void) {
     int n = sinv_dish_read(sinv.dish_base);
     if (n < 0) return;
@@ -778,15 +784,18 @@ static void sinv_apply_pouch(Cpu *c, const CoopSharedInv *ev) {
         if (ok) cur[i] = want[i];
     }
     memcpy(sinv.prev_pouch, cur, sizeof cur);
+    int32_t had = pouch_count_of("Obj_KorokNuts");
     if (ev->orb_delta < 0 && !shared_inv_on()) {
-        int32_t had = pouch_count_of("Obj_KorokNuts");
         sinv_pouch_remove(c, "Obj_KorokNuts", -ev->orb_delta);
         int32_t now_has = pouch_count_of("Obj_KorokNuts");
-        sinv_sync_other_baselines("Obj_KorokNuts", now_has);
+        sinv_partner_moved("Obj_KorokNuts", had, now_has);
         LOG("[coop] sharedinv: paid %d Korok Seeds for the partner's Hestu slot (pouch %d -> %d)\n", -ev->orb_delta,
             had, now_has);
     }
-    sinv.prev_seeds = pouch_count_of("Obj_KorokNuts"), sinv.seed_drop = 0;
+    int32_t seeds = pouch_count_of("Obj_KorokNuts");
+    // (Seamless: the ones we gave Hestu just now, our own slot still to come, stay to be told)
+    if (invflush_on() && !shared_inv_on() && sinv.prev_seeds >= 0) sinv.prev_seeds = ss_base_moved(sinv.prev_seeds, had, seeds);
+    else sinv.prev_seeds = seeds, sinv.seed_drop = 0;
 }
 // (POUCHSHARE) the local poll: a rise of any pouch size goes to the partners
 static void sinv_pouch_poll(uint64_t now, bool inv_on) {
@@ -929,7 +938,22 @@ static void sinv_rupee_send_local(int32_t rupee) {
         if (coop_sharedinv_ok(&ev)) sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev) && sent;
     }
     LOG("[coop] sharedinv: local rupees %+d (%d -> %d): %s\n", d, sinv.prev_rupees, rupee, sent ? "sent" : "not sent");
+    sinv_short_move("rupees", sinv.prev_rupees, 0);
     sinv.prev_rupees = rupee;
+}
+// (INVSHORT) one count a frame, to everybody. Weapons and armor have their own rules: not these.
+static void sinv_short_tell(uint64_t now) {
+    char name[64];
+    if (!ss_short_due(&sinv_short, now, name)) return;
+    bool rupees = !strcmp(name, "rupees");
+    int32_t n = 0;
+    if (rupees ? !shared_rupees_on() || !sinv_rupee_now(&n) : !shared_inv_on() || (n = pouch_count_of(name)) <= 0) return;
+    if (!rupees && (wb_weapon(name) || !strncmp(name, "Armor_", 6))) return;
+    CoopSharedInv ev = {.kind = rupees ? COOP_SINV_RUPEE_FLOOR : COOP_SINV_ITEM_FLOOR, .delta = n > 999 && !rupees ? 999 : n};
+    if (!rupees) snprintf(ev.name, sizeof ev.name, "%s", name);
+    if (!coop_sharedinv_ok(&ev)) return;
+    bool sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev);
+    LOG("[coop] sharedinv: used up by several at once, %s is %d for all: %s\n", name, n, sent ? "sent" : "not sent");
 }
 
 static void sinv_apply_rupee(Cpu *c, const CoopSharedInv *ev) {
@@ -942,6 +966,7 @@ static void sinv_apply_rupee(Cpu *c, const CoopSharedInv *ev) {
         int32_t want = before;
         if (ev->kind == COOP_SINV_RUPEE_DELTA) want = before + ev->delta;
         else if (before < ev->delta) want = ev->delta;  // (floor: never take rupees away)
+        if (ev->kind == COOP_SINV_RUPEE_DELTA) sinv_short_move("rupees", before, ev->delta);
         if (want < 0) want = 0;
         if (want > 999999) want = 999999;
         if (want == before) {
@@ -1094,6 +1119,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
                 !(ev->delta > 0 && sinv_twin_item(ev->name))) {  // (#39: orb gains wait for the unpaused pairing)
                 int32_t had = pouch_count_of(ev->name);
                 if (sinv_try_paused_stack_edit(c, ev->name, ev->delta)) {
+                    sinv_short_move(ev->name, had, ev->delta);
                     int32_t now_has = pouch_count_of(ev->name);
                     sinv_partner_moved(ev->name, had, now_has), takes_given(ev->name, now_has - had);
                     LOG("[coop] sharedinv: live-paused %s %+d (pouch %d -> %d)\n", ev->name, ev->delta, had, now_has);
@@ -1134,6 +1160,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
             if (delta < 0 && now_has > 0 && now_has > had + delta && armor_lose_worn(c, ev->name, now)) now_has = pouch_count_of(ev->name);
             if (delta > 0 && now_has > had) armor_gained(c, ev->name, now);
             sinv_partner_moved(ev->name, had, now_has), takes_given(ev->name, now_has - had);
+            sinv_short_move(ev->name, had, delta);
             if (delta > 0 && now_has > had && pickup_toast_on() && getdemo_mode() >= 0)
                 getdemo_push(ev->name);
             LOG("[coop] sharedinv: applied %s %+d (pouch %d -> %d)\n", ev->name, delta, had, now_has);
@@ -1176,6 +1203,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
             int32_t cur_stam = (int32_t)lroundf(cur_stam_f);
             int32_t want_life = own_hearts(ev->delta, (int)ev->name[1] - 1, cur_life, sr_beast_hearts());  // (Seamless)
             int32_t want_stam = ev->val2 > cur_stam ? ev->val2 : cur_stam;
+            int32_t orbs0 = pouch_count_of("Obj_DungeonClearSeal");
             if (want_life != cur_life) {
                 bool ok = sinv_apply_hearts(c, want_life);
                 LOG("[coop] sharedinv: applied max hearts %d -> %d%s\n", cur_life, want_life, ok ? "" : " (failed)");
@@ -1190,7 +1218,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
                 int32_t had_orbs = pouch_count_of("Obj_DungeonClearSeal");
                 sinv_pouch_remove(c, "Obj_DungeonClearSeal", -ev->orb_delta);
                 int32_t now_orbs = pouch_count_of("Obj_DungeonClearSeal");
-                sinv_sync_other_baselines("Obj_DungeonClearSeal", now_orbs);
+                sinv_partner_moved("Obj_DungeonClearSeal", had_orbs, now_orbs);
                 LOG("[coop] sharedinv: deducted %d spirit orbs for shared upgrade (pouch %d -> %d)\n",
                     -ev->orb_delta, had_orbs, now_orbs);
             }
@@ -1198,7 +1226,9 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
             bool rising = sinv.prev_life && cur_life > sinv.prev_life && want_life - cur_life + sinv.prev_life >= 12;
             sinv.prev_life = rising ? sinv.prev_life + want_life - cur_life : want_life;
             sinv.prev_stam = want_stam;
-            sinv.prev_orbs = pouch_count_of("Obj_DungeonClearSeal");
+            // (Seamless: the ones we just gave the statue stay to be told)
+            int32_t orbs1 = pouch_count_of("Obj_DungeonClearSeal");
+            sinv.prev_orbs = invflush_on() && !shared_inv_on() && sinv.prev_orbs >= 0 ? ss_base_moved(sinv.prev_orbs, orbs0, orbs1) : orbs1;
         }
     }
 }
@@ -1815,6 +1845,7 @@ static void sinv_inv_poll(Cpu *c, uint64_t now) {
                         if (!d) continue;
                     }
                     if (d < 0) sinv_twin_spent(cur[i].name);
+                    sinv_short_move(cur[i].name, before, 0);
                     if (d > 999) d = 999;
                     if (d < -999) d = -999;
                     CoopSharedInv ev = {0};
@@ -1835,6 +1866,7 @@ static void sinv_inv_poll(Cpu *c, uint64_t now) {
                     if (found || sinv.prev[j].count <= 0) continue;
                     int32_t d = -sinv.prev[j].count;
                     sinv_twin_spent(sinv.prev[j].name);
+                    sinv_short_move(sinv.prev[j].name, 0, 0);
                     if (d < -999) d = -999;
                     CoopSharedInv ev = {0};
                     ev.kind = COOP_SINV_ITEM;
@@ -2023,6 +2055,8 @@ static void sharedinv_frame(Cpu *c) {
             }
         }
     }
+
+    sinv_short_tell(now);
 
     // 4. (108) Cooked dishes (the host's Shared inventory option covers them too)
     if (!shared_dish_on()) {

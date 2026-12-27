@@ -1196,6 +1196,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         // (KOROKOWN, korok.inc) our own copy of this Korok is out with its found scene: that scene gives our seed
         if (w.hashid && korok_share_hold(c, &w)) {
             peer_world_taken = false;
+            sp_chest_theirs(&w, seamless_ev_origin);  // (Seamless: one pouch, one seed)
             return;
         }
         // (Seamless: a quest step while we are in a menu or a fight waits with its reward, in the journal's queue)

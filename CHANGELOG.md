@@ -8,6 +8,13 @@
   is one. Each kept theirs. `SAVAGEWIND_COOP_ONETAKE=0`: off. Tests: `tests/test_seamless_race.c`.
 - Shared inventory: two players who take or use the same kind of thing within a quarter of a second end with the same pouch.
   The change of one of them was never told. `SAVAGEWIND_COOP_INVFLUSH=0`: off.
+- Shared inventory and Share rupees: players who use up the last ones at the same moment end with the same count. One had 5
+  apples left, the others 0. `SAVAGEWIND_COOP_INVSHORT=0`: off.
+- Shared inventory: a Korok found by several players at once gives one seed, not one per player.
+- Shared progression without a shared pouch: orbs we give to a statue, or seeds to Hestu, are told to the others even when a
+  partner's change arrives at that moment. (Not replayed in the game.)
+- The co-op costs about half as much per frame: 0.4 ms instead of 0.8 with two games on one PC. Every read of a game flag looked
+  through 42 000 of them. `SAVAGEWIND_COOP_FLAGIDX=0`: off. Tests: `tests/test_seamless_flagidx.c`.
 - A sword and shield that fall from a dying player's hands are not copied to the partner any more.
   `SAVAGEWIND_COOP_DEATHDROP=0`: off.
 - A bundle of arrows two players take at once is given back by one of them.

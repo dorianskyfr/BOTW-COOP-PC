@@ -40,3 +40,13 @@ Le rapport reste sur votre PC. Relisez-le, puis joignez-le vous-même. N'envoyez
 19. A clique « Bloquer ». Attendu : B est refusé. A le débloque ensuite page « Mes aventures ».
 20. A clique « Copier maintenant », joue un peu, puis quitte la partie, ferme le jeu et fait « Revenir à une copie… ». Attendu : le monde et les deux personnages reviennent ensemble.
 21. Facultatif : une partie de 1 heure. Notez les coupures et les ralentissements.
+
+## Ce que seuls de vrais joueurs peuvent confirmer
+
+Tout ceci n'a été vu qu'à plusieurs jeux sur un seul PC, avec une ligne lente simulée.
+
+22. Au même arbre, prenez **la même** pomme au même moment, cinq fois. Attendu : en mode classique, une chacun ; avec le sac commun, une seule en plus. Notez le compte avant et après.
+23. Avec le sac commun, cueillez tous les deux sans vous attendre pendant 5 minutes. Attendu : à la fin, vos deux sacs sont identiques.
+24. Pendant un combat, B coupe son réseau 30 secondes. Attendu : le combat reprend, l'ennemi n'a pas retrouvé sa vie.
+25. À trois joueurs ou plus : refaites les étapes 10, 11 et 22. Notez le nombre de joueurs, la carte graphique de chacun et les images par seconde.
+26. Une Créature divine du début à la fin à deux, chacun chez soi. Notez toute scène vue par un seul joueur.

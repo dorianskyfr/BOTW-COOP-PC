@@ -1116,7 +1116,7 @@ static void test_s8_one_pouch(void) {
     printf("PASS test_s8_one_pouch\n");
 }
 // s16 (ONETAKE): the same placed thing taken by two at once. Shared pouch or unique loot: once in all, the higher number's
-// goes back. Classic: each keeps their share. A Korok's seed and an orb are everybody's in unique loot.
+// goes back. Classic: each keeps their share. A Korok's seed: once with a shared pouch, one each in unique loot.
 static void test_s16_one_take(void) {
     static const char *const flags[] = {"MainField_Item_Mushroom_E_501", "MainField_Weapon_Sword_004_501", CHEST, "MainField_Npc_HiddenKorok_501"};
     static const char *const names[] = {"Item_Mushroom_E", "Weapon_Sword_004", "Item_Ore_A", "Obj_KorokNuts"};
@@ -1136,7 +1136,7 @@ static void test_s16_one_take(void) {
                 send_peer_world_item(&cpu, origin, flags[f], 501, names[f], 1);
                 send_peer_world_item(&cpu, origin, flags[f], 501, names[f], 1);
                 shares_frames(&cpu);
-                assert(fake_pouch_get(names[f]) == (mode && f < 3 && origin < 2 ? 1 : 2));
+                assert(fake_pouch_get(names[f]) == ((f < 3 ? mode : mode == 1) && origin < 2 ? 1 : 2));
             }
     reset_env();
     printf("PASS test_s16_one_take\n");

@@ -2496,14 +2496,35 @@ static void fruit_took(Cpu *c, uint32_t hash, const char *name, uint64_t now) {
     int other;
     if (ss_take_claimed(&fruit_takes, hash, now, &other)) fruit_race(c, hash, other, now);
 }
-static struct { char name[32]; int32_t count; uint64_t rose_ns; } fruit_has[8];  // (how many of each kind near us our pouch had)
+// How many of each kind near us our pouch had; rose_n more came at rose_ns that no fruit explains yet, at: the one our Link was
+// at then (two of a kind side by side: the partner's is not ours).
+static struct { char name[32]; int32_t count, rose_n; uint64_t rose_ns, open_ns; uint32_t at; } fruit_has[8];
+static bool event_running(void);  // (beast.inc)
+static uint32_t fruit_nearest(const char *name) {
+    float best = FRUIT_TAKE_M;
+    uint32_t hash = 0;
+    for (int i = 0; i < fruit_hang_n + FRUIT_LIVE; i++) {
+        struct FruitLive *l = i < fruit_hang_n ? NULL : &fruit_live[i - fruit_hang_n];
+        uint64_t a = l ? l->actor : fruit_hang[i].actor;
+        if (!in_guest(a) || strcmp(l ? l->name : fruit_hang[i].name, name) || (l && !l->hash)) continue;
+        float at[3] = {LDF32(a + ACTOR_MTX + 12), LDF32(a + ACTOR_MTX + 28), LDF32(a + ACTOR_MTX + 44)};
+        float d = dist3(l ? l->last : at, tree_me);
+        if (d < best) best = d, hash = l ? l->hash : fruit_hang[i].hash;
+    }
+    return hash;
+}
 static void fruit_has_look(const char *name, uint64_t now) {
     int k = 0;
     while (k < 8 && fruit_has[k].name[0] && strcmp(fruit_has[k].name, name)) k++;
     if (k == 8) return;
     int32_t n = pouch_count_of(name);
     if (!fruit_has[k].name[0]) snprintf(fruit_has[k].name, sizeof fruit_has[k].name, "%s", name);
-    else if (n > fruit_has[k].count) fruit_has[k].rose_ns = now;
+    else if (n > fruit_has[k].count) {
+        if (!fruit_has[k].rose_ns || ss_since(now, fruit_has[k].rose_ns) > SS_TAKE_NS) fruit_has[k].rose_n = 0;
+        fruit_has[k].rose_n += n - fruit_has[k].count, fruit_has[k].rose_ns = now, fruit_has[k].open_ns = 0;
+        fruit_has[k].at = fruit_nearest(name);
+    }
+    ss_rise_look(fruit_has[k].rose_ns, &fruit_has[k].open_ns, event_running() || local_paused(), now);
     fruit_has[k].count = n;
 }
 // late: we deleted it, a partner having taken it, but our Link's hand was on it: one more of its name that nothing else
@@ -2527,7 +2548,7 @@ static bool fruit_off_live(const struct FruitLive *e, uint64_t now) {  // (it we
 }
 static void fruit_has_took(const char *name) {  // (that one was told already)
     for (int j = 0; j < 8; j++)
-        if (!strcmp(fruit_has[j].name, name)) fruit_has[j].rose_ns = 0;
+        if (!strcmp(fruit_has[j].name, name) && --fruit_has[j].rose_n <= 0) fruit_has[j].rose_ns = 0, fruit_has[j].rose_n = 0;
 }
 static void fruit_off_tick(Cpu *c, uint64_t now) {
     for (int k = 0; k < fruit_hang_n; k++) {
@@ -2551,10 +2572,12 @@ static void fruit_off_tick(Cpu *c, uint64_t now) {
     for (int k = 0; k < 8; k++) {
         if (!fruit_off[k].hash) continue;
         for (int j = 0; j < 8; j++) {
-            if (strcmp(fruit_has[j].name, fruit_off[k].name) || !fruit_has[j].rose_ns ||
-                fruit_has[j].rose_ns + FRUIT_OFF_NS < fruit_off[k].ns ||
-                (fruit_off[k].late && ss_since(now, fruit_has[j].rose_ns) < FRUIT_LATE_NS)) continue;
-            fruit_has[j].rose_ns = 0;  // (one fruit each)
+            if (strcmp(fruit_has[j].name, fruit_off[k].name) || !fruit_has[j].rose_ns) continue;
+            bool at_it = fruit_has[j].at == fruit_off[k].hash && fruit_off[k].ns <= ss_rise_end(fruit_has[j].rose_ns, fruit_has[j].open_ns);
+            bool then = fruit_has[j].rose_ns + FRUIT_OFF_NS >= fruit_off[k].ns;
+            if (fruit_off[k].late) then = fruit_has[j].rose_ns >= fruit_off[k].ns && ss_since(now, fruit_has[j].rose_ns) >= FRUIT_LATE_NS;
+            if (!at_it && !then) continue;
+            fruit_has_took(fruit_off[k].name);  // (one fruit each)
             LOG("[seamless] fruit: %s %u picked off its branch here%s\n", fruit_off[k].name, fruit_off[k].hash,
                 fruit_one() ? ": gone for the others too" : ": our share");
             CoopFruit t = {0};

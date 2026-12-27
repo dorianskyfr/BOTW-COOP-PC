@@ -40,3 +40,6 @@ L'introduction démarre toute seule chez les deux joueurs. Lancez vos jeux l'un 
 
 ## Reprendre plus tard
 L'hôte rouvre la même aventure. Le code reste le même. Les invités cliquent « REJOINDRE » et retrouvent leur personnage.
+
+## Un problème ?
+Voir [Dépannage](DEPANNAGE.md), qui explique aussi comment désinstaller.

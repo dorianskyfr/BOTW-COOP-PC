@@ -81,6 +81,7 @@ static void op_new_pouch(void) {
     sinv.inv_was_on = false, sinv.prev_n = -1;  // (or the save's difference would go out as things used up)
     sinv.rupees_was_on = false, sinv.prev_rupees = -1;
     sinv.dish_base_have = false;
+    memset(&sinv_short, 0, sizeof sinv_short);
     sinv.snap_n = sinv.snap_pos = 0;
     memset(sinv.inv_peer_sess, 0, sizeof sinv.inv_peer_sess);  // (to be put together with theirs again)
     memset(sinv.rupee_peer_sess, 0, sizeof sinv.rupee_peer_sess);

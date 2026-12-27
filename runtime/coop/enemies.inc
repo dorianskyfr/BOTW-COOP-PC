@@ -61,7 +61,8 @@ static int walk_actors(Cpu *c, bool (*want)(const char *name), ActorFn fn, void 
         if (in_guest(a) && LD32(u + UNIT_ID) == LD32(a + PROC_ID) && LD8(a + PROC_STATE) != 3) {
             seen++;
             char name[64];
-            snprintf(name, sizeof name, "%.63s", (const char *)(uintptr_t)(a + 0x1c));
+            size_t len = strnlen((const char *)(uintptr_t)(a + 0x1c), 63);  // (Seamless: snprintf was half of this walk)
+            memcpy(name, (const void *)(uintptr_t)(a + 0x1c), len), name[len] = 0;
             uint64_t vt = LD64(a), isa = vt >= 0x7000000000ull && vt < 0x7100000000ull ? LD64(vt + 0x10) : 0;
             if ((!want || want(name)) && isa >= 0x7000000000ull && isa < 0x7003000000ull) {  // (main module code)
                 c->x[0] = a; c->x[1] = actor_type;

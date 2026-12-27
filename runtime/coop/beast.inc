@@ -63,20 +63,31 @@ static bool gdtq_put(const char *name, bool s32, int32_t val) {  // false: write
     return true;
 }
 
+// (Seamless, FLAGIDX) The flag of that name (its crc at +crc_at) in one of the store's lists, 0: none.
+#include "seamless_flagidx.h"
+static struct FlagIdx gdt_idx[2];  // bool, s32
+static uint64_t gdt_flag_find(struct FlagIdx *x, uint64_t ptrs, uint32_t count, uint32_t crc_at, uint32_t crc) {
+    static int on = -1;
+    bool known = sw_on_c(FLAGIDX, &on);
+    if (!in_guest(ptrs)) return 0;
+    uint32_t at = known ? fi_get(x, crc, ptrs, count) : FI_NONE;
+    if (at == FI_ABSENT) return 0;
+    uint64_t f = at != FI_NONE ? LD64(ptrs + 8ull * at) : 0;
+    if (in_guest(f) && LD32(f + crc_at) == crc) return f;
+    for (at = 0; at < count; at++)
+        if (in_guest(f = LD64(ptrs + 8ull * at)) && LD32(f + crc_at) == crc) break;
+    if (known) fi_put(x, crc, at < count ? at : FI_ABSENT, ptrs, count);
+    return at < count ? f : 0;
+}
 // A bool flag's value by name (-1: no such flag). Same store as world_flags: mgr+0xc00, bools count +0x08, ptrs +0x10.
 static int gdt_get_bool(const char *name) {
     uint64_t mgr = LD64(A_GDT_MGR), tp = in_guest(mgr) ? LD64(mgr + 0xc00) : 0;
     if (!in_guest(tp)) return -1;
     uint32_t count = LD32(tp + 0x08), crc = crc_of(name);
-    uint64_t ptrs = LD64(tp + 0x10);
-    for (uint32_t i = 0; i < count && i < FLAG_MAX && in_guest(ptrs); i++) {
-        uint64_t f = LD64(ptrs + 8ull * i);
-        if (in_guest(f) && LD32(f + 0xc) == crc) {
-            const struct GdtQ *q = gdtq_n ? gdtq_find(name, false) : NULL;
-            return q ? q->val : LD8(f + 0xb) & 1;
-        }
-    }
-    return -1;
+    uint64_t ptrs = LD64(tp + 0x10), f = gdt_flag_find(&gdt_idx[0], ptrs, count < FLAG_MAX ? count : FLAG_MAX, 0xc, crc);
+    if (!f) return -1;
+    const struct GdtQ *q = gdtq_n ? gdtq_find(name, false) : NULL;
+    return q ? q->val : LD8(f + 0xb) & 1;
 }
 // The s32 flags: count +0x18, ptrs +0x20 (FUN_7101138e00 indexes the s32 list there). The value offset inside a flag
 // object: GDT_S32_VALUE (found with `coop s32 <name>`, which logs the first bytes).
@@ -84,13 +95,8 @@ static int gdt_get_bool(const char *name) {
 static uint64_t gdt_s32_obj(const char *name) {
     uint64_t mgr = LD64(A_GDT_MGR), tp = in_guest(mgr) ? LD64(mgr + 0xc00) : 0;
     if (!in_guest(tp)) return 0;
-    uint32_t count = LD32(tp + 0x18), crc = crc_of(name);
-    uint64_t ptrs = LD64(tp + 0x20);
-    for (uint32_t i = 0; i < count && i < 20000 && in_guest(ptrs); i++) {
-        uint64_t f = LD64(ptrs + 8ull * i);
-        if (in_guest(f) && LD32(f + 0x1c) == crc) return f;
-    }
-    return 0;
+    uint32_t count = LD32(tp + 0x18);
+    return gdt_flag_find(&gdt_idx[1], LD64(tp + 0x20), count < 20000 ? count : 20000, 0x1c, crc_of(name));
 }
 static bool gdt_get_s32(const char *name, int32_t *out) {
     uint64_t f = gdt_s32_obj(name);

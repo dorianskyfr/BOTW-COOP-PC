@@ -15,6 +15,12 @@ Preuve : **vu** = essayé en jeu, à deux ou trois jeux sur un PC, avec des outi
 | Butin d'un ennemi | Chacun le sien | Un seul | Chacun le sien (code) | Le sac additionne | code |
 | Objet posé ou jeté par un joueur | Un seul, au premier ; solidité gardée | Pareil | Pareil (code) | Pareil | vu en classique |
 | Épée et bouclier d'un joueur qui meurt | Reviennent avec sa sauvegarde, jamais chez l'autre | Pareil | Pareil | Pareil | vu en classique |
+| Korogu trouvé ensemble | Une noix chacun | Une noix chacun (code) | Une noix chacun (code) | Une noix pour le groupe | [vu](evidence/2026-12-27_ramassage-simultane.md) |
+| Marchand | Chacun son marchand, son stock et ses rubis | Pareil | Pareil | Les achats vont au sac commun ; les rubis sont communs si l'hôte l'a choisi | vu avec sac et rubis communs |
+| Chevaux | Chacun les siens, sauvages ou dressés ; on voit celui que l'ami monte | Pareil | Pareil | Pareil | vu à deux |
+| Grandes Fées, relais, inventaire agrandi par Noïa | Chacun les siens | Pareil | Pareil | Les emplacements de Noïa sont communs | code |
+| Minerai cassé | Cassé pour tous, chacun ramasse ses pierres | Un seul butin (code) | Comme en classique (code) | Chacun ramasse les siennes, le sac additionne (code) | vu en classique |
+| Plats cuisinés | À celui qui cuisine | Pareil | Pareil | Au groupe | [vu](evidence/2026-12-27_ramassage-simultane.md) |
 | Deux joueurs prennent la même chose au même instant | Une chacun | Le plus petit numéro garde (l'hôte d'abord), l'autre rend | Une chacun | Une seule reste | vu |
 
 La viande et les butins comptés par joueur avec un sac commun sont la règle actuelle, pas un défaut : chaque joueur ramasse vraiment son propre objet.

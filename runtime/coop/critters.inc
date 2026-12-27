@@ -32,7 +32,7 @@ static bool critter_name(const char *n) {
         if (!strncmp(n + 7, kinds[i], strlen(kinds[i]))) return true;
     return false;
 }
-struct Critter { uint64_t actor, unit; uint32_t unit_id, hash; float pos[3]; int32_t life; bool seen; char item[24]; int32_t had; };
+struct Critter { uint64_t actor, unit; uint32_t unit_id, hash; float pos[3]; int32_t life; bool seen; char item[24]; int32_t had; uint64_t rose_ns, open_ns; };
 static struct Critter critters[CRITTER_MAX];
 static int critter_n;
 static struct { uint64_t actor; uint32_t unit_id; } critter_nohash[256];  // run-time critters (HashId 0): not asked again
@@ -53,6 +53,15 @@ static void critter_item(struct Critter *k, const char *name) {
     else if (!strncmp(name, "Animal_Fish_", 12)) snprintf(k->item, sizeof k->item, "Item_FishGet_%s", name + 12);
     if (k->item[0]) k->had = pouch_count_of(k->item);
 }
+// While it is there. (the first of a kind shows its "new item" window: the pouch has it, the actor stays for seconds)
+static bool event_running(void);  // (beast.inc)
+static void critter_pouch(struct Critter *k, uint64_t now) {
+    int32_t n = pouch_count_of(k->item);
+    if (n <= k->had) k->had = n, k->rose_ns = k->open_ns = 0;
+    else if (!k->rose_ns) k->rose_ns = now, k->open_ns = 0;
+    ss_rise_look(k->rose_ns, &k->open_ns, event_running() || local_paused(), now);
+    if (k->rose_ns && now > ss_rise_end(k->rose_ns, k->open_ns)) k->had = n, k->rose_ns = 0;  // (it was not this one)
+}
 static void critter_given(const char *name, int32_t d) {  // (from a partner's pouch: not caught by us)
     for (int i = 0; i < critter_n; i++)
         if (!strcmp(critters[i].item, name)) critters[i].had += d;
@@ -69,6 +78,8 @@ static bool critter_race(Cpu *c, uint32_t hash, int other, uint64_t now) {  // (
 static void critter_took(Cpu *c, const struct Critter *k, uint64_t now) {
     int other;
     ss_take_note(&critter_takes, k->hash, k->item, now);
+    for (int i = 0; i < critter_n; i++)  // (that one is not the next one's)
+        if (critters[i].hash != k->hash && !strcmp(critters[i].item, k->item)) critters[i].had++;
     if (fruit_one() && ss_take_claimed(&critter_takes, k->hash, now, &other)) critter_race(c, k->hash, other, now);
 }
 static bool critter_was_applied(uint32_t h) {
@@ -165,7 +176,7 @@ static void critters_frame(Cpu *c) {
         float p[3];
         actor_dist(k->actor, critter_me, p);
         memcpy(k->pos, p, 12);
-        if (k->item[0]) k->had = pouch_count_of(k->item);
+        if (k->item[0]) critter_pouch(k, now);
     }
 }
 
@@ -177,9 +188,16 @@ static void critter_ev(Cpu *c, const uint8_t *data, int len) {
     if (!coop_critter_ok(&e)) { LOG("[coop] critters: bad event dropped\n"); return; }
     char area[96];
     if (e.area != local_area(area, sizeof area)) return;
-    for (int i = 0; i < critter_n; i++) {  // (caught here too, since our last look)
+    for (int i = 0; i < critter_n; i++) {  // (caught here too, since our last look or with its window still open)
         struct Critter *k = &critters[i];
-        if (k->hash != e.hash || !k->actor || critter_alive(k) || dist3(k->pos, critter_me) >= CRITTER_CATCH_M || !critter_got(k)) continue;
+        if (k->hash != e.hash || !k->actor || dist3(k->pos, critter_me) >= CRITTER_CATCH_M || !critter_got(k)) continue;
+        bool other = false;  // (another of its kind is nearer to our hand, or went: that one is what we caught)
+        for (int j = 0; j < critter_n && !other; j++) {
+            const struct Critter *o = &critters[j];
+            float d = j == i || !o->actor || strcmp(o->item, k->item) ? 1e9f : dist3(o->pos, critter_me);
+            other = d < CRITTER_CATCH_M && critter_alive(k) && (!critter_alive(o) || d < dist3(k->pos, critter_me));
+        }
+        if (other) continue;
         critter_send(k, "caught", e.area);
         critter_took(c, k, plat_now_ns());
         k->actor = 0;

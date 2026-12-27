@@ -22,7 +22,7 @@ Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul j
 | Personnages non joueurs | Le joueur le plus proche ; de très près, chacun a le sien ; Sidon, Riju et Teba au combat : toujours chacun le sien | 20 m plus près, au plus toutes les 10 s | `npc.inc` |
 | Objets déplacés (Polaris, stase, caisses, boules) | Celui qui les tient ou les pousse | Sans nouvelles pendant 1,5 s, l'objet est libre. Deux joueurs ensemble : le dernier qui agit, puis le plus petit numéro | `objects.inc`, `../coop_net.c` |
 | Interrupteurs, torches | Tous : les appuis s'ajoutent | Relâché après 5 s sans nouvelles | `switches.inc` |
-| Plateformes et minuteries | L'hôte, sauf si un joueur les a déclenchées | Hôte absent : non vérifié | `water.inc`, `beast.inc` |
+| Plateformes et minuteries | L'hôte, sauf si un joueur les a déclenchées | Sans nouvelles de l'hôte pendant 5 s, chaque jeu reprend les siennes | `water.inc`, `beast.inc` |
 | Décor cassé, ennemis déjà morts | Celui qui casse ou tue ; les autres rattrapent | La Lune de sang remet à neuf | `gone.inc` |
 | Projectiles d'un ennemi | Le jeu qui fait bouger cet ennemi | Avec lui | `shots.inc` |
 | Coups entre joueurs | Le jeu de la victime ; pour une flèche, celui du tireur. L'hôte peut tout couper | Jamais | `pvp.inc`, `arrows.inc` |

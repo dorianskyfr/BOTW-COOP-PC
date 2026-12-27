@@ -77,6 +77,8 @@ static bool shared_rupees_on(void) { return sharing && rupees_shared; }
 static bool shared_dish_on(void) { return sharing; }
 static bool hostsave_on(void) { return false; }
 static bool reload_guard(void) { return guard; }
+#include "coop/seamless_race.h"
+static struct SsShorts sinv_short;
 static int sinv_reload;
 static bool sinv_restored;
 static bool op_keep;
