@@ -667,6 +667,7 @@ static uint8_t elemarrow_publish(uint64_t pa);
 #include "coop/dev_probes.inc"  // dev probes run on the game thread (rbscan, rbmove, setflag, flag)
 
 #include "coop/beast.inc"  // (2026-11-12) Divine Beasts: terminal count, s32 game flags
+#include "coop/fairy.inc"  // (FAIRYSHARE, #180) Great Fairy Fountains paid by one player open for both
 #include "coop/weather.inc"  // host weather and midnight events
 #include "coop/swordbolt.inc"  // (SWORDBOLT, #31) lightning on a metal item lying on the ground, in both games
 
@@ -711,6 +712,7 @@ static uint8_t elemarrow_publish(uint64_t pa);
 #include "coop/splithud.inc"  // (2026-11-27) split map: this game's player line for the empty quarter's map  // (2026-11-21) split screen player 2 on shared speakers: quiet near player 1
 extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/downed.inc"  // (103, REVIVE) "When a player dies": Game Over / revive window / shared fate
+#include "coop/sword.inc"  // (SWORDOWN, #181) each player gets a Master Sword of their own
 #include "coop/sharedinv.inc"  // (106, Issue #9) optional shared progression stats & shared inventory
 #include "coop/invite.inc"  // (Seamless, Sprint 7) invitations to scripted fights (before rest.inc: its banner)
 #include "coop/rest.inc"  // (107, REST) campfire / inn rest vote & shared clock advance
@@ -725,6 +727,8 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/gone.inc"  // (116, GONE) what one player destroys is gone in the other game too
 #include "coop/enemyweapon.inc"  // (116, WEAPONSYNC) an enemy's weapons, the same in every game
 #include "coop/beastwp.inc"  // (129, BEASTWP, #159) Dark Beast Ganon's weak points, the same in both games
+#include "coop/dragon.inc"  // (129, DRAGONSYNC, #182) sky dragon wake sync across arrivals
+#include "coop/foodbuff.inc"  // (129, FOODBUFF, #192) optional shared food/elixir status effects
 #include "coop/hostsave.inc"  // (118, HOSTSAVE) "Host saves for everyone": the guests save / load along with the host
 #include "coop/seamless_foekeep.inc"  // (BOTW Seamless Coop, FOEKEEP) a following enemy copy our game deletes by itself
 #include "coop/seamless_progress.inc"  // (BOTW Seamless Coop) collective progression journal: catch-up, steps, reload
@@ -738,6 +742,12 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/seamless_talk.inc"  // (BOTW Seamless Coop, TALKSYNC) the story's conversations started together
 #include "coop/seamless_diag.inc"  // (BOTW Seamless Coop, DIAG) what the diagnostic journal watches in the game
 
+// The game draws its frames since it was started, or restarted, and its co-op session is back: a player may be added
+// (runtime/hle/input.c, Join with a controller)
+static _Atomic bool game_runs;
+RT_ON_RESET(coop_game_runs_reset) { game_runs = false; }
+bool coop_game_runs(void) { return game_runs && !coop_net_resume_pending(); }
+
 // Start of every game frame, on the game's main thread (runtime/hle/framepace.c rt_vfr_update).
 void rt_coop_game_frame(void) {
     rp = &rp_partner, multi_mine = false;  // (a restart can end the last frame in the middle of an extra player)
@@ -750,6 +760,7 @@ void rt_coop_game_frame(void) {
     coop_steam_idle();  // (Steam started only for the co-op menu's host list: shut down when unused)
     bt_trace_frame();  // (dev, SAVAGEWIND_COOP_BTTRACE=1)
     lookapply_frame();  // (LOOKAPPLY) after a restart to apply the look: co-op and split-screen players come back
+    game_runs = true;
     puppet_frame();
     Cpu *gc = kernel_current_cpu();
     bool active = gc && coop_net_on() && code_matches();
@@ -757,6 +768,12 @@ void rt_coop_game_frame(void) {
     if (active) lookvoice_pause_frame();  // (LVPAUSE, #116: the partner's look voice stops while a menu is open here)
     if (!active) __atomic_store_n(&lightning_mode, LIGHTNING_NATIVE, __ATOMIC_RELEASE);
     if (!active) hostsave_idle(gc);  // (118, HOSTSAVE: a SaveProhibition we set is cleared when co-op stops)
+    {   // (co-op stopped and the game goes on: another save may be loaded before co-op starts again)
+        static bool net_was;
+        bool net = coop_net_on();
+        if (net_was && !net) fruit_reset();
+        net_was = net;
+    }
     if (!active && gc && code_matches()) shrine_count_frame(gc);  // (#72: repair stuck co-op saves on solo load too)
     {
         float lpos[3] = {0}, cam_r[3] = {1, 0, 0};
@@ -888,8 +905,14 @@ void rt_coop_game_frame(void) {
         leave_follow(gc);
         setflag_frame(gc);
         beast_frame(gc);
+        beast_asleep_frame(gc);
+        fairy_frame(gc);
+        sword_frame(gc);
+        sinv_hestu_frame(gc);
         castle_frame(gc);
         beastwp_frame(gc);
+        dragon_frame(gc);
+        foodbuff_frame(gc);
         memories_frame(gc);
         rbscan_frame(gc);
         downed_frame(gc);

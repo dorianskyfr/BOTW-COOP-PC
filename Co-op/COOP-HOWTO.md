@@ -4,9 +4,9 @@ Two players in the same Hyrule: online on two PCs, or split screen on one PC. Th
 mod for [Savage Wind](https://github.com/Revivedx/SavageWindRecomp). Expect bugs. What changed is in
 `CHANGELOG.md`.
 
-**0.7.6.1 in one line:** with Shared inventory, armor that one player upgrades is upgraded on the friend who is wearing it too, instead of leaving a copy; and a clearer message when the Savage Wind version doesn't match.
-**Everyone in the room needs 0.7.1 to 0.7.6.1** (protocol 129; best all 0.7.6.1) and Savage Wind 0.7.2-beta.1.
-(0.7.6: shared weapons keep their bonus, armor and hair stay on in the Divine Beast boss fights. 0.7.4: names, sound and music for each split-screen player. 0.7.3: a PC that joins a room can add split-screen players too. 0.7.2: stuck saves recover, balls in moving shrine sockets stay still.)
+**0.7.7 in one line:** each player gets their own Master Sword, Hestu and the Great Fairy Fountains agree for everyone, Divine Beast bosses show up after a reload, shared weapons keep their durability, and rocks and road travellers look right.
+**Everyone in the room needs 0.7.1 to 0.7.7** (protocol 129; best all 0.7.7) and Savage Wind 0.7.2-beta.1.
+(0.7.6.1: worn armor follows an upgrade. 0.7.6: shared weapons keep their bonus, armor and hair stay on in the Divine Beast boss fights. 0.7.4: names, sound and music for each split-screen player. 0.7.3: a PC that joins a room can add split-screen players too. 0.7.2: stuck saves recover, balls in moving shrine sockets stay still.)
 
 ## Quick start
 
@@ -15,8 +15,8 @@ the game must start and play normally first). **Co-op 0.7.x needs Savage Wind 0.
 0.7.1-beta.1; 0.5.8.2 and older need 0.7.0-beta.1): update normal Savage Wind and start it once before the co-op.
 The co-op files contain no game files: each player's co-op files are built from their own game files.
 
-1. Download `SavageWind-Coop.zip` (everyone in the room should have the **same** version: **0.7.6.1** needs Savage
-   Wind 0.7.2-beta.1 and plays with 0.7.1 to 0.7.6.1).
+1. Download `SavageWind-Coop.zip` (everyone in the room should have the **same** version: **0.7.7** needs Savage
+   Wind 0.7.2-beta.1 and plays with 0.7.1 to 0.7.7).
 2. Right-click it, **Extract All**, and put its `Co-op` folder inside your Savage Wind folder, next to
    `savagewind.exe`: the result is `Savage Wind\Co-op\Savage Wind Co-op.exe`.
 3. Double-click **`Savage Wind Co-op.exe`**. The first time (and after a newer zip) it prepares the co-op files from
@@ -102,6 +102,10 @@ first opens a room of your own instead). It does not work in a room joined over 
   an AMD laptop, #121) or **Two screens** (player 2 borderless on a second monitor; with one monitor it falls back to
   two windows). Changes apply the next time you add player 2.
 - **Player 1 controller:** **Auto** or controller 1-4, if the wrong pad drives player 1.
+- **Join with a controller** (off by default): hold **L and R** for a second on a controller nobody uses, and the next
+  player joins with it. Player 1 keeps the controller they pressed last, or the keyboard if they play with it; if nobody
+  had pressed anything yet, the first other controller pressed is theirs. The start screen says so while a controller is
+  free. On a handheld PC (Steam Deck, Legion Go...) this adds player 2 only.
 - Click a half or press **Ctrl+Tab** to move the keyboard and mouse there. **F11**: fullscreen. **Remove player 2**
   ends their game; closing the window ends both.
 - **Names (players 2-4):** type a name for each added player; it is remembered. Empty: "Player 2", or your name and a number in
@@ -273,7 +277,7 @@ When a player dies (Options > Co-op > "When a player dies", the host's choice co
   message when your partner is already within 10 m, is loading or in another area, when you are in a cutscene, downed or
   on a horse, and for 10 seconds after each use. Teleporting next to a partner counts as being close for shared items
   and progress.
-Every player in a room needs the same co-op protocol (0.7.1 to 0.7.6.1: **129**; 0.6.9 to 0.7.0: 128; 0.6.7 and 0.6.8: 127; 0.6.3 to 0.6.6.1: 126; 0.5.6 to 0.5.8.2: 123).
+Every player in a room needs the same co-op protocol (0.7.1 to 0.7.7: **129**; 0.6.9 to 0.7.0: 128; 0.6.7 and 0.6.8: 127; 0.6.3 to 0.6.6.1: 126; 0.5.6 to 0.5.8.2: 123).
 
 ## Problems
 

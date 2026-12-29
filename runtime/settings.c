@@ -71,8 +71,10 @@ Settings g_settings = {
     .coop_voice_agc = true,
     .coop_rest_mode = 0,
     .coop_share_prog = false,
+    .coop_share_upgrades = true,
     .coop_share_inv = false,
     .coop_share_rupees = false,
+    .coop_share_buffs = false,
     .coop_shared_story = true,
     .coop_player_damage = false,  // (Seamless: friends do not hurt each other unless the host asks for it)
     .split_pad = 1,
@@ -1056,8 +1058,10 @@ void settings_load(void) {
             snprintf(g_settings.coop_voice_mic, sizeof g_settings.coop_voice_mic, "%s", val);
         else if (!strcmp(key, "coop_rest_mode")) g_settings.coop_rest_mode = atoi(val) == 1 ? 1 : 0;
         else if (!strcmp(key, "coop_share_prog")) g_settings.coop_share_prog = atoi(val) != 0;
+        else if (!strcmp(key, "coop_share_upgrades")) g_settings.coop_share_upgrades = atoi(val) != 0;
         else if (!strcmp(key, "coop_share_inv")) g_settings.coop_share_inv = atoi(val) != 0;
         else if (!strcmp(key, "coop_share_rupees")) g_settings.coop_share_rupees = atoi(val) != 0;
+        else if (!strcmp(key, "coop_share_buffs")) g_settings.coop_share_buffs = atoi(val) != 0;
         else if (!strcmp(key, "coop_shared_story")) g_settings.coop_shared_story = atoi(val) != 0;
         else if (!strcmp(key, "coop_player_damage")) g_settings.coop_player_damage = atoi(val) != 0;
         else if (!strcmp(key, "coop_tint")) g_settings.coop_tint = atoi(val) >= 0 && atoi(val) < 8 ? atoi(val) : 0;
@@ -1070,12 +1074,13 @@ void settings_load(void) {
             g_settings.split_music[key[11] - '2'] = atoi(val) >= 0 && atoi(val) <= 2 ? atoi(val) : 0;
         else if (!strncmp(key, "split_name", 10) && key[10] >= '2' && key[10] <= '4' && !key[11])  // (#172)
             snprintf(g_settings.split_name[key[10] - '2'], sizeof g_settings.split_name[0], "%s", val);
-        else if (!strcmp(key, "split_layout")) g_settings.split_layout = atoi(val) == 1;
+        else if (!strcmp(key, "split_layout")) { int v = atoi(val); g_settings.split_layout = v >= 0 && v <= 3 ? v : 0; }
         else if (!strcmp(key, "split_pad")) g_settings.split_pad = atoi(val) >= 0 && atoi(val) < 4 ? atoi(val) : 1;
         else if (!strcmp(key, "split_pad1")) g_settings.split_pad1 = atoi(val) >= 0 && atoi(val) <= 4 ? atoi(val) : 0;
         else if (!strcmp(key, "split_windows")) g_settings.split_windows = atoi(val) >= 0 && atoi(val) <= 2 ? atoi(val) : 0;
         else if (!strcmp(key, "split_map_zoom")) g_settings.split_map_zoom = atoi(val) >= 0 && atoi(val) <= 2 ? atoi(val) : 1;
         else if (!strcmp(key, "split_share_settings")) g_settings.split_share_settings = atoi(val) != 0;
+        else if (!strcmp(key, "split_join")) g_settings.split_join = atoi(val) != 0;
         else if (!strcmp(key, "split_audio_device"))
             snprintf(g_settings.split_audio_device, sizeof g_settings.split_audio_device, "%s", val);
         else if (!strcmp(key, "menu_tip_seen")) g_settings.menu_tip_seen = atoi(val) != 0, tip_key = true;
@@ -1514,15 +1519,17 @@ bool settings_save_to(const char *path) {
     if (g_settings.coop_voice_mic[0]) fprintf(f, "coop_voice_mic = %s\n", g_settings.coop_voice_mic);
     fprintf(f, "coop_rest_mode = %d\n", g_settings.coop_rest_mode);
     fprintf(f, "coop_share_prog = %d\n", g_settings.coop_share_prog ? 1 : 0);
+    fprintf(f, "coop_share_upgrades = %d\n", g_settings.coop_share_upgrades ? 1 : 0);
     fprintf(f, "coop_share_inv = %d\n", g_settings.coop_share_inv ? 1 : 0);
     fprintf(f, "coop_share_rupees = %d\n", g_settings.coop_share_rupees ? 1 : 0);
+    fprintf(f, "coop_share_buffs = %d\n", g_settings.coop_share_buffs ? 1 : 0);
     fprintf(f, "coop_shared_story = %d\n", g_settings.coop_shared_story ? 1 : 0);
     fprintf(f, "coop_player_damage = %d\n", g_settings.coop_player_damage ? 1 : 0);
     fprintf(f, "split_audio = %d\n", g_settings.split_audio);
     fprintf(f, "split_layout = %d\nsplit_pad = %d\nsplit_pad1 = %d\nsplit_windows = %d\n", g_settings.split_layout,
             g_settings.split_pad, g_settings.split_pad1, g_settings.split_windows);
     fprintf(f, "split_map_zoom = %d\n", g_settings.split_map_zoom);
-    fprintf(f, "split_share_settings = %d\n", g_settings.split_share_settings);
+    fprintf(f, "split_share_settings = %d\nsplit_join = %d\n", g_settings.split_share_settings, g_settings.split_join);
     if (g_settings.split_audio_device[0]) fprintf(f, "split_audio_device = %s\n", g_settings.split_audio_device);
     for (int i = 0; i < 2; i++) {
         fprintf(f, "split_audio%d = %d\n", i + 3, g_settings.split_audio34[i]);

@@ -234,6 +234,9 @@ static void heaps_init(void) {}
 static void newgame_init(void) {}
 static void foekeep_hooks_init(void) {}
 static struct { bool pending; uint64_t died_ns; } revive;  // (Seamless: avatar.inc, read by enemies_save_loaded)
+static bool fake_host_down, fake_guest_down;
+static bool downed_active(void) { return fake_host_down; }
+static bool downed_peer_is_down(int pid) { return pid > 0 && fake_guest_down; }
 #include "coop/bootmem.inc"
 #include "coop/enemies.inc"
 // (Seamless: what the fork calls from here, out of these tests)
@@ -624,6 +627,84 @@ static void test_b2_send_pos_guard_and_frame_wiring(void) {
     printf("PASS test_b2_send_pos_guard_and_frame_wiring\n");
 }
 
+static void test_dragonskip(void) {
+    // Default (DRAGONSKIP on): the three scripted sky dragons and their _Far LOD actors are excluded
+    assert(!enemy_name("Enemy_Dragon_Fire"));
+    assert(!enemy_name("Enemy_Dragon_Fire_Far"));
+    assert(!enemy_name("Enemy_Dragon_Ice"));
+    assert(!enemy_name("Enemy_Dragon_Electric_Far"));
+    // Regular enemies stay included
+    assert(enemy_name("Enemy_Bokoblin_Junior"));
+    assert(enemy_name("Enemy_Guardian_A"));
+    printf("PASS test_dragonskip (#182)\n");
+}
+
+// #194 (DOWNEDHAND): when the player running a boss is downed (revive window), release BOSSHOLD and hand over to the
+// standing player, and keep ownership on the standing player until the downed player is revived.
+static void test_downedhand(void) {
+    reset_env();
+    fake_host_down = false;
+    fake_guest_down = false;
+    Cpu cpu = {0};
+    struct Enemy boss = {0};
+    snprintf(boss.name, sizeof boss.name, "Enemy_SiteBoss_Spear");
+    boss.hash = 781518966u;
+    boss.actor = make_actor("Enemy_SiteBoss_Spear", 2.0f, 0.0f, 0.0f, 800, true);
+    boss.base = boss.last = 800;
+    boss.mine = true;
+    boss.guest_runs = false;
+    boss.owner_ns = fake_now_ns - 10000000000ull;
+
+    // Host runs Waterblight Ganon, then Host gets downed -> hands over to standing Guest despite BOSSHOLD
+    fake_host_down = true;
+    enemy_owner(&cpu, &boss, fake_now_ns, false);
+    assert(boss.guest_runs && !boss.mine);
+
+    // Standing Guest keeps it even if downed Host is closer (2 m vs 13 m)
+    fake_now_ns += 5000000000ull;
+    boss.boss_seen_ns = fake_now_ns;  // (Seamless, BOSSLOCK: loaded here all along)
+    enemy_owner(&cpu, &boss, fake_now_ns, false);
+    assert(boss.guest_runs && !boss.mine);
+
+    // Now Host is revived and Guest gets downed -> hands back to standing Host despite BOSSHOLD
+    fake_host_down = false;
+    fake_guest_down = true;
+    fake_now_ns += 5000000000ull;
+    boss.boss_seen_ns = fake_now_ns;  // (Seamless, BOSSLOCK: loaded here all along)
+    enemy_owner(&cpu, &boss, fake_now_ns, false);
+    assert(!boss.guest_runs && boss.mine);
+
+    // If BOTH are downed, keep current owner (no thrashing)
+    fake_host_down = true;
+    fake_guest_down = true;
+    fake_now_ns += 5000000000ull;
+    boss.boss_seen_ns = fake_now_ns;  // (Seamless, BOSSLOCK: loaded here all along)
+    enemy_owner(&cpu, &boss, fake_now_ns, false);
+    assert(!boss.guest_runs && boss.mine);
+
+    fake_host_down = false;
+    fake_guest_down = false;
+    printf("PASS test_downedhand (#194)\n");
+}
+
+static void test_bosspart(void) {
+    assert(!enemy_name("Enemy_Golem_WeakPoint"));
+    assert(!enemy_name("Enemy_Golem_WeakPoint_02"));
+    assert(!enemy_name("Enemy_Golem_R_WeakPoint"));
+    assert(!enemy_name("Enemy_Golem_Upper_Arm_L"));
+    assert(!enemy_name("Enemy_Golem_Lower_Arm_R"));
+    assert(!enemy_name("Enemy_Golem_Fire_Upper_Arm_L"));
+    assert(!enemy_name("Enemy_Golem_Ice_Lower_Arm_R"));
+    assert(!enemy_name("Enemy_Giant_WeakPoint"));
+    assert(!enemy_name("Enemy_GanonBeast_WeakPoint"));
+    // Parent bosses and Pebblits stay synced
+    assert(enemy_name("Enemy_Golem_Junior"));
+    assert(enemy_name("Enemy_Golem_Fire"));
+    assert(enemy_name("Enemy_Golem_Little"));
+    assert(enemy_name("Enemy_Giant_Junior"));
+    printf("PASS test_bosspart (#199)\n");
+}
+
 int main(void) {
     test_b1_local_event_releases_ai_and_restores_as();
     test_b2_host_busy_yields_and_avoids_false_handfail();
@@ -631,6 +712,9 @@ int main(void) {
     test_seamless_locked_boss_and_events();
     test_seamless_stuck_watch();
     test_b2_send_pos_guard_and_frame_wiring();
+    test_dragonskip();
+    test_downedhand();
+    test_bosspart();
     printf("PASS all enemy event/pause tests\n");
     return 0;
 }

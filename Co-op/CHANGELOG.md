@@ -1,5 +1,228 @@
 # Savage Wind Co-op - changelog
 
+## 0.7.8.7.1 (2026-12-27)
+
+For Savage Wind 0.7.2-beta.1. Small hotfix closing the save-reload infinite Spirit Orb upgrade loophole.
+The co-op protocol stays 129: 0.7.8.7.1 plays with 0.7.1 to 0.7.8.7. No rebuild of the co-op files.
+
+#### Fixed
+- **Infinite heart/stamina upgrades by reloading an older save before spending Spirit Orbs** (#198, reported by Hatic733): when
+  reloading an older save causes Shared progression to restore higher hearts or stamina from the partner, 4 Spirit Orbs per restored
+  upgrade are now deducted locally from the reloading player's pouch (and HUD counter) so those same orbs cannot be spent a second time
+  (`SAVAGEWIND_COOP_LOADORBS=0` to turn off).
+
+#### Known
+- Verified with `test-launch-flags` and `test_coop_share_idempotency` on Windows (not live-tested in a manual save-reload game session).
+
+## 0.7.8.7 (2026-12-27)
+
+For Savage Wind 0.7.2-beta.1. Three fixes from player reports: Stone Talus weak points on P2, proximity-based weather sync, and quest/Paraglider
+reconciliation after save reloads. The co-op protocol stays 129: 0.7.8.7 plays with 0.7.1 to 0.7.8.6. No rebuild of the co-op files.
+
+#### Fixed
+- **Stone Talus weak point invisible on Player 2** (#199, reported by mrmraz24): excluded boss weak points (`Enemy_Golem_WeakPoint*`,
+  `Enemy_Giant_WeakPoint`, `Enemy_GanonBeast_WeakPoint`) and Talus arms (`Enemy_Golem_*_Upper/Lower_Arm_*`) from independent enemy sync so
+  each game keeps its own attached weak point and arms visible while damage and HP continue to sync on the parent boss
+  (`SAVAGEWIND_COOP_BOSSPART=0` to turn off).
+- **Host rain/snow copied globally onto Death Mountain and distant regions** (#200, reported by rvsting): weather sync is now
+  proximity-gated to 300 m in the same overworld area (releasing at 360 m), so players in different regions keep their own native climate
+  and forecast (`SAVAGEWIND_COOP_WEATHERNEAR=0` for global weather, `SAVAGEWIND_COOP_WEATHERNEAR_M=<m>` to change the radius).
+- **Main quests and Paraglider missing on Player 2 after reloading an older save** (#198, reported by Hatic733): reloading a save now
+  requests the partner's progression snapshot right away (`LOADSNAP`), and progression reconciliation now includes core main-story quest
+  flags (*Destroy Ganon*, *Seek Out Impa*, *The Isolated Plateau*, *Free the Divine Beasts*, etc.; `SAVAGEWIND_COOP_QUESTSNAP=0` to turn off).
+
+#### Known
+- Tested on Windows with two games on one PC (`probe_199_talus.sh` verified both Host and Guest keeping native `Enemy_Golem_WeakPoint`
+  alive at the Great Plateau Stone Talus with 0 subpart sync lines and 0 crashes; `probe_198_200.sh` verified `WEATHERNEAR` releasing host
+  weather at 503 m and `QUESTSNAP` syncing `GanonQuest_Activated` + `Find_Impa_Activated` at 504 m with 0 crashes; plus `test-launch-flags`,
+  `test_coop_enemy_event`, and `test_coop_share_idempotency`).
+- Not live-tested in this release: visual framing of the Talus weak point from above (verified via live actor query) and a live manual
+  save reload for the `LOADSNAP` peer-request path (verified by code and unit tests).
+
+## 0.7.8.6 (2026-12-27)
+
+For Savage Wind 0.7.2-beta.1. Follow-up fixes for Spirit Orb HUD display and quest progression during shared cutscenes.
+The co-op protocol stays 129: 0.7.8.6 plays with 0.7.1 to 0.7.8.5. No rebuild of the co-op files.
+
+#### Fixed
+- **Goddess Statue Spirit Orb counter stuck at 4 after partner spends orbs** (#198, reported by Hatic733): synced the HUD counter
+  (`DungeonClearSealNum`) with the actual `Obj_DungeonClearSeal` pouch count after partner-driven orb changes (`SAVAGEWIND_COOP_SEALNUM=0`
+  to turn off).
+- **Quest progression missed by player 2 when player 1 initiates a shared cutscene** (#198, reported by Hatic733): when global
+  progression/quest flags (such as `FindDungeon_Finish`, `Find_Impa_Activated`, `GanonQuest_Activated`, or `IsGet_PlayerStole2`) arrive
+  while a partner is still finishing a shared cutscene or movie (`!local_in_world()`), they are now queued and applied as soon as the
+  partner returns to the world instead of being dropped (`SAVAGEWIND_COOP_PROGQUEUE=0` to turn off).
+
+#### Known
+- Tested on Windows with two games on one PC (`probe_198_sealnum.sh` verified `SEALNUM` correcting `DungeonClearSealNum 4 -> 0` after
+  pouch orb removal with 0 crashes, plus `test-launch-flags` and `test_coop_share_idempotency`).
+- Not live-tested in this release: a full shared King Rhoam `Demo154_1` cutscene with movie playback for `PROGQUEUE` (diagnosed from
+  player log and verified via unit tests).
+
+## 0.7.8.5 (2026-12-27)
+
+For Savage Wind 0.7.2-beta.1. Raft sync fixes and Paraglider / Spirit Orb fixes from player reports. The co-op protocol stays 129:
+0.7.8.5 plays with 0.7.1 to 0.7.8.4. No rebuild of the co-op files.
+
+#### Fixed
+- **Raft launching P1 into the air, Korok Leaf blowing P2 off, and P2 not moving with the raft** (#197, reported by mrmraz24):
+  - Stopped syncing raft sails (`Obj_RaftWoodSail*`) separately from the raft hull so split ownership can no longer stretch the sail-hull
+    constraint and catapult the raft (`SAVAGEWIND_COOP_RAFTSAIL=0` to turn off).
+  - Widened the shared-raft Korok Leaf protection (`RAFTCALM`) so fanning a raft's sail no longer knocks a partner off when standing on or
+    near the raft.
+  - Follower rafts are now steered smoothly by velocity instead of teleported each frame so partners standing on the raft ride along with
+    it (`SAVAGEWIND_COOP_RAFTDRIVE=0` to turn off).
+- **Player 2 still missing the Paraglider when far from King Rhoam, and Spirit Orbs doubling after loading a save** (#198, reported by
+  Hatic733):
+  - `IsGet_PlayerStole2` now syncs globally whenever Shared progression is on (both live and on reconnect/load), so player 2 gets the
+    Paraglider even if they were away from the Temple of Time roof.
+  - Shared inventory now pauses delta polling while a save is loading (`Demo025_2`) and re-takes local baselines afterward so loading an
+    older save no longer duplicates Spirit Orbs (`4 -> 8`) or sends old stamina values (`SAVAGEWIND_COOP_LOADBASE=0` to turn off).
+
+#### Known
+- Tested on Windows with two games on one PC (`test_raft.sh` 6/6 PASS with `0.00 m` raft drift and screenshot verified; `probe_198_para.sh`
+  verified player 2 receiving `PlayerStole2` 325 m away with 0 crashes; plus `test-launch-flags`, `test_coop_objects`, and
+  `test_coop_share_idempotency`).
+- Not live-tested in this release: a long open-water raft crossing (`#197`) and a live manual `Demo025_2` save reload (`#198`, diagnosed
+  from player log and unit-tested).
+
+## 0.7.8.4 (2026-12-27)
+
+For Savage Wind 0.7.2-beta.1. Three bug fixes from player reports. The co-op protocol stays 129: 0.7.8.4 plays with 0.7.1 to 0.7.8.3.
+No rebuild of the co-op files.
+
+#### Fixed
+- **Boss stands still while a player is downed** (#194, reported by CarlosEvCode): when the player whose game is running a boss is downed
+  in the revive window, the boss now hands over to the standing player so it keeps attacking them instead of idling (`SAVAGEWIND_COOP_DOWNEDHAND=0` to turn off).
+- **Player 2 missing the Paraglider after the King Rhoam cutscene, or missing a stamina upgrade after loading a save** (#195, reported by
+  Hatic733): if the Paraglider flag (`IsGet_PlayerStole2`) is set without the Paraglider item in the pouch, the item is now granted
+  automatically (`SAVAGEWIND_COOP_PARASHARE=0`); after loading a save with Shared progression on, heart/stamina upgrades now reconcile again
+  automatically (`SAVAGEWIND_COOP_LOADSNAP=0`).
+- **Hearing your friend's item pickup sound** (#196, reported by Levitate1248): the partner item pickup chime is now off by default
+  (`SAVAGEWIND_COOP_GETSND=1` to turn it back on), and partner action sounds only play when nearby.
+
+#### Known
+- Tested on Windows with two games on one PC (live two-player probe verifying `PARASHARE` granting `PlayerStole2` on both Host and Guest
+  with 0 pickup sounds and 0 crashes, plus all 14 co-op unit tests including new `test_downedhand` for `#194`, `test-launch-flags`,
+  `test-output-scale`, and `test-split-join`).
+- Not live-tested in this release: a real Waterblight Ganon revive-window fight (`#194`, unit-tested only) and a full `hostsave` manual
+  load cycle with mismatched stamina (`#195`, log-diagnosed only).
+
+## 0.7.8.3 (2026-12-26)
+
+For Savage Wind 0.7.2-beta.1. Separates heart container and stamina vessel upgrades into their own toggle under Shared progression.
+The co-op protocol stays 129: 0.7.8.3 plays with 0.7.1 to 0.7.8.2 (all players need 0.7.8.3 to turn heart/stamina sharing off). No rebuild
+of the co-op files.
+
+#### Added
+- **Share heart & stamina upgrades** (#193, requested by Levitate1248; **on by default** in Options > Co-op, requires Shared progression):
+  turn it off to keep shrines, towers, quests, and Spirit Orbs shared while letting each player choose their own heart containers and
+  stamina upgrades independently (`SAVAGEWIND_COOP_SHAREUPGRADES=0` to turn off).
+
+#### Known
+- Tested on Windows with two games on one PC (live two-player probe verifying Guest stays at 6 hearts when Host has 12 hearts while
+  shrine clears and Spirit Orbs still sync, plus all unit tests).
+- Not live-tested in this release: spending Spirit Orbs at an in-game Goddess Statue with the toggle off.
+
+## 0.7.8.2 (2026-12-26)
+
+For Savage Wind 0.7.2-beta.1. Adds an optional host setting to share timed food and elixir status effects when Shared inventory is on.
+The co-op protocol stays 129: 0.7.8.2 plays with 0.7.1 to 0.7.8.1 (all players need 0.7.8.2 for shared food effects to work). No rebuild
+of the co-op files.
+
+#### Added
+- **Share food effects** (#192, requested by Hatic733; **off by default** in Options > Co-op, requires Shared inventory): when turned on
+  by the host, eating a meal or elixir with a timed status effect (cold/heat/fireproof/shock resistance, attack, defense, speed, stealth)
+  applies that same buff and timer to everyone. Extra yellow hearts and stamina remain per-player (`SAVAGEWIND_COOP_FOODBUFF=0` to turn off).
+
+#### Known
+- Tested on Windows with two games on one PC (live two-player probe verifying default-off, Host→Guest Cold Resistance, and Guest→Host
+  Attack Up lvl 3 on both HUDs via screenshots, plus all unit tests).
+- Not live-tested in this release: eating a real cooked dish from the pause menu (the probe applied buffs through BOTW's own
+  `applyPendingCookEffects` via the dev command).
+
+## 0.7.8.1 (2026-12-26)
+
+For Savage Wind 0.7.2-beta.1. Follow-up patch fixing sky dragon sync when players arrive at different times, plus three split-screen fixes
+and improvements from player reports. The co-op protocol stays 129: 0.7.8.1 plays with 0.7.1 to 0.7.8 (all players should update to 0.7.8.1
+for the dragon and gear Stasis fixes to work together). No rebuild of the co-op files.
+
+#### Added
+- **Bottom / top and Right / left split-screen layouts** (#192, requested by Hatic733): Options > Co-op > Split-screen layout now lets you
+  put player 1 on the bottom half or right half (on Windows and Linux).
+
+#### Fixed
+- **Sky dragons out of sync when players arrive at different times** (#182, reported by mrmraz24): when one player has Dinraal, Naydra, or
+  Farosh active in Hyrule, a partner entering the area whose dragons are still parked wakes that same dragon at its current position so
+  both players see it flying together (`SAVAGEWIND_COOP_DRAGONSYNC=0` to turn off).
+- **Player 2 cutscenes stretched in split screen** (#192, reported by Hatic733): 16:9 cutscenes, movies, scope, and camera views on player
+  2's window are now letterboxed the same way as player 1.
+- **Stasis on rotating shrine gears (Owa Daim)** (#192, reported by Hatic733): freezing a rotating gear (`SwitchGear*` / `SpurGear*`) with
+  Stasis now freezes it for your partner too (`SAVAGEWIND_COOP_GEARSTASIS=0` to turn off).
+
+#### Known
+- Tested on Windows with two games on one PC (live Dinraal wake sync probe with screenshots, live Owa Daim gear Stasis probe, and all
+  co-op/split/output-scale unit tests).
+- Not live-tested in this release: natural post-Impa dragon spawns without the dev wake trigger, Naydra/Farosh individually, P2 Spirit Orb
+  cutscene by eye, and swapped split-screen layouts by eye on Windows/Linux.
+
+## 0.7.8 (2026-12-26)
+
+For Savage Wind 0.7.2-beta.1. Nine pull requests by mickaelfree (fruit crash fix, start-screen HUD fix, Linux and handheld split-screen
+improvements, and Join with a controller), plus the Fire Dragon fix and networking/split-screen stability fixes. The co-op protocol stays
+129: 0.7.8 plays with 0.7.1 to 0.7.7. No rebuild of the co-op files.
+
+#### Added
+- **Join with a controller** (#191, by mickaelfree; **off by default** in Options > Co-op > Split screen): hold **L + R** for a second on
+  an unused controller to add the next split-screen player without opening the menu.
+
+#### Fixed
+- **Crash when reading fallen fruit after a load** (#183, by mickaelfree).
+- **Start-screen logo, menu and text stretched after resizing the window** (such as entering split screen) (#188, by mickaelfree; off
+  switch: `SAVAGEWIND_NO_HUD_FIX=1`).
+- **Fire dragon (Dinraal) missing for player 2** (#182, reported by mrmraz24): the three sky dragons are no longer handed over or frozen by
+  combat enemy sync, so each game runs them naturally on the shared clock (`SAVAGEWIND_COOP_DRAGONSKIP=0` to turn off).
+- **Linux & handheld split-screen improvements** (#184-#187, #189, #190, by mickaelfree): shared settings keeping each player's own
+  controls/audio, full shader cache copy, Steam Input virtual controller ordering, AMD GPU heap sharing on 16 GB handhelds, Steam Gaming
+  Mode window sizing and container startup fix (`SAVAGEWIND_COOP_SPLITSHOWN=0`), and handheld gyro routing to the player holding it.
+- **Networking & split-screen hardening:** fixed cross-thread lock/atomic reads when starting/stopping co-op, rejected invalid port numbers
+  (`0`, negative, text, `>65535`), prevented slow/bad hostnames from freezing the menu for more than 2 seconds, and fixed a typo in the
+  Windows split-screen HUD shared-memory name.
+
+#### Known
+- Tested on Windows with two games on one PC (`test_all.sh fast`, `test_split.sh`, and all unit tests).
+- Not live-tested in this release: Linux/handheld Gaming Mode hardware (#184-#187, #189, #190), live L+R controller join (#191, unit-tested
+  only), start-screen HUD reshape by eye (#188), and live Dinraal visibility on a post-Impa save (#182, unit-tested + log-diagnosed only).
+
+## 0.7.7 (2026-12-26)
+
+For Savage Wind 0.7.2-beta.1. Seven fixes, all from player reports. The co-op protocol stays 129: 0.7.7 plays with 0.7.1 to 0.7.6.1,
+but these fixes need 0.7.7 on every player's side to work fully.
+
+#### Fixed
+- **The Master Sword with a friend** (#181, reported by rvsting). When one player pulled the sword, the friend's pedestal went empty and
+  the friend could end up with only an extra weapon slot and no sword. Now each player gets their own sword.
+- **Hestu offered the same slot again** (#181, reported by rvsting, also seen by Buzzina-dev). With Shared inventory and Shared
+  progression, a slot one player bought was offered to the friend again for the old low price. Hestu now counts shared slots, also in
+  saves where this already happened. Extra slots you already got this way stay.
+- **Great Fairy Fountains are shared** (#180, reported by rvsting). Opening one now opens it for the friend too (nearby, or anywhere with
+  Shared progression), and the next price is right. Before, only one of them was shared.
+- **A Divine Beast boss stayed invisible for a friend** (#179, reported by CarlosEvCode) after everybody died to it and reloaded.
+- **Shared weapons keep their durability** (#176, reported by rvsting): a worn weapon arrives as worn as it is. After that, each copy
+  wears on its own.
+- **Rocks, pots, crates and barrels a friend breaks now burst into pieces** on your screen too, instead of just vanishing (#31, reported by
+  Buzzina-dev).
+- **Travellers on the road no longer jump to another place in front of you** (#31, reported by Buzzina-dev). When yours stands somewhere else than
+  your friend's, it moves there only while you are not looking.
+
+#### Known
+- Travellers that run too fast at 60 fps, or that vanish 80-100 m away and come back, are in Savage Wind without co-op as well.
+- Fountains opened while your friend was not connected are not caught up.
+- Tested with two games on one PC. Not tested: online, three or more players, a real purchase from Hestu, a real death to the boss (only
+  the boss in Vah Ruta was tested), and the sword pulled by player 2.
+- Each fix can be turned off: `SWORDOWN`, `HESTUPRICE`, `FAIRYSHARE`, `BEASTASLEEP`, `WEAPONLIFE`, `BREAKFX`, `ROADSEAM` (all with
+  the `SAVAGEWIND_COOP_` prefix) `=0`.
+
 ## 0.7.6.1 (2026-12-25)
 
 For Savage Wind 0.7.2-beta.1. A small release with two fixes. The co-op protocol stays 129: 0.7.6.1 plays with 0.7.1 to 0.7.6.

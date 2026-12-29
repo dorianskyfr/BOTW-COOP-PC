@@ -43,6 +43,9 @@ static bool seamless_live_item(const EvItem *it, int origin);
 static bool seamless_flag_private(const char *actor);  // (seamless_rewards.inc: each player's own heart container)
 static bool seamless_placed_own(const char *flag);     // (seamless_rewards.inc: ... and Master Sword)
 static int seamless_ev_origin = -1;  // (the player the world event being handled comes from)
+static void dragon_ev(const void *data, int len);  // (129, DRAGONSYNC, #182: dragon.inc)
+static void foodbuff_ev(const void *data, int len);  // (129, FOODBUFF, #192: foodbuff.inc)
+static void sharedinv_upgrades_opt_ev(const void *data, int len);  // (129, SHAREUPGRADES, #193: sharedinv.inc)
 // (TOWERSOLO, 2026-12-11, user: GitHub #110) With Shared progression a tower starts with the partner far away: they
 // get MapTower_NN at any distance (the region and the travel point), without the scene. Not the Great Plateau's (both
 // pedestals at -560 1695): it raises all the towers, a story moment for both. SAVAGEWIND_COOP_TOWERSOLO=0: off.
@@ -76,6 +79,13 @@ static bool world_actor_name(const char *n) {
 }
 struct NamedCtx { const char *prefix; uint64_t now; float me[3]; };
 static void korok_seen(Cpu *c, uint64_t a, const char *name, uint32_t hid, const char *flag, const float p[3]);
+// (SWORDOWN, sword.inc) the Master Sword in its pedestal: each player's own, never sent and not taken from an older version
+static bool swordown_on(void) {
+    static int on = -1;
+    return sw_on_c(SWORDOWN, &on);
+}
+static bool sword_flag_own(const char *flag) { return !strncmp(flag, "MainField_Weapon_Sword_070_", 27) && swordown_on(); }
+static bool sword_item_own(const char *item) { return !strcmp(item, "Weapon_Sword_070") && swordown_on(); }
 static void named_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     struct NamedCtx *x = ctx;
     float p[3];
@@ -99,6 +109,7 @@ static void named_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     if (!hid) return;
     char flag[96];
     snprintf(flag, sizeof flag, "%s_%s_%u", x->prefix, name, hid);
+    if (sword_flag_own(flag)) return;
     named_add(flag, hid, x->now);
     if (korok_actor_name(name) && !strcmp(x->prefix, "MainField")) korok_seen(c, a, name, hid, flag, p);
 }
@@ -386,6 +397,7 @@ static void rest_ev(const uint8_t *data, int len, int origin);  // (107, REST: r
 static bool invite_in_fight_for(uint64_t ns);  // (Seamless: invite.inc, for story.inc LATEINTRO)
 static bool invite_on(void);                   // (invite.inc)
 static void korok_ev(const uint8_t *data, int len, int origin);  // (110, KOROKAPPEAR: korok.inc)
+static void prog_q_push(const char *flag, uint32_t area);  // (#198, PROGQUEUE)
 static void bullet_ev(const uint8_t *data, int len, int origin);  // (113, BULLETTIME: bullet.inc)
 static void party_ev(const uint8_t *data, int len, int origin);  // (114, PARTYHUD: party.inc)
 static void arrow_fly_ev(const uint8_t *data, int len);  // (COOP_EV_ARROW_FLY 22: arrows.inc)
@@ -471,7 +483,8 @@ static bool held_by_live_enemy(uint64_t a) {
     return false;
 }
 static bool event_running(void);
-static bool beast_appear_from_partner(const char *flag, uint32_t area);  // (coop/beast.inc)
+static bool beast_appear_from_partner(Cpu *c, const char *flag, uint32_t area, uint32_t hashid);
+static void beast_again_ready(Cpu *c, const char *flow, const char *entry);  // (coop/beast.inc)
 static bool event_start_args(Cpu *c, uint64_t actor, const char *flow, const char *entry, const char *sname,
                              const char *sval, const char *bname, bool bval);
 // (2026-11-15: show this screen to the other player too, so they see what was in the chest) Items from the
@@ -1005,7 +1018,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         if (!w.hashid && seamless_flag_own(w.flag)) { peer_world_taken = false; return; }  // (Seamless: an older version's)
         if (seamless_placed_own(w.flag)) { peer_world_taken = false; return; }  // (Seamless: theirs, not ours)
         // (BEASTCATCHUP, beast.inc) the partner's boss fight is on: never set raw here, our own start is played
-        if (beast_appear_from_partner(w.flag, w.area)) { peer_world_taken = false; return; }
+        if (beast_appear_from_partner(c, w.flag, w.area, w.hashid)) { peer_world_taken = false; return; }
         // (FARTRAVEL, sharedinv.inc) a travel point the partner unlocked, with Shared progression: ours too, anywhere
         if (sinv_travel_peer(w.flag, w.pos, me)) {
             peer_world_taken = false;
@@ -1044,6 +1057,11 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             }
             peer_world_taken = false;
             LOG("[coop] share from the other player: %s - we are loading: kept for later\n", w.flag);
+            return;
+        }
+        if (sword_flag_own(w.flag)) {
+            peer_world_taken = false;
+            LOG("[coop] share from the other player: %s - each player has their own Master Sword (SWORDOWN)\n", w.flag);
             return;
         }
         // (FARDEATH, enemies_frame.inc) an enemy that died in the partner's game: its flag here at any distance, so
@@ -1111,6 +1129,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
                            (!strncmp(w.flag, "Clear_Dungeon", 13) || !strncmp(w.flag, "CompleteTreasure_Dungeon", 24) ||
                             !strncmp(w.flag, "MapTower_", 9) ||
                             !strncmp(w.flag, "Clear_Remains", 13) || rune_flag(w.flag) ||
+                            !strcmp(w.flag, "IsGet_PlayerStole2") || !strcmp(w.flag, "IsGet_PlayerStole2_Vagrant") ||
                             (!w.hashid && far_quest_flag(w.flag)));  // (FARQUEST, world.inc)
         bool enemy_chest = w.hashid && strstr(w.flag, "TBox_Field_Enemy") != NULL;
         // (2026-12-05, GitHub #38: a partner did not get a Korok found together) Korok puzzles are spread out (balloons,
@@ -1126,6 +1145,12 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         peer_world_taken = local_in_world() &&
                            (sp_replaying || pooled || global_prog || (same_area && (dist_check < eff_radius || whole_shrine || whole_beast || whole_castle)));
         if (!peer_world_taken) {
+            static int pq_c = -1;
+            if (global_prog && !local_in_world() && !w.hashid && sw_on_c(PROGQUEUE, &pq_c)) {
+                prog_q_push(w.flag, w.area);
+                LOG("[coop] share from the other player: %s - loading/cutscene: queued until in world (PROGQUEUE)\n", w.flag);
+                return;
+            }
             // Leave far chests closed here when items are not given so the partner can still open them upon arrival.
             // (2026-11-17, play report: "the other players must not be able to open the chest once one player opened
             // it".) A chest opened by a player too far away for its items: still opened here (flag set, our copy
@@ -1358,6 +1383,12 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         waterpuz_ev(data, len);
     } else if (type == COOP_EV_BEAM) {  // (beams.inc: a Guardian's laser / beam there)
         beam_ev(c, data, len);
+    } else if (type == COOP_EV_DRAGON) {  // (dragon.inc: a partner's active sky dragon)
+        dragon_ev(data, len);
+    } else if (type == COOP_EV_FOODBUFF) {  // (foodbuff.inc: host option + shared food/elixir status effects)
+        foodbuff_ev(data, len);
+    } else if (type == COOP_EV_UPGRADES_OPT) {  // (sharedinv.inc: host toggle for shared heart/stamina upgrades)
+        sharedinv_upgrades_opt_ev(data, len);
     } else if (type == COOP_EV_MAPMARK) {  // (mapmark.inc: a map marker placed / removed there)
         mapmark_ev(c, data, len);
     } else if (type == COOP_EV_ARROW_FLY) {  // (arrows.inc, protocol 74: the other player's arrow in flight)
@@ -1846,9 +1877,44 @@ static void chest_shut_ev(Cpu *c, const uint8_t *data, int len) {
 
 static volatile int pouch_dump;  // `coop pouch [filter]` (dev)
 static char pouch_dump_filter[64];
+// (#198, PROGQUEUE) Global progression/quest flags (FindDungeon_Finish, Find_Impa_Activated, GanonQuest_Activated,
+// IsGet_PlayerStole2, etc.) arriving while the partner is still finishing a shared cutscene/movie (!local_in_world())
+// were dropped permanently. Queue up to 32 of them and apply once local_in_world() returns. SAVAGEWIND_COOP_PROGQUEUE=0: off.
+#define PROG_Q_MAX 32
+static struct { char flag[64]; uint32_t area; } prog_q[PROG_Q_MAX];
+static int prog_q_n;
+static void prog_q_push(const char *flag, uint32_t area) {
+    if (!flag || !flag[0]) return;
+    for (int i = 0; i < prog_q_n; i++)
+        if (!strcmp(prog_q[i].flag, flag)) return;
+    if (prog_q_n >= PROG_Q_MAX) return;
+    snprintf(prog_q[prog_q_n].flag, sizeof prog_q[0].flag, "%s", flag);
+    prog_q[prog_q_n].area = area;
+    prog_q_n++;
+}
+static void prog_q_drain(Cpu *c) {
+    if (!prog_q_n || !local_in_world()) return;
+    char area[96];
+    local_area(area, sizeof area);
+    uint64_t now = plat_now_ns();
+    for (int i = 0; i < prog_q_n; i++) {
+        const char *f = prog_q[i].flag;
+        if (gdt_get_bool(f) == 1) continue;
+        gdt_set_bool(c, f, true);
+        orbcatch_flag(f, area, now);
+        quest_take_note(f);
+        session_flag_record(f, 0, prog_q[i].area);
+        applied[applied_next].crc = crc_of(f), applied[applied_next].at_ns = now;
+        applied_next = (applied_next + 1) % 64;
+        LOG("[coop] share from the other player: %s - applied from queue (PROGQUEUE)\n", f);
+    }
+    prog_q_n = 0;
+}
 static void world_flags(uint64_t now, const float *me);
 static void world_frame(Cpu *c) {
     static uint64_t next_ns, named_ns;
+    if (!coop_net_on()) prog_q_n = 0;
+    else prog_q_drain(c);
     if (local_in_world()) wb_dev_frame(c);
     chest_early_frame(c);
     chest_lid_frame(c);
@@ -2017,7 +2083,8 @@ static void world_frame(Cpu *c) {
                 wb_append(acq.items[k].name, sizeof acq.items[k].name, recent_gains[i].name, sizeof recent_gains[i].name);
                 from_buf[k] = true;
                 LOG("[coop] share: %s x%d more just before the flag: counted\n", recent_gains[i].name, recent_gains[i].count);
-            } else if (!drops_owns_gain(recent_gains[i].name, now) && !castle_item_own(recent_gains[i].name) && acq.n < ACQ_ITEMS) {
+            } else if (!drops_owns_gain(recent_gains[i].name, now) && !castle_item_own(recent_gains[i].name) &&
+                       !sword_item_own(recent_gains[i].name) && acq.n < ACQ_ITEMS) {
                 wb_name_set(acq.items[acq.n].name, sizeof acq.items[acq.n].name, recent_gains[i].name);
                 wb_append(acq.items[acq.n].name, sizeof acq.items[acq.n].name, recent_gains[i].name, sizeof recent_gains[i].name);
                 from_buf[acq.n] = gaindedup;
@@ -2037,7 +2104,7 @@ static void world_frame(Cpu *c) {
                 if (!strcmp(pouch_prev[j].name, cur[i].name)) before = pouch_prev[j].count;
             // (protocol 32: a shared dropped item we picked up is not an acquisition of ours to share again)
             if (cur[i].count <= before || !strncmp(cur[i].name, "Item_Cook_", 10) || drops_owns_gain(cur[i].name, now) ||
-                castle_item_own(cur[i].name))
+                castle_item_own(cur[i].name) || sword_item_own(cur[i].name))
                 continue;
             if (!acq_allows_item(acq.w.flag, cur[i].name)) {
                 if (!strcmp(cur[i].name, "Obj_DungeonClearSeal")) preserve_orb = true;

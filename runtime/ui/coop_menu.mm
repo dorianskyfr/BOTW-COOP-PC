@@ -62,12 +62,12 @@ namespace {
 
 enum {
     R_SAVE, R_USE_SAVE, R_NEW_SAVE,
-    R_MODE, R_NAME, R_NAMES, R_PARTY, R_TINT, R_LOOK, R_LOOK_APPLY, R_MARKS, R_EHP, R_REVIVE, R_RESPAWN, R_REVIVE_HUD, R_PARTNER_ARROW, R_NAME_SIZE, R_ARROW_SIZE, R_ARROW_OUTLINE, R_ARROW_DIST, R_ARROW_HEAD, R_TPBUDDY, R_OUTLINE, R_OUTLINE_W, R_REST, R_SHARE_PROG, R_SHARE_INV, R_SHARE_RUPEES, R_STORY, R_LIVEWORLD, R_LWHITS, R_HOSTSAVE, R_EXTRA, R_PVP, R_HOST, R_PORT, R_UPNP, R_CODE, R_START,
+    R_MODE, R_NAME, R_NAMES, R_PARTY, R_TINT, R_LOOK, R_LOOK_APPLY, R_MARKS, R_EHP, R_REVIVE, R_RESPAWN, R_REVIVE_HUD, R_PARTNER_ARROW, R_NAME_SIZE, R_ARROW_SIZE, R_ARROW_OUTLINE, R_ARROW_DIST, R_ARROW_HEAD, R_TPBUDDY, R_OUTLINE, R_OUTLINE_W, R_REST, R_SHARE_PROG, R_SHARE_UPGRADES, R_SHARE_INV, R_SHARE_RUPEES, R_SHARE_BUFFS, R_STORY, R_LIVEWORLD, R_LWHITS, R_HOSTSAVE, R_EXTRA, R_PVP, R_HOST, R_PORT, R_UPNP, R_CODE, R_START,
     R_STATUS, R_ROUTER, R_LAN, R_CODE_L, R_PLAYER0, R_PLAYER_LAST = R_PLAYER0 + COOP_MAX_PLAYERS - 1,
-    R_DISH_PICK, R_DISH_GIVE, R_NAMES_L, R_PARTY_L, R_TINT_L, R_LOOK_L, R_LOOK_APPLY_L, R_MARKS_L, R_EHP_L, R_REVIVE_L, R_RESPAWN_L, R_REVIVE_HUD_L, R_PARTNER_ARROW_L, R_NAME_SIZE_L, R_ARROW_SIZE_L, R_ARROW_OUTLINE_L, R_ARROW_DIST_L, R_ARROW_HEAD_L, R_TPBUDDY_L, R_OUTLINE_L, R_OUTLINE_W_L, R_REST_L, R_SHARE_PROG_L, R_SHARE_INV_L, R_SHARE_RUPEES_L, R_STORY_L, R_LIVEWORLD_L, R_LWHITS_L, R_HOSTSAVE_L, R_EXTRA_L, R_PVP_L, R_REFRESH, R_LEAVE,
+    R_DISH_PICK, R_DISH_GIVE, R_NAMES_L, R_PARTY_L, R_TINT_L, R_LOOK_L, R_LOOK_APPLY_L, R_MARKS_L, R_EHP_L, R_REVIVE_L, R_RESPAWN_L, R_REVIVE_HUD_L, R_PARTNER_ARROW_L, R_NAME_SIZE_L, R_ARROW_SIZE_L, R_ARROW_OUTLINE_L, R_ARROW_DIST_L, R_ARROW_HEAD_L, R_TPBUDDY_L, R_OUTLINE_L, R_OUTLINE_W_L, R_REST_L, R_SHARE_PROG_L, R_SHARE_UPGRADES_L, R_SHARE_INV_L, R_SHARE_RUPEES_L, R_SHARE_BUFFS_L, R_STORY_L, R_LIVEWORLD_L, R_LWHITS_L, R_HOSTSAVE_L, R_EXTRA_L, R_PVP_L, R_REFRESH, R_LEAVE,
     R_VOICE, R_VOICE_MODE, R_VOICE_RANGE, R_VOICE_VOL, R_VOICE_AGC, R_VOICE_MIC,
-    R_SPLIT_LAYOUT, R_SPLIT_WINDOWS, R_SPLIT_PAD1, R_SPLIT_PAD, R_SPLIT_AUDIO, R_SPLIT_DEVICE, R_SPLIT, R_SPLIT_DROP, R_SPLIT_MAP, R_SPLIT_SHARE,
-    R_SPLIT_LAYOUT_L, R_SPLIT_WINDOWS_L, R_SPLIT_PAD1_L, R_SPLIT_PAD_L, R_SPLIT_AUDIO_L, R_SPLIT_DEVICE_L, R_SPLIT_L, R_SPLIT_DROP_L, R_SPLIT_MAP_L, R_SPLIT_SHARE_L,
+    R_SPLIT_LAYOUT, R_SPLIT_WINDOWS, R_SPLIT_PAD1, R_SPLIT_PAD, R_SPLIT_AUDIO, R_SPLIT_DEVICE, R_SPLIT, R_SPLIT_DROP, R_SPLIT_MAP, R_SPLIT_JOIN, R_SPLIT_SHARE,
+    R_SPLIT_LAYOUT_L, R_SPLIT_WINDOWS_L, R_SPLIT_PAD1_L, R_SPLIT_PAD_L, R_SPLIT_AUDIO_L, R_SPLIT_DEVICE_L, R_SPLIT_L, R_SPLIT_DROP_L, R_SPLIT_MAP_L, R_SPLIT_JOIN_L, R_SPLIT_SHARE_L,
     // (coop-menu) the sub-menu buttons of the two top pages (their rows: COOP_PAGE_ONLINE / SPLIT / OPTS / DISH)
     R_SUB_ONLINE, R_SUB_SPLIT, R_SUB_OPTS, R_SUB_DISH, R_SUB_SPLIT_L, R_SUB_OPTS_L,
     // (MENUSPLIT, 2026-12-02) R_SUB_OPTS is now "Game rules"; these open the other three option pages
@@ -210,11 +210,15 @@ const CoopMenuRow k_rows[] = {
     {R_REST, COOP_PAGE_OPTS, COOP_ROW_CHOICE, "Campfire / bed rest",
      "Host: Vote asks all players before advancing time; Host only lets only the host rest."},
     {R_SHARE_PROG, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Shared progression",
-     "Host: share heart containers, stamina upgrades, shrines, towers and quest steps with all players regardless of distance."},
+     "Host: share shrines, towers, quest steps, and (optionally) heart/stamina upgrades with all players regardless of distance."},
+    {R_SHARE_UPGRADES, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Share heart & stamina upgrades",
+     "Host: share heart containers and stamina vessel upgrades with all players (needs Shared progression; off lets each player choose their own)."},
     {R_SHARE_INV, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Shared inventory",
      "Host: all players share the same inventory. Picking up or using items applies to everyone."},
     {R_SHARE_RUPEES, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Share rupees",
      "Host: rupees picked up or spent apply to everyone (needs Shared inventory)."},
+    {R_SHARE_BUFFS, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Share food effects",
+     "Host: timed food and elixir status effects (cold/heat/fireproof/shock resistance, attack, defense, speed, stealth) apply to everyone (needs Shared inventory)."},
     {R_STORY, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Shared cutscenes",
      "Host: story cutscenes play for every player nearby at once. Off: each player sees their own."},
     {R_LIVEWORLD, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Live world in menus",
@@ -236,11 +240,15 @@ const CoopMenuRow k_rows[] = {
     {R_REST_L, COOP_PAGE_OPTS, COOP_ROW_CHOICE, "Campfire / bed rest",
      "Host: Vote asks all players before advancing time; Host only lets only the host rest."},
     {R_SHARE_PROG_L, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Shared progression",
-     "Host: share heart containers, stamina upgrades, shrines, towers and quest steps with all players regardless of distance."},
+     "Host: share shrines, towers, quest steps, and (optionally) heart/stamina upgrades with all players regardless of distance."},
+    {R_SHARE_UPGRADES_L, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Share heart & stamina upgrades",
+     "Host: share heart containers and stamina vessel upgrades with all players (needs Shared progression; off lets each player choose their own)."},
     {R_SHARE_INV_L, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Shared inventory",
      "Host: all players share the same inventory. Picking up or using items applies to everyone."},
     {R_SHARE_RUPEES_L, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Share rupees",
      "Host: rupees picked up or spent apply to everyone (needs Shared inventory)."},
+    {R_SHARE_BUFFS_L, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Share food effects",
+     "Host: timed food and elixir status effects (cold/heat/fireproof/shock resistance, attack, defense, speed, stealth) apply to everyone (needs Shared inventory)."},
     {R_STORY_L, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Shared cutscenes",
      "Host: story cutscenes play for every player nearby at once. Off: each player sees their own."},
     {R_LIVEWORLD_L, COOP_PAGE_OPTS, COOP_ROW_TOGGLE, "Live world in menus",
@@ -270,7 +278,7 @@ const CoopMenuRow k_rows[] = {
     {R_SPLIT_WINDOWS, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Split-screen windows",
      "One window: everyone in player 1's window. Two windows: each player in their own window, side by side (try it if split screen stutters). Two screens: each player on their own monitor. Two windows and two screens are for two players."},
     {R_SPLIT_PAD1, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 1 controller",
-     "Which controller player 1 uses. Auto: the first one connected (on a Steam Deck, its own controls)."},
+     "Which controller player 1 uses. Auto: the one in use when player 2 joins, unless it is player 2's."},
     {R_SPLIT_PAD, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 2 controller", ""},
     {R_SPLIT_AUDIO, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 2 sound", ""},
     {R_SPLIT_DEVICE, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 2 sound device", ""},
@@ -278,13 +286,15 @@ const CoopMenuRow k_rows[] = {
     {R_SPLIT_DROP, COOP_PAGE_SPLIT, COOP_ROW_BUTTON, "Remove a player", "Ends the game of the last player added."},
     {R_SPLIT_MAP, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Map zoom (3 players)",
      "With three players the empty quarter shows a map of everyone. It zooms out as you spread out; this sets how close."},
+    {R_SPLIT_JOIN, COOP_PAGE_SPLIT, COOP_ROW_TOGGLE, "Join with a controller",
+     "Hold L and R for a second on a controller nobody uses: the next player joins with it, and player 1 keeps theirs. On a handheld PC, player 2 only."},
     {R_SPLIT_SHARE, COOP_PAGE_SPLIT, COOP_ROW_TOGGLE, "Same settings for all players",
      "Players 2-4 get player 1's settings (graphics, display, HUD, game rules) each time split screen starts. Each player keeps their own name, look, controls and sound."},
     {R_SPLIT_LAYOUT_L, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Split-screen layout", ""},
     {R_SPLIT_WINDOWS_L, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Split-screen windows",
      "One window: everyone in player 1's window. Two windows: each player in their own window, side by side (try it if split screen stutters). Two screens: each player on their own monitor. Two windows and two screens are for two players."},
     {R_SPLIT_PAD1_L, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 1 controller",
-     "Which controller player 1 uses. Auto: the first one connected (on a Steam Deck, its own controls)."},
+     "Which controller player 1 uses. Auto: the one in use when player 2 joins, unless it is player 2's."},
     {R_SPLIT_PAD_L, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 2 controller", ""},
     {R_SPLIT_AUDIO_L, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 2 sound", ""},
     {R_SPLIT_DEVICE_L, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Player 2 sound device", ""},
@@ -292,6 +302,8 @@ const CoopMenuRow k_rows[] = {
     {R_SPLIT_DROP_L, COOP_PAGE_SPLIT, COOP_ROW_BUTTON, "Remove a player", "Ends the game of the last player added."},
     {R_SPLIT_MAP_L, COOP_PAGE_SPLIT, COOP_ROW_CHOICE, "Map zoom (3 players)",
      "With three players the empty quarter shows a map of everyone. It zooms out as you spread out; this sets how close."},
+    {R_SPLIT_JOIN_L, COOP_PAGE_SPLIT, COOP_ROW_TOGGLE, "Join with a controller",
+     "Hold L and R for a second on a controller nobody uses: the next player joins with it, and player 1 keeps theirs. On a handheld PC, player 2 only."},
     {R_SPLIT_SHARE_L, COOP_PAGE_SPLIT, COOP_ROW_TOGGLE, "Same settings for all players",
      "Players 2-4 get player 1's settings (graphics, display, HUD, game rules) each time split screen starts. Each player keeps their own name, look, controls and sound."},
 
@@ -360,9 +372,10 @@ bool split_full() { return coop_split_count() >= coop_split_max(); }
 bool split_layout(int id) { return id == R_SPLIT_LAYOUT || id == R_SPLIT_LAYOUT_L; }
 bool split_map(int id) { return id == R_SPLIT_MAP || id == R_SPLIT_MAP_L; }  // (split map: SPLIT_ZOOM_*)
 bool split_share(int id) { return id == R_SPLIT_SHARE || id == R_SPLIT_SHARE_L; }  // (#100)
+bool split_join(int id) { return id == R_SPLIT_JOIN || id == R_SPLIT_JOIN_L; }
 const char *const k_split_zoom[3] = {"Near", "Normal", "Far"};
 bool split_pad(int id) { return id == R_SPLIT_PAD || id == R_SPLIT_PAD_L; }
-// (#120) player 1's own controller: g_settings.split_pad1, 0 Auto (the first one, as before), 1..4 controller n
+// (#120) player 1's own controller: g_settings.split_pad1, 0 Auto (the one in use), 1..4 controller n
 bool split_pad1(int id) { return id == R_SPLIT_PAD1 || id == R_SPLIT_PAD1_L; }
 // (#121/#123) g_settings.split_windows (runtime/coop_split.cpp split_windows)
 bool split_windows_row(int id) { return id == R_SPLIT_WINDOWS || id == R_SPLIT_WINDOWS_L; }
@@ -495,8 +508,10 @@ bool outline_w_row(int id) { return id == R_OUTLINE_W || id == R_OUTLINE_W_L; }
 const char *const k_rest_mode[COOP_REST_MODES] = {"Vote (all players)", "Host only"};
 bool rest_row(int id) { return id == R_REST || id == R_REST_L; }
 bool share_prog_row(int id) { return id == R_SHARE_PROG || id == R_SHARE_PROG_L; }
+bool share_upgrades_row(int id) { return id == R_SHARE_UPGRADES || id == R_SHARE_UPGRADES_L; }
 bool share_inv_row(int id) { return id == R_SHARE_INV || id == R_SHARE_INV_L; }
 bool share_rupees_row(int id) { return id == R_SHARE_RUPEES || id == R_SHARE_RUPEES_L; }
+bool share_buffs_row(int id) { return id == R_SHARE_BUFFS || id == R_SHARE_BUFFS_L; }
 bool story_row(int id) { return id == R_STORY || id == R_STORY_L; }  // (111) "Shared cutscenes"
 bool pvp_row(int id) { return id == R_PVP || id == R_PVP_L; }  // (111) "Player damage"
 // (2026-11-28, LOOK; 109 LOOKS) "Your look": settings coop_look (0 Link, 1..15 the overlay's look <n>), read by
@@ -815,9 +830,9 @@ extern "C" int coop_menu_count(int id) {
     if (id == R_CONN) return 2;
     if (id == R_STEAM_HOST) return g_nsteam_hosts > 0 ? g_nsteam_hosts : 1;
     if (hud_field(id)) return id == R_HUD_SIZE ? HUD_SIZES_N : HUD_ELEMS_N;
-    if (split_layout(id)) return 2;
+    if (split_layout(id)) return 4;
     if (split_map(id)) return 3;
-    if (split_share(id)) return 2;
+    if (split_share(id) || split_join(id)) return 2;
     if (split_pad(id)) return 4;
     if (split_pad1(id)) return 5;
     if (split_windows_row(id)) return 3;
@@ -842,7 +857,7 @@ extern "C" int coop_menu_count(int id) {
     if (name_size_row(id) || arrow_size_row(id) || outline_row(id)) return 3;
     if (outline_w_row(id)) return 4;
     if (rest_row(id)) return COOP_REST_MODES;
-    if (share_prog_row(id) || share_inv_row(id) || share_rupees_row(id) || story_row(id) || pvp_row(id)) return 2;
+    if (share_prog_row(id) || share_upgrades_row(id) || share_inv_row(id) || share_rupees_row(id) || share_buffs_row(id) || story_row(id) || pvp_row(id)) return 2;
     if (look_row(id)) return look_count();
     if (id == R_VOICE || id == R_VOICE_MODE || id == R_VOICE_AGC) return 2;
     if (id == R_VOICE_RANGE) return COOP_VOICE_RANGE_COUNT;
@@ -856,8 +871,9 @@ extern "C" int coop_menu_get(int id) {
     if (id == R_STEAM_HOST) return steam_host_index() >= 0 ? steam_host_index() : 0;
     if (int *f = hud_field(id))
         return id == R_HUD_SIZE ? hud_index(k_hud_sizes, HUD_SIZES_N, *f) : hud_index(k_hud_elems, HUD_ELEMS_N, *f);
-    if (split_layout(id)) return g_settings.split_layout == 1;
+    if (split_layout(id)) return g_settings.split_layout >= 0 && g_settings.split_layout <= 3 ? g_settings.split_layout : 0;
     if (split_share(id)) return g_settings.split_share_settings ? 1 : 0;
+    if (split_join(id)) return g_settings.split_join ? 1 : 0;
     if (split_map(id)) return g_settings.split_map_zoom >= 0 && g_settings.split_map_zoom <= 2 ? g_settings.split_map_zoom : 1;
     if (split_pad(id)) return g_settings.split_pad >= 0 && g_settings.split_pad < 4 ? g_settings.split_pad : 1;
     if (split_pad1(id)) return g_settings.split_pad1 >= 0 && g_settings.split_pad1 <= 4 ? g_settings.split_pad1 : 0;
@@ -930,12 +946,20 @@ extern "C" int coop_menu_get(int id) {
         int v = ehp_guest() && coop_net_share_prog() >= 0 ? coop_net_share_prog() : (g_settings.coop_share_prog ? 1 : 0);
         return v ? 1 : 0;
     }
+    if (share_upgrades_row(id)) {
+        int v = ehp_guest() && coop_net_share_upgrades() >= 0 ? coop_net_share_upgrades() : (g_settings.coop_share_upgrades ? 1 : 0);
+        return v ? 1 : 0;
+    }
     if (share_inv_row(id)) {
         int v = ehp_guest() && coop_net_share_inv() >= 0 ? coop_net_share_inv() : (g_settings.coop_share_inv ? 1 : 0);
         return v ? 1 : 0;
     }
     if (share_rupees_row(id)) {
         int v = ehp_guest() && coop_net_share_rupees() >= 0 ? coop_net_share_rupees() : (g_settings.coop_share_rupees ? 1 : 0);
+        return v ? 1 : 0;
+    }
+    if (share_buffs_row(id)) {
+        int v = ehp_guest() && coop_net_share_buffs() >= 0 ? coop_net_share_buffs() : (g_settings.coop_share_buffs ? 1 : 0);
         return v ? 1 : 0;
     }
     if (story_row(id)) {
@@ -964,9 +988,10 @@ extern "C" void coop_menu_set(int id, int v) {
         if (v >= 0 && v < n) *f = id == R_HUD_SIZE ? k_hud_sizes[v] : k_hud_elems[v];
         return;
     }
-    if (split_layout(id) && v >= 0 && v < 2 && v != g_settings.split_layout) g_settings.split_layout = v, settings_save();
+    if (split_layout(id) && v >= 0 && v < 4 && v != g_settings.split_layout) g_settings.split_layout = v, settings_save();
     if (split_map(id) && v >= 0 && v <= 2 && v != g_settings.split_map_zoom) g_settings.split_map_zoom = v, settings_save();
     if (split_share(id) && (v != 0) != (g_settings.split_share_settings != 0)) g_settings.split_share_settings = v != 0, settings_save();
+    if (split_join(id) && (v != 0) != (g_settings.split_join != 0)) g_settings.split_join = v != 0, settings_save();
     if (split_pad(id) && v >= 0 && v < 4 && v != g_settings.split_pad) g_settings.split_pad = v, settings_save();
     if (split_pad1(id) && v >= 0 && v <= 4 && v != g_settings.split_pad1) g_settings.split_pad1 = v, settings_save();
     if (split_windows_row(id) && v >= 0 && v <= 2 && v != g_settings.split_windows) g_settings.split_windows = v, settings_save();
@@ -1036,8 +1061,10 @@ extern "C" void coop_menu_set(int id, int v) {
     if (outline_w_row(id) && v >= 0 && v <= 3) g_settings.coop_outline_width = v;
     if (rest_row(id) && v >= 0 && v < COOP_REST_MODES && !ehp_guest()) g_settings.coop_rest_mode = v, coop_net_set_rest_mode(v);
     if (share_prog_row(id) && !ehp_guest()) g_settings.coop_share_prog = v != 0, coop_net_set_share_prog(v != 0);
+    if (share_upgrades_row(id) && !ehp_guest()) g_settings.coop_share_upgrades = v != 0, coop_net_set_share_upgrades(v != 0);
     if (share_inv_row(id) && !ehp_guest()) g_settings.coop_share_inv = v != 0, coop_net_set_share_inv(v != 0);
     if (share_rupees_row(id) && !ehp_guest()) g_settings.coop_share_rupees = v != 0, coop_net_set_share_rupees(v != 0);
+    if (share_buffs_row(id) && !ehp_guest()) g_settings.coop_share_buffs = v != 0, coop_net_set_share_buffs(v != 0);
     if (story_row(id) && !ehp_guest()) g_settings.coop_shared_story = v != 0, coop_net_set_shared_story(v != 0);
     if (pvp_row(id) && !ehp_guest()) g_settings.coop_player_damage = v != 0, coop_net_set_player_damage(v != 0);
     if (look_row(id) && v >= 0 && v < look_count() && v != g_settings.coop_look) g_settings.coop_look = v, settings_save();
@@ -1088,6 +1115,10 @@ extern "C" bool coop_menu_off(int id, int) {
     if (respawn_row(id)) return ehp_guest() || (id == R_RESPAWN && g_settings.coop_mode == COOP_MODE_JOIN);
     if (rest_row(id)) return ehp_guest() || (id == R_REST && g_settings.coop_mode == COOP_MODE_JOIN);
     if (share_prog_row(id)) return ehp_guest() || (id == R_SHARE_PROG && g_settings.coop_mode == COOP_MODE_JOIN);
+    if (share_upgrades_row(id)) {
+        int pr = ehp_guest() && coop_net_share_prog() >= 0 ? coop_net_share_prog() : (g_settings.coop_share_prog ? 1 : 0);
+        return ehp_guest() || (id == R_SHARE_UPGRADES && g_settings.coop_mode == COOP_MODE_JOIN) || !pr;
+    }
     if (share_inv_row(id)) return ehp_guest() || (id == R_SHARE_INV && g_settings.coop_mode == COOP_MODE_JOIN);
     if (story_row(id)) return ehp_guest() || (id == R_STORY && g_settings.coop_mode == COOP_MODE_JOIN);
     if (pvp_row(id)) return ehp_guest() || (id == R_PVP && g_settings.coop_mode == COOP_MODE_JOIN);
@@ -1101,6 +1132,10 @@ extern "C" bool coop_menu_off(int id, int) {
     if (share_rupees_row(id)) {
         int inv = ehp_guest() && coop_net_share_inv() >= 0 ? coop_net_share_inv() : (g_settings.coop_share_inv ? 1 : 0);
         return ehp_guest() || (id == R_SHARE_RUPEES && g_settings.coop_mode == COOP_MODE_JOIN) || !inv;
+    }
+    if (share_buffs_row(id)) {
+        int inv = ehp_guest() && coop_net_share_inv() >= 0 ? coop_net_share_inv() : (g_settings.coop_share_inv ? 1 : 0);
+        return ehp_guest() || (id == R_SHARE_BUFFS && g_settings.coop_mode == COOP_MODE_JOIN) || !inv;
     }
     if (look_row(id)) return fs_coop_look_count() <= 0 && g_settings.coop_look != 0;  // (no look: nothing to pick)
     if (look_apply_row(id)) return !look_pending() || coop_split_pending();
@@ -1140,7 +1175,10 @@ extern "C" const char *coop_menu_label(int id, int v) {
         o = t;
         return o.c_str();
     }
-    if (split_layout(id)) return v == COOP_SPLIT_LEFT ? tr("Left / right") : tr("Top / bottom");
+    if (split_layout(id)) {
+        static const char *const names[4] = {"Top / bottom", "Left / right", "Bottom / top", "Right / left"};
+        return tr(names[v >= 0 && v < 4 ? v : 0]);
+    }
     if (split_map(id)) return tr(k_split_zoom[v >= 0 && v <= 2 ? v : 1]);
     if (split_pad(id)) { o = std::to_string(v + 1); return o.c_str(); }
     if (split_windows_row(id)) return tr(k_split_windows[v >= 0 && v <= 2 ? v : 0]);
@@ -1580,7 +1618,7 @@ extern "C" int coop_menu_press(int id) {
     if (split_action(id) || split_drop(id)) {
         if (!coop_menu_off(id, 0)) {
             bool add = split_action(id) && !(coop_split_max() == 1 && coop_split_count());
-            if (coop_split_request(add, g_settings.split_layout == 1, coop_menu_get(R_SPLIT_PAD) + 1))
+            if (coop_split_request(add, g_settings.split_layout, coop_menu_get(R_SPLIT_PAD) + 1))
                 fprintf(stderr, "[split] menu requested %s\n", add ? "add" : "remove");
         }
         return COOP_PRESS_REDRAW;
@@ -2191,8 +2229,10 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
         row2(R_RESPAWN, R_RESPAWN_L);
         row2(R_REST, R_REST_L);
         row2(R_SHARE_PROG, R_SHARE_PROG_L);
+        row2(R_SHARE_UPGRADES, R_SHARE_UPGRADES_L);
         row2(R_SHARE_INV, R_SHARE_INV_L);
         row2(R_SHARE_RUPEES, R_SHARE_RUPEES_L);
+        row2(R_SHARE_BUFFS, R_SHARE_BUFFS_L);
         row2(R_STORY, R_STORY_L);
         row2(R_LIVEWORLD, R_LIVEWORLD_L);
         row2(R_LWHITS, R_LWHITS_L);
@@ -2218,6 +2258,7 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
             draw_coop_row(R_SPLIT_WINDOWS_L, need_setup);
             draw_coop_row(R_SPLIT_PAD1_L, need_setup);
             draw_coop_row(R_SPLIT_PAD_L, need_setup);
+            draw_coop_row(R_SPLIT_JOIN_L, need_setup);
             draw_coop_row(R_SPLIT_SHARE_L, need_setup);
             draw_coop_row(R_SPLIT_L, need_setup);
             if (coop_split_max() >= 2) {
@@ -2229,6 +2270,7 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
             draw_coop_row(R_SPLIT_WINDOWS, need_setup);
             draw_coop_row(R_SPLIT_PAD1, need_setup);
             draw_coop_row(R_SPLIT_PAD, need_setup);
+            draw_coop_row(R_SPLIT_JOIN, need_setup);
             draw_coop_row(R_SPLIT_SHARE, need_setup);
             if (in_game) draw_coop_row(R_SPLIT, need_setup);
             if (coop_split_max() >= 2) {

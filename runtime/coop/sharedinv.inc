@@ -44,6 +44,17 @@ static bool sinv_livepause_on(void) {
 static bool shared_prog_on(void) {
     return shared_prog_env_on() && coop_net_share_prog() == 1;
 }
+// (#193, SHAREUPGRADES) Host option "Share heart & stamina upgrades" (sub-toggle of Shared progression; on by default).
+// Backwards compatible: a guest with an older 0.7.1-0.7.8.2 host gets -1 and keeps upgrades shared.
+static bool shared_upgrades_on(void) {
+    static int on = -1;
+    return shared_prog_on() && sw_on_c(SHAREUPGRADES, &on) && coop_net_share_upgrades() != 0;
+}
+static void sharedinv_upgrades_opt_ev(const void *data, int len) {
+    if (len != 1 || coop_net_is_host()) return;
+    uint8_t on = *(const uint8_t *)data;
+    coop_net_set_host_share_upgrades(on ? 1 : 0);
+}
 static bool shared_inv_on(void) {
     return shared_inv_env_on() && coop_net_share_inv() == 1;
 }
@@ -383,9 +394,9 @@ static struct {
     bool send_korok_count;
     char prog_flags[SINV_PROG_FLAGS_MAX][40];
     int prog_flag_n, prog_flag_pos;
-    bool send_prog_stats, want_inv_snap, want_prog_snap;
+    bool send_prog_stats, want_inv_snap, want_prog_snap, want_prog_snap_req;
     uint8_t send_sync_req;
-    uint64_t last_inv_snap_ns, last_prog_snap_ns, pace_ns;
+    uint64_t last_inv_snap_ns, last_prog_snap_ns, pace_ns, load_orb_until_ns;
 
     // Dev command queue (game thread)
     volatile int dev_op;  // 1=add, 2=sub, 3=hearts, 4=stamina, 5=korok, 6=safetest
@@ -638,6 +649,32 @@ static int32_t sinv_pouch_remove(Cpu *c, const char *name, int32_t count) {
     return had > now_has ? had - now_has : 0;
 }
 
+// The entry the game just made for one new `name`: its durability right. The new one is known by the durability the add
+// function gives (base + bonus, summed as they are); another with the same bonus and durability is as good.
+static void wb_life_fix(Cpu *c, const char *name, const struct WBonus *b) {
+    int base = items_base_durability(name);
+    uint64_t mgr = LD64(A_POUCH_MGR), found = 0;
+    int32_t extra = b->kind & 2 ? b->value : 0, made = base * 100 + extra;
+    int32_t want = b->life > 0 ? b->life : (base + extra) * 100;
+    if (!wb_life_on() || base <= 0 || base > 100000 || extra > 100000 || want == made || !strcmp(name, "Weapon_Sword_070") || !in_guest(mgr)) return;
+    dish_call(c, A_DISH_LOCK, mgr + 0x28, 0);
+    uint64_t head = mgr + 0x68, node = LD64(head + 8);
+    for (int step = 0; step < 1000 && in_guest(node) && node != head; step++, node = LD64(node + 8)) {
+        uint64_t item = node - 8, np = LD64(item + 0x30);
+        if (!in_guest(np) || strcmp((const char *)(uintptr_t)np, name) || (int32_t)LD32(item + 0x20) != made) continue;
+        struct WBonus have = wb_item_get(item, name);
+        if (!wb_same(&have, b)) continue;
+        found = item;
+        if (!LD8(item + 0x24)) break;  // (a new one is not in use)
+    }
+    if (found) {
+        ST32(found + 0x20, (uint32_t)want);
+        dish_call(c, A_DISH_SAVE, mgr, mgr + 0x68);
+    }
+    dish_call(c, A_DISH_UNLOCK, mgr + 0x28, 0);
+    LOG("[coop] bonus: %s durability %d -> %d%s%s\n", name, made, want, b->life > 0 ? "" : " (full)", found ? "" : ": its entry was not found");
+}
+
 static int32_t sinv_pouch_add(Cpu *c, const char *name, int32_t count, const struct WBonus *b, int bn) {
     if (count <= 0 || !name || !name[0]) return 0;
     int32_t had = pouch_count_of(name);
@@ -648,20 +685,22 @@ static int32_t sinv_pouch_add(Cpu *c, const char *name, int32_t count, const str
 
 // (WEAPONBONUS) One `name` weapon with exactly this bonus (NULL: a plain one) out of our pouch.
 static bool sinv_remove_bonus(Cpu *c, const char *name, const struct WBonus *b) {
-    struct WBonus want = b ? *b : (struct WBonus){0, 0};
+    struct WBonus want = b ? *b : (struct WBonus){0, 0, 0};
     uint64_t mgr = LD64(A_POUCH_MGR), found = 0;
     if (!in_guest(mgr)) return false;
-    bool eq = false;
+    bool eq = true;
+    int64_t best = INT64_MAX;
     dish_call(c, A_DISH_LOCK, mgr + 0x28, 0);
     uint64_t head = mgr + 0x68, node = LD64(head + 8);
     for (int step = 0; step < 1000 && in_guest(node) && node != head; step++, node = LD64(node + 8)) {
         uint64_t item = node - 8, np = LD64(item + 0x30);
         if (!in_guest(np) || strcmp((const char *)(uintptr_t)np, name)) continue;
-        struct WBonus have = {LD32(item + POUCH_BONUS_KIND), (int32_t)LD32(item + POUCH_BONUS_VALUE)};
-        if (!wb_ok(&have)) have = (struct WBonus){0, 0};
+        struct WBonus have = wb_item_get(item, name);
         if (!wb_same(&have, &want)) continue;
-        found = item, eq = LD8(item + 0x24) != 0;
-        if (!eq) break;
+        bool in_use = LD8(item + 0x24) != 0;
+        int64_t off = want.life && have.life ? llabs((long long)have.life - want.life) : 0;
+        if (found && (in_use > eq || (in_use == eq && off >= best))) continue;
+        found = item, eq = in_use, best = off;  // (not the one in use if there is another; the nearest durability)
     }
     if (found && !eq) dish_recycle(c, mgr, found);
     dish_call(c, A_DISH_UNLOCK, mgr + 0x28, 0);
@@ -759,10 +798,12 @@ static bool sinv_pouch_on(void) {
     static int on = -1;
     return sw_on_c(POUCHSHARE, &on) && shared_prog_on();
 }
+// (as bought from Hestu: the weapon slot that comes with our own Master Sword is not in it, SWORDOWN)
 static bool sinv_pouch_read(int32_t out[3]) {
     for (int i = 0; i < 3; i++)
         if (!gdt_get_s32(sinv_pouch_flag[i], &out[i]) || out[i] < sinv_pouch_lo[i] || out[i] > sinv_pouch_hi[i])
             return false;
+    out[0] -= sword_slot(out[0]);
     return true;
 }
 static bool sinv_pouch_event(const int32_t p[3], int32_t seeds_paid, CoopSharedInv *ev) {
@@ -775,15 +816,24 @@ static bool sinv_pouch_event(const int32_t p[3], int32_t seeds_paid, CoopSharedI
 }
 static void sinv_apply_pouch(Cpu *c, const CoopSharedInv *ev) {
     int32_t cur[3], want[3] = {ev->delta, ev->val2 & 0xff, (ev->val2 >> 8) & 0xff};
+    int32_t raw = 0, own = 0;
     if (!sinv_pouch_read(cur)) return;
+    // (a rise of ours still waiting in sinv_pouch_poll is kept, with the seeds it cost, and sent afterwards)
+    bool held = sinv.prev_pouch[0] && (cur[0] > sinv.prev_pouch[0] || cur[1] > sinv.prev_pouch[1] || cur[2] > sinv.prev_pouch[2]);
+    if (gdt_get_s32(sinv_pouch_flag[0], &raw)) own = raw - cur[0];
     for (int i = 0; i < 3; i++) {
         if (want[i] <= cur[i]) continue;
-        bool ok = gdt_set_s32(c, sinv_pouch_flag[i], want[i]);
+        int32_t set = want[i] + (i == 0 ? own : 0);
+        if (set > sinv_pouch_hi[i]) set = sinv_pouch_hi[i];
+        bool ok = gdt_set_s32(c, sinv_pouch_flag[i], set);
         LOG("[coop] sharedinv: %s %d -> %d from the partner (POUCHSHARE)%s\n", sinv_pouch_flag[i], cur[i], want[i],
             ok ? "" : " (failed)");
-        if (ok) cur[i] = want[i];
+        if (ok) {
+            cur[i] = want[i];
+            if (held) sinv.prev_pouch[i] = want[i];
+        }
     }
-    memcpy(sinv.prev_pouch, cur, sizeof cur);
+    if (!held) memcpy(sinv.prev_pouch, cur, sizeof cur);
     int32_t had = pouch_count_of("Obj_KorokNuts");
     if (ev->orb_delta < 0 && !shared_inv_on()) {
         sinv_pouch_remove(c, "Obj_KorokNuts", -ev->orb_delta);
@@ -793,9 +843,43 @@ static void sinv_apply_pouch(Cpu *c, const CoopSharedInv *ev) {
             had, now_has);
     }
     int32_t seeds = pouch_count_of("Obj_KorokNuts");
-    // (Seamless: the ones we gave Hestu just now, our own slot still to come, stay to be told)
-    if (invflush_on() && !shared_inv_on() && sinv.prev_seeds >= 0) sinv.prev_seeds = ss_base_moved(sinv.prev_seeds, had, seeds);
+    // (Seamless: the ones we gave Hestu just now, our own slot still to come, stay to be told; upstream's `held` the same way)
+    if ((held || (invflush_on() && !shared_inv_on())) && sinv.prev_seeds >= 0) sinv.prev_seeds = ss_base_moved(sinv.prev_seeds, had, seeds);
     else sinv.prev_seeds = seeds, sinv.seed_drop = 0;
+}
+// (HESTUPRICE, GitHub #181: one player's slot cost 12 seeds, the other's still 1) Hestu's price follows his own flags, one per slot sold
+// (Npc_OldKorok_Weapon01-11 / _Bow01-08 / _Shield01-16), not the pouch size. Each sale turns one on and adds one slot, so the size
+// says how many are due: those missing are turned on here, also in saves already out of step. SAVAGEWIND_COOP_HESTUPRICE=0: off.
+static void sinv_hestu_frame(Cpu *c) {
+    static const char *const kind[3] = {"Weapon", "Bow", "Shield"};
+    static const int sold_max[3] = {11, 8, 16};
+    static uint64_t next_ns, since;
+    static int on = -1;
+    uint64_t now = plat_now_ns();
+    int32_t p[3];
+    if (now < next_ns) return;
+    next_ns = now + 1000000000ull;
+    if (!sw_on_c(HESTUPRICE, &on) || !sinv_pouch_on() || !coop_net_on() || !local_in_world() || event_running() || coop_save_busy() ||
+        !sinv_pouch_read(p)) { since = 0; return; }
+    for (int pass = 0; pass < 2; pass++) {
+        int missing = 0;
+        for (int i = 0; i < 3; i++) {
+            int due = p[i] - sinv_pouch_lo[i], set = 0;
+            if (due > sold_max[i]) due = sold_max[i];
+            for (int k = 1; k <= due; k++) {
+                char f[48];
+                snprintf(f, sizeof f, "Npc_OldKorok_%s%02d", kind[i], k);
+                if (gdt_get_bool(f) != 0) continue;
+                missing++;
+                if (pass && gdt_set_bool(c, f, true)) set++;
+            }
+            if (set) LOG("[coop] sharedinv: Hestu: %d more %s slot(s) count as sold here (%d in all): his price follows\n", set, kind[i], due);
+        }
+        if (!missing) { since = 0; return; }
+        if (!since) since = now;
+        if (now - since < 3000000000ull) return;  // (our own purchase: he sets the flag and the size a moment apart)
+    }
+    since = 0;
 }
 // (POUCHSHARE) the local poll: a rise of any pouch size goes to the partners
 static void sinv_pouch_poll(uint64_t now, bool inv_on) {
@@ -811,8 +895,13 @@ static void sinv_pouch_poll(uint64_t now, bool inv_on) {
         LOG("[coop] sharedinv: pouch baseline weapons %d bows %d shields %d (POUCHSHARE)\n", p[0], p[1], p[2]);
         return;
     }
-    if (sinv.seed_drop && now - sinv.seed_drop_ns > 60000000000ull) sinv.seed_drop = 0;
     bool rose = p[0] > sinv.prev_pouch[0] || p[1] > sinv.prev_pouch[1] || p[2] > sinv.prev_pouch[2];
+    // (SWORDOWN, test_mastersword.sh: pulling the sword adds its slot a moment before the sword counts as ours, and the partner was
+    // sent it as one bought) A rise is sent once no scene or talk runs and 2 s have passed. The baselines wait with it.
+    static uint64_t rose_ns;
+    if (!rose || (swordown_on() && event_running())) rose_ns = now;
+    if (rose && swordown_on() && now - rose_ns < 2000000000ull) return;
+    if (sinv.seed_drop && now - sinv.seed_drop_ns > 60000000000ull) sinv.seed_drop = 0;
     if (rose) {
         int32_t lost = sinv.seed_drop + ((seeds >= 0 && sinv.prev_seeds >= 0 && seeds < sinv.prev_seeds) ? sinv.prev_seeds - seeds : 0);
         CoopSharedInv ev;
@@ -881,7 +970,7 @@ static void sharedinv_ev(const uint8_t *data, int len, int origin) {
     if ((ev.kind == COOP_SINV_ITEM || ev.kind == COOP_SINV_ITEM_FLOOR || ev.kind == COOP_SINV_KOROK_COUNT) &&
         !shared_inv_on()) return;
     if ((ev.kind == COOP_SINV_RUPEE_DELTA || ev.kind == COOP_SINV_RUPEE_FLOOR) && !shared_rupees_on()) return;
-    if (ev.kind == COOP_SINV_PROG && !shared_prog_on()) return;
+    if (ev.kind == COOP_SINV_PROG && !shared_upgrades_on()) return;
     if (ev.kind == COOP_SINV_POUCH && !sinv_pouch_on()) return;
 
     // Coalesce queued item deltas / floors / korok counts
@@ -1161,6 +1250,14 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
             if (delta > 0 && now_has > had) armor_gained(c, ev->name, now);
             sinv_partner_moved(ev->name, had, now_has), takes_given(ev->name, now_has - had);
             sinv_short_move(ev->name, had, delta);
+            if (!strcmp(ev->name, "Obj_DungeonClearSeal") && now_has >= 0) {
+                static int sn_c = -1;
+                int32_t sn = 0;
+                if (sw_on_c(SEALNUM, &sn_c) && gdt_get_s32("DungeonClearSealNum", &sn) && sn != now_has) {
+                    gdt_set_s32(c, "DungeonClearSealNum", now_has);
+                    LOG("[coop] sealnum: DungeonClearSealNum %d -> %d (SEALNUM)\n", sn, now_has);
+                }
+            }
             if (delta > 0 && now_has > had && pickup_toast_on() && getdemo_mode() >= 0)
                 getdemo_push(ev->name);
             LOG("[coop] sharedinv: applied %s %+d (pouch %d -> %d)\n", ev->name, delta, had, now_has);
@@ -1192,10 +1289,10 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
             if (shared_rupees_on()) sinv_apply_rupee(c, ev);
         } else if (ev->kind == COOP_SINV_POUCH && sinv_pouch_on()) {
             sinv_apply_pouch(c, ev);
-        } else if (ev->kind == COOP_SINV_PROG && shared_prog_on() && event_running() && sr_beast_hearts() > sinv.prev_beast) {
+        } else if (ev->kind == COOP_SINV_PROG && shared_upgrades_on() && event_running() && sr_beast_hearts() > sinv.prev_beast) {
             // (Seamless: our beast's container is counted by its flag, the scene has not given its heart yet: after it)
             if (sinv.in_n < SINV_Q_MAX) sinv.in_q[sinv.in_n++] = *ev;
-        } else if (ev->kind == COOP_SINV_PROG && shared_prog_on()) {
+        } else if (ev->kind == COOP_SINV_PROG && shared_upgrades_on()) {
             int32_t cur_life = 0;
             float cur_stam_f = 0.0f;
             gdt_get_s32("MaxHartValue", &cur_life);
@@ -1214,6 +1311,30 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
             }
             orbcatch_told(ev->name[1] > 0 && sr_beast_hearts() >= 0);
             if (!ev->orb_delta) orbcatch_upgrade(want_life - cur_life, want_stam - cur_stam, plat_now_ns());
+            // (#198, LOADORBS) If a player reloads an older save from before spending Spirit Orbs, LOADSNAP restores
+            // the partner's higher hearts/stamina (orb_delta == 0); deduct 4 orbs per restored upgrade locally (without
+            // sending a -4 delta to partners) so those same orbs cannot be spent again for infinite upgrades.
+            // SAVAGEWIND_COOP_LOADORBS=0: off.
+            static int loadorbs_c = -1;
+            int32_t up_h = want_life > cur_life ? (want_life - cur_life) / 4 : 0;
+            int32_t up_s = want_stam > cur_stam ? (want_stam - cur_stam) / 200 : 0;
+            int32_t up_tot = up_h + up_s;
+            if (!ev->orb_delta && up_tot > 0 && sinv.load_orb_until_ns && now < sinv.load_orb_until_ns &&
+                sw_on_c(LOADORBS, &loadorbs_c)) {
+                int32_t had_orbs = pouch_count_of("Obj_DungeonClearSeal");
+                if (had_orbs > 0) {
+                    int32_t want_sub = up_tot * 4;
+                    if (want_sub > had_orbs) want_sub = had_orbs;
+                    sinv_pouch_remove(c, "Obj_DungeonClearSeal", want_sub);
+                    int32_t now_orbs = pouch_count_of("Obj_DungeonClearSeal");
+                    sinv_sync_other_baselines("Obj_DungeonClearSeal", now_orbs);
+                    int32_t sn = 0;
+                    if (now_orbs >= 0 && gdt_get_s32("DungeonClearSealNum", &sn) && sn != now_orbs)
+                        gdt_set_s32(c, "DungeonClearSealNum", now_orbs);
+                    LOG("[coop] sharedinv: post-load upgrade catch-up (+%d hearts, +%d stam): deducted %d spirit orbs "
+                        "locally (pouch %d -> %d) (LOADORBS)\n", up_h, up_s, want_sub, had_orbs, now_orbs);
+                }
+            }
             if (ev->orb_delta < 0 && !shared_inv_on()) {
                 int32_t had_orbs = pouch_count_of("Obj_DungeonClearSeal");
                 sinv_pouch_remove(c, "Obj_DungeonClearSeal", -ev->orb_delta);
@@ -1504,10 +1625,36 @@ static void sinv_start_prog_snapshot(uint64_t now, bool req_peer) {
     }
     static const char *const remains[] = {
         "Clear_RemainsWater", "Clear_RemainsFire", "Clear_RemainsWind", "Clear_RemainsElectric",
+        "IsGet_PlayerStole2",
     };
-    for (unsigned i = 0; i < sizeof remains / sizeof *remains && sinv.prog_flag_n < SINV_PROG_FLAGS_MAX; i++)
+    static int para_snap_c = -1;
+    bool para_snap = sw_on_c(PARASHARE, &para_snap_c);
+    for (unsigned i = 0; i < sizeof remains / sizeof *remains && sinv.prog_flag_n < SINV_PROG_FLAGS_MAX; i++) {
+        if (!strcmp(remains[i], "IsGet_PlayerStole2") && !para_snap) continue;
         if (gdt_get_bool(remains[i]) == 1)
             snprintf(sinv.prog_flags[sinv.prog_flag_n++], sizeof sinv.prog_flags[0], "%s", remains[i]);
+    }
+    // (#198, QUESTSNAP) Reconcile core main-story quest flags on join and after save reloads so a partner
+    // loading an older save catches up on Destroy Ganon / Seek Out Impa / Isolated Plateau / Divine Beasts.
+    // SAVAGEWIND_COOP_QUESTSNAP=0: off.
+    static const char *const main_quests[] = {
+        "FirstTower_Activated", "FirstTower_Finish",
+        "FindDungeon_Ready", "FindDungeon_Activated", "FindDungeon_1stClear", "FindDungeon_AllClear", "FindDungeon_Finish",
+        "Find_Impa_Ready", "Find_Impa_Activated", "Find_Impa_Finish",
+        "GanonQuest_Ready", "GanonQuest_Activated", "GanonQuest_Finished",
+        "Find_4Relic_Ready", "Find_4Relic_Activated", "Find_4Relic_1stClear", "Find_4Relic_2ndClear",
+        "Find_4Relic_3rdClear", "Find_4Relic_4thClear", "Find_4Relic_Finish",
+        "Water_Relic_Activated", "Water_Relic_Finished",
+        "Fire_Relic_Activated", "Fire_Relic_Finished",
+        "Wind_Relic_Activated", "Wind_Relic_Finished",
+        "Electric_Relic_Activated", "Electric_Relic_Finished",
+    };
+    static int qsnap_c = -1;
+    if (sw_on_c(QUESTSNAP, &qsnap_c)) {
+        for (unsigned i = 0; i < sizeof main_quests / sizeof *main_quests && sinv.prog_flag_n < SINV_PROG_FLAGS_MAX; i++)
+            if (gdt_get_bool(main_quests[i]) == 1)
+                snprintf(sinv.prog_flags[sinv.prog_flag_n++], sizeof sinv.prog_flags[0], "%s", main_quests[i]);
+    }
     sinv.last_prog_snap_ns = now;
     if (req_peer) sinv.send_sync_req |= 2;
     LOG("[coop] sharedinv: queued progression reconciliation (%d completed flags)\n", sinv.prog_flag_n);
@@ -1528,22 +1675,24 @@ static void sinv_pace_out(uint64_t now) {
         } else return;
     }
     if (sinv.send_prog_stats && shared_prog_on() && budget > 0 && !sinv.rising && !event_running()) {
-        int32_t life = 0;
-        float stam_f = 0.0f;
-        bool have_l = gdt_get_s32("MaxHartValue", &life) && life >= 12 && life <= 120 && (life % 4) == 0;
-        bool have_s = sinv_gdt_get_f32("StaminaMax", &stam_f);
-        int32_t stam = have_s ? ((int32_t)lroundf(stam_f / 200.0f) * 200) : 0;
-        if (have_l && stam >= 1000 && stam <= 3000) {
-            CoopSharedInv ev = {0};
-            ev.kind = COOP_SINV_PROG;
-            ev.orb_delta = 0;
-            ev.name[1] = (char)(sr_beast_hearts() + 1);
-            ev.delta = life;
-            ev.val2 = stam;
-            if (coop_sharedinv_ok(&ev)) {
-                if (!coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev)) return;
-                LOG("[coop] sharedinv: sent progression floor max_hearts=%d max_stamina=%d\n", life, stam);
-                budget--;
+        if (shared_upgrades_on()) {
+            int32_t life = 0;
+            float stam_f = 0.0f;
+            bool have_l = gdt_get_s32("MaxHartValue", &life) && life >= 12 && life <= 120 && (life % 4) == 0;
+            bool have_s = sinv_gdt_get_f32("StaminaMax", &stam_f);
+            int32_t stam = have_s ? ((int32_t)lroundf(stam_f / 200.0f) * 200) : 0;
+            if (have_l && stam >= 1000 && stam <= 3000) {
+                CoopSharedInv ev = {0};
+                ev.kind = COOP_SINV_PROG;
+                ev.orb_delta = 0;
+                ev.name[1] = (char)(sr_beast_hearts() + 1);
+                ev.delta = life;
+                ev.val2 = stam;
+                if (coop_sharedinv_ok(&ev)) {
+                    if (!coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev)) return;
+                    LOG("[coop] sharedinv: sent progression floor max_hearts=%d max_stamina=%d\n", life, stam);
+                    budget--;
+                }
             }
         }
         int32_t pz[3];
@@ -1734,7 +1883,7 @@ static bool sinv_reload_restore(Cpu *c) {
     // back here. The spirit orbs too (Shared inventory off): the ones paid for an upgrade do not return, and the ones
     // got since the save are not lost (their shrines stay cleared: RELOADSYNC). SAVAGEWIND_COOP_PROGRELOAD=0: off.
     static int progreload_c = -1;
-    if (shared_prog_on() && sinv.prog_was_on && sinv.prev_life && sinv.prev_stam &&
+    if (shared_upgrades_on() && sinv.prog_was_on && sinv.prev_life && sinv.prev_stam &&
         sw_on_c(PROGRELOAD, &progreload_c)) {
         int32_t life = 0;
         float stam = 0.0f;
@@ -1889,7 +2038,22 @@ static void sinv_inv_poll(Cpu *c, uint64_t now) {
 }
 static void sharedinv_frame(Cpu *c) {
     coop_net_set_share_prog(g_settings.coop_share_prog);
+    coop_net_set_share_upgrades(g_settings.coop_share_upgrades);
     coop_net_set_share_inv(g_settings.coop_share_inv);
+    {  // (#193, SHAREUPGRADES) host replicates "Share heart & stamina upgrades" to guests
+        static uint64_t upg_opt_ns;
+        static int upg_opt_last = -1;
+        uint64_t t_now = plat_now_ns();
+        if (coop_net_on() && coop_net_is_host()) {
+            int cur = g_settings.coop_share_upgrades ? 1 : 0;
+            if (cur != upg_opt_last || t_now - upg_opt_ns >= 3000000000ull) {
+                uint8_t b = (uint8_t)cur;
+                if (coop_net_send_event(COOP_EV_UPGRADES_OPT, &b, 1)) upg_opt_last = cur, upg_opt_ns = t_now;
+            }
+        } else {
+            upg_opt_last = -1;
+        }
+    }
     coop_net_set_share_rupees(g_settings.coop_share_rupees);
     coop_net_set_shared_story(g_settings.coop_shared_story);  // (111) host options sent with the names
     coop_net_set_player_damage(g_settings.coop_player_damage);
@@ -1910,6 +2074,45 @@ static void sharedinv_frame(Cpu *c) {
     sinv_reload_watch();
     uint64_t now = plat_now_ns();
     bool placed = last_local.placed_since_ns && now - last_local.placed_since_ns > 3000000000ull;
+    // (#195, LOADSNAP / #198, LOADBASE) Pause local delta polling while a save is loading (reload_guard), so
+    // loading an older save never sends fake item/stat deltas (e.g. +4 Spirit Orbs) to partners. Once the load
+    // finishes (and any Game Over death restore has run), re-take local baselines and reconcile progression floors.
+    // SAVAGEWIND_COOP_LOADSNAP=0 / SAVAGEWIND_COOP_LOADBASE=0: off.
+    static bool sinv_was_reloading;
+    static int loadsnap_c = -1, loadbase_c = -1;
+    bool loadbase_on = sw_on_c(LOADBASE, &loadbase_c);
+    if (reload_guard()) {
+        sinv_was_reloading = true;
+        if (loadbase_on && !op_on()) {  // (Seamless: ONEPOUCH has its own wait below)
+            sinv.calm_ns = 0;
+            return;
+        }
+    }
+    // (#195, PARASHARE) If IsGet_PlayerStole2 is set (shared King Rhoam cutscene or progression sync) without
+    // PlayerStole2 in the pouch (key items are excluded from sharedinv pouch deltas), grant PlayerStole2 so the
+    // player can use the Paraglider. SAVAGEWIND_COOP_PARASHARE=0: off.
+    static uint64_t para_chk_ns;
+    static int parashare_c = -1;
+    if (local_in_world() && placed && !local_paused() && !spawn_hold() && !reload_guard() && !event_running() &&
+        now - para_chk_ns >= 1000000000ull && sw_on_c(PARASHARE, &parashare_c)) {
+        para_chk_ns = now;
+        if (gdt_get_bool("IsGet_PlayerStole2") == 1 && pouch_count_of("PlayerStole2") <= 0) {
+            give_shared_item(c, "PlayerStole2", 1);
+            int32_t after = pouch_count_of("PlayerStole2");
+            LOG("[coop] parashare: IsGet_PlayerStole2 set without PlayerStole2 in pouch -> granted (0 -> %d) (PARASHARE)\n",
+                after);
+        }
+        // (#198, SEALNUM) Keep the Goddess Statue HUD Spirit Orb counter (DungeonClearSealNum) in sync with the
+        // actual pouch count (Obj_DungeonClearSeal) after partner-driven orb deductions/grants. SAVAGEWIND_COOP_SEALNUM=0: off.
+        static int sealnum_c = -1;
+        if (sw_on_c(SEALNUM, &sealnum_c)) {
+            int32_t pouch_orbs = pouch_count_of("Obj_DungeonClearSeal"), sn = 0;
+            if (pouch_orbs >= 0 && gdt_get_s32("DungeonClearSealNum", &sn) && sn != pouch_orbs) {
+                gdt_set_s32(c, "DungeonClearSealNum", pouch_orbs);
+                LOG("[coop] sealnum: DungeonClearSealNum %d -> %d (SEALNUM)\n", sn, pouch_orbs);
+            }
+        }
+    }
     if (!local_in_world() || !placed) {  // (108) keep the baselines and peer sessions: a short pause or reload is no resync
         sinv.calm_ns = 0;
         return;
@@ -1917,7 +2120,27 @@ static void sharedinv_frame(Cpu *c) {
     if (trial_on()) { sinv.calm_ns = 0; return; }  // (Seamless, TRIALBAG: this pouch is not the shared one)
     if (op_loading() || op_waiting(now)) return;  // (Seamless, ONEPOUCH: a save loads / the group's list is on its way)
     if (sinv_reload_restore(c)) return;
-    if (op_on() && (!op_told(now) || op_frame(now))) return;
+    if (sinv_was_reloading) {
+        sinv_was_reloading = false;
+        if (loadbase_on) {
+            if (!op_on()) sinv.prev_n = -1, sinv.inv_was_on = false;  // (Seamless: the shared pouch is the group's)
+            sinv.prev_life = 0;
+            sinv.prev_stam = 0;
+            sinv.prev_orbs = -1;
+            sinv.orb_drop = 0;
+            sinv.prog_was_on = false;
+            sinv.prev_rupees = -1;
+            sinv.rupees_was_on = false;
+            LOG("[coop] sharedinv: save load finished: re-taking local baselines (LOADBASE)\n");
+        }
+        if (shared_prog_on() && coop_net_on() && sw_on_c(LOADSNAP, &loadsnap_c)) {
+            sinv.want_prog_snap = true;
+            sinv.want_prog_snap_req = true;  // (#198) also ask partner to send their progression snapshot back
+            sinv.load_orb_until_ns = now + 15000000000ull;  // (#198, LOADORBS)
+            LOG("[coop] sharedinv: save load finished: queuing progression reconciliation + peer request (LOADSNAP)\n");
+        }
+    }
+    if (op_on() && (!op_told(now) || op_frame(now))) return;  // (Seamless, ONEPOUCH)
 
     sinv_drain_in(c, now);
     sinv_orbcatch_frame(c, now);
@@ -1928,8 +2151,10 @@ static void sharedinv_frame(Cpu *c) {
         sinv_start_inv_snapshot(now, false);
     }
     if (sinv.want_prog_snap && shared_prog_on() && (!sinv.last_prog_snap_ns || now - sinv.last_prog_snap_ns > SINV_SNAP_COOLDOWN_NS)) {
+        bool req = sinv.want_prog_snap_req;
         sinv.want_prog_snap = false;
-        sinv_start_prog_snapshot(now, false);
+        sinv.want_prog_snap_req = false;
+        sinv_start_prog_snapshot(now, req);
     }
     sinv_pace_out(now);
     sinv_loc_frame(c);  // (SHARELOC)
@@ -1995,7 +2220,7 @@ static void sharedinv_frame(Cpu *c) {
                     ev.name[1] = (char)(sr_beast_hearts() + 1);
                     ev.delta = life;
                     ev.val2 = stam;
-                    if (coop_sharedinv_ok(&ev)) {
+                    if (shared_upgrades_on() && coop_sharedinv_ok(&ev)) {
                         bool sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev);
                         LOG("[coop] sharedinv: local progression max_hearts %d->%d max_stamina %d->%d orb_delta %d: %s\n",
                             sinv.prev_life, life, sinv.prev_stam, stam, (int)orb_d, sent ? "sent" : "not sent");

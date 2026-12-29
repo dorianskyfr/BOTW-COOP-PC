@@ -144,6 +144,11 @@ static void named_add(const char *name, uint32_t hashid, uint64_t now) {
 }
 
 static bool beast_on(void);  // (beast.inc)
+static bool own_flags_on(void);  // (Seamless: seamless_rewards.inc)
+static bool fairyshare_on(void) {
+    static int on = -1;
+    return !own_flags_on() && sw_on_c(FAIRYSHARE, &on);  // (Seamless OWNFLAGS: each player pays their own)
+}
 static bool quests_on(void) {
     static int on = -1;
     if (on < 0) on = sw_on(QUESTS);
@@ -420,6 +425,8 @@ static void named_story(void) {
     // (gate.inc world_event). SAVAGEWIND_COOP_RUNESHARE=0: off.
     if (runeshare_on())
         for (size_t i = 0; i < sizeof rune_flags / sizeof *rune_flags; i++) named_add(rune_flags[i], 0, UINT64_MAX);
+    if (fairyshare_on())  // (FAIRYSHARE, fairy.inc) the Great Fairy Fountains and the horse god's
+        for (int f = 1; f <= 5; f++) snprintf(s, sizeof s, "RevivalGreatFairy%d", f), named_add(s, 0, UINT64_MAX), far_quest_add(s);
     castle_named();  // (2026-11-14) the final boss's progress (castle.inc)
     memories_named();  // (2026-11-14) Captured Memories found (memories.inc)
     if (!quests_on()) return;

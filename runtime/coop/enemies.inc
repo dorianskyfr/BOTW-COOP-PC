@@ -447,7 +447,34 @@ static bool animal_name(const char *n) {
         if (!strncmp(n + 7, kinds[i], strlen(kinds[i])) && n[7 + strlen(kinds[i])] == '_') return true;
     return false;
 }
+// (DRAGONSKIP, 2026-12-26, GitHub #182: "Fire dragon missing for player 2") The three Dragons (Enemy_Dragon_Fire/Ice/
+// Electric, and their _Far LOD actors) are invincible scripted rail flyers driven by the in-game clock, not combat
+// enemies. Attaching them to enemy sync turned their AI off (ENEMY_SKIP_AI) and bounced ownership at 1,400 m, breaking
+// their rail/LOD transition. Leave them to each game's own AI on the shared host clock. SAVAGEWIND_COOP_DRAGONSKIP=0: off.
+static bool dragonskip_on(void) {
+    static int on = -1;
+    return sw_on_c(DRAGONSKIP, &on);
+}
+// (BOSSPART, 2026-12-27, GitHub #199: "Stone Talus: Player 2 cannot see the boss weak point")
+// Boss subparts (Enemy_Golem_WeakPoint*, Enemy_Golem_*_Upper_Arm_*, Enemy_Golem_*_Lower_Arm_*, Enemy_Giant_WeakPoint,
+// Enemy_GanonBeast_WeakPoint) are spawned and bone-attached by their parent boss actor. Syncing them as independent
+// run-time enemies makes SPAWNDEDUP delete P2's own attached weak point and spawn a detached copy that self-destructs,
+// leaving the weak point invisible on P2. Exclude them so each game's boss keeps its own subparts (HP syncs on the boss).
+// SAVAGEWIND_COOP_BOSSPART=0: off.
+static bool bosspart_on(void) {
+    static int on = -1;
+    return sw_on_c(BOSSPART, &on);
+}
+static bool enemy_is_boss_subpart(const char *name) {
+    if (strstr(name, "_WeakPoint") != NULL) return true;
+    if (!strncmp(name, "Enemy_Golem_", 12) &&
+        (strstr(name, "_Upper_Arm_") != NULL || strstr(name, "_Lower_Arm_") != NULL))
+        return true;
+    return false;
+}
 static bool enemy_name(const char *name) {
+    if (dragonskip_on() && !strncmp(name, "Enemy_Dragon_", 13)) return false;
+    if (bosspart_on() && enemy_is_boss_subpart(name)) return false;
     return !strncmp(name, "Enemy_", 6) || (animals_on() && animal_name(name));
 }
 
@@ -2982,6 +3009,8 @@ static bool boss_on(const struct Enemy *e);  // (BOSSHOLD, below)
 static bool copy_awake(const struct Enemy *e, bool followed, const char *shown) {
     return !followed && shown[0] && strcmp(shown, e->playing) && strcmp(shown, e->own_as);
 }
+static bool downed_active(void);  // (downed.inc, #194 DOWNEDHAND)
+static bool downed_peer_is_down(int pid);  // (downed.inc, #194 DOWNEDHAND)
 static void enemy_stuck_start(Cpu *c, struct Enemy *e, uint64_t now) {
     char cur[64];
     e->stuck_as[0] = 0;
@@ -3881,7 +3910,9 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
         double bage = 99;
         if (!(coop_net_remote_enemy_pos(e->hash, bp, br, &bage, NULL, 0) && bage < ENEMY_FOLLOW_MAX_AGE)) guest_absent = true;
     }
-    if (bosslock && e->guest_runs && guest_absent && (!e->boss_away_ns || now - e->boss_away_ns < BOSS_AWAY_NS)) {
+    static int dh_c = -1;  // (Seamless, DOWNEDHAND #194: below)
+    bool dh = bosslock && sw_on_c(DOWNEDHAND, &dh_c), h_dn = dh && downed_active(), g_dn = dh && downed_peer_is_down(gid);
+    if (bosslock && e->guest_runs && guest_absent && !(g_dn && !h_dn) && (!e->boss_away_ns || now - e->boss_away_ns < BOSS_AWAY_NS)) {
         // (BOSSLOCK) the guest running this boss is unavailable: it keeps it BOSS_AWAY_NS (a packet gap, a short
         // reload), then the host takes it (disconnect, left the area)
         if (!e->boss_away_ns) {
@@ -3914,6 +3945,14 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
             if ((!body_here || back) && guest_sends && !e->guest_runs) e->guest_runs = true, e->owner_ns = now;
             LOG("[coop] boss %s %u: run by the %s for the fight (BOSSLOCK%s)\n", e->name, e->hash,
                 e->guest_runs ? "guest" : "host", back ? ", host's copy back" : "");
+        }
+        // (Seamless, DOWNEDHAND #194) its runner lies in the revive window: the boss only waits over them. The standing
+        // player's game takes it, and keeps it afterwards (one hand-over, not two).
+        if (h_dn != g_dn && (e->guest_runs ? g_dn : h_dn && body_here)) {
+            e->guest_runs = !e->guest_runs, e->owner_ns = now;
+            e->busy_take = !e->guest_runs;
+            LOG("[coop] boss %s %u: its runner is downed: the %s runs it now (DOWNEDHAND)\n", e->name, e->hash,
+                e->guest_runs ? "guest" : "host");
         }
     }
     if (bosslock) e->boss_seen_ns = now;
@@ -3979,7 +4018,25 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
         // SAVAGEWIND_COOP_GUARDLOCK=0: off.
         if (!stal_lock && guardlock_active(e))
             stal_lock = true;
-        if (!stal_lock && boss_hold(e, e->guest_runs ? dg : dh)) stal_lock = true;  // (BOSSHOLD)
+        // (#194, DOWNEDHAND) If the player running this enemy/boss is downed (revive window) and the other player is
+        // standing, release BOSSHOLD/STALWAIT and hand over to the standing player so bosses keep fighting instead of
+        // freezing in Wait_Down. While the other player is downed, keep ownership on the standing player.
+        // SAVAGEWIND_COOP_DOWNEDHAND=0: off.
+        static int downedhand_c = -1;
+        bool h_down = downed_active(), g_down = downed_peer_is_down(gid);
+        bool dh_on = sw_on_c(DOWNEDHAND, &downedhand_c) && (h_down != g_down);
+        if (dh_on && (e->guest_runs ? g_down : h_down)) {
+            if (e->guest_runs || body || e->animal) {
+                e->guest_runs = !e->guest_runs;
+                e->aggro_handoff = e->guest_runs;
+                e->busy_take = !e->guest_runs;
+                LOG("[coop] enemy %s %u: runner is downed: hand-over to the %s (DOWNEDHAND)\n",
+                    e->name, e->hash, e->guest_runs ? "guest" : "host");
+            }
+            stal_lock = true;
+        } else if (dh_on) {
+            stal_lock = true;  // (standing player already runs it: do not hand to the downed player)
+        } else if (!stal_lock && boss_hold(e, e->guest_runs ? dg : dh)) stal_lock = true;  // (BOSSHOLD)
         int want = -1;  // aggro: -1 no recent hit, 0 host, 1 guest
         // (NOTICE) the following side's copy noticed its Link while the running side's is not fighting: theirs now.
         // (want set: no distance / fight rule moves it back this frame; then BATTLE_HOLD keeps it while it fights)
