@@ -9,11 +9,14 @@
 // their counts as before, which finds nothing left to raise.
 // The numbers belong to a pouch: an older save, or a game started again, has another one, and nothing is played back over
 // it (ONEPOUCH, or the counts as before). More than BL_LOG changes behind, or no answer: the counts as before, and the log says so.
+// The same chest opened by two, or the same heart bought by two, is one: "the same chest twice" in seamless_baglog.h.
 // SAVAGEWIND_COOP_BAGLOG=0: off (what the others send is still understood).
 #include "seamless_baglog.h"
 #define BL_ANSWER_NS 20000000000ull  // no answer and nothing coming in for so long: the counts as before
 #define BL_ASK_NS 3000000000ull      // still something missing: asked for again
 #define BL_BURST 24                  // changes sent again per frame
+#define BL_PAID_NS 60000000000ull    // orbs or seeds given, the heart or slot still to come (as STATUEORBS)
+#define BL_SHORT_NS 120000000000ull
 static uint64_t sid_seed(void);  // (seamless_identity.inc)
 static bool op_behind(int origin, uint64_t now);  // (seamless_onepouch.inc)
 static struct BlLog bl_log;
@@ -30,8 +33,16 @@ static bool bl_on(void) {
     static int on = -1;
     return sw_on_c(BAGLOG, &on);
 }
+static struct BlTooks bl_tooks;
+static struct { int n; CoopBagTaken t[32]; } bl_new;  // ours, to be told once the change itself is
+static struct { int32_t spent, lacked; uint64_t spent_ns, lacked_ns; } bl_pay[2];  // spirit orbs, Korok Seeds
+static int32_t bl_slots[3];                           // Hestu's, as last seen (0: not yet)
 // Our pouch is another one from here on: nothing of before is played back.
 static void bl_new_pouch(void) {
+    memset(&bl_tooks, 0, sizeof bl_tooks);
+    memset(&bl_new, 0, sizeof bl_new);
+    memset(&bl_pay, 0, sizeof bl_pay);
+    memset(bl_slots, 0, sizeof bl_slots);
     memset(&bl, 0, sizeof bl);
     memset(&bl_known, 0, sizeof bl_known);
     bl_log.last = bl_log.told = 0;
@@ -91,6 +102,94 @@ static void bl_replayed(CoopSharedInv *e, int origin) {
     sharedinv_ev((const uint8_t *)e, sizeof *e, origin);
     if (sinv.in_n == n + 1) sinv.in_q[n].pad[0] = SINV_REPLAYED;
 }
+// ---- the same chest twice (seamless_baglog.h)
+static bool bl_takes(void) { return bl_on() && shared_inv_on(); }
+static int bl_pay_of(const char *name) { return !strcmp(name, "Obj_DungeonClearSeal") ? 0 : !strcmp(name, "Obj_KorokNuts") ? 1 : -1; }
+static void bl_took_by(uint64_t tag, uint32_t met, const CoopBagTaken *t, uint64_t now) {
+    CoopSharedInv e = {.kind = t->name[0] ? COOP_SINV_ITEM : COOP_SINV_RUPEE_DELTA, .delta = t->count};
+    memcpy(e.name, t->name, sizeof e.name);
+    int pay = bl_pay_of(t->name);
+    if (!coop_sharedinv_ok(&e) || !shared_inv_on() || (!t->name[0] && !shared_rupees_on())) return;
+    if (t->count < 0 && (pay < 0 || !(pay ? sinv_pouch_on() : shared_upgrades_on()))) return;  // (each their own level: each their price)
+    CoopBagTaken back;
+    if (!bl_took(&bl_tooks, tag, met, t, now, &back)) return;
+    memcpy(e.name, back.name, sizeof e.name);
+    e.delta = back.count, e.pad[0] = SINV_TWICE;
+    bool room = sinv.in_n < SINV_Q_MAX;
+    if (room) sinv.in_q[sinv.in_n++] = e;
+    LOG("[seamless] bag log: %s %08x %s by two: %s %+d%s\n", t->count < 0 ? "level" : "place", t->key, t->count < 0 ? "bought" : "taken",
+        t->name[0] ? t->name : "rupees", back.count, room ? "" : " NOT applied, no room");
+}
+// Ours came from there. once: it never comes again, else it may grow again.
+static void bl_claim(const char *place, const char *name, int32_t count, bool once, uint64_t now) {
+    if (!bl_takes() || !count || count < -999 || count > 999) return;
+    CoopBagTaken t = {.key = bl_key(place), .count = count, .gen = 1};
+    memcpy(t.name, name, sizeof t.name);
+    if (!once) t.gen = bl_gen(&bl_tooks, bl_tag(), &t, now);
+    if (bl_new.n < (int)(sizeof bl_new.t / sizeof bl_new.t[0])) bl_new.t[bl_new.n++] = t;
+    else LOG("[seamless] bag log: too many places at once: %s is not told\n", place);
+}
+// Behind our own polls: the +1 itself has its number by now.
+static void bl_claims_out(uint64_t now) {
+    if (!bl_new.n) return;
+    if (!bl_takes()) { bl_new.n = 0; return; }
+    int w = 0;
+    for (int i = 0; i < bl_new.n; i++) {
+        CoopBagTaken t = bl_new.t[i];
+        int twin = t.count > 0 ? sinv_twin_told(t.name, t.count, now) : 1;
+        if (twin < 0) bl_new.t[w++] = t;  // (not known yet whether it stays)
+        if (twin <= 0) continue;          // (0: taken back already and never told, SINVTWIN)
+        bl_send(BL_TAKEN, &t, sizeof t);
+        bl_took_by(bl_tag(), 0, &t, now);
+    }
+    bl_new.n = w;
+}
+// We gave orbs or seeds ourselves (a partner's are not seen by the poll).
+static void bl_spent(const char *name, int32_t n, uint64_t now) {
+    int i = bl_pay_of(name);
+    if (i < 0) return;
+    if (now - bl_pay[i].spent_ns > BL_PAID_NS) bl_pay[i].spent = 0;
+    bl_pay[i].spent += n, bl_pay[i].spent_ns = now;
+}
+static void bl_level(int i, const char *what, int level, int32_t price, uint64_t now) {
+    if (price <= 0 || bl_pay[i].spent < price || now - bl_pay[i].spent_ns > BL_PAID_NS) return;  // (not bought, or not with these)
+    bl_pay[i].spent -= price;
+    char place[32], name[48] = {0};
+    snprintf(place, sizeof place, "%s %d", what, level);
+    snprintf(name, sizeof name, "%s", i ? "Obj_KorokNuts" : "Obj_DungeonClearSeal");
+    bl_claim(place, name, -price, false, now);  // (a heart sold in Hateno can be bought again)
+}
+// Our hearts (without the Divine Beasts' containers, each their own) and stamina rose.
+static void bl_upgraded(int32_t life0, int beast0, int32_t life, int beast, int32_t stam0, int32_t stam, uint64_t now) {
+    if (beast0 >= 0 && beast >= 0) life0 -= 4 * beast0, life -= 4 * beast;
+    for (int32_t l = life0 + 4; l <= life; l += 4) bl_level(0, "hearts", l, 4, now);
+    for (int32_t s = stam0 + 200; s <= stam; s += 200) bl_level(0, "stamina", s, 4, now);
+}
+// Hestu's slots at every look, one sale at a time: his price is what went since the last one.
+static void bl_slots_look(const int32_t p[3], uint64_t now) {
+    static const char *const kind[3] = {"weapon slot", "bow slot", "shield slot"};
+    int rose = 0, k = 0;
+    for (int i = 0; i < 3 && bl_slots[0]; i++)
+        if (p[i] > bl_slots[i]) rose += p[i] - bl_slots[i], k = i;
+    if (rose == 1) bl_level(1, kind[k], p[k], bl_pay[1].spent, now);
+    if (rose) bl_pay[1].spent = 0;
+    memcpy(bl_slots, p, sizeof bl_slots);
+}
+static void bl_slot_theirs(int i, int32_t by) { if (bl_slots[0]) bl_slots[i] += by; }
+// Both prices were taken, and there was not enough for the second: what lacked was never paid, and is not given back.
+static void bl_lacked(const char *name, int32_t n, uint64_t now) {
+    int i = bl_pay_of(name);
+    if (i < 0 || n <= 0) return;
+    if (now - bl_pay[i].lacked_ns > BL_SHORT_NS) bl_pay[i].lacked = 0;
+    bl_pay[i].lacked += n, bl_pay[i].lacked_ns = now;
+}
+static int32_t bl_given_back(const char *name, int32_t n, uint64_t now) {
+    int i = bl_pay_of(name);
+    if (i < 0 || n <= 0 || now - bl_pay[i].lacked_ns > BL_SHORT_NS) return n;
+    int32_t k = n < bl_pay[i].lacked ? n : bl_pay[i].lacked;
+    bl_pay[i].lacked -= k;
+    return n - k;
+}
 static void baglog_ev(const uint8_t *data, int len, int origin) {
     CoopBagLog m;
     uint64_t now = plat_now_ns();
@@ -101,7 +200,7 @@ static void baglog_ev(const uint8_t *data, int len, int origin) {
             bool again = m.flags & BL_AGAIN;
             if (!p) {  // (somebody new: their counts come. What is sent again is for a player who knows them)
                 if (again) return;
-                p = bl_peer(&bl_known, m.tag, true, now), p->top = m.a - 1;
+                p = bl_peer(&bl_known, m.tag, true, now), p->top = m.a - 1, p->met = bl_tooks.seq;
             }
             p->slot = origin;
             if (!again && bl_early(p, m.a)) return;
@@ -111,13 +210,19 @@ static void baglog_ev(const uint8_t *data, int len, int origin) {
             }
             if (!bl_take(p, m.a)) return;  // (we have it)
             if (again) bl.since_ns = p->ask_ns = now, bl.back = true, p->tries = 0;
+            if (m.type == BL_TAKEN) {
+                CoopBagTaken t;
+                memcpy(&t, m.data, sizeof t);
+                bl_took_by(m.tag, p->met, &t, now);
+                return;
+            }
             CoopSharedInv e;
             if (again && m.type == COOP_EV_SHAREDINV && (memcpy(&e, m.data, sizeof e), e.kind == COOP_SINV_PROG || e.kind == COOP_SINV_POUCH)) {
                 bl_replayed(&e, origin);
                 return;
             }
         }
-        if (bl_void(&m)) return;
+        if (m.type == BL_TAKEN || bl_void(&m)) return;
         if (m.type == COOP_EV_SHAREDINV) sharedinv_ev(m.data, m.len, origin);
         else sharedinv_dish_ev(m.data, m.len, origin);
         return;
@@ -135,7 +240,7 @@ static void baglog_ev(const uint8_t *data, int len, int origin) {
         if (p) bl_lost(origin, bl_forgo(p, m.a));
         return;
     }
-    if (!p) p = bl_peer(&bl_known, m.tag, true, now), p->top = m.a;  // (a first meeting: the counts)
+    if (!p) p = bl_peer(&bl_known, m.tag, true, now), p->top = m.a, p->met = bl_tooks.seq;  // (a first meeting: the counts)
     p->slot = origin, p->tries = 0;
     bl_lost(origin, (int)bl_upto(p, m.a));
     if (op_behind(origin, now)) bl_forgo(p, p->top + 1);  // (their pouch is to become ours)

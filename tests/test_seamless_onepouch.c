@@ -61,6 +61,7 @@ static void rules(void) {
 #define COOP_DISH_MAX 60
 #define SINV_Q_MAX 256
 #define SINV_REPLAYED 1
+#define SINV_TWICE 2
 #define coop_net_share_inv() 1
 #define coop_net_share_rupees() 1
 struct PouchCount { char name[64]; int32_t count; };
@@ -82,8 +83,13 @@ static bool shared_inv_on(void) { return sharing; }
 static bool shared_rupees_on(void) { return sharing && rupees_shared; }
 static bool shared_dish_on(void) { return sharing; }
 static bool hostsave_on(void) { return false; }
+static bool shared_upgrades_on(void) { return true; }
+static bool sinv_pouch_on(void) { return true; }
+static int sinv_twin_told(const char *n, int32_t c, uint64_t now) { (void)n, (void)c, (void)now; return 1; }
 static bool reload_guard(void) { return guard; }
 #include "coop/seamless_race.h"
+#define BL_LOG 512  // (each player's own is copied at every turn)
+#define BL_TOOK_N 128
 #include "coop/seamless_baglog.h"
 static struct SsShorts sinv_short;
 static int sinv_reload;
@@ -162,8 +168,8 @@ static void dbag_load_chosen(void) { chose++; }
 
 // each player's own copy of all that
 static const char *const things[] = {"Item_Fruit_A", "Item_Ore_A", "Item_Ore_B", "Item_Ore_C"};
-static int32_t bag[4], wallet, hearts, orbs;
-#define STATE(X) X(sinv) X(op_seen) X(op_peer) X(op_out) X(op_in) X(op_me) X(op_load) X(op_keep) X(bl_log) X(bl_known) X(bl) X(wb_sinv) X(sinv_reload) X(sinv_restored) \
+static int32_t bag[4], wallet, hearts, orbs, stamina, seeds, slots[3];
+#define STATE(X) X(sinv) X(op_seen) X(op_peer) X(op_out) X(op_in) X(op_me) X(op_load) X(op_keep) X(bl_log) X(bl_known) X(bl) X(bl_tooks) X(bl_new) X(bl_pay) X(bl_slots) X(stamina) X(seeds) X(slots) X(wb_sinv) X(sinv_reload) X(sinv_restored) \
     X(bag) X(wallet) X(hearts) X(orbs) X(session_world_flags) X(session_world_flag_n) X(guard)
 #define SIZE(v) + sizeof(v)
 static uint8_t kept[PLAYERS][0 STATE(SIZE)];
@@ -193,7 +199,7 @@ static void start(int p, const int32_t b[4], int32_t w) {  // its game starts, f
     memcpy(bag, b, sizeof bag), wallet = w;
 }
 static void leave(int p) { be(p); sess[p] = 0; link_n[p] = 0; }
-static int32_t *thing(const char *n) { for (int i = 0; i < 4; i++) if (!strcmp(things[i], n)) return &bag[i]; return NULL; }
+static int32_t *thing(const char *n) { for (int i = 0; i < 4; i++) if (!strcmp(things[i], n)) return &bag[i]; return !strcmp(n, "Obj_DungeonClearSeal") ? &orbs : !strcmp(n, "Obj_KorokNuts") ? &seeds : NULL; }
 static void prev_set(const char *n, int32_t v) {
     for (int i = 0; i < sinv.prev_n; i++) if (!strcmp(sinv.prev[i].name, n)) { sinv.prev[i].count = v; return; }
     if (sinv.prev_n >= 0) snprintf(sinv.prev[sinv.prev_n].name, 64, "%s", n), sinv.prev[sinv.prev_n++].count = v;
@@ -253,15 +259,26 @@ static void frame(void) {  // (sharedinv_frame, in short; one frame is 50 ms)
         if (e->kind == COOP_SINV_PROG) {  // (hearts are never taken away; the price of a shared one is paid by all)
             if (hearts < e->delta || e->pad[0] != SINV_REPLAYED) orbs += e->orb_delta;
             if (hearts < e->delta) hearts = e->delta;
+            if (stamina && stamina < e->val2) stamina = e->val2;
             continue;
         }
         bool money = e->kind == COOP_SINV_RUPEE_DELTA || e->kind == COOP_SINV_RUPEE_FLOOR;
         int32_t *v = money ? &wallet : thing(e->name);
-        if (e->kind == COOP_SINV_ITEM || e->kind == COOP_SINV_RUPEE_DELTA) *v += e->delta;
+        if (e->kind == COOP_SINV_POUCH) {
+            int32_t want[3] = {e->delta, e->val2 & 0xff, e->val2 >> 8 & 0xff};
+            for (int k = 0; k < 3; k++) if (want[k] > slots[k]) bl_slot_theirs(k, want[k] - slots[k]), slots[k] = want[k];
+            continue;
+        }
+        int32_t was = *v;
+        if (e->kind == COOP_SINV_ITEM || e->kind == COOP_SINV_RUPEE_DELTA) {
+            int32_t d = e->pad[0] == SINV_TWICE ? bl_given_back(e->name, e->delta, T) : e->delta;
+            *v += d;
+            if (d < 0 && *v < 0) bl_lacked(e->name, -*v, T);
+        }
         else if (*v < e->delta) *v = e->delta;
         if (*v < 0) *v = 0;
-        if (money) sinv.prev_rupees = wallet;
-        else prev_set(e->name, *v);
+        if (money) sinv.prev_rupees += sinv.prev_rupees < 0 ? 0 : wallet - was;  // (what we did ourselves stays to be told, INVFLUSH)
+        else if (strncmp(e->name, "Obj_", 4)) prev_set(e->name, prev_of(e->name) + *v - was);
     }
     sinv.in_n = 0;
     if (hearts && !bl_hold(T) && sinv_peer_sessions(sinv.prog_peer_sess)) tell_hearts(0);
@@ -287,6 +304,7 @@ static void frame(void) {  // (sharedinv_frame, in short; one frame is 50 ms)
     sinv.rupees_was_on = true;
     if (sinv.prev_rupees < 0) sinv.prev_rupees = wallet;
     else if (wallet != sinv.prev_rupees) say(COOP_SINV_RUPEE_DELTA, NULL, wallet - sinv.prev_rupees), sinv.prev_rupees = wallet;
+    bl_claims_out(T);
     if (!bl_hold(T) && sinv_peer_sessions(sinv.inv_peer_sess)) sinv.send_sync_req = sinv.want_inv_snap = true;  // (asked a frame later, as the game does)
     if (!bl_hold(T) && sinv_peer_sessions(sinv.rupee_peer_sess)) say(COOP_SINV_RUPEE_FLOOR, NULL, wallet);
 }
@@ -563,10 +581,121 @@ static void away(void) {
     sw_BAGLOG = true;
 }
 
+// ---- 4. the same chest, or the same heart, by two
+static void take_from(int p, const char *place, int k, bool once) { be(p), bag[k] += 1, bl_claim(place, things[k], 1, once, T); }
+static void back_in(int n, int how) {  // whoever was away comes back: one after the other, in both orders, or together
+    if (how == 1) back(1), run(30);
+    for (int p = 2; p < n; p++) { back(p); if (how < 2) run(30); }
+    if (how != 1) back(1);
+    run(40);
+}
+static void twice(void) {
+    const char *X = "MainField_TBox_Field_Stone_1", *Y = "MainField_TBox_Field_Stone_2", *M = "MainField_Item_Ore_C_3";
+    for (int n = 2; n <= PLAYERS; n++)
+        for (int how = 0; how < 3; how++)
+            for (int k = 0; k < 9; k++) {
+                meet(n);  // 12 0 2 0 and 150
+                for (int p = 1; p < n; p++) lose(p);
+                run(1);
+                for (int i = 0; i < n; i++) {
+                    int p = k & 1 ? n - 1 - i : i;
+                    if (k < 6) take_from(p, X, 3, true);
+                    if (k == 6) take_from(p, p == 1 ? Y : X, 3, true);  // two chests, the same content
+                    if (k == 7) take_from(p, M, 3, false);              // a thing that grows again, taken once by each
+                    if (k == 8) take_from(p, X, 3, true), wallet += 100, bl_claim(X, (const char[48]){0}, 100, true, T);  // its rupees too
+                    run(k == 2 ? 90 : 0.3);
+                }
+                if (k == 4) be(1), bag[3] = 0, run(1);  // one sold it meanwhile
+                if (k == 7) run(90), take_from(0, M, 3, false), run(1);  // it grew again there
+                if (k == 5) eat_n = 2;
+                if (k == 3) back(1), run(0.15), lose(1), run(3);  // cut again in the middle
+                run(40), back_in(n, how), eat_n = 0;
+                ALL(12, 0, 2, k == 4 ? 0 : k == 6 || k == 7 ? 2 : 1, k == 8 ? 250 : 150);
+                take_from(1, "MainField_TBox_Field_Stone_9", 3, true), run(2);  // and on as anybody
+                ALL(12, 0, 2, 1 + (k == 4 ? 0 : k == 6 || k == 7 ? 2 : 1), k == 8 ? 250 : 150);
+            }
+    for (int n = 2; n <= PLAYERS; n++)
+        for (int d = 0; d < 12; d++) {  // together, at the same moment: d frames apart
+            meet(n);
+            take_from(d & 1, X, 3, true), run(d * 0.05), take_from(!(d & 1), X, 3, true), run(3);
+            ALL(12, 0, 2, 1, 150);
+            take_from(0, M, 2, false), run(d * 0.05), take_from(n - 1, M, 2, false), run(100);
+            ALL(12, 0, 3, 1, 150);
+            take_from(n - 1, M, 2, false), run(2);  // it grew again: another one
+            ALL(12, 0, 4, 1, 150);
+            take_from(0, "MainField_Item_Ore_C_4", 2, false), run(100), take_from(n - 1, "MainField_Item_Ore_C_4", 2, false), run(2);  // by the other
+            ALL(12, 0, 6, 1, 150);
+            take_from(0, Y, 2, true), run(100), take_from(n - 1, Y, 2, true), run(2);  // (a chest does not: it was still shut there)
+            ALL(12, 0, 7, 1, 150);
+        }
+    for (int k = 0; k < 2; k++) {  // an older save meanwhile: that chest is shut there again, it is not taken from the others
+        meet(2);
+        take_from(1, X, 3, true), take_from(0, Y, 2, true), run(2), lose(1), run(40);
+        be(1), op_new_pouch(), memcpy(bag, save0, sizeof bag), wallet = 100, run(1);
+        back(1), run(30);
+        ALL(12, 0, 3, 1, 150);
+        take_from(k, k ? X : Y, 3, true), run(3);
+        be(0); int32_t have = bag[3]; be(1); CHECK(bag[3] == have && have >= 1);
+    }
+}
+static void buy(int p, bool stam) {  // at a statue, as sharedinv_frame sees and tells it
+    be(p);
+    orbs -= 4, say(COOP_SINV_ITEM, "Obj_DungeonClearSeal", -4), bl_spent("Obj_DungeonClearSeal", 4, T);
+    int32_t h = hearts, s = stamina;
+    if (stam) stamina += 200; else hearts += 4;
+    CoopSharedInv e = {.kind = COOP_SINV_PROG, .delta = hearts, .val2 = stamina};
+    bl_send(COOP_EV_SHAREDINV, &e, sizeof e);
+    bl_upgraded(h, 0, hearts, 0, s, stamina, T);
+}
+static void buy_slot(int p, int k, int32_t price) {
+    be(p);
+    bl_slots_look(slots, T);
+    seeds -= price, say(COOP_SINV_ITEM, "Obj_KorokNuts", -price), bl_spent("Obj_KorokNuts", price, T);
+    slots[k]++, bl_slots_look(slots, T);
+    CoopSharedInv e = {.kind = COOP_SINV_POUCH, .delta = slots[0], .val2 = slots[1] | slots[2] << 8};
+    bl_send(COOP_EV_SHAREDINV, &e, sizeof e);
+}
+static void levels(int line, int n, int32_t h, int32_t s, int32_t o, int32_t w, int32_t sd) {
+    for (int p = 0; p < n; p++) {
+        be(p);
+        if (hearts == h && stamina == s && orbs == o && slots[0] == w && seeds == sd) continue;
+        printf("FAIL line %d player %d: hearts %d stamina %d orbs %d slots %d seeds %d\n", line, p, hearts, stamina, orbs, slots[0], seeds), fails++;
+    }
+}
+#define LEVELS(...) levels(__LINE__, __VA_ARGS__)
+static void bought(void) {
+    for (int n = 2; n <= PLAYERS; n++)
+        for (int how = 0; how < 4; how++)  // (3: nobody was away, all at once)
+            for (int had = 4 * n; had >= 4; had -= 4)  // (4: not enough for two)
+                for (int k = 0; k < 5; k++) {
+                    if ((k == 1 || k == 2) && had < 8) continue;
+                    meet(n);
+                    for (int p = 0; p < n; p++) be(p), hearts = 12, stamina = 1000, orbs = had, seeds = 10, slots[0] = 8, slots[1] = 5, slots[2] = 4;
+                    if (how < 3) { for (int p = 1; p < n; p++) lose(p); run(1); }
+                    int32_t h = 16, s = 1000, o = had - 4, w = 8, sd = 10;
+                    if (k < 3) for (int p = 0; p < n; p++) buy(p, false);
+                    if (k == 1) { if (how < 3) run(5); buy(1, false), h = 20, o -= 4; }                       // one bought two levels
+                    if (k == 2) { if (how < 3) run(5); buy(0, true), s = 1200, o -= 4; }                      // and another thing
+                    if (k == 3) { for (int p = 0; p < n; p++) buy(p, true); h = 12, s = 1200; }
+                    if (k == 4) { for (int p = 0; p < n; p++) buy_slot(p, 0, 3); h = 12, o = had, w = 9, sd = 7; }
+                    if (how == 3 && k == 1) continue;  // (the partners' level would be there by then)
+                    run(how < 3 ? 40 : 5);
+                    if (how < 3) back_in(n, how);
+                    LEVELS(n, h, s, o, w, sd);
+                }
+    // told first, bought after: the next level, and its price
+    meet(2);
+    for (int p = 0; p < 2; p++) be(p), hearts = 12, stamina = 1000, orbs = 8, seeds = 0, slots[0] = 8;
+    buy(0, false), run(2), buy(1, false), run(2);
+    LEVELS(2, 20, 1000, 0, 8, 0);
+}
+
 int main(void) {
     rules();
     players();
     away();
+    twice();
+    bought();
     puts(fails ? "onepouch FAILED" : "onepouch ok");
     return fails != 0;
 }
