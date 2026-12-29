@@ -16,7 +16,7 @@ Preuve : **vu** = essayé en jeu, à deux ou trois jeux sur un PC, avec des outi
 | Butin d'un ennemi | Pris par l'un, chacun reçoit le même objet, à toute distance ; rubis et cœurs : chacun les siens | Un seul | Chacun le sien | Le sac additionne | [vu](evidence/2026-12-29_partie-reelle.md) en classique et en survie, [vu](evidence/2026-12-28_modes-butin.md) en coopération libre, code pour le sac commun |
 | Coffre | Ouvert par l'un, chacun reçoit le contenu, à toute distance ; sac plein, il attend | Un seul contenu (code) | Chacun le sien | Un pour le groupe | [vu](evidence/2026-12-29_partie-reelle.md) en classique |
 | Sanctuaire terminé | Un emblème chacun, même loin ou absent | Pareil (code) | Chacun les siens | Pareil (code) | [vu](evidence/2026-12-29_partie-reelle.md) en classique |
-| Objet posé ou jeté par un joueur | Un seul, au premier ; solidité gardée | Pareil | Pareil (code) | Pareil | vu en classique |
+| Objet posé ou jeté par un joueur | Un seul, au premier ; solidité gardée, même si l’un des deux recharge une vieille sauvegarde | Pareil | Pareil (code) | Pareil | vu en classique |
 | Épée et bouclier d'un joueur qui meurt | Reviennent avec sa sauvegarde, jamais chez l'autre | Pareil | Pareil | Pareil | vu en classique |
 | Korogu | Une noix chacun, même loin ou absent | Une noix chacun (code) | Une noix chacun (code) | Une noix pour le groupe | [vu](evidence/2026-12-27_ramassage-simultane.md) |
 | Marchand | Chacun son marchand, son stock et ses rubis | Pareil | Pareil | Les achats vont au sac commun ; les rubis sont communs si l'hôte l'a choisi | vu avec sac et rubis communs |
@@ -33,4 +33,4 @@ Preuve : **vu** = essayé en jeu, à deux ou trois jeux sur un PC, avec des outi
 
 La viande et les butins comptés par joueur avec un sac commun sont la règle actuelle, pas un défaut : chaque joueur ramasse vraiment son propre objet.
 
-Sac commun et longue coupure : ce qui a changé pendant l'absence est rejoué au retour. Deux limites restent. Le même cœur acheté par deux joueurs séparés coûte huit emblèmes pour un seul cœur. Le même coffre ouvert par deux joueurs séparés peut compter deux fois.
+Sac commun et longue coupure : ce qui a changé pendant l'absence est rejoué au retour. Le même coffre, le même Korogu ou le même emblème pris par deux joueurs séparés compte une fois ([vu](evidence/2026-12-29_rc4.1.md) avec un coffre). Le même cœur acheté deux fois rend un des deux prix (tests automatiques). Il reste une limite : une récompense de quête prise par deux joueurs séparés compte deux fois.

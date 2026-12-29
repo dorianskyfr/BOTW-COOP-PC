@@ -160,8 +160,11 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Statue maléfique : chacun la sienne | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) | Étape posée par commande |
 | Cheval appelé reconnu comme le sien | A | [relevé](evidence/2026-12-29_rc3.5.md) | Pas essayé en jeu : aucun cheval enregistré dans la sauvegarde |
 | Même armure achetée par deux joueurs (sac commun) | A | [relevé](evidence/2026-12-29_rc3.5.md) | Pas essayé en jeu |
-| Objet posé, pris par l’ami, puis hôte relancé | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) | L’hôte repart de sa vieille sauvegarde : il a encore l’objet, l’ami aussi (défaut connu) |
+| Objet posé, pris par l’ami, puis vieille sauvegarde ou arrêt brutal | A, E assisté (2 et 3 instances) | [relevé](evidence/2026-12-29_rc4.1.md) | Une arme à la fois ; mort et épreuve : tests automatiques seulement |
 | Point faible des Lithoroks chez l’invité (repris de Savage Wind Co-op) | A | [relevé](evidence/2026-12-29_rc3.5.md) | Essayé par ses auteurs, pas par nous |
 | Sac commun : place perdue après une longue coupure, changements rejoués | A, E assisté (2 instances, joueur simulé dans la place) | [relevé](evidence/2026-12-29_rc4.md) | Cœur, endurance, emplacements et armure améliorée : tests automatiques seulement |
 | Sac commun changé par trois joueurs à la fois | E assisté (3 instances) | [relevé](evidence/2026-12-29_rc4.md) | Un seul objet |
 | Don, jeu arrêté juste après chez celui qui donne ou qui reçoit (coupé par défaut) | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc4.md) | Trois joueurs, mort et menu à la main : pas essayés |
+| Sac commun : même coffre ouvert par deux joueurs séparés | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc4.1.md) | Un coffre ; Korogu, emblème, cœur et endurance : tests automatiques seulement |
+| Récompense en cours pendant un plantage, sauvegarde après une récompense | A, E assisté (sauvegarde demandée par commande) | [relevé](evidence/2026-12-29_rc4.1.md) | Plantage pendant le ramassage : pas essayé en jeu |
+| Fin de Cinétis sur un engrenage | A | [relevé](evidence/2026-12-29_rc4.1.md) | Pas essayé en jeu |

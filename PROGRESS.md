@@ -2,6 +2,12 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-29 — candidate 1.0.0-rc.4.1 (préversion)
+
+[Relevé complet](docs/evidence/2026-12-29_rc4.1.md). Un objet posé et pris par un ami ne se dédouble plus avec une vieille sauvegarde. Sac commun : le même coffre ouvert par deux joueurs séparés compte une fois. Une récompense en cours au moment d'un plantage est notée. Protocole 250 : tous les joueurs doivent installer cette version. Essais assistés à deux et trois jeux sur un PC.
+
+Reste avant la 1.0 : [une partie de plusieurs heures entre deux maisons](docs/PROTOCOLE_DEUX_FOYERS.md), chevaux, Naydra et écailles, Lithoroks, Stalhinox, pattes des Gardiens, cadeaux.
+
 ## 2026-12-29 — candidate 1.0.0-rc.4 (préversion)
 
 [Relevé complet](docs/evidence/2026-12-29_rc4.md). Sac commun : après une longue coupure, ce qui a été mangé, vendu ou amélioré est rejoué chez l'absent au lieu de revenir en double. Dragons calés aussi quand le jeu en garde deux corps. Cadeaux entre joueurs essayés en jeu, toujours coupés. Protocole 249 : tous les joueurs doivent installer cette version. Essais assistés à deux et trois jeux sur un PC.

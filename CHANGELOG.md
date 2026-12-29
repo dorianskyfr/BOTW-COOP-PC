@@ -2,6 +2,24 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### 1.0.0-rc.4.1 (release candidate, pre-release; protocol 250: every player needs it)
+
+Record: `docs/evidence/2026-12-29_rc4.1.md`. What was not played in the game is said there.
+
+- A thing dropped by one player and picked up by another stays one thing when either of them loads an older save, or when a game is
+  killed just after (`DROPLEDGER`). Each side writes the hand-over in its append-only ledger; the next load takes it out or puts it
+  back. A thing rightfully owned is never taken when the counts leave a doubt. `SAVAGEWIND_COOP_DROPLEDGER=0`: off.
+  Tests: `tests/test_seamless_trade.c`.
+- Shared inventory: the same chest, Korok or shrine orb taken by two players who were apart counts once. The same heart, stamina
+  or slot bought twice gives one of the two prices back (part of `BAGLOG`, event 217). Test: `tests/test_seamless_baglog.c`.
+- A reward being gathered when the game stops is noted and put right at the next load (`CRASHKEEP`). The game is asked for one of its
+  own autosaves a few seconds after a journal reward or a purchase, once a minute at most (`SAVEAFTER`).
+  Test: `tests/test_seamless_given.c`.
+- The end of Stasis on a gear or a seesaw is told at once; it came 1.5 s late (`STASISEND`). Test: `tests/test_seamless_stasis.c`.
+- The ledger survives a line cut by a power loss, a gift is not moved while its owner is dying, and a refusal only concerns the
+  gifts that existed when it was asked. Gifts stay off (`SAVAGEWIND_COOP_SEAMLESS_TRADE=1` for a test).
+- Network test: the rare crash inside `mswsock.dll` came from the test program's own receive timeout, which the mod never uses.
+
 ### 1.0.0-rc.4 (release candidate, pre-release, 2026-12-29; protocol 249: every player needs it)
 
 Record: `docs/evidence/2026-12-29_rc4.md`. What was not played in the game is said there.
