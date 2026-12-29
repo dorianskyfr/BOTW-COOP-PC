@@ -16,6 +16,6 @@ Déjà dans la rc.4
 - Pas essayés en jeu : chevaux, appareil photo, armure achetée à deux, Lithoroks, purification de Naydra, écailles de dragon, œil du Stalhinox, pattes des Gardiens.
 - Les cadeaux entre joueurs restent coupés.
 - Une récompense de quête obtenue par deux joueurs séparés peut encore compter deux fois dans le sac commun.
-- Un plantage dans la seconde qui suit un achat peut encore le faire perdre.
+- Un plantage dans la minute qui suit un achat ou une récompense peut encore les faire perdre.
 
 En cas de bug : F4 au moment du problème, puis exportez les journaux depuis le lanceur. Rien n'est envoyé tout seul.
