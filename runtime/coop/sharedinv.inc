@@ -1045,6 +1045,12 @@ static void sinv_short_tell(uint64_t now) {
     LOG("[coop] sharedinv: used up by several at once, %s is %d for all: %s\n", name, n, sent ? "sent" : "not sent");
 }
 
+#include "seamless_buy.h"
+static struct SbWatch sinv_buy;  // (Seamless, BUYTWIN) our own rupees going down: a piece each player paid for is not a twin
+static bool sinv_buy_on(void) {
+    static int on = -1;
+    return sw_on_c(BUYTWIN, &on);
+}
 static void sinv_apply_rupee(Cpu *c, const CoopSharedInv *ev) {
     int32_t before = 0;
     if (sinv_rupeefix_on()) {
@@ -1064,7 +1070,7 @@ static void sinv_apply_rupee(Cpu *c, const CoopSharedInv *ev) {
         }
         int32_t after = before;
         sinv_rupee_set(c, want, &after);
-        wallet_moved(after - before);  // (Seamless: not found by us)
+        wallet_moved(after - before), sb_moved(&sinv_buy, after - before);  // (Seamless: not found, not paid by us)
         if (sinv.prev_rupees >= 0) sinv.prev_rupees = after;  // (the baseline is what the wallet really holds now)
         LOG("[coop] sharedinv: rupees %s %d->%d (applied %d)\n", ev->kind == COOP_SINV_RUPEE_DELTA ? "delta" : "floor",
             before, want, after);
@@ -1099,7 +1105,7 @@ static void sinv_apply_rupee(Cpu *c, const CoopSharedInv *ev) {
 // each. The same piece gained in both games within SINV_TWIN_NS is one piece. SAVAGEWIND_COOP_ARMORTWIN=0: orbs only.
 #define SINV_TWIN_NS 180000000000ull
 static struct {
-    struct SinvTwin { char name[64]; int32_t local_n, recv_n; uint64_t local_ns, recv_ns; } t[16];
+    struct SinvTwin { char name[64]; int32_t local_n, recv_n; uint64_t local_ns, recv_ns, wait_ns; } t[16];
     uint64_t together_ns;
 } sinv_twin;
 #define SINV_TWIN_TOGETHER_NS 60000000000ull  // (the orb can show in the pouch after the ride out of the shrine)
@@ -1167,13 +1173,29 @@ static int32_t sinv_twin_incoming(const char *name, int32_t delta, uint64_t now)
     if (delta > 0 && sinv_twin_together(name, now)) t->recv_n += delta, t->recv_ns = now;
     return delta;
 }
+// (Seamless, BUYTWIN) before each look at the pouch. The rupees can go just after the piece came: it was bought then too.
+static void sinv_buy_look(uint64_t now) {
+    int32_t rupees;
+    if (!sinv_rupee_now(&rupees) || !sb_look(&sinv_buy, rupees, now) || !sinv_buy_on()) return;
+    for (int i = 0; i < (int)(sizeof sinv_twin.t / sizeof *sinv_twin.t); i++) {
+        struct SinvTwin *t = &sinv_twin.t[i];
+        if (t->local_n > 0 && now - t->local_ns < SB_WAIT_NS && sinv_twin_armor(t->name)) t->local_n = 0;
+    }
+}
 // Our own gain: the part that pairs with a partner's one already applied here is taken back and not sent.
 static int32_t sinv_twin_local(Cpu *c, const char *name, int32_t delta, uint64_t now) {
     if (delta <= 0 || !sinv_twin_item(name)) return delta;
     struct SinvTwin *t = sinv_twin_of(name);
     if (now - t->local_ns >= SINV_TWIN_NS) t->local_n = 0;
     if (now - t->recv_ns >= SINV_TWIN_NS) t->recv_n = 0;
+    bool buy = sinv_buy_on() && sinv_twin_armor(name);  // (Seamless, BUYTWIN)
+    if (buy && sb_paid(&sinv_buy, now)) {
+        LOG("[coop] sharedinv: our %s +%d was bought: ours besides the other player's\n", name, delta);
+        t->wait_ns = 0;
+        return delta;
+    }
     if (t->recv_n > 0 && !local_paused() && sinv_twin_together(name, now)) {
+        if (buy && sb_gain(&sinv_buy, &t->wait_ns, now) == SB_WAIT) return -1;
         int32_t k = delta < t->recv_n ? delta : t->recv_n;
         int32_t took = sinv_pouch_remove(c, name, k);
         if (took > 0) {
@@ -1972,6 +1994,7 @@ static void sinv_inv_poll(Cpu *c, uint64_t now) {
         int cn = sinv_read_filtered(cur);
         static struct WbSnap wb_cur;
         if (cn >= 0) wb_snap_read(&wb_cur);
+        sinv_buy_look(now);  // (Seamless, BUYTWIN)
         if (cn >= 0) {
             if (!sinv.inv_was_on || sinv.prev_n < 0) {
                 memcpy(sinv.prev, cur, sizeof *cur * (size_t)cn);
@@ -1989,6 +2012,7 @@ static void sinv_inv_poll(Cpu *c, uint64_t now) {
                     if (!d) continue;
                     if (d > 0) {  // (#39) an orb paired with the partner's from the same shrine clear: not sent
                         int32_t left = sinv_twin_local(c, cur[i].name, d, now);
+                        if (left < 0) { cur[i].count = before; continue; }  // (Seamless, BUYTWIN: seen again at the next poll)
                         cur[i].count -= d - left;  // (taken back: the next poll's baseline)
                         d = left;
                         if (!d) continue;

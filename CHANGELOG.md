@@ -4,6 +4,9 @@
 
 ### Unreleased
 
+- Shared inventory: the same armor bought by two players within three minutes stays bought twice. The second one was taken back
+  and its rupees were lost. `SAVAGEWIND_COOP_BUYTWIN=0`: off. Test: `tests/test_seamless_buy.c`.
+
 ### 1.0.0-rc.3 (release candidate, pre-release, 2026-12-29; protocol 247: every player needs it)
 
 After a real game of two players in two homes. Record: `docs/evidence/2026-12-29_partie-reelle.md`.
