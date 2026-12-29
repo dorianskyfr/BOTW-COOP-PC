@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · Diagnostics coop</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js"></script>
+</head>
+<body>
+<header>
+<strong>Diagnostics coop</strong>
+{{if .CSRF}}
+<nav><a href="/">Vue d'ensemble</a> <a href="/sessions">Sessions</a> <a href="/errors">Erreurs</a></nav>
+<span class="grow"></span>
+<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Se déconnecter</button></form>
+{{else}}<span class="grow"></span>{{end}}
+<button type="button" id="theme">Clair / sombre</button>
+</header>
+<main>
+<h1>{{.Title}}</h1>
+{{template "content" .}}
+</main>
+</body>
+</html>
+{{define "sessiontable"}}
+<table>
+<tr><th>début (UTC)</th><th>session</th><th>durée</th><th>joueurs</th><th>versions</th><th>crashs</th><th>erreurs</th><th>anomalies</th><th>bugs</th></tr>
+{{range .}}<tr>
+<td>{{date .start}}</td><td><a href="/session/{{.s}}" class="mono">{{.s}}</a></td><td>{{dur .dur}}</td>
+<td>{{.players}}{{if gt .expected .players}} <span class="tag bad">sur {{.expected}}</span>{{end}}</td><td>{{.versions}}</td>
+<td>{{if .crashes}}<span class="tag bad">{{.crashes}}</span>{{else}}0{{end}}</td><td>{{.errors}}</td><td>{{.findings}}</td><td>{{.bugs}}</td>
+</tr>{{else}}<tr><td colspan="9">Aucune session.</td></tr>{{end}}
+</table>
+{{end}}

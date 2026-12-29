@@ -1,0 +1,60 @@
+{{define "content"}}
+{{with .Data}}
+<div class="tiles">
+<div class="tile"><span>Sessions</span><b>{{.Sessions}}</b></div>
+<div class="tile"><span>Parties (lancements)</span><b>{{.Counts.runs}}</b></div>
+<div class="tile"><span>Joueurs pseudonymisés</span><b>{{.Counts.players}}</b></div>
+<div class="tile"><span>Crashs</span><b{{if .Counts.crashes}} class="bad"{{end}}>{{.Counts.crashes}}</b></div>
+<div class="tile"><span>Sessions incomplètes</span><b>{{.Incomplete}}</b></div>
+<div class="tile"><span>Journaux manquants</span><b>{{.Missing}}</b></div>
+<div class="tile"><span>Signalements de bug</span><b>{{.Counts.bugs}}</b></div>
+<div class="tile"><span>Désynchronisations</span><b>{{.Counts.desyncs}}</b></div>
+<div class="tile"><span>Conflits d'autorité</span><b>{{.Counts.authority}}</b></div>
+<div class="tile"><span>Rollbacks (physfix)</span><b>{{.Counts.physfix}}</b></div>
+<div class="tile"><span>Reconnexions</span><b>{{.Counts.reconnects}}</b></div>
+<div class="tile"><span>Récompenses perdues</span><b>{{.Counts.reward_lost}}</b></div>
+<div class="tile"><span>Récompenses en double</span><b>{{.Counts.reward_twice}}</b></div>
+<div class="tile"><span>Problèmes d'inventaire</span><b>{{.Counts.inventory}}</b></div>
+</div>
+
+<div class="cols">
+<section class="box"><h2>Réseau</h2>
+<table><tr><th></th><th>moyenne</th><th>maximum</th></tr>
+<tr><td>Latence (ms)</td><td>{{num .Perf.rtt}}</td><td>{{num .Perf.rtt_max}}</td></tr>
+<tr><td>Pertes de paquets (%)</td><td>{{num .Perf.loss}}</td><td>{{num .Perf.loss_max}}</td></tr></table>
+</section>
+<section class="box"><h2>Performances</h2>
+<table>
+<tr><td>Images par seconde (moyenne / minimum)</td><td>{{num .Perf.fps}} / {{num .Perf.fps_min}}</td></tr>
+<tr><td>Image la plus longue (ms)</td><td>{{num .Perf.ms_max}}</td></tr>
+<tr><td>CPU maximum (%)</td><td>{{num .Perf.cpu_max}}</td></tr>
+<tr><td>Mémoire maximum (Mo)</td><td>{{num .Perf.mem_max}}</td></tr></table>
+</section>
+<section class="box"><h2>Durée des sessions</h2>
+<table><tr><td>Moyenne</td><td>{{dur .Mean}}</td></tr><tr><td>Médiane</td><td>{{dur .Median}}</td></tr>
+<tr><td>Plus longue</td><td>{{dur .Longest}}</td></tr></table>
+<h2>Joueurs par session</h2>
+<table><tr><th>joueurs</th><th>sessions</th></tr>{{range .Sizes}}<tr><td>{{.players}}</td><td>{{.count}}</td></tr>{{end}}</table>
+</section>
+</div>
+
+<section class="box"><h2>Versions du mod</h2>
+<table><tr><th>version</th><th>parties</th><th>joueurs</th><th>crashs</th></tr>
+{{range .Versions}}<tr><td><a href="/sessions?version={{.mod}}">{{if .mod}}{{.mod}}{{else}}inconnue{{end}}</a></td><td>{{.runs}}</td><td>{{.players}}</td><td>{{.crashes}}</td></tr>{{end}}
+</table></section>
+
+<section class="box"><h2>Erreurs les plus fréquentes</h2>
+<table><tr><th>message</th><th>fois</th><th>parties</th></tr>
+{{range .Errors}}<tr><td class="mono"><a href="/sessions?q={{.fp}}">{{.fp}}</a></td><td>{{.n}}</td><td>{{.runs}}</td></tr>{{else}}<tr><td colspan="3">Aucune.</td></tr>{{end}}
+</table></section>
+
+<section class="box"><h2>Derniers crashs</h2>
+<table><tr><th>fin (UTC)</th><th>joueur</th><th>version</th><th>partie</th></tr>
+{{range .Crashes}}<tr><td>{{date .ts}}</td><td class="mono">{{.player}}</td><td>{{.mod}}</td><td><a href="/run/{{.run}}" class="mono">{{short .run}}</a></td></tr>{{else}}<tr><td colspan="4">Aucun.</td></tr>{{end}}
+</table></section>
+
+<section class="box"><h2>Sessions récentes</h2>
+{{template "sessiontable" .Recent}}
+</section>
+{{end}}
+{{end}}

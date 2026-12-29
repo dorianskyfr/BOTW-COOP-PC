@@ -1,0 +1,65 @@
+name: botw-coop-diag
+
+services:
+  diagd:
+    build: ./server
+    image: botw-coop-diagd:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DIAG_ADDR: 0.0.0.0:8787
+      DIAG_DATA: /data
+      DIAG_PASSWORD_HASH_FILE: /run/diag/password.hash
+      DIAG_RELAY_LOGS: /relay
+    ports:
+      # this machine only: a reverse proxy (yours, or the "https" profile) does the TLS
+      - "127.0.0.1:${DIAG_PORT:-8787}:8787"
+    volumes:
+      - data:/data
+      - ./secrets:/run/diag:ro
+      - ${DIAG_RELAY_HOST_DIR:-./relay-logs}:/relay:ro
+    networks: [diag]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 100
+    logging: &logging
+      driver: json-file
+      options: {max-size: 5m, max-file: "3"}
+    healthcheck:
+      test: ["CMD", "/diagd", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    environment:
+      DIAG_DOMAIN: ${DIAG_DOMAIN:-localhost}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [diag]
+    depends_on: [diagd]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    logging: *logging
+
+networks:
+  diag:
+    ipam:
+      config:
+        - subnet: ${DIAG_SUBNET:-172.29.87.0/24}
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

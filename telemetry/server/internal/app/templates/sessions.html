@@ -1,0 +1,27 @@
+{{define "content"}}
+{{with .Data}}
+<form method="get" action="/sessions" class="filters box">
+<label>Version <select name="version"><option value="">toutes</option>
+{{range .Versions}}<option value="{{.mod}}"{{if eq $.Data.F.version .mod}} selected{{end}}>{{.mod}}</option>{{end}}</select></label>
+<label>Session <input name="session" value="{{.F.session}}" size="18"></label>
+<label>Joueur (pseudonyme) <input name="player" value="{{.F.player}}" size="18"></label>
+<label>Type d'événement <select name="kind"><option value="">tous</option>
+{{range .Kinds}}<option value="{{.k}}"{{if eq $.Data.F.kind .k}} selected{{end}}>{{.k}}</option>{{end}}</select></label>
+<label>Texte de l'erreur <input name="q" value="{{.F.q}}"></label>
+<label>Gravité <select name="lv"><option value="">toutes</option>
+<option value="error"{{if eq .F.lv "error"}} selected{{end}}>erreur</option>
+<option value="warn"{{if eq .F.lv "warn"}} selected{{end}}>avertissement</option>
+<option value="info"{{if eq .F.lv "info"}} selected{{end}}>info</option></select></label>
+<label>Du <input type="date" name="from" value="{{.F.from}}"></label>
+<label>Au <input type="date" name="to" value="{{.F.to}}"></label>
+<button>Filtrer</button> <a href="/sessions">Réinitialiser</a>
+</form>
+<section class="box">{{template "sessiontable" .Sessions}}</section>
+<section class="box"><h2>Parties hors session</h2>
+<table><tr><th>début (UTC)</th><th>partie</th><th>joueur</th><th>version</th><th>durée</th><th>état</th></tr>
+{{range .Solo}}<tr><td>{{date .start}}</td><td><a href="/run/{{.run}}" class="mono">{{short .run}}</a></td><td class="mono">{{.player}}</td>
+<td>{{.mod}}</td><td>{{dur .dur}}</td><td>{{if .crash}}<span class="tag bad">crash</span>{{else if not .parsed}}en attente{{else}}ok{{end}}</td></tr>
+{{else}}<tr><td colspan="6">Aucune.</td></tr>{{end}}
+</table></section>
+{{end}}
+{{end}}

@@ -1,0 +1,7 @@
+{$DIAG_DOMAIN} {
+	request_body {
+		max_size 17MB
+	}
+	# no access log: it would keep client addresses
+	reverse_proxy diagd:8787
+}
