@@ -268,6 +268,23 @@ static bool piece_flag(const char *f) {  // (Seamless, PIECES: seamless_pieces.i
 // flag an item came with. Taken for it, the chest's content went to a partner at any distance, who still had the chest.
 static bool flag_alone(const char *f) { return !strncmp(f, "TreasureHunt", 12) || !strncmp(f, "bf2_collabo_", 12) || rise_flag(f) || piece_flag(f); }
 
+// (Seamless, SLATESHARE) all that Purah's one scene gives beside the camera
+static const char *const slate_flags[] = {
+    "IsGet_Obj_PictureBook", "IsGet_Obj_Album", "IsGet_Obj_SheikPadLv2", "IsGet_MemoryPhoto_000", "IsGet_MemoryPhoto_001",
+    "IsGet_MemoryPhoto_002", "IsGet_MemoryPhoto_003", "IsGet_MemoryPhoto_004", "IsGet_MemoryPhoto_005", "IsGet_MemoryPhoto_006",
+    "IsGet_MemoryPhoto_007", "IsGet_MemoryPhoto_008", "IsGet_MemoryPhoto_009", "IsGet_MemoryPhoto_010", "IsGet_MemoryPhoto_011"};
+#define SLATE_FLAGS ((int)(sizeof slate_flags / sizeof *slate_flags))
+static bool slateshare_on(void) {
+    static int on = -1;
+    return sw_on_c(SLATESHARE, &on);
+}
+// (Seamless, LABSHARE) the furnaces of the two laboratories (each is its travel point too) and the Master Cycle, given at the end
+// of the Champions' Ballad: the quests were shared, these were not.
+static const char *const lab_flags[] = {"Open_HatenoLabo", "Open_AncientLabo", "IsGet_Obj_Motorcycle"};
+static bool labshare_on(void) {
+    static int on = -1;
+    return sw_on_c(LABSHARE, &on);
+}
 // The fixed progress flags: shrines, towers, Divine Beasts, and quests (seen_ns UINT64_MAX: never replaced).
 static void named_story(void) {
     static const char *const kinds[] = {"Open_Dungeon", "Clear_Dungeon", "CompleteTreasure_Dungeon"};
@@ -414,6 +431,12 @@ static void named_story(void) {
         }
     for (size_t i = 0; i < sizeof quest_deps / sizeof *quest_deps; i++)
         named_add(quest_deps[i], 0, UINT64_MAX), far_quest_add(quest_deps[i]);
+    // (Seamless, SLATESHARE; Savage Wind issue #205) Purah gives the camera, the album and the compendium in one scene. Only the
+    // camera was shared with the quest: the partner's camera recognised nothing, and the scene was over for them.
+    if (slateshare_on())
+        for (int i = 0; i < SLATE_FLAGS; i++) named_add(slate_flags[i], 0, UINT64_MAX), far_quest_add(slate_flags[i]);
+    if (labshare_on())
+        for (int i = 0; i < 3; i++) named_add(lab_flags[i], 0, UINT64_MAX), far_quest_add(lab_flags[i]);
     for (size_t i = 0; i < sizeof rise_flags / sizeof *rise_flags; i++)
         if (rise_flag(rise_flags[i])) named_add(rise_flags[i], 0, UINT64_MAX), far_quest_add(rise_flags[i]);
     for (int s = 0; s < PIECE_SETS; s++)

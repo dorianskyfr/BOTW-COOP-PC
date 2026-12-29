@@ -12,6 +12,8 @@
 //   - the Master Sword (Get_MasterSword_Finish, and the sword in its pedestal): each player pulls out their own, with their
 //     own thirteen hearts. A partner within 50 m was given one with nothing done, or, in "one world", lost theirs from the
 //     pedestal for good (two games, 2026-12-27).
+//   - HatenoMini_DevilSeal_* (the evil statue of Hateno): it takes a heart or some stamina from the player in front of it, then
+//     gives the choice back. Its steps taken from a partner closed the statue to who never dealt with it.
 #ifndef COOP_OWNFLAGS_H
 #define COOP_OWNFLAGS_H
 #include <stdbool.h>
@@ -20,6 +22,7 @@
 
 static inline bool own_flag_name(const char *f) {
     if (!strncmp(f, "RevivalGreatFairy", 17)) return f[17] >= '1' && f[17] <= '5' && !f[18];
+    if (!strncmp(f, "HatenoMini_DevilSeal_", 21)) return true;
     if (!strcmp(f, "Water_Relic_Step2") || !strcmp(f, "Get_MasterSword_Finish")) return true;
     return !strcmp(f, "100enemy_Finish") || !strcmp(f, "100enemy_Active2") || !strcmp(f, "100enemy_Active3");
 }

@@ -20,6 +20,19 @@
 static const char *const dragon_names[3] = {"Enemy_Dragon_Fire", "Enemy_Dragon_Ice", "Enemy_Dragon_Electric"};
 static const char *const dragon_far_names[3] = {"Enemy_Dragon_Fire_Far", "Enemy_Dragon_Ice_Far", "Enemy_Dragon_Electric_Far"};
 
+#include "seamless_dragon.h"  // (Seamless)
+#define COOP_EV_SEAMLESS_DRAGON 216
+typedef struct {  // (Seamless, DRAGONPHASE) the place of the sender's live dragon on its path
+    uint32_t kind, path;      // path: the path's own number in the map data
+    float t, age_s;           // t: the point's number and how far to the next one; age_s: how long it has flown there
+    float at[3], dir[3];
+} SeamlessDragonEv;
+static struct {
+    SeamlessDragonEv far_e[3];  // the leading one told to us, by kind
+    uint64_t far_ns[3], live_ns[3], since_ns[3], set_ns[3], sent_ns[3];
+    int far_id[3];
+} dragon_phase;
+
 static struct {
     uint64_t last_send_ns[3];
     uint64_t last_wake_ns[3];
@@ -37,6 +50,7 @@ static struct {
 
 RT_ON_RESET(coop_dragon_reset) {
     memset(&dragon_st, 0, sizeof dragon_st);
+    memset(&dragon_phase, 0, sizeof dragon_phase);
 }
 
 static bool dragonsync_on(void) {
@@ -167,6 +181,158 @@ static void dragon_ev(const void *data, int len) {
     dragon_st.remote[e.kind].seen_ns = plat_now_ns();
 }
 
+// (Seamless, DRAGONPHASE; seen 2026-12-29 at Lake Hylia) Each game stops its dragon where it is as soon as its own Link is far,
+// and goes on from there when he is back: a late player saw the dragon hundreds of metres from where the other fought it, for
+// good (both follow the same path at the same speed). While ours is not flying here, its place in the map follows the
+// partner's dragon that is; ours starts from there. Only a dragon that really flies is told, not the place where one waits.
+// SAVAGEWIND_COOP_DRAGONPHASE=0: off.
+static bool dragonphase_on(void) {
+    static int on = -1;
+    return sw_on_c(DRAGONPHASE, &on);
+}
+static void dragon_follow(Cpu *c, uint64_t mm, const float me[3], uint64_t now) {
+    for (int k = 0; k < 3; k++) {
+        float at[3];
+        const float *to = dragon_st.remote[k].pos;
+        if (!dragon_st.remote[k].valid || now - dragon_st.remote[k].seen_ns > 1500000000ull ||
+            dist3(me, to) > DRAGON_SYNC_MAX_DIST || dragon_live_actor_pos(k, at)) continue;
+        uint64_t mtx = mm + DRAGON_MTX_OFF, o = LD64(mm + DRAGON_OBJ_BASE + (uint64_t)k * 8);
+        if (!in_guest(o)) continue;
+        dragon_mtx_lock(c, mtx, true);
+        uint64_t f = dragon_far_twin(c, o);
+        dragon_write_pos(o, to);
+        if (in_guest(f)) dragon_write_pos(f, to);
+        dragon_mtx_lock(c, mtx, false);
+        if (now - dragon_st.last_wake_ns[k] > 10000000000ull)
+            LOG("[seamless] dragon: %s placed where the partner's flies, %.0f m from us\n", dragon_names[k], dist3(me, to));
+        dragon_st.last_wake_ns[k] = now;
+    }
+}
+
+// (Seamless) The live dragon actor itself (the near one first), or 0.
+static uint64_t dragon_actor(int kind) {
+    uint64_t pinfo = player_info_ptr(), pa = pinfo ? LD64(pinfo + 0x60) : 0, far_a = 0;
+    uint64_t start = in_guest(pa) ? LD64(pa + PROC_UNIT) : 0;
+    if (!in_guest(start)) return 0;
+    uint64_t u = start, unit_vt = LD64(start);
+    for (unsigned step = 0; step < 16384; step++) {
+        uint64_t next = LD64(u + UNIT_NODE + 8);
+        uint64_t a = LD64(u) == unit_vt ? LD64(u + UNIT_ACTOR) : 0;
+        if (in_guest(a) && in_guest(a + ACTOR_MTX + 0x30) && LD32(u + UNIT_ID) == LD32(a + PROC_ID) && LD8(a + PROC_STATE) != 3) {
+            const char *nm = (const char *)(uintptr_t)(a + 0x1c);
+            if (!strcmp(nm, dragon_names[kind])) return a;
+            if (!strcmp(nm, dragon_far_names[kind])) far_a = a;
+        }
+        if (!in_guest(next)) break;
+        u = next - UNIT_NODE;
+        if (u == start) break;
+    }
+    return far_a;
+}
+static bool dragon_put(Cpu *c, int kind, const float pos[3]) {
+    uint64_t a = dragon_actor(kind), rb = actor_rb(a);
+    if (!rb) return false;
+    float m[12];
+    memcpy(m, (const void *)(uintptr_t)(a + ACTOR_MTX), 48);
+    m[3] = pos[0], m[7] = pos[1], m[11] = pos[2];
+    rb_set_transform(c, rb, m);
+    return true;
+}
+
+// (Seamless, DRAGONPHASE) The action that carries a dragon along its path (read in game, 2026-12-29): the first of the actor's
+// list; +0x40 a place of the path {float at[3], dir[3], t; int 0; path *}, +0x68 the next one. The path: +0xc its number in the
+// map data, +0x18 how many points.
+#define DRAGON_PATH_AI_VT 0x7001c50530ull
+#define DRAGON_PATH_VT 0x7001d1d440ull
+static uint64_t dragon_path_ai(uint64_t actor, uint64_t *path) {
+    uint64_t man = in_guest(actor) && in_guest(actor + 0x560) ? LD64(actor + 0x558) : 0;
+    if (!in_guest(man) || !in_guest(man + 0x88)) return 0;
+    uint32_t n = LD32(man + 0x78);
+    uint64_t list = LD64(man + 0x80);
+    for (uint32_t i = 0; i < n && i < 64 && in_guest(list + (uint64_t)i * 8 + 8); i++) {
+        uint64_t ai = LD64(list + (uint64_t)i * 8);
+        if (!in_guest(ai) || !in_guest(ai + 0x90) || LD64(ai) != DRAGON_PATH_AI_VT || LD64(ai + 8) != actor) continue;
+        uint64_t p = LD64(ai + 0x60);
+        if (!in_guest(p) || !in_guest(p + 0x20) || LD64(p) != DRAGON_PATH_VT || LD64(ai + 0x88) != p) return 0;
+        *path = p;
+        return ai;
+    }
+    return 0;
+}
+// A path of the field by its number (every path of the field is loaded, in each game): *(world + 0x208) + 0x10 holds the list
+// of the 80 squares {u32 count, u32 room, list *}, each square the same list of its paths.
+static uint64_t dragon_path_by_number(uint32_t number) {
+    uint64_t slot = in_guest(A_DRAGON_WORLD_MGR) ? LD64(A_DRAGON_WORLD_MGR) : 0;
+    uint64_t wm = in_guest(slot) ? LD64(slot) : 0;
+    uint64_t mgr = in_guest(wm) && in_guest(wm + 0x210) ? LD64(wm + 0x208) : 0;
+    uint64_t sq = in_guest(mgr) && in_guest(mgr + 0x18) ? LD64(mgr + 0x10) : 0;
+    if (!in_guest(sq) || !in_guest(sq + 0x10) || !number) return 0;
+    uint32_t n = LD32(sq);
+    uint64_t list = LD64(sq + 8);
+    for (uint32_t i = 0; i < n && i < 128 && in_guest(list + (uint64_t)i * 8 + 8); i++) {
+        uint64_t u = LD64(list + (uint64_t)i * 8);
+        if (!in_guest(u) || !in_guest(u + 0x10)) continue;
+        uint32_t m = LD32(u);
+        uint64_t pl = LD64(u + 8);
+        for (uint32_t j = 0; j < m && j < 128 && in_guest(pl + (uint64_t)j * 8 + 8); j++) {
+            uint64_t q = LD64(pl + (uint64_t)j * 8);
+            if (in_guest(q) && in_guest(q + 0x20) && LD64(q) == DRAGON_PATH_VT && LD32(q + 0xc) == number) return q;
+        }
+    }
+    return 0;
+}
+static void sdragon_ev(const uint8_t *data, int len, int origin) {
+    SeamlessDragonEv e;
+    if (!dragonphase_on() || len != (int)sizeof e) return;
+    memcpy(&e, data, sizeof e);
+    if (e.kind > 2 || !isfinite(e.t) || !(e.age_s >= 0.0f)) return;
+    for (int q = 0; q < 3; q++)
+        if (!isfinite(e.at[q]) || fabsf(e.at[q]) > 10000.0f || !isfinite(e.dir[q]) || fabsf(e.dir[q]) > 1.01f) return;
+    uint64_t now = plat_now_ns();
+    int k = (int)e.kind;
+    // (three players or more: the one that leads the others)
+    if (dragon_phase.far_ns[k] && now - dragon_phase.far_ns[k] < 2000000000ull && dragon_phase.far_id[k] != origin &&
+        !sd_leads(e.age_s, origin, dragon_phase.far_e[k].age_s, dragon_phase.far_id[k])) return;
+    dragon_phase.far_e[k] = e, dragon_phase.far_ns[k] = now, dragon_phase.far_id[k] = origin;
+}
+static void dragon_phase_frame(Cpu *c, const float me[3], uint64_t now) {
+    for (int k = 0; k < 3; k++) {
+        uint64_t path = 0, a = dragon_actor(k), ai = dragon_path_ai(a, &path);
+        if (!ai) continue;
+        if (now - dragon_phase.live_ns[k] > 3000000000ull) dragon_phase.since_ns[k] = now;
+        dragon_phase.live_ns[k] = now;
+        float age = (float)((now - dragon_phase.since_ns[k]) / 1e9), at[3];
+        const float *m = (const float *)(uintptr_t)(a + ACTOR_MTX);
+        at[0] = m[3], at[1] = m[7], at[2] = m[11];
+        const SeamlessDragonEv *e = &dragon_phase.far_e[k];
+        if (dragon_phase.far_ns[k] && now - dragon_phase.far_ns[k] < 700000000ull &&
+            sd_leads(e->age_s, dragon_phase.far_id[k], age, coop_net_my_id())) {
+            float dm = dist3(me, at), dt = dist3(me, e->at), off = dist3(at, e->at);
+            float since = dragon_phase.set_ns[k] ? (float)((now - dragon_phase.set_ns[k]) / 1e9) : 1e6f;
+            uint64_t to = sd_align(off, age, dm < dt ? dm : dt, since) ? dragon_path_by_number(e->path) : 0;
+            if (to && sd_place_ok(e->t, LD32(to + 0x18)) && dragon_put(c, k, e->at)) {
+                for (int i = 0; i < 2; i++) {
+                    float *f = (float *)(uintptr_t)(ai + 0x40 + (uint64_t)i * 0x28);
+                    memcpy(f, e->at, 12), memcpy(f + 3, e->dir, 12);
+                    f[6] = e->t;
+                    ST64(ai + 0x60 + (uint64_t)i * 0x28, to);
+                }
+                dragon_phase.set_ns[k] = now;
+                LOG("[seamless] dragon: %s set where player %d's flies (%.0f m from its place; path %08x, point %.2f; ours was on %08x)\n",
+                    dragon_names[k], dragon_phase.far_id[k] + 1, off, e->path, e->t, LD32(path + 0xc));
+                continue;
+            }
+        }
+        if (now - dragon_phase.sent_ns[k] < 500000000ull) continue;
+        dragon_phase.sent_ns[k] = now;
+        const float *f = (const float *)(uintptr_t)(ai + 0x40);
+        SeamlessDragonEv o = {.kind = (uint32_t)k, .path = LD32(path + 0xc), .t = f[6], .age_s = age};
+        if (!sd_place_ok(f[6], LD32(path + 0x18)) || LD32(ai + 0x5c)) continue;
+        memcpy(o.at, f, 12), memcpy(o.dir, f + 3, 12);
+        coop_net_send_event(COOP_EV_SEAMLESS_DRAGON, &o, (int)sizeof o);
+    }
+}
+
 static void dragon_dev_frame(Cpu *c) {
     int p = __atomic_exchange_n(&dragon_st.dev.pending, 0, __ATOMIC_ACQ_REL);
     if (!p) return;
@@ -187,6 +353,8 @@ static void dragon_dev_frame(Cpu *c) {
                     live, ap[0], ap[1], ap[2]);
             }
         }
+    } else if (p == 3) {
+        LOG("[coop] dragon: dev put %s\n", dragon_put(c, dragon_st.dev.kind, dragon_st.dev.pos) ? "done" : "refused");
     } else if (p == 2) {
         bool ok = dragon_wake_local(c, dragon_st.dev.kind, dragon_st.dev.pos, "dev");
         if (!ok) LOG("[coop] dragon: dev wake failed (another dragon already active or map_mgr missing)\n");
@@ -210,14 +378,22 @@ static void dragon_frame(Cpu *c) {
         uint64_t o = LD64(mm + DRAGON_OBJ_BASE + (uint64_t)k * 8);
         uint64_t f = dragon_far_twin(c, o);
         float pos[3];
-        bool act = dragon_obj_active(o, pos) || dragon_obj_active(f, pos) || dragon_live_actor_pos(k, pos);
+        bool act = dragonphase_on() ? dragon_live_actor_pos(k, pos) :  // (Seamless)
+                   dragon_obj_active(o, pos) || dragon_obj_active(f, pos) || dragon_live_actor_pos(k, pos);
         if (!act) continue;
         local_any = true;
-        if (now - dragon_st.last_send_ns[k] >= 2000000000ull) {
+        if (now - dragon_st.last_send_ns[k] >= (dragonphase_on() ? 500000000ull : 2000000000ull)) {
             CoopDragonEv ev = {.kind = (uint32_t)k, .pos = {pos[0], pos[1], pos[2]}};
             coop_net_send_event(COOP_EV_DRAGON, &ev, (int)sizeof ev);
             dragon_st.last_send_ns[k] = now;
         }
+    }
+    if (dragonphase_on()) {  // (Seamless)
+        uint64_t pi = player_info_ptr();
+        if (!in_guest(pi + 0x94)) return;
+        dragon_follow(c, mm, (const float *)(uintptr_t)(pi + 0x88), now);
+        dragon_phase_frame(c, (const float *)(uintptr_t)(pi + 0x88), now);
+        return;
     }
     if (local_any) return;
 

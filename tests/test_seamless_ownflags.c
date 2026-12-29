@@ -36,6 +36,7 @@ int main(void) {
     // gone with nothing in the pouch: back in the pedestal; pulled, or carried, or not known: left alone
     CHECK(own_sword_lost(1, 0, 0) && !own_sword_lost(1, 1, 0) && !own_sword_lost(1, 0, 1) && !own_sword_lost(0, 0, 0));
     CHECK(!own_sword_lost(1, -1, 0) && !own_sword_lost(-1, 0, 0) && !own_sword_lost(1, 0, -1));
+    CHECK(own_flag_name("HatenoMini_DevilSeal_Finish") && own_flag_name("HatenoMini_DevilSeal_GiveUtsuwa") && !own_flag_name("HatenoMini_MyHome_Finish"));
     CHECK(own_flag_name("Water_Relic_Step2") && !own_flag_name("Water_Relic_Step4") && !own_flag_name("Water_Relic_Step1_2"));
     CHECK(own_assault(1, 0, 0, 0) == 0);                                    // begun by a partner, or left: again from the dock
     CHECK(own_assault(1, 1, 0, 0) == -1 && own_assault(0, 0, 0, 0) == -1);  // running here; not begun

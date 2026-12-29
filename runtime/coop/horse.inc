@@ -248,7 +248,7 @@ static void horse_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
 // HORSE_OWN_M of the player is sent too. SAVAGEWIND_COOP_HORSEOWN=0: only after mounting (old rule).
 #define HORSE_OWN_M 120.0f  // (2026-11-14: the horse only appeared really close, so the radius was raised a lot)
 #define HORSE_OWN_MAX 16
-struct HorseOwn { float at[3]; int nb, na; struct Held body[HORSE_OWN_MAX]; float acc[HORSE_OWN_MAX * 2][3]; };
+struct HorseOwn { float at[3]; int nb, na; struct Held body[HORSE_OWN_MAX]; float acc[HORSE_OWN_MAX * 2][3]; char an[HORSE_OWN_MAX * 2][48]; };
 static void horse_own_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     (void)c;
     struct HorseOwn *o = ctx;
@@ -261,7 +261,7 @@ static void horse_own_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
         h->best = d, h->actor = a, h->unit = LD64(a + PROC_UNIT), h->id = LD32(a + PROC_ID);
         snprintf(h->name, sizeof h->name, "%s", name);
     } else if ((k == 2 || k == 3) && d < HORSE_OWN_M + HORSE_ACC_M && o->na < HORSE_OWN_MAX * 2)
-        memcpy(o->acc[o->na++], p, 12);
+        snprintf(o->an[o->na], sizeof o->an[0], "%s", name), memcpy(o->acc[o->na++], p, 12);
 }
 // (2026-12-09 HORSERIDER, GitHub #31: "a second horse followed the travelling merchant who has a horse") A road
 // traveller on horseback (Npc_Road_*, NpcTraveler[Warrior]Rider) sits on a saddled GameRomHorse: the scan below took it
@@ -274,7 +274,13 @@ static void horse_own_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
 // GameRomHorse00S was "has a traveller on it" one second and "sent before mounting" the next, with nobody riding in the
 // whole session. Before a ride, only the horse we rode before (this actor, this session) is sent.
 // SAVAGEWIND_COOP_HORSEMINE=0: any saddled horse near us (as before).
-static struct { uint64_t actor; uint32_t id; } horse_mine;
+#include "seamless_horse.h"  // (Seamless, HORSECALL) SAVAGEWIND_COOP_HORSECALL=0: only the horse ridden before, while it is the same object
+static ShMine horse_mine;
+static uint64_t horse_called_ns;
+static bool horsecall_on(void) {
+    static int on = -1;
+    return sw_on_c(HORSECALL, &on);
+}
 struct HorseRiders { float at[3]; int n; float p[16][3]; };
 static bool horse_rider_name(const char *n) { return !strncmp(n, "Npc_Road_", 9); }
 static void horse_rider_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
@@ -319,6 +325,7 @@ static void horse_publish(Cpu *c) {
     bool riding = rkind >= 0;
     float me[3];
     memcpy(me, (void *)(uintptr_t)(pinfo + 0x88), 12);
+    if (!strcmp(as_layer_name(as_layer_rec(pa, 1, 1)), "HorseCall")) horse_called_ns = now;  // (Seamless: we whistle)
     if (hs.part[0].actor && !held_alive(&hs.part[0])) horse_forget();
     // (mounting another kind than the one sent, e.g. surfing a seal next to our saddled horse: find that one)
     if (riding && !hs.riding && hs.part[0].actor && rkind != hs.kind && !(rkind == MOUNT_HORSE && hs.kind == MOUNT_WILD))
@@ -370,6 +377,8 @@ static void horse_publish(Cpu *c) {
             float bp[3], dummy = actor_dist(o.body[i].actor, me, bp);
             (void)dummy;
             bool ridden = false;
+            float rider_m = 1e9f;
+            for (int j = 0; j < rd.n; j++) rider_m = fminf(rider_m, dist3(rd.p[j], bp));
             for (int j = 0; j < rd.n && !ridden; j++) {
                 float dx = rd.p[j][0] - bp[0], dy = rd.p[j][1] - bp[1], dz = rd.p[j][2] - bp[2];
                 ridden = dx * dx + dy * dy + dz * dz < HORSE_RIDER_M * HORSE_RIDER_M;
@@ -383,8 +392,12 @@ static void horse_publish(Cpu *c) {
                 continue;
             }
             static int mine_c = -1;
+            const char *gear = "";
+            for (int j = 0; j < o.na; j++) if (dist3(o.acc[j], bp) < HORSE_ACC_M && (!gear[0] || strstr(o.an[j], "Saddle"))) gear = o.an[j];
             if (sw_on_c(HORSEMINE, &mine_c) &&
-                (o.body[i].actor != horse_mine.actor || o.body[i].id != horse_mine.id))
+                (horsecall_on() ? !sh_ours(&horse_mine, o.body[i].actor, o.body[i].id, o.body[i].name, gear, o.body[i].best, rider_m,
+                                           horse_called_ns ? (float)((now - horse_called_ns) / 1e9) : -1.0f) :
+                                  (o.body[i].actor != horse_mine.actor || o.body[i].id != horse_mine.id)))
                 continue;  // (HORSEMINE) not the horse we rode
             bool saddled = false;
             for (int j = 0; j < o.na && !saddled; j++) {
@@ -412,9 +425,22 @@ static void horse_publish(Cpu *c) {
         coop_net_set_horse(NULL);
         return;
     }
+    static uint64_t off_ns;
+    if (!riding || dist <= mount_find_m(hs.kind) + 2.0f) off_ns = 0;
+    else if (!off_ns) off_ns = now;
+    if (off_ns && horsecall_on() && sh_wrong(dist, mount_find_m(hs.kind), (float)((now - off_ns) / 1e9))) {  // (Seamless)
+        LOG("[seamless] horse: %s stays %.0f m behind while we ride: another one is under us\n", hs.part[0].name, dist);
+        horse_forget(), off_ns = 0;
+        coop_net_set_horse(NULL);
+        return;
+    }
     if (riding) {
         hs.ridden_ns = now;
-        if (hs.kind == MOUNT_HORSE) horse_mine.actor = hs.part[0].actor, horse_mine.id = hs.part[0].id;  // (HORSEMINE)
+        if (hs.kind == MOUNT_HORSE) {  // (HORSEMINE)
+            horse_mine.actor = hs.part[0].actor, horse_mine.id = hs.part[0].id;
+            snprintf(horse_mine.name, sizeof horse_mine.name, "%s", hs.part[0].name);
+            snprintf(horse_mine.saddle, sizeof horse_mine.saddle, "%s", hs.part[2].actor ? hs.part[2].name : hs.part[3].name);
+        }
     } else if ((!hs.owned && now - hs.ridden_ns > (uint64_t)((hs.kind == MOUNT_HORSE || hs.dev ? HORSE_KEEP_S : MOUNT_KEEP_S) * 1e9)) ||
              dist > HORSE_KEEP_M) {
         horse_forget();

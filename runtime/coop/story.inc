@@ -225,6 +225,11 @@ static bool story_own(const char *flow) {
     if ((!strncmp(flow, "Demo300_", 8) || !strcmp(flow, "Demo104_1") || !strcmp(flow, "Demo109_1")) && swordown_on()) return true;
     // (2026-11-20 evening, user: Hestu's dance (Demo707_0, entries Weapon_/Shield_/Bow_<place>) is each player's own:
     // each chooses which pouch to grow)
+    // (Seamless) the evil statue's bargain (Demo035: a heart or stamina taken, then given back) is with one player
+    if (!strncmp(flow, "Demo035_", 8)) return true;
+    // (Seamless, SLATESHARE) Demo032_0 is Purah's repair of the slate, then each rune she improves. Replayed without the buyer's
+    // choice, the second is played as the first; what it gives is each player's own.
+    if (!strncmp(flow, "Demo032_", 8) && slateshare_on() && gdt_get_bool("CarryingBlueFireEXMini_Repaired") == 1) return true;
     for (size_t i = 0; i < sizeof own / sizeof *own; i++)
         if (!strncmp(flow, own[i], strlen(own[i]))) return true;
     // (2026-12-02, player report on 0.3.0, log `local/user_issue_heart_host.log` 16885-17037: the guest's Goddess

@@ -89,6 +89,7 @@ static bool passages_on(void);  // (seamless_passage.inc)
 static bool passage_want(const char *flag);
 static void passage_frame(Cpu *c, uint64_t now);
 static void pass_ev(const uint8_t *data, int len, int origin);
+static void sdragon_ev(const uint8_t *data, int len, int origin);  // (dragon.inc)
 static bool seamless_passage_flag(const char *f) {
     int kind = pass_flag(f, NULL, NULL);
     return (kind == PASS_KEEP || kind == PASS_LAMP) && seamless_prog_on() && passages_on();
@@ -407,6 +408,10 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     }
     if (type == 214) {  // (COOP_EV_SEAMLESS_SKY: the weather and the climate where the sender is; weather.inc)
         sky_ev(data, len, origin);
+        return true;
+    }
+    if (type == 216) {  // (COOP_EV_SEAMLESS_DRAGON: where the sender's dragon is on its path)
+        sdragon_ev(data, len, origin);
         return true;
     }
     if (type == 215) {  // (COOP_EV_SEAMLESS_PASSAGE: a malice eye the sender destroyed)

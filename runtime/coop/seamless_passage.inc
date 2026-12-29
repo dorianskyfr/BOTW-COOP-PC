@@ -190,6 +190,13 @@ static void passage_frame(Cpu *c, uint64_t now) {
         pass_act_n = 0, scan_ns = 0, loading |= reload_guard();
         return;
     }
+    if (loading && labshare_on() && gdt_get_bool("BalladOfHeroes_Finish") == 1 && gdt_get_bool("IsGet_Obj_Motorcycle") == 0 &&
+        gdt_set_bool(c, "IsGet_Obj_Motorcycle", true))
+        LOG("[seamless] the Champions' Ballad is over here without the Master Cycle: on\n");
+    if (loading && slateshare_on() && gdt_get_bool("IsGet_Obj_Camera") == 1 && gdt_get_bool("CarryingBlueFireEXMini_Repaired") == 1)
+        for (int i = 0; i < SLATE_FLAGS; i++)  // (SLATESHARE: a game from before that rule, left without them for good)
+            if (gdt_get_bool(slate_flags[i]) == 0 && gdt_set_bool(c, slate_flags[i], true))
+                LOG("[seamless] slate: %s was missing beside the camera: on\n", slate_flags[i]);
     if (loading) {  // (a load: the walls come back from the journal; the eyes from our list)
         loading = false;
         for (int i = 0; i < pass_eyes.n; i++) passage_want(pass_eyes.f[i]);
