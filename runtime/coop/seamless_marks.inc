@@ -17,31 +17,33 @@ static bool sm_place(Cpu *c, SmMark *m) {
     if (n < 0 || !mapmark_place(c, here, m->pos)) return false;
     m->here = (int8_t)here;
     mm_known_add(here, m->pos, true);
-    if (mm_known_n) mm_known[mm_known_n - 1].got = true;
+    if (mm_known_n) mm_known[mm_known_n - 1].got = !m->ours;
     return true;
 }
 // A marker event from another player. true: done here.
 static bool sm_event(Cpu *c, const CoopMapMark *e) {
     if (!sm_on()) return false;
     SmMark *m = sm_find(&sm_list, e->no, e->pos);
+    uint64_t now_ns = plat_now_ns(), then = now_ns > e->age_s * 1000000000ull ? now_ns - e->age_s * 1000000000ull : 1;
+    if (m && !fk_newer(m->changed_ns, e->age_s, now_ns)) return true;  // (told again, and older than what we know)
     if (e->what == COOP_MAPMARK_ADD) {
         if (m && m->alive) return true;  // (known: told again to all when somebody comes in)
         MarkNow now[256];
         for (int i = 0, n = mapmark_list(now, 256); i < n; i++)
             if (now[i].no == e->no && mm_near(now[i].pos, e->pos)) {  // (both saves had it)
-                sm_put(&sm_list, e->no, e->pos, e->no);
+                m = sm_put(&sm_list, e->no, e->pos, e->no), m->ours = true, m->changed_ns = then;
                 for (int k = 0; k < mm_known_n; k++)
                     if (mm_known[k].no == e->no && mm_near(mm_known[k].pos, e->pos)) mm_known[k].shared = true;
                 return true;
             }
-        m = sm_put(&sm_list, e->no, e->pos, 0);
+        m = sm_put(&sm_list, e->no, e->pos, 0), m->ours = false, m->changed_ns = then;
         bool ok = sm_place(c, m);
         LOG("[seamless] marks: got marker No %d at %.1f %.1f: %s%s\n", e->no, e->pos[0], e->pos[2],
             ok ? "placed" : "not placed yet", ok && m->here != m->no ? " in another colour (ours is in use)" : "");
         return true;
     }
     if (!m || !m->alive) return true;
-    m->alive = false;
+    m->alive = false, m->changed_ns = then;
     for (int i = mm_known_n - 1; i >= 0; i--)
         if (mm_known[i].no == m->here && mm_near(mm_known[i].pos, m->pos)) mm_known_del(i);
     bool ok = mapmark_remove(c, m->here, m->pos);
@@ -50,12 +52,17 @@ static bool sm_event(Cpu *c, const CoopMapMark *e) {
     return true;
 }
 // (mapmark_poll) one of ours is new / one is gone from our map. The number the others know it by.
-static void sm_new(int no, const float pos[3], bool share) { if (sm_on() && share) sm_put(&sm_list, no, pos, no); }
+static void sm_new(int no, const float pos[3], bool share) {
+    if (!sm_on() || !share) return;
+    SmMark *m = sm_put(&sm_list, no, pos, no);
+    m->ours = true, m->changed_ns = plat_now_ns();
+}
+static void sm_forget(void) { sm_list.n = 0, sm_send_i = -1; }  // (a save loaded with co-op off: another game)
 static int sm_gone(int here, const float pos[3], bool moved_by_ours) {
     SmMark *m = sm_on() ? sm_find_here(&sm_list, here, pos) : NULL;
     if (!m) return here;
     if (moved_by_ours) m->here = 0;  // (our own pin took its colour: placed again in another)
-    else m->alive = false;
+    else m->alive = false, m->changed_ns = plat_now_ns();
     return m->no;
 }
 // Just after a load: ours are shared ones still; those removed since the save go.
@@ -67,7 +74,7 @@ static void sm_primed(Cpu *c) {
         int at = -1;
         for (int k = 0; k < mm_known_n && at < 0; k++)
             if (mm_known[k].no == (m->here ? m->here : m->no) && mm_near(mm_known[k].pos, m->pos)) at = k;
-        if (at >= 0 && m->alive) mm_known[at].shared = true, mm_known[at].got = m->here != m->no;
+        if (at >= 0 && m->alive) mm_known[at].shared = true, mm_known[at].got = !m->ours;
         else if (at >= 0) mm_known_del(at), gone += mapmark_remove(c, m->here ? m->here : m->no, m->pos);
         else if (m->alive) m->here = 0, m->tries = 0, back++;
     }
@@ -86,6 +93,7 @@ static void sm_frame(Cpu *c) {  // (with each look at our map, after what change
     if (players & ~sm_players && sm_list.n) sm_send_i = 0, LOG("[seamless] marks: a player came: our %d shared markers told again\n", sm_list.n);
     sm_players = players;
     for (int k = 0; k < 2 && sm_send_i >= 0 && sm_send_i < sm_list.n; k++, sm_send_i++)
-        mapmark_send(sm_list.m[sm_send_i].alive ? COOP_MAPMARK_ADD : COOP_MAPMARK_DEL, sm_list.m[sm_send_i].no, sm_list.m[sm_send_i].pos);
+        mapmark_send(sm_list.m[sm_send_i].alive ? COOP_MAPMARK_ADD : COOP_MAPMARK_DEL, sm_list.m[sm_send_i].no, sm_list.m[sm_send_i].pos,
+                     fk_age(sm_list.m[sm_send_i].changed_ns, plat_now_ns()));
     if (sm_send_i >= sm_list.n) sm_send_i = -1;
 }

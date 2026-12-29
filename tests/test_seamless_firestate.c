@@ -18,6 +18,10 @@ int main(void) {
     CHECK(l.n == 1);
     for (uint32_t i = 10; i < 200; i++) fk_note(&l, i, 1, p, true, false, (10 + i) * s);
     CHECK(l.n == FK_MAX && !fk_find(&l, 5, 1, 210 * s) && fk_find(&l, 199, 1, 210 * s) && !fk_find(&l, 20, 1, 210 * s));
+    // two players meet again with two stories: the newer one holds, for both
+    uint64_t now = 1000 * s, lit = 700 * s, out = 990 * s;
+    CHECK(fk_newer(lit, fk_age(out, now), now) && !fk_newer(out, fk_age(lit, now), now));
+    CHECK(fk_newer(out, 0, now) && fk_age(now, now) == 1 && fk_age(0, 90000 * s) == 65535 && !fk_newer(out, fk_age(out, now), now));
     float me[3] = {3, 2, 5}, far[3] = {9, 2, 3};
     CHECK(fk_ours_early(p, me, 6 * s) && !fk_ours_early(p, me, 3 * s) && !fk_ours_early(p, far, 6 * s));
     printf("test_seamless_firestate: %s\n", bad ? "FAILED" : "ok");

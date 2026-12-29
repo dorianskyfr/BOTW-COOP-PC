@@ -278,6 +278,9 @@ func orEmpty(v any) any {
 	return v
 }
 
+// maxSessions is more than one evening of play ever joins; a file with more is not one.
+const maxSessions = 200
+
 // collect gathers the run totals and its session memberships.
 func (st *runStats) collect(e event, k, s string, ts int64) {
 	switch k {
@@ -308,6 +311,10 @@ func (st *runStats) collect(e event, k, s string, ts int64) {
 	}
 	m := st.members[s]
 	if m == nil {
+		if len(st.members) >= maxSessions {
+			st.truncated = true
+			return
+		}
 		m = &member{me: -1, first: ts, last: ts}
 		st.members[s] = m
 	}

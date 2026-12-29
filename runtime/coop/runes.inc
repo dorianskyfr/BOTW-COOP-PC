@@ -212,6 +212,7 @@ struct Ice {
     bool idle;            // (ours) a pooled block actor without a position yet (logged once)
     uint64_t ai_off_ns;   // (n5, copy) when its AI is switched off (0: done / never)
     int remakes;          // (n5, copy) made again after it broke by itself
+    uint64_t woke_ns;     // (Seamless, copy) our Cryonis was on it last
 };
 static struct Ice ice_mine[ICE_MAX], ice_copy[ICE_MAX];
 static int ice_mine_n, ice_copy_n;
@@ -382,14 +383,25 @@ static struct Ice *ice_copy_make(Cpu *c, uint32_t id, const float m[12], int rem
     return b;
 }
 // (Seamless, ICEBREAKER) A copy's AI is off so that it never breaks by itself, and our Cryonis asks that same AI to break it:
-// nothing happened, a player could not break the other's block. While our player aims Cryonis its AI is on again.
+// nothing happened, a player could not break the other's block. While our player aims Cryonis at it, its AI is on again: at this
+// one only, and not while our Link is on it (that AI would break it under them, and the partner's real one with it).
 // SAVAGEWIND_COOP_ICEBREAKER=0: off.
+#include "seamless_iceaim.h"
 #define ICE_AIM_NS 400000000ull
+static int icebreaker_c = -1;
+static bool icebreaker_on(void) { return icecopy_on() && sw_on_c(ICEBREAKER, &icebreaker_c); }
+static bool ice_aimed_at(const struct Ice *b, const float me[3]) {
+    extern bool freecam_game_view(float eye[3], float at[3]);
+    float eye[3], at[3], p[ICE_MAX][3];
+    if (!freecam_game_view(eye, at)) return false;
+    for (int i = 0; i < ice_copy_n; i++) p[i][0] = ice_copy[i].m[3], p[i][1] = ice_copy[i].m[7], p[i][2] = ice_copy[i].m[11];
+    int k = ia_pick(eye, at, me, p, ice_copy_n, ICE_OWN_REACH);
+    return k >= 0 && b == &ice_copy[k];
+}
 static bool ice_rune_ready(struct Ice *b, const float me[3], uint64_t now) {
-    static int on = -1;
-    float p[3] = {b->m[3], b->m[7], b->m[11]};
-    if (!sw_on_c(ICEBREAKER, &on) || b->killing || b->ai_off_ns) return false;
-    bool aimed = cryonis_aim_ns && now - cryonis_aim_ns < ICE_AIM_NS && dist3(p, me) < ICE_OWN_REACH;
+    if (!icebreaker_on() || b->killing || b->ai_off_ns) return false;
+    bool aimed = cryonis_aim_ns && now - cryonis_aim_ns < ICE_AIM_NS && ice_aimed_at(b, me);
+    if (aimed) b->woke_ns = now;
     uint8_t f = LD8(b->actor + ENEMY_FLAGS), g = (uint8_t)(aimed ? f & ~ENEMY_SKIP_AI : f | ENEMY_SKIP_AI);
     if (f == g) return false;
     ST8(b->actor + ENEMY_FLAGS, g);
@@ -465,7 +477,7 @@ static void ice_frame(Cpu *c) {
                 if (!cry || !near)
                     LOG("[coop] cryonis: copy %08x gone: a rune was aimed but %s: not ours\n", b->id,
                         !cry ? "it was not Cryonis" : "the block is out of Cryonis reach");
-                ours = cry && near;
+                ours = cry && near && (!icebreaker_on() || now - b->woke_ns < ICE_RUNE_NS);  // (Seamless: it was the one aimed at)
             }
             if (!b->killing && together && !young && ours) ice_send(b, COOP_ICE_GONE, here);
             LOG("[coop] cryonis: copy %08x gone (%s)\n", b->id,

@@ -142,6 +142,7 @@ static struct Obj {
     float rest[3];          // where it rested when nobody owned it
     uint64_t ro_move_ns;    // (RIVERFLOAT) when the other side's was last seen moving
     uint64_t drift_ns;      // (RIVERFLOAT) since when it has been drifting slowly there (0: not)
+    uint64_t river_ns;      // (Seamless) held that way last: it floats, and the water still rocks our copy once it lies still
     bool river_held;        // (RIVERFLOAT) our copy is held still (no physics) and put at their pose each frame
     float last[3], vel[3];  // last sample, and the velocity from the last two
     uint64_t last_ns, found_ns, moved_ns, changed_ns;
@@ -1844,6 +1845,7 @@ static void objects_frame(Cpu *c) {
                 rb_fix(c, o->rb, false);
                 rb_set_linvel(c, o->rb, theirs && o->owner == 1 ? ro.vel : zero);
             }
+            if (want) o->river_ns = now;
             if (want != o->river_held) o->river_held = want, o->have_put = o->matched = false;
             if (want) {
                 float lead = (float)(age < 0.1 ? age : 0.1), to[3], m[12];
@@ -1886,8 +1888,12 @@ static void objects_frame(Cpu *c) {
             bool moving_claim_ok = !shrine_calm_on() || !ro_moving || holding || mag_holding || frozen ||
                                    gyro_driving || (my_d < 2.0f && my_d + near_margin < owner_d);
             bool match_claim_ok = (!river && !rolls) || moving_claim_ok;
-            if (river && ride_on() && o->ro_move_ns)  // (Seamless: it floats, the water moves both copies)
+            // (Seamless: it floats, the water moves both copies. What was pushed on dry land is not that: 3 s after it lies still)
+            if (river && ride_on() && ((o->river_ns && now - o->river_ns < 60000000000ull) ||
+                                       (o->ro_move_ns && now - o->ro_move_ns < 3000000000ull))) {
                 match_claim_ok = sr_float_claim(holding || mag_holding || frozen, ridden, my_d, owner_d, dist3(o->vel, zero));
+                if (!match_claim_ok && o->matched && settled && calm && dist3(pos, o->rest) > 1.0f) o->matched = false;  // (carried off: theirs again)
+            }
             if (o->matched && o->drop_settle_ns) {
                 memcpy(o->rest, pos, 12);
                 if (now >= o->drop_settle_ns) o->drop_settle_ns = 0;

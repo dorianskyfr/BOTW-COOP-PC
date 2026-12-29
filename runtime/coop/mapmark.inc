@@ -598,8 +598,8 @@ static bool mapmark_remove(Cpu *c, int no, const float pos[3]) {
     return false;
 }
 
-static void mapmark_send(int what, int no, const float pos[3]) {
-    CoopMapMark e = {0};
+static void mapmark_send(int what, int no, const float pos[3], uint16_t age_s) {  // (age_s: Seamless)
+    CoopMapMark e = {.age_s = age_s};
     e.what = (uint8_t)what, e.no = (uint8_t)no;
     memcpy(e.pos, pos, 12);
     if (coop_net_send_event(COOP_EV_MAPMARK, &e, sizeof e)) mm_sent++;
@@ -680,7 +680,7 @@ static void mapmark_poll(Cpu *c) {
             LOG("[coop] mapmark: the partner's pin No %d replaced by our own pin of that colour: theirs kept on their map\n",
                 mm_known[k].no);
         else if (mm_known[k].shared && policy && peers) {
-            mapmark_send(COOP_MAPMARK_DEL, their_no, mm_known[k].pos);
+            mapmark_send(COOP_MAPMARK_DEL, their_no, mm_known[k].pos, 0);
             LOG("[coop] mapmark: shared marker No %d at %.1f %.1f removed: sent\n", mm_known[k].no, mm_known[k].pos[0],
                 mm_known[k].pos[2]);
         }
@@ -693,7 +693,7 @@ static void mapmark_poll(Cpu *c) {
             known = mm_known[k].no == now[i].no && mm_near(mm_known[k].pos, now[i].pos);
         if (known) continue;
         bool share = peers && (policy == 2 || (policy == 1 && mapmark_is_pin(now[i].no)));
-        if (share) mapmark_send(COOP_MAPMARK_ADD, now[i].no, now[i].pos);
+        if (share) mapmark_send(COOP_MAPMARK_ADD, now[i].no, now[i].pos, 0);
         bool wanted = policy == 2 || (policy == 1 && mapmark_is_pin(now[i].no));
         mm_known_add(now[i].no, now[i].pos, share || (sm_on() && wanted));
         sm_new(now[i].no, now[i].pos, wanted);  // (Seamless: alone too, told when a player comes)

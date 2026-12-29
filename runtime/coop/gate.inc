@@ -3075,7 +3075,8 @@ static bool revive_pick_safe_spot(Cpu *c, const float ref[3], float yaw_deg, flo
 static float last_safe_pos[3];
 static uint32_t last_safe_area;
 static bool last_safe_valid;
-static bool respawn_fade_on(void);  // (Seamless, seamless_respawn.inc)
+static bool respawn_fade_on(void);
+static uint64_t respawn_join_ns(void);  // (Seamless, seamless_respawn.inc)
 static void revive_frame(Cpu *c, uint64_t now) {
     reload_rm_frame(c, now);  // (Seamless, seamless_reload.inc)
     uint64_t pi = player_info_ptr(), pa_act = pi ? LD64(pi + 0x60) : 0;
@@ -3163,7 +3164,7 @@ static void revive_frame(Cpu *c, uint64_t now) {
     else if (rs.area != here) why = "the other player is in another area";
     else if (!revive_ground(&rs)) why = "the other player is not on the ground";
     if (why) {
-        if (now - revive.since_ns > (respawn_fade_on() ? 8000000000ull : 30000000000ull)) {  // (Seamless, RESPAWNFADE)
+        if (now - revive.since_ns > respawn_join_ns()) {  // (Seamless, RESPAWNFADE)
             revive.pending = false;
             LOG("[coop] revive: staying here (%s)\n", why);
         }

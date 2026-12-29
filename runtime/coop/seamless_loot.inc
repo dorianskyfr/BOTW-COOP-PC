@@ -7,7 +7,8 @@
 // ground. The register (seamless_loot.h) makes it once each: a second pick-up, a resend and a return after a crash find it
 // there. A full bag: it waits and is tried again. What a player drops or throws is not an enemy's loot: it stays one thing.
 // The other modes keep their rules: survival has one set of loot (enemyloot.inc), free co-op each their own, a shared
-// inventory one bag. Limits: rupees and hearts are each game's own.
+// inventory one bag. Limits: rupees and hearts are each game's own, and so is the loot of an enemy the map does not number (one a
+// scene or another enemy brings).
 // SAVAGEWIND_COOP_LOOTSHARE=0: each player only what they pick up, as before (every player in the room the same).
 #include "seamless_loot.h"
 #define COOP_EV_SEAMLESS_LOOT 211
@@ -17,18 +18,19 @@
 #define SL_INST 256
 #define SL_FOES 512
 #define SL_WATCHES 24
-#define SL_OURS 255          // ord: a weapon owed to us alone, never told to the others
 typedef struct {
     uint32_t foe;
-    uint8_t life, ord, kind, flags;  // flags: 1 the enemy still stood, 2 no record: "send me yours"
+    uint8_t life, ord, kind, flags;  // flags: SLF_*
     int16_t count;
     uint16_t pad;
     int32_t value;
     uint32_t mod, modval, who[SL_WHO];
     char name[SL_NAME];
 } SlWire;
+// the enemy still stood; no record, "send me yours"; one told again; no record, "that was all" (modval: the question's number)
+enum { SLF_ALIVE = 1, SLF_ASK = 2, SLF_AGAIN = 4, SLF_END = 8 };
 _Static_assert(sizeof(SlWire) == 96 && sizeof(SlWire) <= COOP_EVENT_DATA, "loot record");
-static SlBook sl;
+static SlBook sl = {.unsure = true};
 // Things of an enemy in our world: in its hands, or on the ground.
 static struct SlInst {
     uint64_t actor, gone_ns;
@@ -47,7 +49,10 @@ static struct SlWatch { uint64_t actor, dead_ns, gone_ns; uint32_t id, id_max, f
 static uint32_t sl_own_drop[128];  // the actors players dropped or threw (drops.inc)
 static unsigned sl_own_drop_n;
 static struct {
-    uint32_t team[SL_WHO], players, area;
+    uint32_t players, area;
+    uint32_t ask_no, asked[COOP_MAX_PLAYERS];  // our question's number; those still to be told that this was all
+    uint64_t save;     // the sum of the save being loaded
+    uint64_t ask_ns;
     int file_slot;     // the save's register is still to be read (-1: no)
     bool ask;
     int send_i;        // next record to send (-1: nothing)
@@ -72,59 +77,97 @@ static bool sl_thing(const char *n) { return (drop_name_ok(n) || sl_is_arrow(n))
 
 // ---- the register's file, beside the save it belongs to (written by a thread of its own: no wait in the game)
 static pthread_mutex_t sl_file_lock = PTHREAD_MUTEX_INITIALIZER;
-struct SlFile { char path[720]; size_t len; char text[]; };
+struct SlFile { char path[720], save[1024]; int slot; unsigned no; SlBook b; };
+static struct SlFile *sl_begun;  // the register as it was when the save now being written was begun
+static unsigned sl_file_no[HS_SLOTS];
+static void sl_save_path(char *out, size_t cap, int slot) { snprintf(out, cap, "%s/save_0/%d/game_data.sav", sp_session_save_dir(), slot); }
+static uint64_t sl_save_sum(const char *path) {  // 0: no such save
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    static _Thread_local unsigned char buf[65536];
+    uint64_t h = 0;
+    for (size_t n; (n = fread(buf, 1, sizeof buf, f)) > 0;) h = sl_sum(h, buf, n);
+    fclose(f);
+    return h;
+}
 static void *sl_file_write(void *p) {
     struct SlFile *f = p;
-    pthread_mutex_lock(&sl_file_lock);
-    bool ok = ss_write_file(f->path, f->text, f->len);
-    pthread_mutex_unlock(&sl_file_lock);
+    char *t = malloc(SL_TEXT);
+    uint64_t was = 0;
+    bool ok = t != NULL;
+    for (int look = 0; ok && look < 2; look++) {  // (looked at again: the save's last bytes may still be on their way)
+        if (look) plat_sleep_until_ns(plat_now_ns() + 2000000000ull);
+        uint64_t sum = sl_save_sum(f->save);
+        if (sum == was && look) break;
+        pthread_mutex_lock(&sl_file_lock);
+        bool last = sl_file_no[f->slot] == f->no;
+        if (last) ok = sum && ss_write_file(f->path, t, sl_write(&f->b, sum, t, SL_TEXT));
+        pthread_mutex_unlock(&sl_file_lock);
+        if (!last) break;
+        was = sum;
+    }
     if (!ok) LOG("[seamless] loot: the register of this save could NOT be written\n");
-    free(f);
+    free(t), free(f);
     return NULL;
 }
 static bool sl_path(char *out, size_t cap, int slot) {
     return slot >= 0 && slot < HS_SLOTS && splay.id[0] && snprintf(out, cap, "%s/loot-%.8s-%d.txt", splay.dir, splay.id, slot) < (int)cap;
 }
-static void sl_saved(int slot) {  // (hostsave.inc: a save was just written)
-    char path[720];
-    if (!sl_on() || sls.file_slot >= 0 || !sl_path(path, sizeof path, slot)) return;
-    size_t cap = sizeof(struct SlFile) + (size_t)sl.n * 220 + 64;
-    struct SlFile *f = malloc(cap);
-    if (!f) return;
-    strcpy(f->path, path);
-    f->len = 0;
-    for (int i = 0; i < sl.n; i++) f->len += (size_t)sl_line(&sl.r[i], f->text + f->len, 220);
-    f->len += (size_t)sprintf(f->text + f->len, "end %d\n", sl.n);
+static void sl_save_begin(void) {  // (hostsave.inc: the game starts a save: what is taken from here on is not in it)
+    free(sl_begun), sl_begun = NULL;
+    if (!sl_on() || sls.file_slot >= 0 || !(sl_begun = malloc(sizeof *sl_begun))) return;
+    sl_begun->b = sl;
+}
+static void sl_saved(int slot) {  // (hostsave.inc: it is written)
+    struct SlFile *f = sl_begun;
+    sl_begun = NULL;
+    if (!f || !sl_path(f->path, sizeof f->path, slot)) { free(f); return; }
+    sl_save_path(f->save, sizeof f->save, slot);
+    pthread_mutex_lock(&sl_file_lock);
+    f->slot = slot, f->no = ++sl_file_no[slot];
+    pthread_mutex_unlock(&sl_file_lock);
     pthread_t t;
     if (pthread_create(&t, NULL, sl_file_write, f)) sl_file_write(f);
     else pthread_detach(t);
 }
-static void sl_loaded(int slot) {  // (hostsave.inc: this save is being loaded)
+static void sl_forget(void) { memset(&sl, 0, sizeof sl), sl.unsure = true; }
+static void sl_loaded(int slot) {  // (hostsave.inc: this save is being loaded; seamless_deathbag.inc: with co-op off too)
     memset(sl_inst, 0, sizeof sl_inst), memset(sl_watch, 0, sizeof sl_watch);
+    free(sl_begun), sl_begun = NULL;
     if (revive.pending && dbag.have) return;  // (after a death the bag is given back as it was: so is the register)
-    sl.n = 0, sls.file_slot = slot >= 0 && slot < HS_SLOTS ? slot : HS_SLOTS, sls.send_i = -1;
+    sl_forget();
+    sls.file_slot = slot >= 0 && slot < HS_SLOTS ? slot : HS_SLOTS, sls.send_i = -1, sls.save = 0;
+    if (slot >= 0 && slot < HS_SLOTS) {
+        char path[1024];
+        sl_save_path(path, sizeof path, slot);
+        sls.save = sl_save_sum(path);
+    }
     memset(sl_foe, 0, sizeof sl_foe);
 }
+static void sl_ask(void) { sls.ask = true, sls.ask_no = arc4random() | 1u; }
 static void sl_file_frame(void) {
     if (sls.file_slot < 0 || !sj_restore_checked() || !splay.id[0]) return;
     char path[720];
-    int slot = sls.file_slot, n = 0;
-    sls.file_slot = -1, sls.ask = true;
-    if (!sl_path(path, sizeof path, slot)) return;
-    pthread_mutex_lock(&sl_file_lock);
-    FILE *f = fopen(path, "rb");
-    size_t cap = SL_MAX * 220 + 64;
-    char *t = f ? malloc(cap + 1) : NULL;
-    if (t) t[fread(t, 1, cap, f)] = 0, n = sl_read(&sl, t);
-    if (f) fclose(f);
-    pthread_mutex_unlock(&sl_file_lock);
-    free(t);
-    LOG("[seamless] loot: register of save %d: %s, %d records\n", slot, !f ? "none yet" : n < 0 ? "damaged, not used" : "read", sl.n);
+    int slot = sls.file_slot, n = -2;
+    sls.file_slot = -1;
+    for (int p = 0; p < COOP_MAX_PLAYERS; p++) if (sls.asked[p]) sls.send_i = 0;  // (asked while we were loading)
+    if (sl_path(path, sizeof path, slot)) {
+        pthread_mutex_lock(&sl_file_lock);
+        FILE *f = fopen(path, "rb");
+        char *t = f ? malloc(SL_TEXT + 1) : NULL;
+        if (t) t[fread(t, 1, SL_TEXT, f)] = 0, n = sl_read(&sl, t, sls.save);
+        if (f) fclose(f);
+        pthread_mutex_unlock(&sl_file_lock);
+        free(t);
+    }
+    sl_ask();
+    LOG("[seamless] loot: register of save %d: %s, %d records%s\n", slot, n == -2 ? "none yet" : n < 0 ? "damaged, not used" : n ? "read" :
+        "of another save: what it says was taken is kept, nothing owed", sl.n, sl.unsure ? " (the partners' older ones are only noted)" : "");
 }
 
 // ---- the network
 static bool sl_send(const SlRec *r, int flags) {
-    SlWire w = {.foe = r->foe, .life = r->life, .ord = r->ord, .kind = r->kind, .flags = (uint8_t)(flags | (r->alive ? 1 : 0)),
+    SlWire w = {.foe = r->foe, .life = r->life, .ord = r->ord, .kind = r->kind, .flags = (uint8_t)(flags | (r->alive ? SLF_ALIVE : 0)),
                 .count = (int16_t)r->count, .value = r->value, .mod = r->mod, .modval = r->modval};
     memcpy(w.who, r->who, sizeof w.who);
     memcpy(w.name, r->name, sizeof w.name);
@@ -140,50 +183,72 @@ static void loot_ev(Cpu *c, const uint8_t *data, int len, int origin) {
     SlWire w;
     if (len != (int)sizeof w || !sl_on() || !sid_trusted(origin)) return;
     memcpy(&w, data, sizeof w);
-    if (w.flags & 2) {  // (somebody's save was just loaded: one of us answers for all)
+    if (w.flags & SLF_ASK) {  // (somebody's save was just loaded: one of us answers for all)
         uint32_t others = coop_net_players(5.0) & ~(1u << (origin & 7)) & ~1u;
         int me = coop_net_my_id();
-        if (coop_net_is_host() || (origin == 0 && !(others & ((1u << me) - 1)))) sls.send_i = 0;
+        if (coop_net_is_host() || (origin == 0 && !(others & ((1u << me) - 1)))) sls.send_i = 0, sls.asked[origin & 7] = w.modval;
         return;
     }
-    SlRec r = {.foe = w.foe, .life = w.life, .ord = w.ord, .kind = w.kind, .alive = w.flags & 1, .count = w.count, .value = w.value,
+    if (w.flags & SLF_END) {
+        if (sl.unsure && sls.file_slot < 0 && w.modval && w.modval == sls.ask_no) {
+            sl.unsure = false;
+            LOG("[seamless] loot: player %d told all they have: from now on what we lack is given\n", origin);
+        }
+        return;
+    }
+    bool again = w.flags & SLF_AGAIN;
+    if (again && sls.file_slot >= 0) return;  // (we do not know yet what our save has: we ask for them once we do)
+    SlRec r = {.foe = w.foe, .life = w.life, .ord = w.ord, .kind = w.kind, .alive = w.flags & SLF_ALIVE, .count = w.count, .value = w.value,
                .mod = w.mod, .modval = w.modval};
     memcpy(r.who, w.who, sizeof r.who);
     memcpy(r.name, w.name, sizeof r.name);
-    if (!memchr(r.name, 0, sizeof r.name) || r.ord == SL_OURS) return;
-    int got = sl_take(&sl, &r, sl_tag(sid.uid));
+    struct WBonus wb = {.kind = r.mod, .value = (int32_t)r.modval};
+    if (!memchr(r.name, 0, sizeof r.name) || r.ord == SL_OURS || !sl_thing(r.name) || (r.kind && !sl_is_arrow(r.name)) ||
+        ((r.mod || r.modval) && !wb_ok(&wb))) return;
+    int got = sl_take(&sl, &r, sl_tag(sid.uid), again);
     if (!got) return;
     LOG("[seamless] loot: player %d took %s x%d (#%d of %u, life %d; durability %d, bonus %x/%u): %s\n", origin, r.name, r.count, r.ord,
-        r.foe, r.life, r.value, r.mod, r.modval, got == 1 ? "ours to get too" : "from before we came");
+        r.foe, r.life, r.value, r.mod, r.modval, got == 1 ? "ours to get too" : sl.unsure && again ? "older than what we know of our bag: noted" : "from before we came");
     if (got != 1) return;
     for (int i = 0; i < SL_INST; i++)
         if (sl_inst[i].actor && !sl_inst[i].done && sl_inst[i].foe == r.foe && sl_inst[i].life == r.life && sl_inst[i].ord == r.ord &&
             !strcmp(sl_inst[i].name, r.name)) sl_remove(c, &sl_inst[i], "a partner took it for both");
 }
 static void sl_net_frame(uint64_t now) {
-    if (now >= sls.team_ns) {  // everybody met since this game started
-        sls.team_ns = now + 1000000000ull;
-        for (int p = 0; p < COOP_MAX_PLAYERS; p++) {
-            uint32_t tag = p == coop_net_my_id() ? sl_tag(sid.uid) : sid_known(p) && sid_trusted(p) ? sl_tag(sid_uid_of(p)) : 0;
-            int k = 0;
-            while (tag && k < SL_WHO && sls.team[k] && sls.team[k] != tag) k++;
-            if (tag && k < SL_WHO) sls.team[k] = tag;
-        }
-    }
     uint32_t players = coop_net_players(3.0);
-    if (players & ~sls.players && sl.n && (coop_net_is_host() || !sls.players)) {
+    if (now >= sls.team_ns) {  // everybody met in this game (kept with the register)
+        sls.team_ns = now + 1000000000ull;
+        uint32_t here[COOP_MAX_PLAYERS] = {sl_tag(sid.uid)};
+        _Static_assert(COOP_MAX_PLAYERS == SL_WHO, "a record names every player");
+        for (int p = 0, k = 1; p < COOP_MAX_PLAYERS && k < SL_WHO; p++)
+            if (p != coop_net_my_id() && players >> p & 1 && sid_known(p) && sid_trusted(p)) here[k++] = sl_tag(sid_uid_of(p));
+        for (int k = 0; k < SL_WHO; k++) sl_met(&sl, here[k], here);
+    }
+    if (players & ~sls.players && (coop_net_is_host() || !sls.players)) {
         sls.send_i = 0;
+        if (coop_net_is_host()) sl_ask();  // (it may be our line that was down: they took things meanwhile)
         LOG("[seamless] loot: a player appeared (%x -> %x): sending our %d records\n", sls.players, players, sl.n);
     }
     sls.players = players;
     if (!players || sls.file_slot >= 0) return;
+    if (sl.unsure && !sls.ask && now - sls.ask_ns > 60000000000ull) sls.ask = true;  // (whoever answered left before the end)
     if (sls.ask) {
-        SlRec q = {.foe = 1};
-        if (sl_send(&q, 2)) sls.ask = false;
+        if (!sls.ask_no) sl_ask();
+        SlRec q = {.foe = 1, .modval = sls.ask_no};
+        if (sl_send(&q, SLF_ASK)) sls.ask = false, sls.ask_ns = now;
     }
     for (int k = 0; k < SL_SEND_PER_FRAME && sls.send_i >= 0; k++) {
-        if (sls.send_i >= sl.n) { sls.send_i = -1; break; }
-        if (sl.r[sls.send_i].ord != SL_OURS && !sl_send(&sl.r[sls.send_i], 0)) break;
+        if (sls.send_i >= sl.n) {
+            for (int p = 0; p < COOP_MAX_PLAYERS; p++) {
+                SlRec e = {.foe = 1, .modval = sls.asked[p]};
+                if (!e.modval) continue;
+                if (!sl_send(&e, SLF_END)) return;
+                sls.asked[p] = 0;
+            }
+            sls.send_i = -1;
+            break;
+        }
+        if (sl.r[sls.send_i].ord != SL_OURS && !sl_send(&sl.r[sls.send_i], SLF_AGAIN)) break;
         sls.send_i++;
     }
 }
@@ -226,6 +291,7 @@ static void sl_give_frame(Cpu *c, uint64_t now) {
             continue;
         }
         r->state = SL_HAVE;
+        dbag_soon();
         for (int k = 0; k < SL_INST; k++)
             if (sl_inst[k].actor && !sl_inst[k].done) {
                 if (r->kind && sl_is_arrow(sl_inst[k].name)) sl_inst[k].arrows[r->kind - 1] += r->count;
@@ -302,7 +368,8 @@ static void sl_foes_frame(Cpu *c, bool hands) {
         if (f->actor != e->actor || f->id != e->unit_id) {  // set up here (again)
             // known dead, or what the game leaves of one it has already killed (life 1): it has no second loot
             f->ghost = sk_has(e->hash) || (f->dead && hp <= 1);
-            if (!f->life || (f->dead && !f->ghost)) f->life = (uint8_t)sl_life(&sl, e->hash);
+            int life = f->life && f->ghost ? f->life : sl_life(&sl, e->hash);  // (a partner may have seen its last one end, not we)
+            if (life > f->life) f->life = (uint8_t)life;
             for (int k = 0; k < SL_INST; k++)
                 if (sl_inst[k].foe == e->hash && sl_inst[k].held) sl_inst[k].actor = 0;  // (its things were set up with it)
             f->actor = e->actor, f->id = e->unit_id, f->hp = hp, f->dead = f->dead && f->ghost;
@@ -320,6 +387,8 @@ static void sl_foes_frame(Cpu *c, bool hands) {
         f->hp = hp;
         if (!died || f->dead) continue;
         f->dead = true;
+        if (!f->ghost && sl_died(&sl, e->hash, f->life) && coop_net_players(5.0))  // (the others may not have seen it fall)
+            for (int i2 = 0; i2 < sl.n; i2++) if (sl.r[i2].foe == e->hash && sl.r[i2].life == f->life) sl_send(&sl.r[i2], SLF_AGAIN);
         int k = 0;
         while (k < SL_WATCHES && sl_watch[k].used) k++;
         if (k == SL_WATCHES) { LOG("[seamless] loot: %d deaths followed already: %u's loot is not shared\n", k, e->hash); continue; }
@@ -359,11 +428,11 @@ static void sl_taken(struct SlInst *in, int kind, int32_t gave) {
         r.count = 1, r.value = in->value > 0 && in->value <= 1000000 ? in->value : 0;
         if (in->wb.kind) r.mod = in->wb.kind, r.modval = (uint32_t)in->wb.value;
     }
-    memcpy(r.who, sls.team, sizeof r.who);
+    memcpy(r.who, sl.team, sizeof r.who);
     bool fresh = sl_mine(&sl, &r);
     LOG("[seamless] loot: we took %s x%d (#%d of %u, life %d; durability %d, bonus %x/%u): %s\n", r.name, r.count, r.ord, r.foe, r.life,
         r.value, r.mod, r.modval, fresh ? "every player gets it" : "the others have it already");
-    if (fresh && coop_net_players(5.0) && sls.send_i < 0) sl_send(&r, 0);  // (while the register is being sent, it goes with it)
+    if (fresh && coop_net_players(5.0)) sl_send(&r, 0);
 }
 static void sl_things_frame(Cpu *c, uint64_t now, bool hands) {
     float me[3];
@@ -378,6 +447,8 @@ static void sl_things_frame(Cpu *c, uint64_t now, bool hands) {
         if (in->held && alive) {
             if (!hands || ew_held(in->actor)) continue;
             in->held = false, in->base = pouch_count_of(in->name);  // (out of its hands: knocked down, or the enemy fell)
+            int r = sl_find(&sl, in->foe, in->life, in->name, in->ord);
+            if (r >= 0 && sl.r[r].state != SL_KNOWN) { sl_remove(c, in, "a partner took it for both while the enemy held it here"); continue; }
         }
         bool weapon = !strncmp(in->name, "Weapon_", 7), arrow = sl_is_arrow(in->name);
         if (alive && weapon) {
@@ -412,7 +483,6 @@ static void sl_things_frame(Cpu *c, uint64_t now, bool hands) {
             if (now - in->gone_ns > 1000000000ull) in->done = true;
         } else in->gone_ns = 0;
     }
-    (void)c;
 }
 static void sl_frame(Cpu *c, uint64_t now) {
     if (!sl_on()) return;
@@ -459,7 +529,8 @@ static void sl_cmd(ControlReply *r) {  // coop loot (dev): the register and what
     control_field_num(r, "records", sl.n);
 }
 RT_ON_RESET(seamless_loot_reset) {
-    sl.n = 0;
+    sl_forget(), free(sl_begun), sl_begun = NULL;
+    memset(sl_own_drop, 0, sizeof sl_own_drop), sl_own_drop_n = 0;
     memset(sl_inst, 0, sizeof sl_inst), memset(sl_foe, 0, sizeof sl_foe), memset(sl_watch, 0, sizeof sl_watch);
     memset(&sls, 0, sizeof sls), sls.file_slot = sls.send_i = -1;
 }

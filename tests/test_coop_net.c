@@ -593,7 +593,7 @@ static int events_main(void) {
       b=g; b.pos[1]=NAN; assert(!coop_fauna_gone_ok(&b));
       b=g; b.pos[0]=200000; assert(!coop_fauna_gone_ok(&b)); }
     // (protocol 82) a fire lit / put out: round trip and validation
-    { CoopFire f={1345630049u,0x1234u,{-1461.3f,252.7f,1773.1f},1,0,{0,0}}, got;
+    { CoopFire f={1345630049u,0x1234u,{-1461.3f,252.7f,1773.1f},1,0,0}, got;
       assert(sizeof f==24 && sizeof f<=COOP_EVENT_DATA && coop_fire_ok(&f));
       in.e[0]=(CoopEvent){.id=8,.type=COOP_EV_FIRE,.len=sizeof f};
       memcpy(in.e[0].data,&f,sizeof f);
@@ -605,7 +605,7 @@ static int events_main(void) {
       b=f; b.on=2; assert(!coop_fire_ok(&b));
       b=f; b.flags=COOP_FIRE_BLUE; assert(coop_fire_ok(&b));  // (protocol 112: blue flame)
       b=f; b.flags=2; assert(!coop_fire_ok(&b));
-      b=f; b.pad[1]=1; assert(!coop_fire_ok(&b));
+      b=f; b.age_s=300; assert(coop_fire_ok(&b));
       b=f; b.pos[2]=NAN; assert(!coop_fire_ok(&b));
       b=f; b.pos[0]=-200000; assert(!coop_fire_ok(&b)); }
     { CoopGrassFire g={0x1234u,{-1012.3f,240.5f,1810.8f}}, got;  // (protocol 83: grass set on fire)
@@ -633,7 +633,7 @@ static int events_main(void) {
       b.kind=1; assert(coop_beam_ok(&b));  // (AIM: kind 1 = the laser comes from the body itself)
       b=g; b.what=COOP_BEAM_AIM_END; b.speed=0; assert(coop_beam_ok(&b));
       memcpy(&got,&g,sizeof g); assert(got.hash==g.hash && got.aim[2]==g.aim[2]); }
-    { CoopMapMark g={COOP_MAPMARK_ADD,31,{0,0},{-1005.5f,250.25f,1810.5f}}, got;  // (protocol 95: shared map markers)
+    { CoopMapMark g={COOP_MAPMARK_ADD,31,0,{-1005.5f,250.25f,1810.5f}}, got;  // (protocol 95: shared map markers)
       assert(sizeof g==16 && sizeof g<=COOP_EVENT_DATA && coop_mapmark_ok(&g));
       CoopMapMark b=g; b.what=0; assert(!coop_mapmark_ok(&b));
       b=g; b.what=3; assert(!coop_mapmark_ok(&b));
@@ -643,7 +643,7 @@ static int events_main(void) {
       b=g; b.no=42; assert(!coop_mapmark_ok(&b));
       b=g; b.no=27; assert(coop_mapmark_ok(&b));
       b=g; b.no=41; assert(coop_mapmark_ok(&b));
-      b=g; b.pad[1]=1; assert(!coop_mapmark_ok(&b));
+      b=g; b.age_s=300; assert(coop_mapmark_ok(&b));
       b=g; b.pos[0]=NAN; assert(!coop_mapmark_ok(&b));
       b=g; b.pos[2]=-20000.0f; assert(!coop_mapmark_ok(&b));
       b=g; b.pos[1]=INFINITY; assert(!coop_mapmark_ok(&b));

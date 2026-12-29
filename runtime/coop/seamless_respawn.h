@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #define SR_WAIT_NS 8000000000ull     // the partner can be joined by then, or we stay where we are
+#define SR_LIT_NS 1500000000ull      // the world has been on the screen that long: Link is the player's again
 #define SR_GROUND_NS 300000000ull    // on solid ground that long after the move
 #define SR_SETTLE_MAX_NS 6000000000ull
 typedef struct { bool dark; uint64_t since, moved, stood; } SrFade;

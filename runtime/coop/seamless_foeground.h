@@ -16,6 +16,11 @@ static bool fg_kind(const char *n) {
     for (unsigned i = 0; i < sizeof k / sizeof *k; i++) if (!strncmp(n, k[i], strlen(k[i]))) return true;
     return false;
 }
+// Not looked at for a while (the other game ran it, a load): it may have gone down a floor meanwhile, that height says nothing.
+static void fg_look(FgSpot *f, uint64_t now) {
+    if (f->next_ns && now > f->next_ns + 1500000000ull) f->ok = false, f->backs = 0;
+    f->next_ns = now + FG_CHECK_NS;
+}
 enum { FG_KEEP, FG_GOOD, FG_BACK, FG_GIVE_UP };
 // under: a floor within reach below its feet; over: a floor between its last ground's height and its feet, straight above it.
 static int fg_step(FgSpot *f, const float feet[3], bool under, bool over) {

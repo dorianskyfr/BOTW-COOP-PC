@@ -15,6 +15,8 @@ static bool respawn_fade_on(void) {
     static int on = -1;
     return sw_on_c(RESPAWNFADE, &on);
 }
+// (gate.inc) How long after the arrival we may still be put next to the partner: once the world has been shown, no more.
+static uint64_t respawn_join_ns(void) { return !respawn_fade_on() ? 30000000000ull : srf.f.dark ? SR_WAIT_NS : SR_LIT_NS; }
 // Would revive_frame move us? (its own conditions, but not "standing on the ground": that one is waited for)
 static bool srf_will_move(void) {
     if (!revive.pending || !revive_on()) return false;

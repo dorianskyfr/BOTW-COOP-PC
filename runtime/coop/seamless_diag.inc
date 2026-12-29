@@ -208,8 +208,8 @@ static void dg_bug_frame(Cpu *c, uint64_t now) {
     __atomic_store_n(&dg_bug.state, 0, __ATOMIC_RELEASE);
 }
 static void dg_frame(Cpu *c) {
-    if (!coop_diag_on()) return;
     uint64_t now = plat_now_ns();
+    if (!coop_diag_on()) { dg_bug_frame(c, now); return; }
     if (!dg.head) {
         sid_load();
         coop_diag_hide(sid.name);

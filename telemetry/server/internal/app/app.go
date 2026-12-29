@@ -32,6 +32,7 @@ type App struct {
 
 	ipLimit, playerLimit *limiter
 	ingestSlots          chan struct{}
+	receiving            inFlight
 	auth                 *auth
 }
 

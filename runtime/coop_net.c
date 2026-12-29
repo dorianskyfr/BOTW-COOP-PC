@@ -2078,7 +2078,7 @@ bool coop_fauna_gone_ok(const CoopFaunaGone *e) {
     return true;
 }
 bool coop_fire_ok(const CoopFire *e) {
-    if (!e->area || e->on > 1 || (e->flags & ~COOP_FIRE_BLUE) || e->pad[0] || e->pad[1]) return false;
+    if (!e->area || e->on > 1 || (e->flags & ~COOP_FIRE_BLUE)) return false;
     for (int k = 0; k < 3; k++)
         if (!isfinite(e->pos[k]) || fabsf(e->pos[k]) > 100000.0f) return false;
     return true;
@@ -2135,7 +2135,7 @@ bool coop_beam_ok(const CoopBeam *e) {
 }
 _Static_assert(sizeof(CoopMapMark) == 16 && sizeof(CoopMapMark) <= COOP_EVENT_DATA, "co-op map marker layout (95)");
 bool coop_mapmark_ok(const CoopMapMark *e) {
-    if ((e->what != COOP_MAPMARK_ADD && e->what != COOP_MAPMARK_DEL) || e->pad[0] || e->pad[1]) return false;
+    if (e->what != COOP_MAPMARK_ADD && e->what != COOP_MAPMARK_DEL) return false;
     if (!((e->no >= 27 && e->no <= 35) || (e->no >= 37 && e->no <= 41))) return false;
     for (int k = 0; k < 3; k++)
         if (!isfinite(e->pos[k]) || fabsf(e->pos[k]) > 10000.0f) return false;

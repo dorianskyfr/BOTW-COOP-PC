@@ -38,7 +38,7 @@ static void fg_frame(Cpu *c, struct Enemy *e, uint64_t now) {
     if (k < 0) k = spare, memset(&fg_tab[k], 0, sizeof fg_tab[k]), fg_tab[k].hash = e->hash;
     FgSpot *f = &fg_tab[k].s;
     if (now < f->next_ns) return;
-    f->next_ns = now + FG_CHECK_NS;
+    fg_look(f, now);
     const float *m = (const float *)(uintptr_t)(e->actor + ACTOR_MTX);
     float feet[3] = {m[3], m[7], m[11]}, hit[3], hover[3];
     if (!isfinite(feet[0] + feet[1] + feet[2])) return;

@@ -87,13 +87,13 @@ func (a *App) ingest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "too large", http.StatusRequestEntityTooLarge)
 		return
 	}
-	select {
-	case a.ingestSlots <- struct{}{}:
-		defer func() { <-a.ingestSlots }()
-	case <-time.After(5 * time.Second):
+	ip := a.clientIP(r)
+	if !a.receiving.enter(ip, maxReceivingIP) {
 		tooMany(w, 30*time.Second)
 		return
 	}
+	defer a.receiving.leave(ip)
+	http.NewResponseController(w).SetReadDeadline(time.Now().Add(maxReceive)) // not every writer can: the server's own limit holds
 	code, err := a.store(u, http.MaxBytesReader(w, r.Body, a.cfg.MaxBody))
 	if err != nil && code >= 500 {
 		log.Printf("ingest %s/%s: %v", u.run, u.part, err)
@@ -138,6 +138,13 @@ func (a *App) store(u upload, body io.Reader) (int, error) {
 	}
 	unlock()
 
+	// Only the work takes a slot, never the wait for a slow sender.
+	select {
+	case a.ingestSlots <- struct{}{}:
+		defer func() { <-a.ingestSlots }()
+	case <-time.After(20 * time.Second):
+		return 503, errors.New("busy")
+	}
 	out, done2, err := a.tempFile()
 	if err != nil {
 		return 500, err

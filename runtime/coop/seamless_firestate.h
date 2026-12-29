@@ -11,7 +11,7 @@
 #include <string.h>
 #define FK_MAX 64
 #define FK_KEEP_NS 900000000000ull  // (a fire nobody has seen for 15 minutes: as the game has it)
-typedef struct { uint32_t hash, area; float pos[3]; bool on, blue; uint64_t at_ns; } FkFire;
+typedef struct { uint32_t hash, area; float pos[3]; bool on, blue; uint64_t at_ns, changed_ns; } FkFire;  // (seen last; lit or put out)
 typedef struct { FkFire f[FK_MAX]; int n; } FkList;
 static FkFire *fk_find(FkList *l, uint32_t hash, uint32_t area, uint64_t now) {
     for (int i = 0; hash && i < l->n; i++)
@@ -26,8 +26,18 @@ static void fk_note(FkList *l, uint32_t hash, uint32_t area, const float pos[3],
         if (l->n < FK_MAX) l->n++;
         else for (int i = k = 0; i < l->n; i++) if (l->f[i].at_ns < l->f[k].at_ns) k = i;
     }
-    l->f[k] = (FkFire){.hash = hash, .area = area, .on = on, .blue = on && blue, .at_ns = now};
+    l->f[k] = (FkFire){.hash = hash, .area = area, .on = on, .blue = on && blue, .at_ns = now, .changed_ns = now};
     memcpy(l->f[k].pos, pos, 12);
+}
+// How long ago, for one who came: whole seconds, never 0 (that is "just now").
+static uint16_t fk_age(uint64_t then, uint64_t now) {
+    uint64_t s = now > then ? (now - then) / 1000000000ull : 0;
+    return (uint16_t)(s < 1 ? 1 : s > 65535 ? 65535 : s);
+}
+// Both tell all they know when they meet again: the newer of two different stories holds. true: theirs, age_s old, does.
+static bool fk_newer(uint64_t mine_ns, uint16_t age_s, uint64_t now) {
+    uint64_t age = (uint64_t)age_s * 1000000000ull;
+    return !age_s || !mine_ns || (now > age && now - age > mine_ns + 1000000000ull);
 }
 // A fire that changes in the 15 s after its load is taken for the game's own (campfires light themselves then) and was never
 // told: a pot lit by a player who has just come back from a death stayed out for the partner. Our Link right beside it and the

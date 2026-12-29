@@ -14,8 +14,10 @@ typedef struct {
     int8_t no;      // the marker as its player placed it: with the spot, the same for everyone
     int8_t here;    // what it is on our map (a pin of a free colour when ours of that colour is in use; 0: none yet)
     bool alive;     // false: removed, by anyone
+    bool ours;      // our player placed it (a pin of ours that goes is removed for all; a partner's one may just have lost its colour)
     uint8_t tries;
     float pos[3];
+    uint64_t changed_ns;
 } SmMark;
 typedef struct { SmMark m[SM_MAX]; int n; } SmList;
 

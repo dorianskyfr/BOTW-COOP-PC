@@ -835,7 +835,7 @@ typedef struct {
     float pos[3];    // the object; finite, |x| <= 100000
     uint8_t on;      // 1 lit, 0 put out
     uint8_t flags;   // COOP_FIRE_BLUE or 0 (protocol 112; was reserved 0)
-    uint8_t pad[2];  // 0
+    uint16_t age_s;  // (Seamless; was 0) 0: just now; else told again to one who came, it changed that many seconds ago
 } CoopFire;
 #define COOP_FIRE_BLUE 0x01  // (protocol 112, #37) lit with a blue flame (the Hateno lanterns)
 bool coop_fire_ok(const CoopFire *e);  // (the receiver's validation; tests)
@@ -1049,7 +1049,7 @@ enum { COOP_MAPMARK_ADD = 1, COOP_MAPMARK_DEL = 2 };
 typedef struct {
     uint8_t what;    // COOP_MAPMARK_ADD / DEL
     uint8_t no;      // 27..35 (stamp) or 37..41 (pin)
-    uint8_t pad[2];  // 0
+    uint16_t age_s;  // (Seamless; was 0) 0: just now; else told again to one who came, placed / removed that many seconds ago
     float pos[3];    // world position, finite, |x|, |z| <= 10000, |y| <= 10000
 } CoopMapMark;
 bool coop_mapmark_ok(const CoopMapMark *e);  // (the receiver's validation; tests)

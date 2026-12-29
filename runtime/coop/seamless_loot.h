@@ -4,16 +4,20 @@
 // One record per thing taken: which enemy, which of its lives (it comes back with a blood moon), which item and the how many-th
 // of that name. Two games that made the same enemy's loot give it the same name, so whoever takes it, and however often the
 // record comes, each player has it once. The register as it was when a save was written is kept beside that save: a game that
-// comes back from it is given what the save lacks, and nothing the save already has.
+// comes back from it is given what the save lacks, and nothing the save already has. The file names the save it goes with (a sum
+// of its content): beside another one (saved alone meanwhile, cut short, put back by hand) nobody can say what that bag holds.
+// Then the book is "unsure": the partners' older records are only noted, never given, until one of them has told all of his.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-#define SL_MAX 1024     // (the oldest go first)
+#define SL_MAX 4096     // (the oldest go first)
+#define SL_OLD 4096     // enemies whose oldest records went: up to which life
 #define SL_NAME 40
 #define SL_WHO 8        // players a record can name
+#define SL_OURS 255     // ord: a weapon owed to us alone, never told to the others
 enum { SL_KNOWN = 1, SL_PENDING, SL_HAVE };  // not for us (we were not in this game yet); still to be put in our bag; in it
 typedef struct {
     uint32_t foe;
@@ -24,7 +28,14 @@ typedef struct {
     uint32_t who[SL_WHO];            // the players it is for (a tag of their durable id, 0: none)
     char name[SL_NAME];
 } SlRec;
-typedef struct { SlRec r[SL_MAX]; int n; } SlBook;
+typedef struct {
+    SlRec r[SL_MAX];
+    int n;
+    struct { uint32_t foe; uint8_t life; } old[SL_OLD];
+    int old_n;
+    uint32_t team[SL_WHO];  // everybody met in this game: what is taken while they are away is theirs too
+    bool unsure;
+} SlBook;
 
 static bool sl_name_ok(const char *s) {
     size_t n = 0;
@@ -42,11 +53,24 @@ static int sl_find(const SlBook *b, uint32_t foe, int life, const char *name, in
         if (b->r[i].foe == foe && b->r[i].life == life && b->r[i].ord == ord && !strcmp(b->r[i].name, name)) return i;
     return -1;
 }
+static int sl_old(const SlBook *b, uint32_t foe) {
+    for (int i = b->old_n - 1; i >= 0; i--) if (b->old[i].foe == foe) return b->old[i].life;
+    return 0;
+}
+static void sl_old_put(SlBook *b, uint32_t foe, int life) {
+    int i = 0;
+    while (i < b->old_n && b->old[i].foe != foe) i++;
+    if (i == b->old_n) {
+        if (b->old_n == SL_OLD) memmove(&b->old[0], &b->old[1], (SL_OLD - 1) * sizeof b->old[0]), i = --b->old_n;
+        b->old[i].foe = foe, b->old[i].life = 0, b->old_n++;
+    }
+    if (life > b->old[i].life) b->old[i].life = (uint8_t)life;
+}
 // The life an enemy just set up here is in: the one after the last whose loot was taken, or that same one when only a weapon
 // had been knocked out of its hands.
 static int sl_life(const SlBook *b, uint32_t foe) {
-    int top = 0;
-    bool died = false;
+    int top = sl_old(b, foe);
+    bool died = top > 0;
     for (int i = 0; i < b->n; i++) {
         if (b->r[i].foe != foe || b->r[i].life < top) continue;
         if (b->r[i].life > top) top = b->r[i].life, died = false;
@@ -58,22 +82,36 @@ static bool sl_for(const SlRec *r, uint32_t me) {
     for (int k = 0; me && k < SL_WHO; k++) if (r->who[k] == me) return true;
     return false;
 }
+// The enemy fell: the weapon knocked out of its hands before belongs to a life that is over. true: something changed.
+static bool sl_died(SlBook *b, uint32_t foe, int life) {
+    bool any = false;
+    for (int i = 0; i < b->n; i++)
+        if (b->r[i].foe == foe && b->r[i].life == life && b->r[i].alive) b->r[i].alive = 0, any = true;
+    return any;
+}
 static SlRec *sl_put(SlBook *b, const SlRec *r) {
-    if (b->n == SL_MAX) {  // the oldest one that owes us nothing
+    if (b->n == SL_MAX) {  // the oldest one that owes us nothing goes, with all that enemy's up to that life: known without a record
         int o = 0;
         while (o < b->n - 1 && b->r[o].state == SL_PENDING) o++;
-        memmove(&b->r[o], &b->r[o + 1], (size_t)(b->n - 1 - o) * sizeof b->r[0]), b->n--;
+        uint32_t foe = b->r[o].foe;
+        int life = b->r[o].life, k = 0;
+        if (b->r[o].ord != SL_OURS) sl_old_put(b, foe, life);
+        for (int i = 0; i < b->n; i++)
+            if (i != o && (b->r[i].foe != foe || b->r[i].life > life || b->r[i].state == SL_PENDING)) b->r[k++] = b->r[i];
+        b->n = k;
     }
     b->r[b->n] = *r;
     return &b->r[b->n++];
 }
 // A record from a partner. 1: new, to be given to us; 2: new, only known; 0: we have it already, or not a record.
-static int sl_take(SlBook *b, const SlRec *in, uint32_t me) {
+// again: he tells all he has once more, this one is not of just now.
+static int sl_take(SlBook *b, const SlRec *in, uint32_t me, bool again) {
     if (!sl_ok(in)) return 0;
     int i = sl_find(b, in->foe, in->life, in->name, in->ord);
-    if (i >= 0) return 0;
+    if (i >= 0) { b->r[i].alive &= in->alive; return 0; }
+    if (in->life <= sl_old(b, in->foe)) return 0;
     SlRec r = *in;
-    r.state = sl_for(in, me) ? SL_PENDING : SL_KNOWN;
+    r.state = sl_for(in, me) && !(again && b->unsure) ? SL_PENDING : SL_KNOWN;
     sl_put(b, &r);
     return r.state == SL_PENDING ? 1 : 2;
 }
@@ -81,7 +119,7 @@ static int sl_take(SlBook *b, const SlRec *in, uint32_t me) {
 static bool sl_mine(SlBook *b, const SlRec *in) {
     if (!sl_ok(in)) return false;
     int i = sl_find(b, in->foe, in->life, in->name, in->ord);
-    if (i >= 0) { b->r[i].state = SL_HAVE; return false; }
+    if (i >= 0) { b->r[i].state = SL_HAVE, b->r[i].alive &= in->alive; return false; }
     sl_put(b, in)->state = SL_HAVE;
     return true;
 }
@@ -105,18 +143,59 @@ static bool sl_parse(const char *s, SlRec *r) {
     strcpy(r->name, name);
     return sl_ok(r);
 }
-// Adds a save's register to b: what the save has is in our bag, whatever a partner's record said meanwhile. -1: not whole.
-static int sl_read(SlBook *b, const char *text) {
-    int n = 0, end = -1;
+// Somebody we play with. Full: one who is not here now gives his place.
+static void sl_met(SlBook *b, uint32_t tag, const uint32_t here[SL_WHO]) {
+    int k = 0, spare = -1;
+    if (!tag) return;
+    for (; k < SL_WHO; k++) {
+        if (b->team[k] == tag) return;
+        bool in = false;
+        for (int h = 0; h < SL_WHO; h++) in |= b->team[k] && b->team[k] == here[h];
+        if (!in && (spare < 0 || (b->team[spare] && !b->team[k]))) spare = k;
+    }
+    if (spare >= 0) b->team[spare] = tag;
+}
+// A sum of a save's content (FNV-1a), never 0.
+static uint64_t sl_sum(uint64_t h, const unsigned char *p, size_t n) {
+    if (!h) h = 0xcbf29ce484222325ull;
+    while (n--) h = (h ^ *p++) * 0x100000001b3ull;
+    return h ? h : 1;
+}
+// The whole register as text, for the save of that sum. cap: SL_TEXT.
+#define SL_TEXT ((size_t)SL_MAX * 220 + (size_t)SL_OLD * 24 + 256)
+static size_t sl_write(const SlBook *b, uint64_t save, char *out, size_t cap) {
+    size_t n = (size_t)snprintf(out, cap, "save %016llx %d\nteam", (unsigned long long)save, b->unsure);
+    for (int k = 0; k < SL_WHO; k++) n += (size_t)snprintf(out + n, cap - n, " %x", b->team[k]);
+    n += (size_t)snprintf(out + n, cap - n, "\n");
+    for (int i = 0; i < b->old_n; i++) n += (size_t)snprintf(out + n, cap - n, "old %x %u\n", b->old[i].foe, b->old[i].life);
+    for (int i = 0; i < b->n; i++) n += (size_t)sl_line(&b->r[i], out + n, cap - n);
+    return n + (size_t)snprintf(out + n, cap - n, "end %d\n", b->n + b->old_n + 2);
+}
+// Adds the register found beside the save of that sum to b: what the save has is in our bag, whatever a partner's record said
+// meanwhile. How many lines; 0: it goes with another save (what it owed us may have been given since); -1: not whole.
+static int sl_read(SlBook *b, const char *text, uint64_t save) {
+    int n = 0, end = -1, unsure = 1;
+    unsigned long long of = 0;
     for (const char *p = text; *p; p += strcspn(p, "\n"), p += *p == '\n')
         if (!strncmp(p, "end ", 4)) sscanf(p, "end %d", &end); else n++;
-    if (end != n) return -1;
+    if (end != n || sscanf(text, "save %llx %d", &of, &unsure) != 2) return -1;
+    bool same = save && of == save;
+    if (same && !unsure) b->unsure = false;
     for (const char *p = text; *p && strncmp(p, "end ", 4); p += strcspn(p, "\n"), p += *p == '\n') {
         SlRec r;
+        unsigned foe, life, w[SL_WHO];
+        if (!strncmp(p, "team ", 5)) {
+            static const uint32_t none[SL_WHO];
+            int got = sscanf(p, "team %x %x %x %x %x %x %x %x", &w[0], &w[1], &w[2], &w[3], &w[4], &w[5], &w[6], &w[7]);
+            for (int k = 0; k < got; k++) sl_met(b, w[k], none);
+            continue;
+        }
+        if (sscanf(p, "old %x %u", &foe, &life) == 2) { if (foe && life && life < 256) sl_old_put(b, foe, (int)life); continue; }
         if (!sl_parse(p, &r)) continue;
+        if (!same && r.state == SL_PENDING) r.state = SL_KNOWN;
         int i = sl_find(b, r.foe, r.life, r.name, r.ord);
-        if (i >= 0) { if (r.state == SL_HAVE) b->r[i].state = SL_HAVE; }
+        if (i >= 0) { b->r[i].alive &= r.alive; if (r.state == SL_HAVE) b->r[i].state = SL_HAVE; }
         else sl_put(b, &r);
     }
-    return n;
+    return same ? n : 0;
 }

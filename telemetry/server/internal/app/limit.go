@@ -51,3 +51,40 @@ func (l *limiter) allow(key string, now time.Time) (bool, time.Duration) {
 	b.tokens--
 	return true, 0
 }
+
+// One slow sender must not keep the others out.
+const (
+	maxReceivingIP = 16
+	maxReceiving   = 64
+	maxReceive     = 2 * time.Minute
+)
+
+// inFlight counts the uploads being received, in all and for each address.
+type inFlight struct {
+	mu  sync.Mutex
+	all int
+	by  map[string]int
+}
+
+func (f *inFlight) enter(key string, most int) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.all >= maxReceiving || f.by[key] >= most {
+		return false
+	}
+	if f.by == nil {
+		f.by = map[string]int{}
+	}
+	f.all++
+	f.by[key]++
+	return true
+}
+
+func (f *inFlight) leave(key string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.all--
+	if f.by[key]--; f.by[key] <= 0 {
+		delete(f.by, key)
+	}
+}

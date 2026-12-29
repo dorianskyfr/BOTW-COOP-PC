@@ -130,6 +130,7 @@ static void fire_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
 }
 #include "seamless_firestate.h"
 static FkList fk_list;
+static void fk_forget(void) { fk_list.n = 0; }  // (a save loaded with co-op off: another game)
 static bool fk_on(void) { static int on = -1; return sw_on_c(FIRESTATE, &on); }
 static void fire_send(struct Fire *f, uint32_t area) {
     if (fk_on()) fk_note(&fk_list, f->hash, area, f->pos, f->on, f->blue, plat_now_ns()), f->checked = true;  // (Seamless)
@@ -241,6 +242,7 @@ static void fk_frame(uint32_t here, uint64_t now) {
         FkFire *k = &fk_list.f[send_i];
         CoopFire e = {.hash = k->hash, .area = k->area, .on = k->on, .flags = k->on && k->blue ? COOP_FIRE_BLUE : 0};
         memcpy(e.pos, k->pos, 12);
+        e.age_s = fk_age(k->changed_ns, now);
         if (now - k->at_ns < FK_KEEP_NS && coop_fire_ok(&e)) coop_net_send_event(COOP_EV_FIRE, &e, sizeof e);
     }
     if (send_i >= fk_list.n) send_i = -1;
@@ -430,7 +432,14 @@ static void fire_ev(Cpu *c, const uint8_t *data, int len) {
     CoopFire e;
     memcpy(&e, data, sizeof e);
     if (!coop_fire_ok(&e)) { LOG("[coop] fire: bad event dropped\n"); return; }
-    if (fk_on()) fk_note(&fk_list, e.hash, e.area, e.pos, e.on, (e.flags & COOP_FIRE_BLUE) != 0, plat_now_ns());  // (Seamless)
+    if (fk_on()) {  // (Seamless)
+        uint64_t now = plat_now_ns();
+        FkFire *k = fk_find(&fk_list, e.hash, e.area, now);
+        if (k && !fk_newer(k->changed_ns, e.age_s, now)) return;  // (told again, and older than what we know)
+        fk_note(&fk_list, e.hash, e.area, e.pos, e.on, (e.flags & COOP_FIRE_BLUE) != 0, now);
+        k = fk_find(&fk_list, e.hash, e.area, now);
+        if (k && e.age_s) k->changed_ns = now > e.age_s * 1000000000ull ? now - e.age_s * 1000000000ull : 1;
+    }
     fire_want(e.hash, e.area, e.pos, e.on, (e.flags & COOP_FIRE_BLUE) != 0);
     LOG("[coop] fire: the other player's %u at %.1f %.1f %.1f is %s (applied when it is here)\n", e.hash, e.pos[0],
         e.pos[1], e.pos[2], e.on ? (e.flags & COOP_FIRE_BLUE ? "lit (blue)" : "lit") : "out");

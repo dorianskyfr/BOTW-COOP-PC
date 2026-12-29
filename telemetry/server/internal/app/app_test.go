@@ -145,9 +145,9 @@ func TestLongerReplacesShorterDoesNot(t *testing.T) {
 func TestConcurrentIdentical(t *testing.T) {
 	a := newApp(t, nil)
 	r := synth.Story(2, 1_800_000_000_000, "c")[0]
-	codes := make(chan int, 24)
+	codes := make(chan int, 16)
 	var wg sync.WaitGroup
-	for range 24 {
+	for range 16 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -160,7 +160,7 @@ func TestConcurrentIdentical(t *testing.T) {
 	for c := range codes {
 		got[c]++
 	}
-	if got[201] != 1 || got[200] != 23 || files(a, "files/*/*") != 1 || files(a, "tmp/*") != 0 {
+	if got[201] != 1 || got[200] != 15 || files(a, "files/*/*") != 1 || files(a, "tmp/*") != 0 {
 		t.Fatal(got)
 	}
 }
@@ -636,5 +636,46 @@ func TestScrub(t *testing.T) {
 	b, _ := io.ReadAll(zr)
 	if strings.Contains(string(b), "198.51") || !strings.Contains(string(b), "<ip>") {
 		t.Fatal(string(b))
+	}
+}
+
+func TestSlowSendersDoNotBlockOthers(t *testing.T) {
+	a := newApp(t, nil)
+	runs := synth.Story(2, 1_800_000_000_000, "slow")
+	var wg sync.WaitGroup
+	var ends []*io.PipeWriter
+	for range maxReceivingIP {
+		pr, pw := io.Pipe()
+		ends = append(ends, pw)
+		req, _ := synth.Request("http://x", runs[0], "events", runs[0].Lines, "")
+		req.Body, req.ContentLength, req.RemoteAddr = pr, -1, "198.51.100.7:1"
+		wg.Add(1)
+		go func() { defer wg.Done(); serve(a, req) }()
+		pw.Write([]byte{0x1f}) // read: this one is being received
+	}
+	req, _ := synth.Request("http://x", runs[0], "events", runs[0].Lines, "")
+	req.RemoteAddr = "198.51.100.7:2"
+	if c := serve(a, req).Code; c != 429 {
+		t.Fatal("one address, too many at once: ", c)
+	}
+	if c := send(t, a, runs[1], "events", runs[1].Lines); c != 201 {
+		t.Fatal("another player was kept out: ", c)
+	}
+	for _, pw := range ends {
+		pw.CloseWithError(io.ErrUnexpectedEOF)
+	}
+	wg.Wait()
+	if a.receiving.all != 0 || len(a.receiving.by) != 0 || files(a, "tmp/*") != 0 {
+		t.Fatal("not let go")
+	}
+}
+
+func TestTooManySessionsInOneRun(t *testing.T) {
+	st := &runStats{members: map[string]*member{}}
+	for i := range maxSessions + 50 {
+		st.collect(event{}, "net", fmt.Sprintf("%016x", i), 1)
+	}
+	if len(st.members) != maxSessions || !st.truncated {
+		t.Fatal(len(st.members), st.truncated)
 	}
 }
