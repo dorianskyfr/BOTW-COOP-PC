@@ -128,6 +128,7 @@ static class Tests
                 Update().GetAwaiter().GetResult();
                 Probe().GetAwaiter().GetResult();
                 Env();
+                ReportsTests.Run(Check, _root);
             }
             if (only is "" or "aventures") AdventureTests.Run(Check).GetAwaiter().GetResult();
             if (only is "" or "reseau") NetTests.Run(Check).GetAwaiter().GetResult();
