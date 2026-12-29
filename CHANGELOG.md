@@ -4,6 +4,26 @@
 
 ### Unreleased
 
+### 1.0.0-rc.3 (release candidate, pre-release, 2026-12-29; protocol 247: every player needs it)
+
+After a real game of two players in two homes. Record: `docs/evidence/2026-12-29_partie-reelle.md`.
+
+- Classic co-op: what one player takes from an enemy, every player gets, once, at any distance, away or back from an old save.
+  `SAVAGEWIND_COOP_LOOTSHARE=0`: off.
+- Classic co-op: chests and Koroks (`WORLDSHARE`), finished shrines with their travel point (`SHRINESHARE`) count for everyone at
+  any distance. A gift that does not fit in the bag waits.
+- Enemies killed before a Game Over do not stand up again for a moment and drop twice (`EARLYKILLS`). Enemies no longer fall
+  through the ground when they change hands (`FOEGROUND`).
+- Barrels blown up in a chain are gone for everyone (`BLASTGONE`).
+- A scene lived together turns its pages together (`PAGESYNC`).
+- A raft or a plate moved by the partner carries our Link; a floating chest keeps its owner (`RIDEFOLLOW`).
+- After a Game Over: one arrival, behind a dark screen (`RESPAWNFADE`). Meals eaten since the save are not taken away (`EATBACK`).
+- Cooking pots, fires (`FIRESTATE`) and map markers (`MARKSYNC`) are the same after a death, a load or a lost line.
+- A partner's Cryonis block can be broken (`ICEBREAKER`); a partner's blows on what our Stasis holds count (`STASISPUSH`).
+- A long weapon is no longer taken for a dropped one while the menu is open (`HELDMENU`).
+- Diagnostic journal, always on, no personal data (`DIAG`); "Report a bug" with F4 or in the co-op menu. The launcher exports the
+  logs, and can send them to a server of one's own after an explicit yes (`telemetry/`). No server is set in this version.
+
 ### 1.0.0-rc.2 (release candidate, pre-release, 2026-12-28; protocol 246)
 
 - One pouch for all, or unique loot: a plant, a fruit, a placed fish or insect that two or three players take at the same moment

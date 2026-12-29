@@ -4,10 +4,10 @@
 
 Explorez *Breath of the Wild* à plusieurs sur PC. Partez ensemble ou prenez des chemins différents. Quand un ami rejoint la partie, il retrouve son personnage et récupère les étapes de quête que le groupe a déjà franchies.
 
-**[Télécharger le lanceur Windows](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.2/BOTW-Seamless-Coop.exe)** · [Guide de démarrage](docs/GUIDE_DEMARRAGE.md) · [Notes de la RC.2](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/tag/v1.0.0-rc.2) · [Voir la bande-annonce](#bande-annonce)
+**[Télécharger le lanceur Windows](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.3/BOTW-Seamless-Coop.exe)** · [Guide de démarrage](docs/GUIDE_DEMARRAGE.md) · [Notes de la RC.3](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/tag/v1.0.0-rc.3) · [Voir la bande-annonce](#bande-annonce)
 
 > [!IMPORTANT]
-> **Version d’essai 1.0.0-rc.2** · Le mod est conçu pour 2 à 8 joueurs. L’essai à huit a réuni trois instances du jeu et cinq joueurs simulés sur un seul PC. Une partie complète entre deux foyers reste à valider. Gardez une copie de vos sauvegardes avant de commencer.
+> **Version d’essai 1.0.0-rc.3** · Le mod est conçu pour 2 à 8 joueurs. L’essai à huit a réuni trois instances du jeu et cinq joueurs simulés sur un seul PC. Une partie complète entre deux foyers reste à valider. Gardez une copie de vos sauvegardes avant de commencer.
 
 ## Bande-annonce
 
@@ -35,7 +35,7 @@ Pour une nouvelle aventure, passez l’introduction ensemble et restez proches j
 | **Combat** | Les ennemis ont une réserve de vie commune. Une victoire sur une Créature divine peut donner à chacun son réceptacle et son pouvoir. |
 | **Quêtes** | Le mod conserve les étapes accomplies par le groupe. Un joueur qui se reconnecte ou charge une ancienne sauvegarde récupère les étapes manquantes. |
 | **Dialogues** | Pour certaines scènes importantes, chaque joueur confirme qu’il est prêt avant le lancement collectif. |
-| **Coffres** | En mode normal, les joueurs proches reçoivent le même contenu. En coopération libre, chacun garde son butin. Avec l’inventaire partagé, le contenu rejoint le sac commun une seule fois. |
+| **Coffres, sanctuaires, butin** | En mode normal, chacun reçoit sa part, même loin de l’autre. En coopération libre, chacun garde son butin. Avec l’inventaire partagé, le contenu rejoint le sac commun une seule fois. |
 
 ### Dans la bande-annonce
 

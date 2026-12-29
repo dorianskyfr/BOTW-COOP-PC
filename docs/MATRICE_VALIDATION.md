@@ -134,3 +134,18 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Fées, épreuve de l'Épée, cœurs des Bêtes propres à chacun | A, E assisté (2 instances) | [progression](evidence/2026-12-27_progression-propre-et-sanctuaires.md) | Drapeaux posés par commande |
 | Jeu tué 3 s après une récompense | E assisté (2 instances) | [progression](evidence/2026-12-27_progression-propre-et-sanctuaires.md) | Pas de coupure de courant réelle |
 | Coupure de 20 s en plein combat (Hinox, Bokoblin, Ombre du vent) et retour après une mort contre Ganon | A, E assisté (2 et 3 instances, ligne lente simulée) | [coupure en combat](evidence/2026-12-27_coupure-en-combat.md) | Ombres du DLC non couvertes |
+| Butin d'ennemi pour chacun, à toute distance, une seule fois | A, E assisté (2 et 3 instances, ligne lente simulée) | [relevé](evidence/2026-12-29_partie-reelle.md) | Arme prise pendant que l'ennemi la tient chez l'autre : pas essayée ; fagot de flèches : pas essayé |
+| Sanctuaires, coffres, Korogus à toute distance ou absent | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) | Épreuve de force et sanctuaire caché pas rejoués |
+| Ennemis morts qui restent morts, retour à la Lune de sang | A, E assisté (2 et 3 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) | Lune lancée par commande |
+| Ennemis sous le sol | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) | Cas exact de la partie réelle pas reproduit |
+| Tonneaux, bombes rondes et carrées | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) |  |
+| Scène vue ensemble, pages tournées ensemble | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) | Une scène de tour |
+| Radeau et plaque avec deux joueurs dessus | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) | Feuille Korogu de l'invité pas essayée |
+| Retour après une mort : une seule arrivée | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) |  |
+| Feux, marmites et marqueurs après mort et coupure | A, E assisté (2 instances, coupure simulée) | [relevé](evidence/2026-12-29_partie-reelle.md) |  |
+| Plats gardés après une mort | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) | Une noyade |
+| Bloc Cryonis brisé par l'ami | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) | Un sanctuaire |
+| Cinetis : coups des deux joueurs | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) | Un sanctuaire |
+| Journal de diagnostic, touche F4 | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) |  |
+| Envoi des rapports, tableau de bord | A, E assisté (serveur local) | [relevé](evidence/2026-12-29_partie-reelle.md) | Serveur jamais mis en ligne, image Docker jamais construite |
+| Partie réelle de l'hôte et d'un ami en rc.2 | M | [relevé](evidence/2026-12-29_partie-reelle.md) | A révélé les défauts corrigés dans la rc.3 ; la rc.3 reste à jouer entre deux maisons |

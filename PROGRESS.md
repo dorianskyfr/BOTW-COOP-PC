@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-29 — candidate 1.0.0-rc.3 (préversion)
+
+[Relevé complet, bug par bug](docs/evidence/2026-12-29_partie-reelle.md). Corrections après la première vraie partie à deux maisons : butin, ennemis, feux, tonneaux, scènes, plateformes, retour après une mort, plats, Cryonis, Cinetis, marqueurs. Sanctuaires, Korogus, coffres et butin comptent pour chacun à toute distance. Journal de diagnostic, touche F4 pour signaler un bug, [serveur de rapports](telemetry/README.md) prêt mais pas en ligne. Protocole 247 : tous les joueurs doivent installer cette version. Essais à deux et trois jeux sur un PC ; il reste avant la 1.0 l'essai de cette version entre deux maisons.
+
 ## 2026-12-28 — candidate 1.0.0-rc.2 (préversion)
 
 Elle réunit les corrections faites depuis la rc.1 : ramassage à plusieurs, coupures en combat, retour contre Ganon, coût du mod. [Gibier, ennemis et arbres selon le mode](docs/evidence/2026-12-28_modes-butin.md) essayés à deux jeux sur un PC en survie et en coopération libre. Il reste avant la 1.0 l'essai par internet entre deux maisons ([guide](docs/DEUX_PC.md)).

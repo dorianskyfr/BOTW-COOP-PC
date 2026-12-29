@@ -1,22 +1,32 @@
-Candidate 1.0 (rc.2) : ramassage à plusieurs, coupures réseau et combat final plus sûrs. À installer par tous les joueurs.
+Candidate 1.0 (rc.3) : corrections après votre première vraie partie à deux. Tous les joueurs doivent l'installer : elle ne joue pas avec les versions précédentes.
 
-Objets
-- Sac commun ou butin unique : un fruit, un champignon, un poisson ou un insecte pris par plusieurs joueurs au même instant ne compte plus qu'une fois.
-- Sac commun : les sacs restent égaux quand deux joueurs prennent ou utilisent la même chose presque ensemble.
-- Sac commun : un Korogu trouvé ensemble donne une seule noix au groupe.
-- L'épée et le bouclier d'un joueur qui meurt ne sont plus copiés chez l'autre.
+Chacun sa part, même loin de l'autre
+- Butin d'un ennemi : pris par l'un, chacun reçoit le même objet, une seule fois.
+- Sanctuaires, coffres et Korogus comptent aussi pour un joueur loin ou absent.
+- Sac plein : l'objet attend qu'il y ait de la place.
 
 Combats
-- Un ennemi battu pendant une coupure réseau meurt chez tout le monde au retour.
-- Château d'Hyrule : un joueur mort contre Ganon ne retrouve plus une Ombre déjà battue, et une Ombre à terre ne bloque plus l'accès à Ganon.
+- Les ennemis tués ne reviennent plus après une mort, sauf à la Lune de sang.
+- Moins d'ennemis sous le sol ou invisibles.
+- Tonneaux et bombes explosent chez tout le monde.
+- Cinetis : les coups des deux joueurs comptent.
 
-Vitesse
-- Le mod prend environ deux fois moins de temps de calcul par image.
+Monde
+- On reste à bord d'un radeau ou d'une plaque que l'autre déplace.
+- On peut briser le bloc Cryonis de l'autre.
+- Marmites, feux et marqueurs de carte restent les mêmes après une mort ou une coupure.
+- Les scènes vues ensemble tournent leurs pages ensemble.
+
+Après une mort
+- Une seule arrivée, sans saut soudain vers l'autre.
+- Les plats mangés depuis la sauvegarde ne disparaissent plus.
+
+Signaler un bug
+- Appuyez sur F4 au moment du problème, puis exportez les journaux depuis le lanceur. Rien n'est envoyé tout seul.
 
 À savoir
-- Cette version joue avec les bêtas 10 à 12 et la rc.1, mais tous les joueurs doivent l'installer pour profiter des corrections.
-- Essais faits sur un seul PC, avec deux ou trois vrais jeux, une ligne lente simulée et des situations préparées. L'essai par internet entre deux maisons reste à faire.
-- Huit joueurs : essayé avec trois vrais jeux et cinq joueurs simulés seulement.
-- Pas jouées jusqu'au bout : la troisième partie de l'Épreuve de l'épée et la suite de l'Ode aux Prodiges.
-- Le même objet pris par deux joueurs pendant une longue coupure reste à chacun.
+- Essais faits sur un seul PC, avec deux ou trois vrais jeux et une ligne lente simulée. Cette version reste à jouer entre deux maisons.
+- Rubis et cœurs laissés par un ennemi : chacun les siens.
+- Un gros boulet de pierre peut rouler à deux endroits différents.
+- Pas essayés cette fois : une épreuve de force, un sanctuaire caché, la feuille Korogu d'un invité sur un radeau.
 - Si le jeu plante juste après un achat ou une récompense, elle peut être perdue.

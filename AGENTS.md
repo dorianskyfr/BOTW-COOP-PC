@@ -9,7 +9,9 @@ Read CONTRIBUTING.md before making changes.
 • Fork code goes in runtime/coop/seamless_*.inc (and seamless_*.h). Upstream files get only short hooks marked
   "Seamless". Each system can be turned off with SAVAGEWIND_COOP_SEAMLESS_<NAME>=0.
 • Protocol 247 (runtime/coop_net.c COOP_VERSION, Co-op/build_coop.sh PROTOCOL). New events: COOP_EV_SEAMLESS_* from
-  200 up. Change all three together.
+  200 up (used up to 213: LOOT 211, PAGE 212, PUSH 213). Change all three together.
+• Diagnostic journal (runtime/coop_diag.c, coop/seamless_diag.inc; format: telemetry/CONTRACT.md): a new log line worth
+  counting gets a row in runtime/coop_diag_text.h. Never a nickname, an address, a code or a path in it.
 • Tests: powershell -File tools\seamless\run_tests.ps1 (every automated test). In game: tools\seamless\run_multi.ps1
   (local instances, real saves via -Saves, -Keep for reloads, -RestartAt for reconnects). Write what a test tool did
   into the evidence. Never force flags, life or wins with dev tools and call it a validation. Never present simulated

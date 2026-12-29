@@ -25,7 +25,7 @@ Kinds (more keys may come):
 | `session.join` / `session.leave` | `me`, `host` (bool), `players`, `mode` (`classic`, `survival`, `free`), `sharedbag`, `expert`; leave: `reason`, `dur` (s) |
 | `player.join` / `player.leave` | `p`, `player` (their pseudonym, when known), `reason` |
 | `reconnect` | `p`, `gap` (ms) |
-| `net` | every 10 s, per player: `p`, `rtt`, `jit` (ms), `loss` (%), `tx`, `rx` (packets), `path` (`direct`, `relay`, `lan`) |
+| `net` | every 10 s, per player: `p`, `rtt`, `jit` (ms), `loss` (%; absent between two guests: the host passes on only part of what they send), `tx`, `rx` (packets), `path` (`direct`, `relay`, `lan`) |
 | `perf` | every 10 s: `fps`, `ms_max`, `cpu` (%), `mem` (MB), `gpu` (%) |
 | `authority` | `obj`, `name`, `from`, `to` (player numbers), `why` |
 | `object` | `op` (`create`, `destroy`), `obj`, `name`, `why` |
@@ -36,6 +36,10 @@ Kinds (more keys may come):
 | `physfix` | `obj`, `name`, `d` (m), `why` (a correction or a rollback) |
 | `desync` | `what`, `obj`, `name`, `d`, `detail` |
 | `bug` | the player's own report: `id` (8 hex), `region`, `x`, `y`, `z`, `near` (array of `{name,obj,d}`), `text` (optional) |
+| `path` | how this PC reaches the others: `path` (`direct`, `relay`, `lan`), `why` (why not directly) |
+| `scene` | `flow`, `entry`: a scene of the game started |
+| `fire` | `op` (`lit`, `out`), `obj`, `name`, `p` |
+| `progress` | `flag`, `p`: a step of the group (`debug` level) |
 | `log` | a warning or an error of the text log: `msg` |
 | `lost` | `count`: events dropped because there were too many |
 | `end` | `reason` (`quit`, `reboot`): the last line of a normal end. No `end` line and the game closed: a crash |

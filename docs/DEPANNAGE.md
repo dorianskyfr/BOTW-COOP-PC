@@ -45,6 +45,17 @@ Cherchez le message que vous voyez. Vos aventures et personnages ne sont jamais 
 3. Windows, « Applications installées », « BOTW Seamless Coop (lanceur) », « Désinstaller ».
 4. Il reste volontairement le dossier du jeu que vous aviez choisi à l'installation, et vos aventures dans `%LOCALAPPDATA%\BOTW-Seamless-Coop`. Ne les supprimez que si vous n'en voulez plus : c'est définitif.
 
+## Un bug pendant la partie
+
+1. **Tout de suite, appuyez sur F4** (ou menu Coop, « Signaler un bug », pour ajouter quelques mots). Le moment, la région et les objets proches sont notés.
+2. Continuez à jouer, puis fermez le jeu normalement.
+3. **Chaque joueur** ouvre le lanceur, « Paramètres », « Exporter les journaux ». Il faut ceux des deux : un défaut se voit souvent chez l'un et se crée chez l'autre.
+4. Les journaux des deux joueurs portent le même numéro de session (`s`). Ils sont dans le dossier `diag` du jeu, un fichier par lancement.
+
+À lire en premier dans un journal : `bug` (votre signalement), `desync` (les deux jeux ne sont pas d'accord), `reward` (récompense donnée, en attente ou déjà reçue), `authority` (qui fait bouger quoi), `net` (délai et pertes). Sans ligne `end`, le jeu s'est fermé brutalement. Détail : [contrat du journal](../telemetry/CONTRACT.md).
+
+Rien n'est envoyé sans votre accord, et cette version n'a pas de serveur réglé.
+
 ## Demander de l'aide
 
 « Maintenance », « Créer un rapport de bug ». Relisez-le avant de l'envoyer : il masque les secrets, votre nom et vos adresses. N'envoyez jamais `prod.keys`, vos fichiers du jeu ou votre fichier d'identité.

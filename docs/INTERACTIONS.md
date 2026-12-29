@@ -13,10 +13,12 @@ Preuve : **vu** = essayé en jeu, à deux ou trois jeux sur un PC, avec des outi
 | Poisson, insecte ou oiseau posé par la carte | Attrapé par l'un, il disparaît chez l'autre | Au premier | Comme en classique (code) | Un pour le groupe | vu en sac commun, code pour le reste |
 | Petits animaux créés par le jeu autour de Link | Chacun les siens | Chacun les siens | Chacun les siens | Chacun les siens, le sac additionne | code |
 | Gibier (sanglier, cerf…) | L'animal est commun ; chacun ramasse sa viande | Un seul butin | Comme en classique | Chacun ramasse la sienne et le sac additionne : deux joueurs rapportent deux fois la viande | [vu](evidence/2026-12-28_modes-butin.md) |
-| Butin d'un ennemi | Chacun le sien | Un seul | Chacun le sien | Le sac additionne | [vu](evidence/2026-12-28_modes-butin.md) en survie et en coopération libre, code pour le sac commun |
+| Butin d'un ennemi | Pris par l'un, chacun reçoit le même objet, à toute distance ; rubis et cœurs : chacun les siens | Un seul | Chacun le sien | Le sac additionne | [vu](evidence/2026-12-29_partie-reelle.md) en classique et en survie, [vu](evidence/2026-12-28_modes-butin.md) en coopération libre, code pour le sac commun |
+| Coffre | Ouvert par l'un, chacun reçoit le contenu, à toute distance ; sac plein, il attend | Un seul contenu (code) | Chacun le sien | Un pour le groupe | [vu](evidence/2026-12-29_partie-reelle.md) en classique |
+| Sanctuaire terminé | Un emblème chacun, même loin ou absent | Pareil (code) | Chacun les siens | Pareil (code) | [vu](evidence/2026-12-29_partie-reelle.md) en classique |
 | Objet posé ou jeté par un joueur | Un seul, au premier ; solidité gardée | Pareil | Pareil (code) | Pareil | vu en classique |
 | Épée et bouclier d'un joueur qui meurt | Reviennent avec sa sauvegarde, jamais chez l'autre | Pareil | Pareil | Pareil | vu en classique |
-| Korogu trouvé ensemble | Une noix chacun | Une noix chacun (code) | Une noix chacun (code) | Une noix pour le groupe | [vu](evidence/2026-12-27_ramassage-simultane.md) |
+| Korogu | Une noix chacun, même loin ou absent | Une noix chacun (code) | Une noix chacun (code) | Une noix pour le groupe | [vu](evidence/2026-12-27_ramassage-simultane.md) |
 | Marchand | Chacun son marchand, son stock et ses rubis | Pareil | Pareil | Les achats vont au sac commun ; les rubis sont communs si l'hôte l'a choisi | vu avec sac et rubis communs |
 | Chevaux | Chacun les siens, sauvages ou dressés ; on voit celui que l'ami monte | Pareil | Pareil | Pareil | vu à deux |
 | Grandes Fées, relais, inventaire agrandi par Noïa | Chacun les siens | Pareil | Pareil | Les emplacements de Noïa sont communs | code |
