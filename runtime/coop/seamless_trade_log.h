@@ -16,11 +16,14 @@ typedef struct {
 } StOwner;
 
 // Changes the loaded save still lacks (+1: an item to add, -1: an item to take away). The game thread applies them when
-// the pouch may change; what is left when the game saves is written in that save's marker.
-#define ST_OWED_MAX 64
+// the pouch may change; what is left when the game saves is written in that save's marker. An item to take away that is not
+// in the pouch stays owed: this save is from before it was found, so it is in its world again.
+#define ST_OWED_MAX 1024
 typedef struct {
     char tid[ST_ID_LEN];
     int8_t d;
+    bool tried;    // looked at since the load
+    int32_t left;  // units still to move (a pile can be paid in several times)
 } StOwed;
 
 typedef struct {
@@ -30,6 +33,7 @@ typedef struct {
     long end;
     StOwed owed[ST_OWED_MAX];
     int n_owed;
+    long covered;  // the newest save, or the loaded one, holds every move written before this offset
 } StLog;
 
 static bool st_sync(FILE *file) {
@@ -60,6 +64,7 @@ static bool st_open(StLog *log, FILE *file, const StOwner *owner, bool create, l
     if (fseek(file, 0, SEEK_SET) || !fgets(line, sizeof line, file) || strcmp(line, header)) return false;
     log->owner = *owner;
     log->ledger.n = log->n_owed = 0;
+    log->covered = 0;
     bool found = !saved;
     for (;;) {
         log->end = ftell(file);
@@ -72,6 +77,7 @@ static bool st_open(StLog *log, FILE *file, const StOwner *owner, bool create, l
         StTrade t;
         if (!st_parse(line, &t) || !st_owned(owner, &t) || st_apply(&log->ledger, &t, t.state, t.time) != 1)
             return false;
+        log->ledger.t[st_find(&log->ledger, t.tid)].end = ftell(file);
     }
     if (!found || ferror(file) || fseek(file, 0, SEEK_END)) return false;
     log->file = file;
@@ -99,7 +105,65 @@ static int st_commit(StLog *log, const StTrade *t, int to, int64_t now) {
         return -2;
     }
     log->end += len;
+    log->ledger.t[k < 0 ? n : k].end = log->end;
     return 1;
+}
+
+static int st_owed_find(const StLog *log, const char *tid) {
+    for (int i = 0; i < log->n_owed; i++)
+        if (!strcmp(log->owed[i].tid, tid)) return i;
+    return -1;
+}
+
+// An item is only offered once a save without it is on the disk. Before that, a game that stops comes back with the item
+// (in the pouch, or in the world again) while the other player would keep it too.
+static bool st_may_offer(const StLog *log, const StTrade *t) {
+    return log->file && t->role == ST_GIVER && t->state == ST_ESCROW && t->end > 0 && t->end <= log->covered &&
+           st_owed_find(log, t->tid) < 0;
+}
+
+// Pays what the loaded save is owed. move() puts (o->d > 0) or takes the units of `t` and returns how many really moved.
+// What could not move stays owed.
+typedef int32_t (*StMove)(void *ctx, const StOwed *o, const StTrade *t);
+static void st_settle(StLog *log, StMove move, void *ctx) {
+    int w = 0;
+    for (int i = 0; i < log->n_owed; i++) {
+        StOwed o = log->owed[i];
+        int k = st_find(&log->ledger, o.tid);
+        if (k >= 0) {
+            StTrade t = log->ledger.t[k];
+            t.count = o.left;
+            if (st_stackable(t.type)) t.value = o.left;
+            int32_t got = move(ctx, &o, &t);
+            if (got > 0) o.left -= got;
+            o.tried = true;
+        }
+        if (o.left > 0) log->owed[w++] = o;
+    }
+    log->n_owed = w;
+}
+
+// Turns a plan (units per trade) into the list of what is owed.
+static bool st_owe(StLog *log, const int32_t *delta) {
+    log->n_owed = 0;
+    for (int i = 0; i < log->ledger.n; i++) {
+        if (!delta[i]) continue;
+        if (log->n_owed == ST_OWED_MAX) {
+            log->n_owed = 0;
+            return false;
+        }
+        StOwed *o = &log->owed[log->n_owed++];
+        *o = (StOwed){.d = delta[i] > 0 ? 1 : -1, .left = delta[i] > 0 ? delta[i] : -delta[i]};
+        strcpy(o->tid, log->ledger.t[i].tid);
+    }
+    return true;
+}
+// Adds what was already owed to a plan.
+static bool st_owe_add(const StLedger *l, const char *tid, int32_t units, int32_t *delta) {
+    int k = st_find(l, tid);
+    if (k < 0) return false;
+    delta[k] += units;
+    return delta[k] >= -l->t[k].count && delta[k] <= l->t[k].count;
 }
 // A decision is not a grant. Only ST_ADD / ST_RETURN request a pouch operation.
 // Run the decision and the corresponding commit serially on the game thread.

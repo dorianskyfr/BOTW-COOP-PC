@@ -3367,6 +3367,7 @@ static void file_op(Service *s, IpcReq *req, IpcResp *resp) {
             LOG("[save] write %s off %lld size %lld <- guest %llx\n", f->path, (long long)off, (long long)size, (unsigned long long)a->addr);
         int tries = 0;
         ssize_t w;
+        st_write_ahead(&f->trade, (void *)(uintptr_t)a->addr, off, size); // Seamless G6
         while ((w = pwrite(f->fd, (void *)(uintptr_t)a->addr, (size_t)size, off)) < 0 && fs_retry(&tries, "write", f->path)) {}
         if (w < 0) resp->result = errno_result();
         else if (is_save_path(f->path)) ach_autosave_note_write();  // (#1275)

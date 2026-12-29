@@ -24,6 +24,8 @@ bool coop_trade_can_give(int pid);                  // player pid can be given s
 bool coop_trade_request(int pid, const CoopTradeItem *it, int count);
 int coop_trade_waiting(void);                       // gifts gone from our pouch that nobody has yet
 void coop_trade_cancel_all(void);                   // ask for those back
+bool coop_trade_blocked(void);                      // the loaded save has no receipt: nothing can be given or received
+bool coop_trade_accept(void);                       // take that save as it is (false: nothing was blocked)
 const char *coop_trade_status(void);                // the last result, or why nothing can be given ("" when all is well)
 
 #ifdef __cplusplus

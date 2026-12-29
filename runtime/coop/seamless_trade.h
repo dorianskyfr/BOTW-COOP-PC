@@ -41,6 +41,7 @@ typedef struct {
     uint32_t mod, modval;  // weapon bonus: WeaponModifier bits and value
     uint8_t role, state;
     int64_t time;          // unix seconds of the last move
+    long end;              // (memory only) where the line of the last move ends in the ledger file
 } StTrade;
 
 typedef struct {
@@ -204,12 +205,13 @@ static int st_balance(const StTrade *t) {
 
 // 'saved' must be the verified journal prefix for the particular loaded save.
 // Unknown coverage must stop reconciliation, never default to an empty prefix.
-static bool st_reload_plan(const StLedger *current, const StLedger *saved, int8_t delta[ST_MAX]) {
+// delta: in units (5 apples: 5; a weapon: 1).
+static bool st_reload_plan(const StLedger *current, const StLedger *saved, int32_t delta[ST_MAX]) {
     if (!saved || saved->n > current->n) return false;
     for (int i = 0; i < saved->n; i++)
         if (!st_same(&current->t[i], &saved->t[i])) return false;
     for (int i = 0; i < current->n; i++)
-        delta[i] = (int8_t)(st_balance(&current->t[i]) - (i < saved->n ? st_balance(&saved->t[i]) : 0));
+        delta[i] = (st_balance(&current->t[i]) - (i < saved->n ? st_balance(&saved->t[i]) : 0)) * current->t[i].count;
     return true;
 }
 
