@@ -23,6 +23,7 @@ After a real game of two players in two homes. Record: `docs/evidence/2026-12-29
 - A long weapon is no longer taken for a dropped one while the menu is open (`HELDMENU`).
 - Diagnostic journal, always on, no personal data (`DIAG`); "Report a bug" with F4 or in the co-op menu. The launcher exports the
   logs, and can send them to a server of one's own after an explicit yes (`telemetry/`). No server is set in this version.
+- Launcher: an update waits for a file held for a moment (antivirus) instead of refusing.
 
 ### 1.0.0-rc.2 (release candidate, pre-release, 2026-12-28; protocol 246)
 

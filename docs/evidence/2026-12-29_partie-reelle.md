@@ -72,6 +72,17 @@ Une arme prise par l'un pendant que l'ennemi la tient encore chez l'autre est co
 - Coût mesuré à deux jeux sur un PC : 16,67 ms par image avec et sans journal, processeur 15 à 18 % dans les deux cas.
 - **Aucun serveur public n'existe** : cette version n'envoie rien tant qu'une adresse n'est pas réglée. L'image Docker n'a jamais été construite ni déployée.
 
+## Répétition avec le paquet final
+
+Deux launchers et deux jeux **sur un seul PC**, avec les fichiers à publier :
+
+- Mise à jour rc.2 vers rc.3 par le launcher, depuis un serveur local : launcher remplacé, mod installé, fichiers vérifiés. L'hôte avait la rc.2 du mod. L'invité avait déjà la rc.3 du mod, réinstallée.
+- Un premier essai avait été refusé : Windows tenait encore un fichier du mod, et l'ancienne version avait été remise. Le launcher réessaie maintenant pendant 2 secondes.
+- Partie par code : connexion directe, les deux Link dans le monde.
+- Jeu et launcher de l'invité arrêtés brutalement : il revient au même endroit, 36 s après avoir relancé.
+- Journaux exportés des deux côtés : ni pseudo, ni nom de compte, ni code, ni adresse extérieure.
+- Launcher de l'invité relancé alors que son jeu tourne encore : il affiche une erreur de fichier utilisé et ne lance rien. Fermer le jeu, puis relancer. Le message n'est pas clair, **pas corrigé**.
+
 ## Tests automatiques
 
-84 programmes de test du jeu, 263 vérifications du launcher et 17 tests du serveur, tous réussis le 29 décembre 2026. Ils ne remplacent pas les essais en jeu ci-dessus.
+84 programmes de test du jeu, 264 vérifications du launcher et 17 tests du serveur, tous réussis le 29 décembre 2026. Ils ne remplacent pas les essais en jeu ci-dessus.
