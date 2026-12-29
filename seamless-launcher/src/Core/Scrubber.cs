@@ -25,7 +25,7 @@ public sealed class Scrubber
     static readonly Regex Ipv4 = new(@"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\.?\d)", RegexOptions.Compiled);
     static readonly Regex Ipv6 = new(@"(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%\w+)?(?![\w:])", RegexOptions.Compiled);
     // (dans le journal des évènements, seuls les textes libres sont relus : les clés et les nombres restent intacts)
-    static readonly Regex FreeText = new(@"(""(?:msg|text|detail|reason)""\s*:\s*"")((?:\\.|[^""\\])*)("")", RegexOptions.Compiled);
+    static readonly Regex FreeText = new(@"(""(?:msg|text|detail|reason|why)""\s*:\s*"")((?:\\.|[^""\\])*)("")", RegexOptions.Compiled);
 
     // Le journal du jeu nomme les joueurs : « player 1 is called "X" », « player 1 (X) is … », « identity: <id> (X) ». Ces noms sont masqués
     // là, puis partout ensuite, même si le lanceur ne connaît pas ce joueur.

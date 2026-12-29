@@ -129,6 +129,7 @@ static class Tests
                 Probe().GetAwaiter().GetResult();
                 Env();
                 ReportsTests.Run(Check, _root);
+                OpenGameTests.Run(Check, _root);
             }
             if (only is "" or "aventures") AdventureTests.Run(Check).GetAwaiter().GetResult();
             if (only is "" or "reseau") NetTests.Run(Check).GetAwaiter().GetResult();
@@ -157,8 +158,16 @@ static class Tests
         ini["vsync"] = "off"; ini["neuf"] = "1"; ini.Save(p);
         Check("ini : le reste est conservé", File.ReadAllText(p) == "# titre\r\ninconnu = garde-moi\r\nvsync = off\r\nneuf = 1\r\n");
         var s = new LauncherSettings { Password = "SECRET88", Nickname = "Zélie" };
-        var r = BugReport.Redact("SECRET88 zélie 192.168.1.20 0.6.9.5 127.0.0.1 SEAM-ABCD-EFGH " + Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + "\\x", s);
-        Check("rapport : secrets, nom et adresse masqués", r == "<mot de passe> <pseudo> 192.x.x.x 0.6.9.5 127.0.0.1 <code de session> %PROFIL%\\x");
+        var g = new GameInstall(Path.Combine(_root, "rapport"));
+        Directory.CreateDirectory(g.PlayDir);
+        // (valeurs inventées : adresses de documentation, code court et pseudo d'un autre joueur)
+        File.WriteAllText(Path.Combine(g.PlayDir, "savagewind.log"), "SECRET88 zélie 203.0.113.20 2001:db8::7 ABC234-DEFGH-JKLMN SEAM-ABCD-EFGH a@exemple.invalid\n"
+            + "[coop] player 1 is called \"Autre Joueuse\"\n[coop] " + Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + "\\x 127.0.0.1\n");
+        string r;
+        using (var z = ZipFile.OpenRead(BugReport.Create(g, s)))
+        using (var read = new StreamReader(z.GetEntry("jeu.log").Open())) r = read.ReadToEnd();
+        Check("rapport : secrets, noms, codes et adresses masqués", new[] { "SECRET88", "zélie", "203.0", "2001:db8", "ABC234", "SEAM-", "@exemple", "Joueuse", Environment.UserName + "\\" }.All(x => r.IndexOf(x, StringComparison.OrdinalIgnoreCase) < 0));
+        Check("rapport : le reste se lit", r.Contains("%PROFIL%\\x 127.0.0.1"));
     }
 
     static void Settings()

@@ -26,7 +26,7 @@ public static class GameRunner
     /// </summary>
     public static async Task PrepareAsync(GameInstall game, Action<int, string> progress, CancellationToken stop)
     {
-        if (GameInstall.GameRunning()) throw new UserError("Le jeu est déjà ouvert.");
+        GameInstall.RequireClosed();
         var local = Path.Combine(game.ModDir, "local");
         string setupLog = Path.Combine(local, "overlay-setup.log"), prepareLog = Path.Combine(local, "prepare.log");
         var began = DateTime.UtcNow.AddSeconds(-2);
@@ -139,7 +139,7 @@ public static class GameRunner
     /// <summary>Lance le jeu, détaché : il continue si le lanceur est fermé, et son journal s'écrit sans passer par nous.</summary>
     public static Process Start(GameInstall game, Dictionary<string, string> env)
     {
-        if (GameInstall.GameRunning()) throw new UserError("Le jeu est déjà ouvert.");
+        GameInstall.RequireClosed();
         string log = Path.Combine(game.PlayDir, "savagewind.log"), prev = Path.Combine(game.PlayDir, "savagewind.prev.log");
         if (File.Exists(log)) { File.Delete(prev); File.Move(log, prev); }
         var sa = new SecurityAttributes { Length = Marshal.SizeOf<SecurityAttributes>(), Inherit = 1 };
@@ -186,15 +186,16 @@ public static class GameRunner
 /// <summary>Rapport de bug local : le joueur choisit de l'envoyer ou non. Noms, mots de passe et adresses sont masqués.</summary>
 public static class BugReport
 {
-    public static string Create(GameInstall game, LauncherSettings s)
+    public static string Create(GameInstall game, LauncherSettings s, Scrubber scrub = null)
     {
+        scrub ??= Scrubber.For(s);  // (le même nettoyage que les envois et « Exporter les journaux »)
         Directory.CreateDirectory(AppPaths.Reports);
         var path = Path.Combine(AppPaths.Reports, $"rapport_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.zip");
         using var z = ZipFile.Open(path, ZipArchiveMode.Create);
         void Add(string name, string text)
         {
             using var w = new StreamWriter(z.CreateEntry(name).Open(), Files.Utf8);
-            w.Write(Redact(text, s));
+            w.Write(string.Join("\n", text.Split('\n').Select(scrub.Line)));
         }
         void AddFile(string name, string file)
         {
@@ -236,22 +237,5 @@ public static class BugReport
         Q("Win32_VideoController", "DriverVersion", "pilote");
         Q("Win32_ComputerSystem", "TotalPhysicalMemory", "mémoire (octets)");
         return b.ToString();
-    }
-
-    public static string Redact(string text, LauncherSettings s)
-    {
-        void Hide(string what, string by)
-        {
-            if (!string.IsNullOrWhiteSpace(what) && what.Trim().Length >= 3) text = Regex.Replace(text, Regex.Escape(what.Trim()), by, RegexOptions.IgnoreCase);
-        }
-        Hide(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "%PROFIL%");
-        Hide(s.Password, "<mot de passe>");
-        Hide(s.Nickname, "<pseudo>");
-        Hide(s.JoinAddress, "<adresse de l'hôte>");
-        Hide(Environment.UserName, "<utilisateur>");
-        Hide(Environment.MachineName, "<pc>");
-        text = Regex.Replace(text, @"SEAM-[A-Z0-9-]+", "<code de session>", RegexOptions.IgnoreCase);
-        return Regex.Replace(text, @"\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b(?!\.)", m =>
-            IPAddress.TryParse(m.Value, out var ip) && !IPAddress.IsLoopback(ip) && m.Groups[1].Value != "0" ? m.Groups[1].Value + ".x.x.x" : m.Value);
     }
 }

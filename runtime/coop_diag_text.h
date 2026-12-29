@@ -67,6 +67,16 @@ static const DgRow dg_rows[] = {
     {DG_INFO, "physfix", "[coop] objects: %w %n landed here at %* (theirs %*, %n m apart)", "\"obj\":$2,\"name\":$1,\"d\":#5,\"why\":\"landed\""},
     {DG_INFO, "physfix", "[seamless] fire: %w %n is %w here after its load, %w for the session", "\"obj\":$2,\"name\":$1,\"why\":\"fire state\""},
     {DG_INFO, "physfix", "[seamless] reload: %n enemies and %n items of the session put back", "\"why\":\"after a load\",\"enemies\":#1,\"items\":#2"},
+    // ways opened, dragons, the horse, the slate (a passage that could not be set, or a bad event, is also said by dg_trouble)
+    {DG_DEBUG, "progress", "[seamless] passage: %w destroyed by player %n", "\"flag\":$1,\"p\":#2"},
+    {DG_DEBUG, "progress", "[seamless] passage: %w destroyed here: told", "\"flag\":$1,\"p\":#m"},
+    {DG_DEBUG, "progress", "[seamless] passage: %w from player %n", "\"flag\":$1,\"p\":#2"},
+    {DG_INFO, "object", "[seamless] passage: %w: gone here too", "\"op\":\"destroy\",\"name\":$1,\"why\":\"passage\""},
+    {DG_WARN, "desync", "[seamless] passage: %w: its flag could NOT be set", "\"what\":\"passage flag not set\",\"name\":$1"},
+    {DG_INFO, "physfix", "[seamless] dragon: %w placed where the partner's flies, %n m", "\"name\":$1,\"d\":#2,\"why\":\"dragon placed\""},
+    {DG_INFO, "physfix", "[seamless] dragon: %w set where player %n's flies (%n m", "\"name\":$1,\"p\":#2,\"d\":#3,\"why\":\"dragon moved\""},
+    {DG_INFO, "desync", "[seamless] horse: %w stays %n m behind while we ride", "\"what\":\"horse left behind\",\"name\":$1,\"d\":#2"},
+    {DG_INFO, "physfix", "[seamless] slate: %w was missing beside the camera", "\"name\":$1,\"why\":\"slate flag put back\""},
     // the network
     {DG_WARN, "log", "[coop] player %n is behind: %*", "\"msg\":\"a player is behind: short-lived effects not sent\",\"p\":#1"},
     {DG_WARN, "log", "[coop] the host had given our place away: we join again (%n events", "\"msg\":\"the host had given our place away\",\"events\":#1"},

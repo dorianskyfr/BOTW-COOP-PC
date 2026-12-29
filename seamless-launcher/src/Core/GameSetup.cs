@@ -97,6 +97,7 @@ public sealed class GameSetup
     /// <summary>Une mise à niveau coupée au mauvais moment : l'ancienne bibliothèque du jeu est remise si elle manque.</summary>
     public static void RecoverLib(string dir)
     {
+        if (GameInstall.GameRunning()) return;  // (le jeu tient sa bibliothèque : au prochain démarrage)
         var kept = Path.Combine(dir, OldLib);
         if (!File.Exists(Path.Combine(kept, Lib[0])) || File.Exists(Path.Combine(dir, "extracted", Lib[0])) && File.Exists(Path.Combine(dir, "extracted", Lib[1]))) return;
         foreach (var f in Lib) if (File.Exists(Path.Combine(kept, f))) File.Copy(Path.Combine(kept, f), Path.Combine(dir, "extracted", f), true);

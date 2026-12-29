@@ -78,6 +78,7 @@ public static class JournalExport
     static string Versions(GameInstall game)
     {
         string mod = "", protocol = "0", lib = "";
+        bool mods = game?.ModsActive == true;
         try
         {
             if (game != null)
@@ -90,6 +91,6 @@ public static class JournalExport
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException) { }
         return "{\n  \"launcher\": " + Json.Quote(Program.Version) + ",\n  \"mod\": " + Json.Quote(mod) + ",\n  \"protocol\": " + protocol
-            + ",\n  \"gamelib\": " + Json.Quote(lib) + ",\n  \"windows\": " + Json.Quote(Environment.OSVersion.Version.ToString()) + "\n}\n";
+            + ",\n  \"gamelib\": " + Json.Quote(lib) + ",\n  \"mods\": " + (mods ? "true" : "false") + ",\n  \"windows\": " + Json.Quote(Environment.OSVersion.Version.ToString()) + "\n}\n";
     }
 }
