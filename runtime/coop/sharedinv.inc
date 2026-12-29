@@ -22,6 +22,7 @@
 
 #define SINV_SETTLE_NS 250000000ull
 #define SINV_REPLAYED 1  // (Seamless, BAGLOG) pad[0] of a queued event
+#define SINV_TWICE 2     // (the same) what two had from one place: one goes back
 #define SINV_Q_MAX 1024  // (Seamless: was 256. A long challenge keeps all of it waiting, seamless_trial.inc)
 #define SINV_PROG_FLAGS_MAX 640  // (+ shrine and tower map markers, SHARELOC; travel points, FARTRAVEL)
 #define SINV_PACE_NS 50000000ull
@@ -72,6 +73,9 @@ static bool shared_rupees_on(void) { return shared_rupees_env_on() && coop_net_s
 static bool shared_dish_on(void) { return shared_dish_env_on() && shared_inv_on(); }
 
 static bool bl_send(uint16_t type, const void *data, int len);  // (Seamless, BAGLOG: seamless_baglog.inc) a change of ours, numbered
+static void bl_spent(const char *name, int32_t n, uint64_t now), bl_lacked(const char *name, int32_t n, uint64_t now);
+static int32_t bl_given_back(const char *name, int32_t n, uint64_t now);
+static void bl_slots_look(const int32_t p[3], uint64_t now), bl_slot_theirs(int i, int32_t by);
 // (108) The session id of every player we share a world with (0 for the rest). A snapshot is sent again only when a
 // player's session changes (a restart / reconnect) or sharing was switched on, never merely because they paused long
 // enough for their state packets to go stale (that used to re-run the whole reconciliation every few seconds).
@@ -833,6 +837,7 @@ static void sinv_apply_pouch(Cpu *c, const CoopSharedInv *ev) {
         LOG("[coop] sharedinv: %s %d -> %d from the partner (POUCHSHARE)%s\n", sinv_pouch_flag[i], cur[i], want[i],
             ok ? "" : " (failed)");
         if (ok) {
+            bl_slot_theirs(i, want[i] - cur[i]);  // (Seamless)
             cur[i] = want[i];
             if (held) sinv.prev_pouch[i] = want[i];
         }
@@ -892,6 +897,7 @@ static void sinv_pouch_poll(uint64_t now, bool inv_on) {
         sinv.prev_pouch[0] = 0, sinv.prev_seeds = -1, sinv.seed_drop = 0;
         return;
     }
+    bl_slots_look(p, now);  // (Seamless, BAGLOG)
     int32_t seeds = pouch_count_of("Obj_KorokNuts");
     if (!sinv.prev_pouch[0]) {
         memcpy(sinv.prev_pouch, p, sizeof p);
@@ -980,7 +986,7 @@ static void sharedinv_ev(const uint8_t *data, int len, int origin) {
     // Coalesce queued item deltas / floors / korok counts
     if (ev.kind == COOP_SINV_ITEM && !(wb_on() && wb_weapon(ev.name))) {  // (weapons one by one: each has its own bonus)
         for (int i = 0; i < sinv.in_n; i++) {
-            if (sinv.in_q[i].kind == COOP_SINV_ITEM && !strcmp(sinv.in_q[i].name, ev.name)) {
+            if (sinv.in_q[i].kind == COOP_SINV_ITEM && !sinv.in_q[i].pad[0] && !strcmp(sinv.in_q[i].name, ev.name)) {
                 int32_t sum = sinv.in_q[i].delta + ev.delta;
                 if (sum > 999) sum = 999;
                 if (sum < -999) sum = -999;
@@ -1109,7 +1115,8 @@ static void sinv_apply_rupee(Cpu *c, const CoopSharedInv *ev) {
 // each. The same piece gained in both games within SINV_TWIN_NS is one piece. SAVAGEWIND_COOP_ARMORTWIN=0: orbs only.
 #define SINV_TWIN_NS 180000000000ull
 static struct {
-    struct SinvTwin { char name[64]; int32_t local_n, recv_n; uint64_t local_ns, recv_ns, wait_ns; } t[16];
+    struct SinvTwin { char name[64]; int32_t local_n, recv_n; uint64_t local_ns, recv_ns, wait_ns;
+        int32_t skip_n, took_n; uint64_t pair_ns; } t[16];  // (Seamless, BAGLOG: paired here: theirs not applied, ours taken back)
     uint64_t together_ns;
 } sinv_twin;
 #define SINV_TWIN_TOGETHER_NS 60000000000ull  // (the orb can show in the pouch after the ride out of the shrine)
@@ -1172,6 +1179,7 @@ static int32_t sinv_twin_incoming(const char *name, int32_t delta, uint64_t now)
     if (t->local_n > 0) {
         int32_t k = delta < t->local_n ? delta : t->local_n;
         t->local_n -= k, delta -= k;
+        t->skip_n = (now - t->pair_ns < SINV_TWIN_NS ? t->skip_n : 0) + k, t->pair_ns = now;  // (Seamless)
         LOG("[coop] sharedinv: the other player's %s +%d is the one we just got too: not counted twice\n", name, k);
     }
     if (delta > 0 && sinv_twin_together(name, now)) t->recv_n += delta, t->recv_ns = now;
@@ -1205,11 +1213,33 @@ static int32_t sinv_twin_local(Cpu *c, const char *name, int32_t delta, uint64_t
         int32_t took = sinv_pouch_remove(c, name, k);
         if (took > 0) {
             t->recv_n -= took, delta -= took;
+            t->took_n = (now - t->pair_ns < SINV_TWIN_NS ? t->took_n : 0) + took, t->pair_ns = now;  // (Seamless)
             LOG("[coop] sharedinv: our %s +%d is the one the other player's already gave: taken back\n", name, took);
         }
     }
     if (delta > 0 && sinv_twin_together(name, now)) t->local_n += delta, t->local_ns = now;
     return delta;
+}
+
+// (Seamless, BAGLOG) Two had it from one place: what goes back here, less what the pairing above did already, or what was
+// never paid.
+static int32_t sinv_twice(const char *name, int32_t delta, uint64_t now) {
+    if (delta > 0) return bl_given_back(name, delta, now);
+    if (!sinv_twin_item(name)) return delta;
+    struct SinvTwin *t = sinv_twin_of(name);
+    int32_t k = now - t->pair_ns < SINV_TWIN_NS ? t->skip_n : 0;
+    if (k > -delta) k = -delta;
+    t->skip_n -= k;
+    return delta + k;
+}
+// Did the others hear of our gain? 1: yes, 0: it was taken back, -1: not known yet.
+static int sinv_twin_told(const char *name, int32_t n, uint64_t now) {
+    if (!sinv_twin_item(name)) return 1;
+    struct SinvTwin *t = sinv_twin_of(name);
+    if (t->wait_ns && now - t->wait_ns < 10000000000ull) return -1;
+    if (now - t->pair_ns >= SINV_TWIN_NS || t->took_n < n) return 1;
+    t->took_n -= n;
+    return 0;
 }
 
 #include "armorswap.inc"  // (ARMORSWAP, #178) an armor piece we wear, upgraded or sold by the partner
@@ -1232,7 +1262,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
                 continue;
             }
             if (ev->kind == COOP_SINV_ITEM && sharedinv_handles_name(ev->name) &&
-                !(ev->delta > 0 && sinv_twin_item(ev->name))) {  // (#39: orb gains wait for the unpaused pairing)
+                !((ev->delta > 0 || ev->pad[0]) && sinv_twin_item(ev->name))) {  // (#39: orb gains wait for the unpaused pairing)
                 int32_t had = pouch_count_of(ev->name);
                 if (sinv_try_paused_stack_edit(c, ev->name, ev->delta)) {
                     sinv_short_move(ev->name, had, ev->delta);
@@ -1266,7 +1296,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
         const CoopSharedInv *ev = &batch[i];
         if (ev->kind == COOP_SINV_ITEM && shared_inv_on() && sharedinv_handles_name(ev->name)) {
             int32_t had = pouch_count_of(ev->name);
-            int32_t delta = sinv_twin_incoming(ev->name, ev->delta, now);  // (#39: a shared shrine clear's twin orb)
+            int32_t delta = ev->pad[0] == SINV_TWICE ? sinv_twice(ev->name, ev->delta, now) : sinv_twin_incoming(ev->name, ev->delta, now);  // (#39: a shared shrine clear's twin orb)
             if (!delta) continue;
             struct WBonus b[WB_MAX];
             int bn = wb_unpack(ev->name, sizeof ev->name, b);
@@ -1277,6 +1307,7 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
             if (delta > 0 && now_has > had) armor_gained(c, ev->name, now);
             sinv_partner_moved(ev->name, had, now_has), takes_given(ev->name, now_has - had);
             sinv_short_move(ev->name, had, delta);
+            if (delta < 0 && had >= 0 && now_has >= 0) bl_lacked(ev->name, -delta - (had - now_has), now);  // (Seamless)
             if (!strcmp(ev->name, "Obj_DungeonClearSeal") && now_has >= 0) {
                 static int sn_c = -1;
                 int32_t sn = 0;
@@ -2024,7 +2055,7 @@ static void sinv_inv_poll(Cpu *c, uint64_t now) {
                         d = left;
                         if (!d) continue;
                     }
-                    if (d < 0) sinv_twin_spent(cur[i].name);
+                    if (d < 0) sinv_twin_spent(cur[i].name), bl_spent(cur[i].name, -d, now);  // (Seamless: BAGLOG)
                     sinv_short_move(cur[i].name, before, 0);
                     if (d > 999) d = 999;
                     if (d < -999) d = -999;
@@ -2045,7 +2076,7 @@ static void sinv_inv_poll(Cpu *c, uint64_t now) {
                     for (int i = 0; i < cn && !found; i++) found = !strcmp(cur[i].name, sinv.prev[j].name);
                     if (found || sinv.prev[j].count <= 0) continue;
                     int32_t d = -sinv.prev[j].count;
-                    sinv_twin_spent(sinv.prev[j].name);
+                    sinv_twin_spent(sinv.prev[j].name), bl_spent(sinv.prev[j].name, -d, now);  // (Seamless: BAGLOG)
                     sinv_short_move(sinv.prev[j].name, 0, 0);
                     if (d < -999) d = -999;
                     CoopSharedInv ev = {0};
@@ -2258,6 +2289,7 @@ static void sharedinv_frame(Cpu *c) {
                         LOG("[coop] sharedinv: local progression max_hearts %d->%d max_stamina %d->%d orb_delta %d: %s\n",
                             sinv.prev_life, life, sinv.prev_stam, stam, (int)orb_d, sent ? "sent" : "not sent");
                     }
+                    bl_upgraded(sinv.prev_life, sinv.prev_beast, life, sr_beast_hearts(), sinv.prev_stam, stam, now);  // (Seamless)
                     sinv.prev_life = life;
                     sinv.prev_beast = sr_beast_hearts();
                     sinv.prev_stam = stam;
@@ -2314,6 +2346,7 @@ static void sharedinv_frame(Cpu *c) {
         }
     }
 
+    bl_claims_out(now);  // (Seamless, BAGLOG)
     if (!bl_hold(now)) sinv_short_tell(now);
 
     // 4. (108) Cooked dishes (the host's Shared inventory option covers them too)

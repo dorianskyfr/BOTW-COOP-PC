@@ -17,7 +17,46 @@ static void alone(int kind, const char *n, int d) {
     bl_add(&l, COOP_EV_SHAREDINV, &e, sizeof e), bl_fold(&l);
 }
 static int32_t kept(uint32_t n) { CoopSharedInv e; memcpy(&e, bl_at(&l, n)->data, sizeof e); return e.delta; }
+// the same chest from several players, in every order: one is left, the same one for everybody
+static void same_chest(void) {
+    static const int order[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+    static struct BlTooks k;
+    CoopBagTaken t = {.key = bl_key("MainField_TBox_Field_Stone_1"), .count = 1, .gen = 1, .name = "Item_Ore_A"}, back;
+    CHECK(sizeof t <= BL_DATA && bl_key("hearts 16") != bl_key("hearts 20") && bl_key(""));
+    for (int o = 0; o < 6; o++) {
+        memset(&k, 0, sizeof k);
+        int left = 0;
+        uint64_t gone = 0;
+        for (int i = 0; i < 3; i++) {
+            CoopBagTaken mine = t;
+            mine.name[20] = (char)(order[o][i] + 1);  // (behind the name: its bonus)
+            left += 1;
+            if (bl_took(&k, 10 + order[o][i], 0, &mine, 5, &back)) left += back.count, gone |= 1u << back.name[20];
+            CHECK(!bl_took(&k, 10 + order[o][i], 0, &mine, 6, &back));  // (told again: nothing)
+        }
+        CHECK(left == 1 && gone == (1u << 2 | 1u << 3));  // the lowest tag's stays
+    }
+    memset(&k, 0, sizeof k);
+    CHECK(!bl_took(&k, 1, 0, &t, 5, &back));
+    CoopBagTaken u = t;
+    u.key++; CHECK(!bl_took(&k, 2, 0, &u, 5, &back));                              // another chest, the same content
+    u = t, u.name[5] = 0; CHECK(!bl_took(&k, 2, 0, &u, 5, &back));                 // the same place, another thing
+    CHECK(!bl_took(&k, 3, 1, &t, 5, &back));                                       // from before we met: not theirs to know
+    CHECK(bl_gen(&k, 9, &t, 6) == 1 && bl_gen(&k, 1, &t, 6) == 2 && bl_gen(&k, 9, &t, 5 + BL_TOOK_NS) == 2);  // grown again
+    u = t, u.count = 3; CHECK(bl_took(&k, 4, 0, &u, 5, &back) && back.count == -1);  // what both had
+    memset(&k, 0, sizeof k);
+    u = t, u.count = -4; CHECK(!bl_took(&k, 1, 0, &u, 5, &back) && bl_took(&k, 2, 0, &u, 5, &back) && back.count == 4);  // a price
+    for (int i = 0; i < 3 * BL_TOOK_N; i++) { u.key = 1000 + (uint32_t)i; CHECK(!bl_took(&k, 1 + i % 2, 0, &u, 5, &back)); }
+    u.key = 1000 + 3 * BL_TOOK_N - 1; CHECK(bl_took(&k, 7, 0, &u, 5, &back));
+    u.key = 1000; CHECK(!bl_took(&k, 7, 0, &u, 5, &back));  // forgotten: one too many
+
+    CoopBagLog m = {.tag = 5, .a = 9, .what = BL_ITEM, .type = BL_TAKEN, .len = sizeof t}, got;
+#define OK(change) (u = t, change, memcpy(m.data, &u, sizeof u), bl_msg_ok(&m, BL_HEAD + m.len, &got))
+    CHECK(OK((void)0) && !OK(u.key = 0) && !OK(u.gen = 0) && !OK(u.pad = 1) && !OK(u.count = 0) && !OK(u.count = 1000) && !OK(u.count = -1000));
+    CHECK(!OK(memset(u.name, 65, sizeof u.name)));
+}
 int main(void) {
+    same_chest();
     // alone: one line for each thing, a weapon and a purchase keep their own
     for (int i = 0; i < 300; i++) alone(COOP_SINV_ITEM, "Item_Fruit_A", 1), alone(COOP_SINV_ITEM, "Item_Ore_A", -1), alone(COOP_SINV_RUPEE_DELTA, "", 3);
     CHECK(l.last == 3 && kept(1) == 300 && kept(2) == -300 && kept(3) == 900);

@@ -31,6 +31,8 @@ static const DgRow dg_rows[] = {
     {DG_INFO, "reward", "[seamless] share %w from player %n waits", "\"op\":\"wait\",\"src\":\"share\",\"tx\":$1,\"p\":#2"},
     {DG_INFO, "reward", "[seamless] step %w from player %n waits", "\"op\":\"wait\",\"src\":\"step\",\"tx\":$1,\"p\":#2"},
     {DG_WARN, "reward", "[seamless] %n taken by two at once: our %w x%n put back", "\"op\":\"twice\",\"src\":\"chest\",\"tx\":$1,\"item\":$2,\"count\":#3"},
+    {DG_WARN, "reward", "[seamless] bag log: place %w taken by two: %w %n", "\"op\":\"twice\",\"src\":\"chest\",\"tx\":$1,\"item\":$2,\"count\":#3"},
+    {DG_WARN, "reward", "[seamless] bag log: level %w bought by two: %w %n", "\"op\":\"twice\",\"src\":\"level\",\"tx\":$1,\"item\":$2,\"count\":#3"},
     {DG_ERROR, "reward", "[seamless] deathbag: dish %w (effect %n) could not be given back", "\"op\":\"lost\",\"src\":\"restore\",\"item\":$1,\"count\":1"},
     {DG_DEBUG, "item", "[seamless] deathbag: %w x%n got since the save: back", "\"op\":\"add\",\"item\":$1,\"count\":#2,\"src\":\"restore\""},
     {DG_DEBUG, "item", "[seamless] deathbag: %w x%n used since the save: taken", "\"op\":\"remove\",\"item\":$1,\"count\":#2,\"src\":\"restore\""},

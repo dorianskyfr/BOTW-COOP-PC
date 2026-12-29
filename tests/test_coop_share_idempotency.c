@@ -466,6 +466,8 @@ static bool fake_group_load;
 static bool op_save_chosen(void) { return fake_group_load; }  // (seamless_onepouch.inc)
 static void op_new_pouch(void) {}
 static void bl_new_pouch(void) {}
+static bool bl_takes(void) { return false; }  // (BAGLOG off here: tests/test_seamless_onepouch.c has it on)
+static void bl_claim(const char *place, const char *name, int32_t count, bool once, uint64_t now) { (void)place, (void)name, (void)count, (void)once, (void)now; }
 static void op_forget(void) {}
 static bool reload_guard(void) { return false; }
 static int gdt_get_bool_at(uint32_t *at, uint32_t crc, const char *name) { (void)at, (void)crc; return gdt_get_bool(name); }

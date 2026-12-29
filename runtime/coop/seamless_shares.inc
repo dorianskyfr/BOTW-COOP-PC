@@ -210,7 +210,28 @@ static bool sp_twin_name(const char *name) {
 }
 static bool sp_twin_money(void) { return shared_rupees_on() || (enemyloot_on() && onetake_on()); }
 static bool sp_rupee_chest(const EvWorld *w) { return shared_rupees_on() && sp_twin_on(w); }
+// (BAGLOG) With one pouch the numbered changes say it, at the same moment or days apart (seamless_baglog.h): only what the place
+// itself gives, not what was picked up beside it. sp_twin below is for BAGLOG off and for unique loot alone.
+static bool bl_takes(void);  // (seamless_baglog.inc)
+static void bl_claim(const char *place, const char *name, int32_t count, bool once, uint64_t now);
+static void sp_claim(const EvWorld *w, const EvItem *items, int n, int32_t rupees) {
+    bool clear = !w->hashid && !strncmp(w->flag, "Clear_Dungeon", 13) && (shared_prog_on() || seamless_prog_on());
+    if (trial_on() || (!clear && !sp_twin_on(w))) return;  // (a trial's pouch is not the shared one)
+    bool box = strstr(w->flag, "_TBox_"), korok = strstr(w->flag, "_Npc_HiddenKorok");
+    uint64_t now = plat_now_ns();
+    for (int i = 0; i < n; i++) {
+        const char *it = items[i].name;
+        if (!sharedinv_handles_name(it) || (clear && strcmp(it, "Obj_DungeonClearSeal")) || (korok && strcmp(it, "Obj_KorokNuts")) ||
+            (!clear && !korok && !box && !strstr(w->flag, it))) continue;
+        char name[48];
+        wb_name_set(name, sizeof name, it), wb_append(name, sizeof name, it, sizeof items[i].name);
+        bl_claim(w->flag, name, items[i].count, clear || box || korok, now);
+    }
+    static const char money[48];
+    if (box && rupees > 0 && shared_rupees_on()) bl_claim(w->flag, money, rupees > 999 ? 999 : rupees, true, now);
+}
 static void sp_chest_ours(const EvWorld *w, const EvItem *items, int n, int32_t rupees) {
+    if (bl_takes()) { sp_claim(w, items, n, rupees); return; }
     if (!sp_twin_on(w)) return;
     int t = sp_twin_of(w->hashid, plat_now_ns());
     sp_twin[t].ours = true, sp_twin[t].n = n;
@@ -218,7 +239,7 @@ static void sp_chest_ours(const EvWorld *w, const EvItem *items, int n, int32_t 
     if (rupees > 0 && sp_twin_money()) sp_twin[t].it[sp_twin[t].n++] = (EvItem){rupees, FOUND_RUPEE_NAME};
 }
 static void sp_chest_theirs(const EvWorld *w, int origin) {
-    if (!sp_twin_on(w) || origin < 0 || origin >= coop_net_my_id()) return;
+    if (bl_takes() || !sp_twin_on(w) || origin < 0 || origin >= coop_net_my_id()) return;
     sp_twin_rx[origin & 7] = 1 + sp_twin_of(w->hashid, plat_now_ns());
 }
 // (what both chests gave, not what we picked up beside ours meanwhile)
