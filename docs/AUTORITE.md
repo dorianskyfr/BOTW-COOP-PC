@@ -31,7 +31,11 @@ Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul j
 | Décor cassé, ennemis déjà morts | Celui qui casse ou tue ; les autres rattrapent | La Lune de sang remet à neuf | `gone.inc` |
 | Projectiles d'un ennemi | Le jeu qui fait bouger cet ennemi | Avec lui | `shots.inc` |
 | Coups entre joueurs | Le jeu de la victime ; pour une flèche, celui du tireur. L'hôte peut tout couper | Jamais | `pvp.inc`, `arrows.inc` |
-| Heure, météo, Lune de sang | L'hôte | Un invité en retard est remis à l'heure ; une Lune manquée est rejouée une fois | `world.inc`, `weather.inc` |
+| Heure, Lune de sang | L'hôte | Un invité en retard est remis à l'heure ; une Lune manquée est rejouée une fois | `world.inc` |
+| Météo | L'hôte, pour les joueurs qui sont dans le même climat que lui ; ailleurs, le jeu de chacun | En changeant de région | `weather.inc`, `seamless_sky.h` |
+| Dragons | Celui dont le dragon vole depuis le plus longtemps ; les autres se calent sur le même endroit de la même route | Quand son dragon disparaît, un autre jeu prend la suite | `dragon.inc`, `seamless_dragon.h` |
+| Passages ouverts, lanternes bleues | Celui qui ouvre ou allume ; gardé dans l'aventure | Jamais refermés | `seamless_passage.inc` |
+| Yeux de malice | Celui qui détruit l'œil | Reviennent à la Lune de sang, comme dans le jeu | `seamless_passage.inc` |
 
 ## La progression et les récompenses
 
@@ -43,6 +47,8 @@ Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul j
 | Cœur et pouvoir d'une Créature divine | Chaque jeu donne les siens | Donnés à la connexion | `seamless_rewards.inc` |
 | Tours | Celui qui active la tour ; elle vaut pour tous | Rattrapées à la connexion | `gate.inc`, `seamless_progress.inc` |
 | Sanctuaires terminés | Celui qui réussit ; un emblème chacun, voyage et carte ouverts pour tous | Rattrapés à la connexion, à toute distance. En coopération libre, chacun les siens | `gate.inc`, `seamless_progress.inc` |
+| Appareil photo, tablette, fourneaux antiques, moto | Celui qui débloque ; cela vaut pour tous (les photos et le compendium restent à chacun) | Rattrapés à la connexion | `world.inc`, `seamless_progress.inc` |
+| Statue maléfique (échange de cœurs et d'endurance) | Chacun la sienne | Sans objet | `../coop_ownflags.h` |
 | Grandes Fées, fin de l'Épreuve de l'épée | Chacun les siennes : elles vont avec un nombre propre au joueur | Sans objet | `../coop_ownflags.h` |
 | Coffre, Korogu | Le premier qui l'ouvre ou le trouve ; chacun reçoit sa part à toute distance | Rattrapés à la connexion | `gate.inc`, `seamless_shares.inc`, `seamless_progress.inc` |
 | Butin d'un ennemi (classique) | Le premier qui prend l'objet ; les autres reçoivent le même, une fois | Rattrapé au retour, selon ce que contient sa sauvegarde | `seamless_loot.inc` |

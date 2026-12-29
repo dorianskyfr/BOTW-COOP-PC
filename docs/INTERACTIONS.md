@@ -24,6 +24,11 @@ Preuve : **vu** = essayé en jeu, à deux ou trois jeux sur un PC, avec des outi
 | Grandes Fées, relais, inventaire agrandi par Noïa | Chacun les siens | Pareil | Pareil | Les emplacements de Noïa sont communs | code |
 | Minerai cassé | Cassé pour tous, chacun ramasse ses pierres | Un seul butin (code) | Comme en classique (code) | Chacun ramasse les siennes, le sac additionne (code) | vu en classique |
 | Plats cuisinés | À celui qui cuisine | Pareil | Pareil | Au groupe | [vu](evidence/2026-12-27_ramassage-simultane.md) |
+| Passage ouvert (mur, rocher), lanterne bleue | Ouvert pour tous, même loin ou absent | Pareil (code) | Chacun les siens (code) | Pareil (code) | [vu](evidence/2026-12-29_rc3.5.md) en classique |
+| Œil de malice | Détruit pour tous | Pareil (code) | Chacun les siens (code) | Pareil (code) | [vu](evidence/2026-12-29_rc3.5.md) en classique |
+| Fourneau antique, moto | Débloqués pour tous | Pareil (code) | Chacun les siens (code) | Pareil (code) | [vu](evidence/2026-12-29_rc3.5.md) en classique |
+| Appareil photo, tablette | Débloqués pour tous ; photos à chacun | Pareil | Chacun les siens | Pareil | code |
+| Statue maléfique | Chacun la sienne | Pareil | Pareil | Pareil | [vu](evidence/2026-12-29_rc3.5.md) en classique |
 | Deux joueurs prennent la même chose au même instant | Une chacun | Le plus petit numéro garde (l'hôte d'abord), l'autre rend | Une chacun | Une seule reste | vu |
 
 La viande et les butins comptés par joueur avec un sac commun sont la règle actuelle, pas un défaut : chaque joueur ramasse vraiment son propre objet.

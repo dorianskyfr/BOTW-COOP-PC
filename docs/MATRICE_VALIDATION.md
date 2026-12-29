@@ -36,7 +36,7 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Identité persistante (G7) : identifiant durable, roster, reconnexion dans un autre emplacement | E | [récompenses et identités](evidence/2026-12-20_g4-g7-recompenses-identites.md) |
 | Identifiant de partie par profil, journaux Normal / Expert | E (Normal), E (Expert, nouvelle partie et reprise) | idem ; [mode Expert](evidence/2026-12-26_mode-expert.md) |
 | Étapes collectives de quêtes (G1–G3) : journal, rattrapage, reconnexion, rechargement, objet remis | E | [casque du Tonnerre](evidence/2026-12-20_seamless-progression-casque.md) |
-| Protocole propre au fork (247), refus de l'upstream | A | idem (21 modes réseau) |
+| Protocole propre au fork (248), refus de l'upstream | A | idem (21 modes réseau) |
 | Plateau du Prélude à deux : 4 modules, 4 sanctuaires, 4 emblèmes chacun, vieillard, statue, scène du roi, paravoile, sortie, reprise | E (2 instances) | [relevé](evidence/2026-12-25_plateau-a-deux.md) |
 | Coopération libre : décor cassé et ennemis morts communs, coffre et butin propres à chacun | A, E (2 instances) | [relevé](evidence/2026-12-25_cooperation-libre.md) |
 | Coopération libre : étapes d'histoire propres à chacun, rien de perdu après une mort | A, E (scène du roi, 2 instances) | idem ; un sanctuaire terminé par un seul joueur n'est pas joué |
@@ -149,3 +149,16 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Journal de diagnostic, touche F4 | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_partie-reelle.md) |  |
 | Envoi des rapports, tableau de bord | A, E assisté (serveur local) | [relevé](evidence/2026-12-29_partie-reelle.md) | Serveur jamais mis en ligne, image Docker jamais construite |
 | Partie réelle de l'hôte et d'un ami en rc.2 | M | [relevé](evidence/2026-12-29_partie-reelle.md) | A révélé les défauts corrigés dans la rc.3 ; la rc.3 reste à jouer entre deux maisons |
+| Dragons au même endroit chez tous | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) | Nedrac seulement, appelé par commande. Purification de Naydra, écailles et trois joueurs : pas essayés |
+| Passages ouverts (murs, rochers) pour tous, même loin ou absent | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) | Glace fondue : pas essayée |
+| Yeux de malice | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) | Détruits par commande, jamais par une vraie flèche ; Créatures divines pas essayées |
+| Lanternes bleues | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) | Allumées par commande |
+| Météo par région | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) | Deux climats seulement |
+| Menu ouvert en vol, en nage ou en escalade | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) |  |
+| Moto, fourneau antique : débloqués pour tous | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) | Étape posée par commande chez l’hôte, jamais jouée |
+| Appareil photo et tablette : débloqués pour tous | A | [relevé](evidence/2026-12-29_rc3.5.md) | Pas essayé en jeu : les deux sauvegardes les avaient déjà |
+| Statue maléfique : chacun la sienne | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) | Étape posée par commande |
+| Cheval appelé reconnu comme le sien | A | [relevé](evidence/2026-12-29_rc3.5.md) | Pas essayé en jeu : aucun cheval enregistré dans la sauvegarde |
+| Même armure achetée par deux joueurs (sac commun) | A | [relevé](evidence/2026-12-29_rc3.5.md) | Pas essayé en jeu |
+| Objet posé, pris par l’ami, puis hôte relancé | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc3.5.md) | L’hôte repart de sa vieille sauvegarde : il a encore l’objet, l’ami aussi (défaut connu) |
+| Point faible des Lithoroks chez l’invité (repris de Savage Wind Co-op) | A | [relevé](evidence/2026-12-29_rc3.5.md) | Essayé par ses auteurs, pas par nous |

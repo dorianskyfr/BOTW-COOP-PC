@@ -2,6 +2,12 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-29 — candidate 1.0.0-rc.3.5 (préversion)
+
+[Relevé complet](docs/evidence/2026-12-29_rc3.5.md). Fusion de Savage Wind Co-op 0.7.8.7.1. Dragons au même endroit, météo par région, passages, yeux de malice et lanternes pour tous, plus de chute quand un menu s'ouvre en vol, moto et fourneaux débloqués pour tous. Protocole 248 : tous les joueurs doivent installer cette version. Essais assistés à deux jeux sur un PC.
+
+Reste pour la rc.4 : cadeaux entre joueurs (code prêt, coupés), sac commun modifié hors ligne, chevaux, Naydra et écailles, Stalhinox, Gardiens, longue partie. Avant la 1.0 : une vraie partie entre deux maisons.
+
 ## 2026-12-29 — candidate 1.0.0-rc.3 (préversion)
 
 [Relevé complet, bug par bug](docs/evidence/2026-12-29_partie-reelle.md). Corrections après la première vraie partie à deux maisons : butin, ennemis, feux, tonneaux, scènes, plateformes, retour après une mort, plats, Cryonis, Cinetis, marqueurs. Sanctuaires, Korogus, coffres et butin comptent pour chacun à toute distance. Journal de diagnostic, touche F4 pour signaler un bug, [serveur de rapports](telemetry/README.md) prêt mais pas en ligne. Protocole 247 : tous les joueurs doivent installer cette version. Essais à deux et trois jeux sur un PC ; il reste avant la 1.0 l'essai de cette version entre deux maisons.

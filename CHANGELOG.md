@@ -4,6 +4,24 @@
 
 ### Unreleased
 
+### 1.0.0-rc.3.5 (release candidate, pre-release, 2026-12-29; protocol 248: every player needs it)
+
+Record: `docs/evidence/2026-12-29_rc3.5.md`. What was not played in the game is said there.
+
+- Merged Savage Wind Co-op 0.7.8.7.1 (`Co-op/CHANGELOG.md`): Talus weak points on the guest, paraglider and main quests after an
+  older save, orbs of shared upgrades, gears with Stasis, armor upgrades. Our own rules are kept over it.
+- Dragons fly at the same place of the same path for everyone (`DRAGONPHASE`).
+- Weather follows the host only in the same climate (`REGIONSKY`).
+- Walls and rocks opened, blue lanterns and malice eyes count for everyone, far or away (`PASSAGES`, `FIRELANTERN`).
+- A menu or the weapon wheel opened in the air, in water or on a cliff stops our own world: no more fall (`MENUAIR`).
+- Camera and slate (`SLATESHARE`), ancient furnaces and Master Cycle (`LABSHARE`) unlock for everyone; saves left without them are
+  repaired. The evil statue stays each player's own.
+- Our own horse is recognised when called again (`HORSECALL`). Not played in the game.
+- A thing on the ground picked up during a cut is told late instead of staying for a second pick-up (`DROPLATE`). Things on the
+  ground are numbered from the clock: after a restart, a partner no longer gives back what they had taken.
+- A playthrough changed without closing the game no longer opens the walls of the one before.
+- Launcher: a game still open is said in plain words and nothing is changed while it runs; bug reports are cleaned like every
+  export; local mods of the prepared game are listed.
 - Shared inventory: the same armor bought by two players within three minutes stays bought twice. The second one was taken back
   and its rupees were lost. `SAVAGEWIND_COOP_BUYTWIN=0`: off. Test: `tests/test_seamless_buy.c`.
 

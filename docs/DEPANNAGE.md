@@ -31,6 +31,8 @@ Cherchez le message que vous voyez. Vos aventures et personnages ne sont jamais 
 - **Le jeu s'est fermé** : relancez-le depuis le lanceur. Vous repartez de votre dernière sauvegarde, et le groupe vous rend les étapes que vous aviez faites avec lui.
 - **L'hôte est parti** : chacun continue dans son monde. La partie redevient commune quand l'hôte rouvre la même aventure. Aucun invité ne prend sa place.
 - **Le jeu est lent** : baissez la définition dans les réglages du jeu et fermez les autres programmes 3D.
+- **« Le jeu est encore ouvert »** : une fenêtre du jeu tourne toujours. Fermez-la, puis réessayez. Rien n'est modifié pendant ce temps.
+- **Il pleut chez l'un et pas chez l'autre** : normal si vous êtes dans deux régions différentes.
 - **Un doute sur ce que chacun reçoit** : voir [Ce que chacun reçoit](INTERACTIONS.md).
 
 ## Revenir en arrière

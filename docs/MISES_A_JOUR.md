@@ -27,6 +27,6 @@ Chaque version est signée par le projet. Les fichiers téléchargés sont contr
 ## Ce qui n'est jamais touché
 Vos aventures, votre profil, votre identité et vos réglages.
 
-Le moteur Savage Wind reste en version 0.7.1-beta.1. N'utilisez pas son propre programme de mise à jour.
+Le moteur Savage Wind reste en version 0.7.2-beta.1. N'utilisez pas son propre programme de mise à jour.
 
 « Retirer le mod » (page « Maintenance ») garde vos aventures et vos sauvegardes co-op.
