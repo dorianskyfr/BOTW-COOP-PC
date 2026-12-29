@@ -560,6 +560,12 @@ static void lw_watch_hits(uint32_t act, int32_t *last_life) {
     if (life >= 0) *last_life = life;
 }
 
+// (Seamless, MENUAIR) What Link does (his animation) that needs a hand on him.
+static bool menu_air_as(const char *as) {
+    static const char *const k[] = {"Parashawl", "Climb", "Ladder", "Swim", "Cliff"};
+    for (size_t i = 0; i < sizeof k / sizeof *k; i++) if (!strncmp(as, k[i], strlen(k[i]))) return true;
+    return false;
+}
 static void liveworld_frame(Cpu *c) {
     if (!c || !code_matches() || !g_site.pause_state) return;
     uint32_t act = LD32(g_site.pause_state), req = LD32(A_LW_PAUSE_REQ);
@@ -570,7 +576,21 @@ static void liveworld_frame(Cpu *c) {
             lw_hold_src == 1 ? "flag" : "animation");
     }
     bool ui_only = act && !((act | req) & ~LW_UI_BITS);
-    bool want = ui_only && !lw.hold_pause && liveworld_on() && coop_net_on() && local_in_world();
+    // (Seamless, MENUAIR; Savage Wind issue #206; seen 2026-12-29) With the world alive behind the menu, Link was alive too, but
+    // without a hand on him: the paraglider closed and he fell 55 m, he let go of a cliff, he sank. Opened there, the menu or
+    // the wheel stops our own world as in the game alone. (Freezing Link only, +0x168 bit 0x02, let his body fall under him:
+    // all the fall came at once when the menu closed, and killed him.) Decided once for each opening.
+    static bool ui_was, air;
+    if (ui_only && !ui_was) {
+        static int air_c = -1;
+        uint64_t pi = player_info_ptr(), pa = pi ? LD64(pi + 0x60) : 0;
+        char as[48] = "";
+        if (in_guest(pa)) player_as_name(c, pa, as, sizeof as);
+        air = sw_on_c(MENUAIR, &air_c) && menu_air_as(as);
+        if (air) LOG("[seamless] menu opened in \"%s\": our world stops until it closes\n", as);
+    }
+    ui_was = ui_only;
+    bool want = ui_only && !lw.hold_pause && !air && liveworld_on() && coop_net_on() && local_in_world();
     {  // (dev RE, SAVAGEWIND_COOP_LWPAUSELOG=1: every change of the pause bits / request, with the running event)
         static int pl_c = -1;
         static uint32_t last_act = ~0u, last_req = ~0u;

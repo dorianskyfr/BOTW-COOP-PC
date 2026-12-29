@@ -252,14 +252,19 @@ static struct {
 } drop_pending[8];
 static int drop_pending_n;
 // our recent pick-ups of shared drops (id: the drop's id when we told the other game, 0 = not told / race settled)
-static struct { char name[COOP_DROP_NAME]; uint64_t at_ns; uint32_t id; int32_t n; } drop_picked[16];  // (Seamless: was 4)
+static struct { char name[COOP_DROP_NAME]; uint64_t at_ns; uint32_t id; int32_t n; } drop_picked[64];  // (Seamless: was 4)
 static void drop_picked_note(const char *name, uint32_t id, int32_t n, uint64_t now) {  // (n: how many it gave: an arrow bundle)
     int k = 0;
-    for (int j = 1; j < 16; j++) if (drop_picked[j].at_ns < drop_picked[k].at_ns) k = j;
+    for (int j = 1; j < 64; j++) if (drop_picked[j].at_ns < drop_picked[k].at_ns) k = j;
     snprintf(drop_picked[k].name, sizeof drop_picked[k].name, "%s", name), drop_picked[k].at_ns = now;
     drop_picked[k].id = id, drop_picked[k].n = n;
 }
 #include "seamless_race.h"
+static struct SsUnsent drop_unsent;  // (Seamless, DROPLATE)
+static bool droplate_on(void) {
+    static int on = -1;
+    return sw_on_c(DROPLATE, &on);
+}
 static bool drop_race_ours(void) { return ss_race_keep(coop_net_my_id(), world_ev_origin, coop_net_is_host()); }  // (Seamless)
 // ---- (2026-11-12, play-test 4: picking up a dropped item at the same moment duplicated it)
 // Both games picked up their actor of the same drop before the other game's DROP_GONE arrived, and each had already
@@ -493,6 +498,7 @@ static void drop_gone_send(const struct Drop *d, int reason) {
     if (d->tree) treedrop_gone_add(d->id);  // (TREEDROP: a partner's LIVE in flight does not bring it back)
     CoopDropGone g = {d->id, (uint8_t)reason, {0, 0, 0}};
     bool ok = coop_net_send_event(COOP_EV_DROP_GONE, &g, sizeof g);
+    if (!ok && d->id && droplate_on()) ss_unsent_add(&drop_unsent, d->id, (uint8_t)reason, plat_now_ns());  // (Seamless)
     LOG("[coop] drops: %s %s (id %08x) %s here: told the other game%s\n", d->ours ? "our" : "the shared", d->name, d->id,
         reason == COOP_DROP_PICKED ? "picked up" : "vanished", ok ? "" : " (NOT sent: no peer or queue full)");
 }
@@ -1035,6 +1041,15 @@ static void drop_race_add(const struct Drop *d, int32_t base, bool give, uint64_
 // (race) every frame: open races settle once our pouch rose (or expire); held DROP_GONE events (dev) are replayed.
 static void drops_ev(Cpu *c, uint16_t type, const uint8_t *data, int len);
 static void drops_race_frame(Cpu *c, uint64_t now, bool paused) {
+    if (drop_unsent.n) {  // (Seamless, DROPLATE)
+        ss_unsent_old(&drop_unsent, now);
+        for (int i = 0; i < drop_unsent.n; i++) {
+            CoopDropGone g = {drop_unsent.g[i].id, drop_unsent.g[i].reason, {0, 0, 0}};
+            if (!coop_net_send_event(COOP_EV_DROP_GONE, &g, sizeof g)) break;
+            LOG("[seamless] drops: %08x gone here while the link was down: told now\n", g.id);
+            drop_unsent.g[i--] = drop_unsent.g[--drop_unsent.n];
+        }
+    }
     if (drop_giveback_dev[0] && !paused) {
         drop_give_back(c, drop_giveback_dev);
         drop_giveback_dev[0] = 0;
@@ -1106,8 +1121,9 @@ static void drops_ev(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         }
         // (race a) we picked this one up ourselves a moment ago, and told them: both have it
         if (g.reason == COOP_DROP_PICKED && droprace_on()) {
-            for (int k = 0; k < 16; k++) {
-                if (!drop_picked[k].id || drop_picked[k].id != g.id || now - drop_picked[k].at_ns > DROP_RACE_NS) continue;
+            for (int k = 0; k < 64; k++) {
+                if (!drop_picked[k].id || drop_picked[k].id != g.id || (droplate_on() ? !ss_picked_same(drop_picked[k].id, g.id, drop_picked[k].at_ns, now) :
+                    now - drop_picked[k].at_ns > DROP_RACE_NS)) continue;  // (Seamless, DROPLATE)
                 if (drop_race_ours()) {  // (kept known: a third player may have taken it too)
                     LOG("[coop] drops: %s (id %08x) picked up in both games at once: we keep it (the other game gives its "
                         "one back)\n", drop_picked[k].name, g.id);
@@ -1476,7 +1492,7 @@ static void drop_kick(Cpu *c, struct Drop *d, uint64_t now) {
 
 // Did a pick-up of a shared drop just bring this into our pouch? (gate.inc's pouch diff then leaves it alone.)
 static bool drops_owns_gain(const char *name, uint64_t now) {
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < 64; i++)
         if (drop_picked[i].at_ns && now - drop_picked[i].at_ns < 3000000000ull && !strcmp(drop_picked[i].name, name))
             return true;
     float me[3];

@@ -133,6 +133,16 @@ int main(void) {
     bad += ss_since(5, 6) != 0 || ss_since(6, 5) != 1;
     bad += ss_dying(true, false, false, 12) || ss_dying(true, true, true, 12);  // (alive; back from a death)
     bad += !ss_dying(true, true, false, 12) || !ss_dying(false, false, false, 0) || !ss_dying(true, false, false, 0);
+    // told late: the same thing by its number, for ten minutes; what could not be told is told again
+    bad += !ss_picked_same(7, 7, S, 200 * S) || ss_picked_same(7, 7, S, 700 * S) || ss_picked_same(0, 0, S, S) || ss_picked_same(7, 8, S, S);
+    {
+        struct SsUnsent q = {0};
+        for (uint32_t i = 1; i <= SS_UNSENT + 1; i++) ss_unsent_add(&q, i, 0, i * S);
+        ss_unsent_add(&q, 5, 1, S);
+        bad += q.n != SS_UNSENT || q.g[0].id != SS_UNSENT + 1 || q.g[4].reason != 1;
+        ss_unsent_old(&q, SS_LATE_NS + 11 * S);
+        bad += q.n != SS_UNSENT - 9;  // (2..10 are too old; 1 had given its place)
+    }
     printf("test_seamless_race: %s\n", bad ? "FAILED" : "ok");
     return bad != 0;
 }

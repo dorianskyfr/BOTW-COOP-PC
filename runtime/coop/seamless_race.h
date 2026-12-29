@@ -121,3 +121,23 @@ static bool ss_short_due(struct SsShorts *q, uint64_t now, char name[64]) {
         }
     return false;
 }
+
+// (DROPLATE) A thing on the ground has its own number, so its pick-up told late (the other game was loading, saving or cut
+// off) is still the same thing taken twice. The 3 s of a race let both keep it.
+#define SS_LATE_NS 600000000000ull
+static bool ss_picked_same(uint32_t ours, uint32_t theirs, uint64_t at, uint64_t now) {
+    return ours && ours == theirs && ss_since(now, at) <= SS_LATE_NS;
+}
+// The pick-ups that could not be told (no link at that moment): told again until they go.
+#define SS_UNSENT 64
+struct SsUnsent { struct { uint32_t id; uint8_t reason; uint64_t ns; } g[SS_UNSENT]; int n; };
+static void ss_unsent_add(struct SsUnsent *q, uint32_t id, uint8_t reason, uint64_t now) {
+    for (int i = 0; i < q->n; i++) if (q->g[i].id == id) { q->g[i].reason = reason; return; }
+    int k = q->n;
+    if (k == SS_UNSENT) for (int i = k = 0; i < SS_UNSENT; i++) if (q->g[i].ns < q->g[k].ns) k = i;
+    if (k == q->n) q->n++;
+    q->g[k].id = id, q->g[k].reason = reason, q->g[k].ns = now;
+}
+static void ss_unsent_old(struct SsUnsent *q, uint64_t now) {
+    for (int i = 0; i < q->n; i++) if (ss_since(now, q->g[i].ns) > SS_LATE_NS) q->g[i--] = q->g[--q->n];
+}
