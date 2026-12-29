@@ -2,11 +2,15 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-29 — candidate 1.0.0-rc.4 (préversion)
+
+[Relevé complet](docs/evidence/2026-12-29_rc4.md). Sac commun : après une longue coupure, ce qui a été mangé, vendu ou amélioré est rejoué chez l'absent au lieu de revenir en double. Dragons calés aussi quand le jeu en garde deux corps. Cadeaux entre joueurs essayés en jeu, toujours coupés. Protocole 249 : tous les joueurs doivent installer cette version. Essais assistés à deux et trois jeux sur un PC.
+
+Reste avant la 1.0 : une vraie partie entre deux maisons, une longue partie, l'objet donné puis repris par une vieille sauvegarde, chevaux, Naydra et écailles, Lithoroks, Stalhinox, pattes des Gardiens, revue des cadeaux.
+
 ## 2026-12-29 — candidate 1.0.0-rc.3.5 (préversion)
 
 [Relevé complet](docs/evidence/2026-12-29_rc3.5.md). Fusion de Savage Wind Co-op 0.7.8.7.1. Dragons au même endroit, météo par région, passages, yeux de malice et lanternes pour tous, plus de chute quand un menu s'ouvre en vol, moto et fourneaux débloqués pour tous. Protocole 248 : tous les joueurs doivent installer cette version. Essais assistés à deux jeux sur un PC.
-
-Reste pour la rc.4 : cadeaux entre joueurs (code prêt, coupés), sac commun modifié hors ligne, chevaux, Naydra et écailles, Stalhinox, Gardiens, longue partie. Avant la 1.0 : une vraie partie entre deux maisons.
 
 ## 2026-12-29 — candidate 1.0.0-rc.3 (préversion)
 

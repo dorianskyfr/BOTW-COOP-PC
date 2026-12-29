@@ -34,6 +34,7 @@ Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul j
 | Heure, Lune de sang | L'hôte | Un invité en retard est remis à l'heure ; une Lune manquée est rejouée une fois | `world.inc` |
 | Météo | L'hôte, pour les joueurs qui sont dans le même climat que lui ; ailleurs, le jeu de chacun | En changeant de région | `weather.inc`, `seamless_sky.h` |
 | Dragons | Celui dont le dragon vole depuis le plus longtemps ; les autres se calent sur le même endroit de la même route | Quand son dragon disparaît, un autre jeu prend la suite | `dragon.inc`, `seamless_dragon.h` |
+| Sac commun après une place perdue | Chacun rejoue à l’absent ses propres changements, dans l’ordre | Avant toute comparaison des comptes. Trop de changements manqués : les comptes sont comparés comme avant | `seamless_baglog.inc`, `seamless_baglog.h` |
 | Passages ouverts, lanternes bleues | Celui qui ouvre ou allume ; gardé dans l'aventure | Jamais refermés | `seamless_passage.inc` |
 | Yeux de malice | Celui qui détruit l'œil | Reviennent à la Lune de sang, comme dans le jeu | `seamless_passage.inc` |
 

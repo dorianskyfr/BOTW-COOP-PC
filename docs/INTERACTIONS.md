@@ -32,3 +32,5 @@ Preuve : **vu** = essayé en jeu, à deux ou trois jeux sur un PC, avec des outi
 | Deux joueurs prennent la même chose au même instant | Une chacun | Le plus petit numéro garde (l'hôte d'abord), l'autre rend | Une chacun | Une seule reste | vu |
 
 La viande et les butins comptés par joueur avec un sac commun sont la règle actuelle, pas un défaut : chaque joueur ramasse vraiment son propre objet.
+
+Sac commun et longue coupure : ce qui a changé pendant l'absence est rejoué au retour. Deux limites restent. Le même cœur acheté par deux joueurs séparés coûte huit emblèmes pour un seul cœur. Le même coffre ouvert par deux joueurs séparés peut compter deux fois.

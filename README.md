@@ -4,10 +4,10 @@
 
 Explorez *Breath of the Wild* à plusieurs sur PC. Partez ensemble ou prenez des chemins différents. Quand un ami rejoint la partie, il retrouve son personnage et récupère les étapes de quête que le groupe a déjà franchies.
 
-**[Télécharger le lanceur Windows](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.3.5/BOTW-Seamless-Coop.exe)** · [Guide de démarrage](docs/GUIDE_DEMARRAGE.md) · [Notes de la RC.3.5](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/tag/v1.0.0-rc.3.5) · [Voir la bande-annonce](#bande-annonce)
+**[Télécharger le lanceur Windows](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/download/v1.0.0-rc.4/BOTW-Seamless-Coop.exe)** · [Guide de démarrage](docs/GUIDE_DEMARRAGE.md) · [Notes de la RC.4](https://github.com/dorianskyfr/BOTW-COOP-PC/releases/tag/v1.0.0-rc.4) · [Voir la bande-annonce](#bande-annonce)
 
 > [!IMPORTANT]
-> **Version d’essai 1.0.0-rc.3.5** · Le mod est conçu pour 2 à 8 joueurs. L’essai à huit a réuni trois instances du jeu et cinq joueurs simulés sur un seul PC. Une partie complète entre deux foyers reste à valider. Gardez une copie de vos sauvegardes avant de commencer.
+> **Version d’essai 1.0.0-rc.4** · Le mod est conçu pour 2 à 8 joueurs. L’essai à huit a réuni trois instances du jeu et cinq joueurs simulés sur un seul PC. Une partie complète entre deux foyers reste à valider. Gardez une copie de vos sauvegardes avant de commencer.
 
 ## Bande-annonce
 
@@ -58,7 +58,7 @@ Pour [signaler un problème](https://github.com/dorianskyfr/BOTW-COOP-PC/issues)
 <details>
 <summary><strong>Compiler et tester sous Windows</strong></summary>
 
-Cette branche cible **Savage Wind 0.7.2-beta.1** et le **protocole 248**. Les versions d’origine de Savage Wind Co-op ne peuvent pas rejoindre ces parties.
+Cette branche cible **Savage Wind 0.7.2-beta.1** et le **protocole 249**. Les versions d’origine de Savage Wind Co-op ne peuvent pas rejoindre ces parties.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Co-op\build_coop.ps1 -Setup

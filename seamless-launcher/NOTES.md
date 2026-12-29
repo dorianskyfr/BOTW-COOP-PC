@@ -1,30 +1,21 @@
-Candidate 1.0 (rc.3.5). Tous les joueurs doivent l'installer : elle ne joue pas avec les versions précédentes.
+Candidate 1.0 (rc.4). Tous les joueurs doivent l'installer : elle ne joue pas avec les versions précédentes, même la rc.3.5.
 
-Le monde
-- Les dragons volent au même endroit chez tout le monde.
-- La météo suit la région : il peut neiger chez l'un et faire beau chez l'autre.
-- Murs et rochers ouverts, lanternes bleues et yeux de malice comptent pour tous, même loin ou absent.
+Nouveau dans la rc.4
+- Sac commun : après une longue coupure, ce que l'ami a mangé, vendu ou utilisé ne revient plus en double. Ses achats de cœurs et d'armures sont rattrapés aussi.
+- Dragons : mieux placés à trois joueurs.
 
-Link
-- Ouvrir un menu en vol, en nageant ou en grimpant ne fait plus tomber.
+Déjà dans la rc.3.5
+- Dragons au même endroit chez tout le monde, météo selon la région.
+- Murs ouverts, lanternes bleues et yeux de malice comptent pour tous, même loin ou absent.
+- Un menu ouvert en vol, en nageant ou en grimpant ne fait plus tomber.
 - Fourneaux antiques, moto, appareil photo et tablette se débloquent pour tous.
-- La statue maléfique reste propre à chacun.
-
-Objets
-- Moins d'objets en double ou perdus après une coupure ou une relance.
-- Sac commun : la même armure achetée par deux joueurs reste achetée deux fois.
-
-Repris de Savage Wind Co-op 0.7.8.7.1
-- Point faible des Lithoroks visible chez l'invité, paravoile et quêtes principales après un rechargement.
-
-Lanceur
-- Un jeu encore ouvert est annoncé clairement.
 
 À savoir
-- Essais faits sur un seul PC, avec deux vrais jeux et des commandes d'essai. À jouer encore entre deux maisons.
+- Essais faits sur un seul PC, avec deux ou trois vrais jeux et des commandes d'essai. À jouer encore entre deux maisons.
 - Pas essayés en jeu : chevaux, appareil photo, armure achetée à deux, Lithoroks, purification de Naydra, écailles de dragon.
 - Les cadeaux entre joueurs restent coupés.
 - Donner un objet puis recharger une vieille sauvegarde le met en double.
+- Sac commun : le même coffre ouvert par deux joueurs pendant une coupure peut compter deux fois.
 - Si le jeu plante juste après un achat ou une récompense, elle peut être perdue.
 
 En cas de bug : F4 au moment du problème, puis exportez les journaux depuis le lanceur. Rien n'est envoyé tout seul.

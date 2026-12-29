@@ -2,12 +2,19 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
-### Unreleased
+### 1.0.0-rc.4 (release candidate, pre-release, 2026-12-29; protocol 249: every player needs it)
 
-- Shared inventory and progression: a player who lost the connection for long gets what they missed, change by change, before the
-  counts are compared (event 217). What was eaten, sold or used came back, a piece of armor improved meanwhile was there twice,
-  and a heart, stamina or Korok slot bought meanwhile was free for who was away. `SAVAGEWIND_COOP_BAGLOG=0`: off.
-  Tests: `tests/test_seamless_baglog.c`, `tests/test_seamless_onepouch.c` (simulated players, not tried in game yet).
+Record: `docs/evidence/2026-12-29_rc4.md`. What was not played in the game is said there.
+
+- Shared inventory and progression: a player whose place was given away during a long cut gets what they missed, change by change,
+  before the counts are compared (event 217). What was eaten, sold or used came back, a piece of armor improved meanwhile was there
+  twice, and a heart, stamina or Korok slot bought meanwhile was free for who was away. A live change waits behind the missed ones,
+  and another playthrough loaded by the host starts a new log. `SAVAGEWIND_COOP_BAGLOG=0`: off.
+  Tests: `tests/test_seamless_baglog.c`, `tests/test_seamless_onepouch.c`.
+- Dragons: when the game holds both the near and the far body of a dragon, the one that flies the path is followed. With the other
+  one a player could be told a wrong place.
+- Gifts between players stay off (`SAVAGEWIND_COOP_SEAMLESS_TRADE=1` turns them on for a test). A giver or a receiver whose game
+  dies just after the gift neither loses nor doubles the thing.
 
 ### 1.0.0-rc.3.5 (release candidate, pre-release, 2026-12-29; protocol 248: every player needs it)
 
