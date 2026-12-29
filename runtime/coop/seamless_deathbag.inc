@@ -299,12 +299,14 @@ static void dbag_restore(Cpu *c) {
         LOG("[seamless] deathbag: rupees %d -> %d\n", (int)r, (int)dbag.rupees);
     }
     dback.an = dback.ln = 0, dback.dn = -1, dback.seq = eat_tx.seq;
+    st_owed_back();
     LOG("[seamless] deathbag: back from a death: %d kinds back, %d taken, %d failed\n", an, dn, bad);
 }
-static bool dbag_owed(void) {  // (G6 puts the loaded save right itself first)
-    if (!st_enabled()) return false;
+static bool dbag_owed(void) {  // (G6 puts the loaded save right itself first; what it cannot yet does not hold us up)
+    if (!st_enabled() || shared_inv_on()) return false;
     pthread_mutex_lock(&st_lock);
-    bool o = st_store.log.n_owed != 0;
+    bool o = false;
+    for (int i = 0; i < st_store.log.n_owed; i++) o |= !st_store.log.owed[i].tried;
     pthread_mutex_unlock(&st_lock);
     return o;
 }
@@ -318,6 +320,7 @@ static void dbag_frame(Cpu *c, uint64_t now) {
             return;
         }
         if (trial_on() || framepace_in_event() || reload_guard()) return;  // (TRIALBAG: the copy of before stays; the save's pouch already)
+        if (st_moved) dbag.next_ns = 0, st_moved = false;
         if (now < dbag.next_ns || !local_in_world() || !downed_is_alive() || !sj_restore_checked()) return;
         uint64_t pi = player_info_ptr(), a = pi ? LD64(pi + 0x60) : 0;
         if (!in_guest(a) || (int32_t)LD32(a + 0x848) <= 0) return;
@@ -327,6 +330,7 @@ static void dbag_frame(Cpu *c, uint64_t now) {
         dbag.dn = sinv_dish_read(dbag.dish);
         dbag.rupees_ok = sinv_rupee_now(&dbag.rupees);
         dbag.have = dbag.n >= 0;
+        if (st_enabled()) st_owed_note();
         dback_look(), dback.dn = -1;
         dg_pouch(dbag.item, dbag.n);  // (seamless_diag.inc)
         return;

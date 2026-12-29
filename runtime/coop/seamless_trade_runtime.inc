@@ -7,6 +7,11 @@ static uint64_t st_generation;
 static uint8_t st_written_hash[32];
 static char st_paths[HS_SLOTS][1100];
 static int st_loaded_slot = -1;
+static bool st_none;               // this playthrough never had a ledger (looked once per load, co-op off)
+static bool st_accept;             // `coop trade accept`, or the menu: for the save being played only
+static StLog st_before;            // `accept`: the ledger as we knew it, when the pouch had been put right with it
+static bool st_early;              // opened by a save, before G7 had looked at the loaded one
+static void st_open_profile(bool create);  // (seamless_progress.inc)
 static bool st_enabled(void) {
     return sw_on(SEAMLESS_TRADE);
 }
@@ -21,11 +26,18 @@ void seamless_trade_open(StWrite *w, const char *path) {
             else {
                 w->epoch = st_store.epoch;
                 w->slot = i;
+                st_store.opened = true;
                 uc_sha256_init(&w->hash);
             }
             break;
         }
     }
+    pthread_mutex_unlock(&st_lock);
+}
+
+void seamless_trade_ready(StWrite *w, const uint8_t hash[32]) {
+    pthread_mutex_lock(&st_lock);
+    if (!st_prepare(&st_store, w->epoch, w->slot, hash)) LOG("[seamless] G6: receipt of slot %d not written ahead\n", w->slot);
     pthread_mutex_unlock(&st_lock);
 }
 
@@ -39,7 +51,14 @@ void seamless_trade_closed(StWrite *w, bool ok) {
 
 static void st_game_begin(void) {
     pthread_mutex_lock(&st_lock);
+    // (a save made before the ledger is open, on arrival or without co-op, needs its receipt too)
+    if (st_enabled() && !st_store.stream && !st_store.failed && !st_none) st_open_profile(false);
     if (st_store.log.file) st_begin_save(&st_store, ++st_generation);
+    pthread_mutex_unlock(&st_lock);
+}
+static void st_game_drop(void) {  // the save that was asked wrote nothing
+    pthread_mutex_lock(&st_lock);
+    st_drop(&st_store);
     pthread_mutex_unlock(&st_lock);
 }
 
@@ -58,7 +77,9 @@ static void st_game_finish(int slot) {
 static void st_game_load(int slot) {
     pthread_mutex_lock(&st_lock);
     st_loaded_slot = slot;
+    st_none = st_accept = false;
     st_shutdown(&st_store);
+    st_free(&st_before.ledger);
     pthread_mutex_unlock(&st_lock);
 }
 RT_ON_RESET(seamless_trade_reset) { st_game_load(-1); }

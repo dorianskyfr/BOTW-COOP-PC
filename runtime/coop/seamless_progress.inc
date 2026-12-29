@@ -1024,33 +1024,75 @@ static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_onehit.inc"
 #include "seamless_attempts.inc"
 
-// Seamless G6: open only after G7 has identified the local profile and mode.
+// Seamless G6: whose ledger the save being played belongs to. Also right for a save made before G7 has looked at it, or
+// without co-op: the playthrough's id is read then, never made.
+static bool st_who(StOwner *o, char *journal, size_t cap) {
+    const char *root = sp_session_save_dir();
+    char dir[600], path[640], play[SJ_UID_LEN] = "";
+    int mode = seamless_mode_now();
+    if (!root || !*root) return false;
+    snprintf(dir, sizeof dir, "%s/seamless/%s", root, mode == 1 ? "expert" : "normal");
+    if (splay.mode == mode && !strcmp(splay.dir, dir)) snprintf(play, sizeof play, "%s", splay.id);
+    if (!sj_uid_ok(play)) {
+        snprintf(path, sizeof path, "%s/playthrough.txt", dir);
+        ss_id_read(path, "playthrough", play);
+    }
+    if (!sj_uid_ok(play)) return false;
+    sid_load();
+    if (!sj_uid_ok(sid.uid)) return false;
+    *o = (StOwner){.mode = mode};
+    strcpy(o->uid, sid.uid);
+    strcpy(o->play, play);
+    snprintf(journal, cap, "%s/g6-%s-%s.log", dir, play, sid.uid);
+    return true;
+}
+// (lock held) create: co-op runs and G7 has identified the local profile and mode; else only a ledger that exists.
+static void st_open_profile(bool create) {
+    StStore *s = &st_store;
+    char journal[760];
+    const char *paths[HS_SLOTS];
+    StOwner owner;
+    if (!st_who(&owner, journal, sizeof journal)) {
+        st_none = !create;
+        return;
+    }
+    for (int i = 0; i < HS_SLOTS; i++) {
+        snprintf(st_paths[i], sizeof st_paths[i], "%s/save_0/%d/game_data.sav", sp_session_save_dir(), i);
+        paths[i] = st_paths[i];
+    }
+    struct stat sb;
+    bool missing = stat(journal, &sb) && errno == ENOENT;
+    if (missing && !create) {
+        st_none = true;
+        return;
+    }
+    if (!st_acquire(s, journal, &owner, missing)) st_stop(s);
+    else {
+        st_first_marks(s, paths);
+        if (st_accept) st_trust(s, st_before.ledger.t ? &st_before : NULL);
+        else st_resume_slot(s, st_loaded_slot, st_loaded_slot >= 0 && st_loaded_slot < HS_SLOTS ? st_paths[st_loaded_slot] : NULL);
+    }
+    st_accept = false;
+    st_free(&st_before.ledger);
+    st_in_n = st_ret_n = 0;
+    st_early = !create;
+    LOG("[seamless] G6 profile: %s (%d entries, %d owed)\n",
+        s->failed ? "blocked" : s->frozen ? "awaiting first save" : "verified", s->log.ledger.n, s->log.n_owed);
+}
 static void st_profile_frame(void) {
     if (!st_enabled() || !sj_restore_checked() || !sj_uid_ok(splay.id) || !sj_uid_ok(sid.uid)) return;
     pthread_mutex_lock(&st_lock);
     bool audit = false;
     StStore *s = &st_store;
     if (s->stream && (strcmp(s->log.owner.uid, sid.uid) || strcmp(s->log.owner.play, splay.id) ||
-                      s->log.owner.mode != splay.mode)) st_stop(s);
+                      s->log.owner.mode != splay.mode)) {
+        // (opened by a save before G7 found that this is another playthrough: its own ledger instead)
+        if (!st_early) st_stop(s);
+        else if (!s->epoch) st_shutdown(s);
+    } else st_early = false;
     if (!s->stream && !s->failed && !hsv.kind) {
-        char journal[760];
-        StOwner owner = {.mode = splay.mode};
-        strcpy(owner.uid, sid.uid);
-        strcpy(owner.play, splay.id);
-        snprintf(journal, sizeof journal, "%s/g6-%s-%s.log", splay.dir, splay.id, sid.uid);
-        for (int i = 0; i < HS_SLOTS; i++)
-            snprintf(st_paths[i], sizeof st_paths[i], "%s/save_0/%d/game_data.sav", sp_session_save_dir(), i);
-        struct stat sb;
-        bool create = stat(journal, &sb) && errno == ENOENT;
-        if (!st_acquire(s, journal, &owner, create)) st_stop(s);
-        else if (st_accept) st_trust(s);
-        else st_resume_slot(s, st_loaded_slot, st_loaded_slot >= 0 && st_loaded_slot < HS_SLOTS
-                                                  ? st_paths[st_loaded_slot] : NULL);
-        st_accept = false;
-        st_in_n = st_ret_n = 0;
-        audit = !s->failed;
-        LOG("[seamless] G6 profile: %s (%d entries)\n",
-            s->failed ? "blocked" : s->frozen ? "awaiting first save" : "verified", s->log.ledger.n);
+        st_open_profile(true);
+        audit = s->stream && !s->failed;
     }
     pthread_mutex_unlock(&st_lock);
     if (audit) st_audit_pouch();

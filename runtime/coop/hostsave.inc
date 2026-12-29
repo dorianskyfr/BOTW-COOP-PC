@@ -269,6 +269,7 @@ static void hs_guest_frame(Cpu *c, uint64_t gsm, uint64_t ksm, uint64_t now) {
             LOG("[coop] hostsave: our %s for id %u ended with nothing written: trying again\n", hs_kind_name(hsv.kind), hsv.cur_id);
             hsv.req_kind = hsv.kind, hsv.req_id = hsv.cur_id, hsv.req_step = 0, hsv.retry_ns = now + 1000000000ull;
             hsv.kind = 0, hsv.cur_id = 0;
+            st_game_drop(); // Seamless G6
         }
     } else if (hsv.saving && now - hsv.saving_ns > 30000000000ull) {
         hsv.saving = false;
@@ -430,6 +431,7 @@ static void hs_stuck_watch(Cpu *c, uint64_t gsm, uint64_t ksm, uint32_t st, uint
         *(uint16_t *)(uintptr_t)(gsm + 0x1b68) = (uint16_t)(fl & 0xf87f);
         ST32(gsm + HS_GSM_STATE, 0);
         hsv.kind = 0, hsv.cur_id = 0, hsv.wrote = false, hsv.saving = false;
+        st_game_drop(); // Seamless G6
         busy_ns = 0, said = false;
         LOG("[coop] savestuck: auto-recovered wedged GSM state %u -> 0 (ksm 0, gdt c18 %08x) after %.1f s\n",
             st, gdt_c18, (double)(now - last_change_ns) / 1e9);
@@ -497,7 +499,7 @@ static void hostsave_frame(Cpu *c) {
         } else LOG("[coop] hostsave: %s written to an unknown slot %d\n", hs_kind_name(hsv.kind), slot);
         hsv.kind = 0, hsv.cur_id = 0, hsv.wrote = false;
     }
-    if (hsv.kind && st == 0 && kb == 0 && now - hsv.kind_ns > 30000000000ull) hsv.kind = 0, hsv.cur_id = 0;  // (refused)
+    if (hsv.kind && st == 0 && kb == 0 && now - hsv.kind_ns > 30000000000ull) hsv.kind = 0, hsv.cur_id = 0, st_game_drop();  // (refused)
     if (hsv.stamp_slot >= 0 && now >= hsv.stamp_ns) {
         int s = hsv.stamp_slot;
         hsv.stamp_slot = -1;
@@ -533,8 +535,9 @@ static void hostsave_frame(Cpu *c) {
 
 // Every frame co-op is not running: a SaveProhibition we set is cleared (the player left co-op).
 static void shares_idle(Cpu *c);  // (Seamless, seamless_deathbag.inc)
+static void st_solo_frame(Cpu *c);  // (Seamless G6, seamless_trade_give.inc)
 static void hostsave_idle(Cpu *c) {
-    if (c && code_matches()) shares_idle(c);  // (Seamless)
+    if (c && code_matches()) shares_idle(c), st_solo_frame(c);  // (Seamless)
     if (!hsv.we_set || !c || !code_matches()) return;
     hsv.we_set = false, hsv.req_kind = 0, hsv.saving = false;
     if (gdt_get_bool("SaveProhibition") == 1) hs_prohib_set(c, false);

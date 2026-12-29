@@ -77,7 +77,7 @@ enum {
     R_FIGHT0, R_FIGHT_LAST = R_FIGHT0 + COOP_FIGHT_ROWS - 1,
     R_REPORT,  // (Seamless) a bug report in the diagnostic journal (coop/seamless_diag.inc)
     R_TALK_YES, R_TALK_NO,  // (Seamless) an important conversation waiting for everyone (coop_talk_menu.h)
-    R_TR_ITEM, R_TR_COUNT, R_TR_TO, R_TR_GIVE, R_TR_BACK,
+    R_TR_ITEM, R_TR_COUNT, R_TR_TO, R_TR_GIVE, R_TR_BACK, R_TR_ACCEPT,
     // (HUDCOOP, GitHub #10) the game's HUD size rows, also on the Your player page (one row for setup and lobby)
     R_HUD_SIZE, R_HUD_HEARTS, R_HUD_STAMINA, R_HUD_MINIMAP, R_HUD_DPAD, R_HUD_SENSORS, R_HUD_PROMPTS,
     // (coop-steam, GitHub #29) Online page: Connection (Direct / Steam) and, with Steam, the Steam host to join
@@ -342,6 +342,7 @@ const CoopMenuRow k_rows[] = {
     {R_TR_TO, COOP_PAGE_LOBBY, COOP_ROW_CHOICE, "To", ""},
     {R_TR_GIVE, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Give an item", "It leaves your pouch for good. Close the menu to hand it over."},
     {R_TR_BACK, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Gifts on their way", "Nobody has them yet. Taking them back works while the other player is connected."},
+    {R_TR_ACCEPT, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Gifts are blocked", "This save was made without the mod, or copied: it is not known what was already given. Unblock takes it as it is."},
     {R_REPORT, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Report a bug",
      "Marks this moment in the diagnostic journal, with a few words. Its key marks it without words."},
     {R_TALK_YES, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Dialogue important", ""},
@@ -657,7 +658,7 @@ bool ask(const char *title, const char *initial, int max_len, char *out, int cap
 }  // namespace
 
 // (Seamless, Sprint 7) "Fights in progress": the list read again at most every 250 ms (rows ask several times a frame)
-static bool trade_row(int id) { return id >= R_TR_ITEM && id <= R_TR_BACK; }
+static bool trade_row(int id) { return id >= R_TR_ITEM && id <= R_TR_ACCEPT; }
 static bool trade_equal(const CoopTradeItem &a, const CoopTradeItem &b) {
     return !strcmp(a.item, b.item) && a.type == b.type && a.value == b.value && a.mod == b.mod && a.modval == b.modval;
 }
@@ -762,7 +763,8 @@ extern "C" bool coop_menu_shown(int id) {
     if (id == R_SUB_SPLIT || id == R_SUB_SPLIT_L) return split_menu_available();
     if (id == R_SUB_DISH) return coop_dish_enabled() && g_ndishes > 0;  // (listed when the lobby opened)
     if (id == R_TP_GO) return coop_menu_lobby() && coop_tpbuddy_enabled();
-    if (trade_row(id)) return coop_menu_lobby() && coop_trade_enabled() && (id != R_TR_BACK || coop_trade_waiting() > 0);
+    if (trade_row(id)) return coop_menu_lobby() && coop_trade_enabled() && (id != R_TR_BACK || coop_trade_waiting() > 0) &&
+                              (id != R_TR_ACCEPT || coop_trade_blocked());
     if (fight_row(id)) return coop_menu_lobby() && fight_at(id);
     if (talk_row(id)) return coop_menu_lobby() && coop_talk_pending(nullptr);
     if (split_player_row(id))
@@ -1222,6 +1224,7 @@ extern "C" const char *coop_menu_label(int id, int v) {
     case R_DISH_GIVE: return tr("Give");
     case R_TR_GIVE: return tr("Give");
     case R_TR_BACK: return tr("Take back");
+    case R_TR_ACCEPT: return tr("Unblock");
     case R_TR_ITEM: {
         static char t[128];
         if (v < 0 || v >= g_ntrades) return tr("(none)");
@@ -1644,6 +1647,7 @@ extern "C" int coop_menu_press(int id) {
         return COOP_PRESS_REDRAW;
     }
     case R_TR_BACK: coop_trade_cancel_all(); return COOP_PRESS_REDRAW;
+    case R_TR_ACCEPT: coop_trade_accept(); return COOP_PRESS_REDRAW;
     case R_TP_GO:
         if (!coop_menu_off(id, 0)) coop_tpbuddy_request(-1);
         return COOP_PRESS_REDRAW;
@@ -2139,6 +2143,7 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
                 draw_coop_row(R_TR_GIVE, need_setup);
                 if (g_trade_scroll > 0) g_trade_scroll--, ImGui::SetScrollHereY(1.0f);
                 if (coop_trade_waiting() > 0) draw_coop_row(R_TR_BACK, need_setup);
+                if (coop_trade_blocked()) draw_coop_row(R_TR_ACCEPT, need_setup);
             }
             if (coop_tpbuddy_enabled()) {
                 opt_section("Teleport to partner");
@@ -2311,7 +2316,7 @@ extern "C" int coop_menu_dev_press(const char *which) {
         return coop_menu_press(id);
     }
     // (Seamless G6 test) the gift rows as a player uses them: "trade" says and shows them, "trade=item:<n>",
-    // "trade=count:<n>", "trade=to:<n>" pick a choice, "trade=give" / "trade=back" press the buttons
+    // "trade=count:<n>", "trade=to:<n>" pick a choice, "trade=give" / "trade=back" / "trade=accept" press the buttons
     if (!strncmp(which, "trade", 5)) {
         const char *a = which[5] == '=' ? which + 6 : "";
         int r = COOP_PRESS_REDRAW;
@@ -2321,7 +2326,8 @@ extern "C" int coop_menu_dev_press(const char *which) {
         else if (!strncmp(a, "to:", 3)) coop_menu_set(R_TR_TO, atoi(a + 3));
         else if (!strcmp(a, "give")) r = coop_menu_off(R_TR_GIVE, 0) ? COOP_PRESS_NONE : coop_menu_press(R_TR_GIVE);
         else if (!strcmp(a, "back")) r = coop_menu_press(R_TR_BACK);
-        for (int id = R_TR_ITEM; id <= R_TR_BACK; id++)
+        else if (!strcmp(a, "accept")) r = coop_menu_press(R_TR_ACCEPT);
+        for (int id = R_TR_ITEM; id <= R_TR_ACCEPT; id++)
             if (coop_menu_shown(id))
                 fprintf(stderr, "[coop] menu: gift row %d: %s | %s%s\n", id - R_TR_ITEM, coop_menu_label(id, coop_menu_get(id)),
                         coop_menu_desc(id) ? coop_menu_desc(id) : "", coop_menu_off(id, 0) ? " (off)" : "");

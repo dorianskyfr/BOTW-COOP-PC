@@ -1,30 +1,36 @@
 // Seamless G6: the pouch side of a gift, on the game thread.
 //
-// Giver: INTENT written -> item taken from the pouch -> ESCROW written -> offered every 3 s until the receiver answers.
+// Giver: INTENT written -> item taken from the pouch -> ESCROW written -> the game saves -> offered every 3 s until the
+// receiver answers. Never before that save: a game that stops comes back with the item, and both would have it.
 // Receiver: item put in the pouch -> DELIVERED written -> answered. A repeated offer only gets the same answer again.
 // A game that stops in between loses nothing: the pouch only lasts through a save, and each save carries a receipt of the
 // ledger it covers. On a load, what that save lacks (a gift received after it) or has in excess (an item given after it)
-// is put right here (log.owed).
+// is put right here (log.owed), without co-op too (st_solo_frame). An item to take away that is not there yet stays owed.
 #include "../coop_trade.h"
 
 #define ST_ITEM_MODVAL 0x80  // PouchItem weapon data: the bonus's value, then its kind (WeaponModifier bits)
 #define ST_ITEM_MOD 0x88
 
-static bool st_accept;     // `coop trade accept`
 #define ST_OFFER_NS 3000000000ull
 #define ST_ROOM_NS 5000000000ull
+#define ST_OWED_NS 500000000ull    // what is owed is looked for this often: before the player can do much with it
+#define ST_SAVE_NS 60000000000ull  // between two saves asked for a gift
 static struct {
     CoopTradeItem list[COOP_TRADE_ROWS], want;
     int n, want_count, want_pid;
     bool pending;                 // want is a request
     uint32_t peers;               // players we can give to
     int waiting;
+    bool blocked;                 // the loaded save has no receipt
     char status[160];
 } st_ui;                          // (st_ui_lock) shared with the menu
 static pthread_mutex_t st_ui_lock = PTHREAD_MUTEX_INITIALIZER;
 static int st_dump;               // `coop trade`: write the list to the log at the next scan
 static bool st_cancel;            // ask for every gift still on its way back
-static uint64_t st_next_offer, st_next_scan, st_next_owed, st_next_back;
+static uint64_t st_next_offer, st_next_scan, st_next_owed, st_next_room, st_next_back, st_next_save;
+static bool st_ask_save;          // a gift of ours waits for a save
+static bool st_moved;             // G6 has changed the pouch: the deathbag's copy is taken again at once
+static bool dbag_returning(void); // (seamless_deathbag.inc)
 
 static void st_say(uint64_t now, const char *fmt, ...) {
     char s[160];
@@ -91,21 +97,20 @@ static uint64_t st_entry(uint64_t mgr, const StTrade *t, bool exact, bool *equip
     return best;
 }
 
-// Takes `t` out of the pouch. exact: all of it, unequipped, or nothing. Otherwise what is there of it.
-static bool st_take(Cpu *c, const StTrade *t, bool exact) {
+// Takes `t` out of the pouch. exact: all of it, unequipped, or nothing. Otherwise what is there of it. How many were taken.
+static int32_t st_take(Cpu *c, const StTrade *t, bool exact) {
     uint64_t mgr = LD64(A_POUCH_MGR);
-    bool ok = false;
+    int32_t have = pouch_count_of(t->item), got = 0;
+    if (have <= 0) return 0;
     if (st_stackable(t->type)) {
-        int32_t have = pouch_count_of(t->item);
-        if (have <= 0 || (exact && have < t->count)) return false;
-        int32_t want = have < t->count ? have : t->count, got = sinv_pouch_remove(c, t->item, want);
-        ok = got == want;
-        if (!ok && exact && got > 0) sinv_pouch_add(c, t->item, got, NULL, 0);
+        if (exact && have < t->count) return 0;
+        got = sinv_pouch_remove(c, t->item, have < t->count ? have : t->count);
+        if (exact && got > 0 && got < t->count) sinv_pouch_add(c, t->item, got, NULL, 0), got = 0;
     } else {
         bool eq = false;
         dish_call(c, A_DISH_LOCK, mgr + 0x28, 0);
         uint64_t item = st_entry(mgr, t, exact, &eq);
-        if (item && !eq) dish_recycle(c, mgr, item), ok = true;
+        if (item && !eq) dish_recycle(c, mgr, item), got = 1;
         dish_call(c, A_DISH_UNLOCK, mgr + 0x28, 0);
         uint64_t s = item && eq ? world_safestring(t->item) : 0;
         if (s) {
@@ -114,11 +119,12 @@ static bool st_take(Cpu *c, const StTrade *t, bool exact) {
             c->x[0] = s;
             guest_call(c, A_POUCH_REMOVE_EQUIPPED);
             *c = saved;
-            ok = pouch_count_of(t->item) < before;
+            got = pouch_count_of(t->item) < before;
         }
     }
     sinv_sync_other_baselines(t->item, pouch_count_of(t->item));  // (a gift is neither a drop nor a find to share)
-    return ok;
+    st_moved = true;
+    return got;
 }
 
 // Puts `t` in the pouch with its durability and bonus, or changes nothing.
@@ -154,6 +160,7 @@ static bool st_put(Cpu *c, const StTrade *t) {
         dish_call(c, A_DISH_UNLOCK, mgr + 0x28, 0);
     }
     sinv_sync_other_baselines(t->item, pouch_count_of(t->item));
+    st_moved = true;
     return ok;
 }
 
@@ -171,6 +178,74 @@ static void st_send(const StLog *l, const StTrade *t, int op) {
         if (st_encode(&w, &l->owner, &peer, t, op)) coop_net_send_event_to(pid, COOP_EV_SEAMLESS_TRADE, &w, sizeof w);
         return;
     }
+}
+
+// (lock held) Pays what the loaded save is owed.
+struct StPay { Cpu *c; uint64_t now; bool full; };
+static int32_t st_owed_move(void *ctx, const StOwed *o, const StTrade *t) {
+    struct StPay *p = ctx;
+    if (o->d > 0) {
+        if (o->tried && p->now < st_next_room) return 0;
+        bool ok = st_put(p->c, t);
+        if (ok || !o->tried) LOG("[seamless] G6: loaded save, trade %s: %s x%d put back in the pouch: %s\n", o->tid, t->item, t->count, ok ? "done" : "no room yet");
+        if (ok) return t->count;
+        p->full = true;
+        st_say(p->now, SAY("Fais de la place : %s t'attend.", "Make room: %s is waiting for you."), st_label(t->item));
+        return 0;
+    }
+    int32_t got = st_take(p->c, t, false);
+    if (got || !o->tried) LOG("[seamless] G6: loaded save, trade %s: %s x%d taken out (given after this save): %d now%s\n", o->tid,
+                              t->item, t->count, got, got < t->count ? ", the rest when it is found again" : "");
+    if (got) st_say(p->now, SAY("%s x%d quitte ton sac : déjà donné.", "%s x%d leaves your bag: already given away."), st_label(t->item), (int)got);
+    return got;
+}
+static void st_pay(Cpu *c, uint64_t now) {
+    if (!st_store.log.n_owed) return;
+    struct StPay p = {c, now, false};
+    st_settle(&st_store.log, st_owed_move, &p);
+    if (p.full) st_next_room = now + ST_ROOM_NS;
+}
+
+// The deathbag gives back the pouch of the moment of the death: what was owed then is owed again, not what the loaded save lacked.
+static StOwed st_owed_was[ST_OWED_MAX];
+static int st_owed_was_n = -1;
+static void st_owed_note(void) {  // (with its copy of the pouch)
+    pthread_mutex_lock(&st_lock);
+    const StLog *l = &st_store.log;
+    st_owed_was_n = l->file && !st_store.frozen ? l->n_owed : -1;
+    if (st_owed_was_n > 0) memcpy(st_owed_was, l->owed, (size_t)l->n_owed * sizeof *l->owed);
+    pthread_mutex_unlock(&st_lock);
+}
+static void st_owed_back(void) {  // (the pouch is that copy again)
+    if (!st_enabled()) return;
+    pthread_mutex_lock(&st_lock);
+    if (!st_store.stream && !st_store.failed && !st_none) st_open_profile(false);
+    StLog *l = &st_store.log;
+    if (st_owed_was_n >= 0 && l->file && !st_store.frozen) {
+        l->n_owed = st_owed_was_n;
+        if (l->n_owed) memcpy(l->owed, st_owed_was, (size_t)l->n_owed * sizeof *l->owed);
+    }
+    pthread_mutex_unlock(&st_lock);
+}
+
+// A gift only leaves once a save is without the item: the game is asked for one of its autosaves.
+static void st_save_frame(Cpu *c, uint64_t now) {
+    if (!st_ask_save || now < st_next_save) return;
+    uint64_t gsm = LD64(SV_GSM_PTR), ksm = LD64(SV_KSM_PTR);
+    bool ok = false;
+    if (!hostsave_guest()) {  // (there only the host saves, and its next save is ours too)
+        if (hsv.kind || hs_busy(gsm, ksm)[0]) return;
+        if (gdt_get_bool("SaveProhibition") != 1 && gdt_get_bool("AutoSaveOnOff") != 0) {
+            Cpu saved = *c;
+            c->x[0] = gsm, c->x[1] = 0;
+            guest_call(c, SV_FN_AUTOSAVE);
+            ok = (c->x[0] & 1) != 0;
+            *c = saved;
+        }
+    }
+    LOG("[seamless] G6: autosave for a gift: %s\n", ok ? "started" : "not now");
+    if (!ok) st_say(now, SAY("Le don partira à la prochaine sauvegarde.", "The gift will leave at the next save."));
+    st_next_save = now + ST_SAVE_NS;
 }
 
 // (lock held) a request of the menu or the command
@@ -200,8 +275,9 @@ static void st_give(Cpu *c, uint64_t now, const CoopTradeItem *it, int count, in
         return;
     }
     LOG("[seamless] G6: gave %s x%d value %d bonus %x/%u to player %d, trade %s\n", t.item, t.count, t.value, t.mod, t.modval, pid, t.tid);
-    st_say(now, SAY("Don envoyé à %s : %s.", "Gift sent to %s: %s."), who, st_label(t.item));
-    st_next_offer = 0;
+    st_say(now, SAY("Don pour %s : %s. Il part dès que le jeu a sauvegardé.", "Gift for %s: %s. It leaves once the game has saved."), who, st_label(t.item));
+    st_next_offer = st_next_save = 0;
+    st_ask_save = true;
 }
 
 static void st_give_frame(Cpu *c, uint64_t now) {
@@ -213,30 +289,19 @@ static void st_give_frame(Cpu *c, uint64_t now) {
     StLog *l = &s->log;
     bool ready = l->file && !s->frozen && !s->epoch && !strcmp(l->owner.uid, sid.uid) && !strcmp(l->owner.play, splay.id) &&
                  l->owner.mode == splay.mode;
-    bool shared = shared_prog_on();  // (one common pouch: there is nothing to give)
+    bool shared = shared_inv_on();  // (one common pouch: there is nothing to give)
+    bool bag = pouch && !dbag_returning();  // (after a death the deathbag still changes it)
     CoopTradeItem want;
     int count = 0, pid = -1;
     pthread_mutex_lock(&st_ui_lock);
-    if (st_ui.pending && (!ready || shared || pouch)) want = st_ui.want, count = st_ui.want_count, pid = st_ui.want_pid, st_ui.pending = false;
+    if (st_ui.pending && (!ready || shared || bag)) want = st_ui.want, count = st_ui.want_count, pid = st_ui.want_pid, st_ui.pending = false;
     pthread_mutex_unlock(&st_ui_lock);
     if (pid >= 0 && shared) st_say(now, SAY("L'inventaire est déjà partagé dans cette partie.", "The inventory is already shared in this game."));
-    else if (pid >= 0 && s->failed) st_say(now, SAY("Dons bloqués : cette sauvegarde n'a pas de reçu (coop trade accept).", "Gifts blocked: this save has no receipt (coop trade accept)."));
+    else if (pid >= 0 && s->failed) st_say(now, SAY("Dons bloqués : cette sauvegarde n'a pas de reçu. Débloque-les dans le menu Co-op.", "Gifts blocked: this save has no receipt. Unblock them in the Co-op menu."));
     else if (pid >= 0 && !ready) st_say(now, SAY("Sauvegarde d'abord une fois pour pouvoir donner.", "Save once first to be able to give."));
-    if (ready && !shared && pouch) {
-        // 1. What the loaded save lacks or has in excess.
-        if (l->n_owed && now >= st_next_owed) {
-            StOwed o = l->owed[0];
-            StTrade t = l->ledger.t[st_find(&l->ledger, o.tid)];
-            bool ok = o.d > 0 ? st_put(c, &t) : st_take(c, &t, false);
-            LOG("[seamless] G6: loaded save, trade %s: %s x%d %s: %s\n", o.tid, t.item, t.count, o.d > 0 ? "put back in the pouch"
-                : "taken out (given after this save)", ok ? "done" : o.d > 0 ? "no room yet" : "not in this save");
-            memmove(l->owed, l->owed + 1, (size_t)--l->n_owed * sizeof *l->owed);
-            if (!ok && o.d > 0) {
-                l->owed[l->n_owed++] = o;
-                st_next_owed = now + ST_ROOM_NS;
-                st_say(now, SAY("Fais de la place : %s t'attend.", "Make room: %s is waiting for you."), st_label(t.item));
-            }
-        }
+    // 1. What the loaded save lacks or has in excess (before our own gift: it may be of the same kind).
+    if (ready && !shared && pouch && (now >= st_next_owed || pid >= 0)) st_next_owed = now + ST_OWED_NS, st_pay(c, now);
+    if (ready && !shared && bag) {
         // 2. A gift that never left (the game stopped at that very moment): still in the pouch.
         for (int i = 0; i < l->ledger.n && l->file; i++)
             if (l->ledger.t[i].role == ST_GIVER && l->ledger.t[i].state == ST_INTENT) {
@@ -282,7 +347,7 @@ static void st_give_frame(Cpu *c, uint64_t now) {
         // 5. Our own gift.
         if (pid >= 0) st_give(c, now, &want, count, pid);
     }
-    int waiting = 0;
+    int waiting = 0, unsaved = 0;
     if (ready) {
         bool send = now >= st_next_offer;
         if (send) st_next_offer = now + ST_OFFER_NS;
@@ -290,9 +355,13 @@ static void st_give_frame(Cpu *c, uint64_t now) {
             const StTrade *t = &l->ledger.t[i];
             if (t->role != ST_GIVER || t->state != ST_ESCROW) continue;
             waiting++;
-            if (send) st_send(l, t, st_cancel ? ST_SEND_CANCEL : ST_SEND_OFFER);
+            unsaved += t->end > l->covered;
+            if (!send) continue;
+            if (st_cancel) st_send(l, t, ST_SEND_CANCEL);  // (moves nothing by itself: safe before a save)
+            else if (st_may_offer(l, t)) st_send(l, t, ST_SEND_OFFER);
         }
         if (!waiting) st_cancel = false;
+        if (!unsaved) st_ask_save = false;
     }
     if (now >= st_next_scan) {
         st_next_scan = now + 500000000ull;
@@ -306,9 +375,55 @@ static void st_give_frame(Cpu *c, uint64_t now) {
         st_ui.n = world ? st_scan(mgr, st_ui.list, COOP_TRADE_ROWS) : 0;
         if (world) dish_call(c, A_DISH_UNLOCK, mgr + 0x28, 0);
         if (st_dump) LOG("[seamless] G6 items: %d\n", st_ui.n), st_dump = 0;
-        st_ui.peers = peers, st_ui.waiting = waiting;
+        st_ui.peers = peers, st_ui.waiting = waiting, st_ui.blocked = s->failed;
         pthread_mutex_unlock(&st_ui_lock);
     }
+    pthread_mutex_unlock(&st_lock);
+    if (ready && bag) st_save_frame(c, now);
+}
+
+// Every frame co-op is not running (hostsave.inc hostsave_idle): the saves made alone get their receipts, and what a save
+// loaded alone lacks or has in excess is put right. Nothing is done for a playthrough that never had a ledger.
+static void st_solo_frame(Cpu *c) {
+    static bool seen;
+    static uint64_t next, calm;
+    if (!st_enabled()) return;
+    uint64_t gsm = LD64(SV_GSM_PTR), ksm = LD64(SV_KSM_PTR), now = plat_now_ns();
+    if (!in_guest(gsm) || !in_guest(ksm)) return;
+    uint32_t st = LD32(gsm + HS_GSM_STATE), kb = LD32(ksm + HS_KSM_BUSY), scene = LD32(HS_SCENE_STATE);
+    if (!hsv.have) hsv.have = true, hsv.gsm_st = st, hsv.ksm_st = kb, hsv.scene = scene;
+    // (as hostsave_frame, with its own state: a save can start alone and end with co-op on, or the other way round)
+    if (st != hsv.gsm_st && hsv.gsm_st == 0 && (st == 1 || st == 8) && !hsv.kind) {
+        st_game_begin();
+        hsv.kind = st == 1 ? COOP_HOSTSAVE_MANUAL : COOP_HOSTSAVE_AUTO, hsv.kind_ns = now, hsv.cur_id = 0, hsv.wrote = false;
+    }
+    if (hsv.kind && (kb == 2 || st == 2 || st == 11 || st == 28 || st == 29)) hsv.wrote = true;
+    if (hsv.kind && st == 0 && hsv.gsm_st != 0 && hsv.wrote) {
+        st_game_finish((int)LD32(gsm + HS_GSM_SLOT));
+        hsv.kind = 0, hsv.cur_id = 0, hsv.wrote = false;
+    }
+    if (hsv.kind && st == 0 && kb == 0 && now - hsv.kind_ns > 30000000000ull) hsv.kind = 0, hsv.cur_id = 0, st_game_drop();
+    if (!scene) seen = false;
+    else if (!seen && st == 5) seen = true, st_game_load((int)LD32(gsm + HS_GSM_SLOT));
+    hsv.gsm_st = st, hsv.ksm_st = kb;
+
+    if (now < next) return;
+    next = now + 250000000ull;
+    // (co-op's own watchers do not run: the player's place is read here. AutoSaveOnOff is off in the challenges that put the
+    // pouch aside, seamless_trial.inc)
+    uint64_t pi = player_info_ptr(), mgr = LD64(A_POUCH_MGR);
+    float pos[3] = {0};
+    if (pi) memcpy(pos, (const void *)(uintptr_t)(pi + 0x88), sizeof pos);
+    if (st || kb || scene || !pi || !in_guest(LD64(pi + 0x60)) || fabsf(pos[0]) + fabsf(pos[1]) + fabsf(pos[2]) <= 1 ||
+        !in_guest(mgr) || !in_guest(mgr + 0x44800) || local_paused() || event_running() || framepace_in_event() ||
+        framepace_loading_ui() || dbag_returning() || lw_link_life() <= 0 || gdt_get_bool("SaveProhibition") == 1 ||
+        gdt_get_bool("AutoSaveOnOff") == 0) { calm = 0; return; }
+    if (!calm) calm = now;
+    if (now - calm < 5000000000ull) return;
+    pthread_mutex_lock(&st_lock);
+    StStore *s = &st_store;
+    if (!s->stream && !s->failed && !st_none) st_open_profile(false);
+    if (s->log.file && !s->frozen && !s->epoch) st_pay(c, now);
     pthread_mutex_unlock(&st_lock);
 }
 
@@ -346,6 +461,29 @@ void coop_trade_cancel_all(void) {
     st_cancel = true, st_next_offer = 0;
     pthread_mutex_unlock(&st_lock);
 }
+bool coop_trade_blocked(void) {
+    pthread_mutex_lock(&st_ui_lock);
+    bool b = st_ui.blocked;
+    pthread_mutex_unlock(&st_ui_lock);
+    return b;
+}
+bool coop_trade_accept(void) {
+    pthread_mutex_lock(&st_lock);
+    StStore *s = &st_store;
+    bool blocked = s->failed;
+    if (blocked) {
+        // (blocked by the disk while we played: what we knew then is compared with the ledger once it is open again)
+        st_free(&st_before.ledger);
+        if (s->verified) st_before = s->log, st_before.file = NULL, s->log.ledger = (StLedger){0};
+        st_accept = true;
+        st_shutdown(s);
+    }
+    pthread_mutex_unlock(&st_lock);
+    pthread_mutex_lock(&st_ui_lock);
+    st_ui.blocked = false;
+    pthread_mutex_unlock(&st_ui_lock);
+    return blocked;
+}
 const char *coop_trade_status(void) {
     static char out[160];  // (render thread only)
     pthread_mutex_lock(&st_ui_lock);
@@ -368,11 +506,7 @@ static void st_trade_cmd(int argc, char **argv, ControlReply *r) {
     }
     if (argc == 3 && !strcmp(argv[2], "cancel")) { coop_trade_cancel_all(); control_field_str(r, "state", "queued"); return; }
     if (argc == 3 && !strcmp(argv[2], "accept")) {
-        pthread_mutex_lock(&st_lock);
-        bool blocked = st_store.failed;
-        if (blocked) st_accept = true, st_shutdown(&st_store);
-        pthread_mutex_unlock(&st_lock);
-        control_field_str(r, "state", blocked ? "this save is accepted as it is" : "nothing is blocked");
+        control_field_str(r, "state", coop_trade_accept() ? "this save is accepted as it is" : "nothing is blocked");
         return;
     }
     st_dump = 1;
