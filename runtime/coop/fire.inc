@@ -60,7 +60,7 @@ struct Fire {
 };
 static struct Fire fires[FIRE_MAX];
 static int fire_n;
-static struct { uint32_t hash, area; float pos[3]; bool want, blue; uint8_t tries; uint64_t until_ns, try_ns; } fire_pend[FIRE_PEND];
+static struct { uint32_t hash, area; float pos[3]; bool want, blue, gdt_done; uint8_t tries; uint64_t until_ns, try_ns; } fire_pend[FIRE_PEND];
 static uint64_t fire_area_since;
 enum { FIRE_LIST, FIRE_ON, FIRE_ON_BLUE, FIRE_OFF, FIRE_HELD_ON, FIRE_HELD_OFF, FIRE_HELD_BLUE, FIRE_HELD_STATUS };
 static struct { volatile int pending; int mode; uint32_t hash; } fire_dev;
@@ -168,6 +168,17 @@ static void fire_pending_frame(Cpu *c, uint32_t here, uint64_t now) {
             continue;
         }
         if (fire_pend[k].area != here) continue;
+        // (Savage Wind 0.7.9, #203, FIRELANTERN) A Hateno lantern lit far from us: the game keeps it as a flag of its save, set
+        // here at once, so it burns when we come there. (Free co-op: each their own story, only what is lit near us.)
+        if (fire_pend[k].want && fire_pend[k].blue && fire_pend[k].hash && !fire_pend[k].gdt_done) {
+            fire_pend[k].gdt_done = true;
+            static int fl_c = -1;
+            char flag[80];
+            snprintf(flag, sizeof flag, "MainField_TwnObj_AncientCandlePoleRoofOff_A_01_%u", fire_pend[k].hash);
+            if (sw_on_c(FIRELANTERN, &fl_c) && !ownstory_on() && gdt_get_bool(flag) == 0)
+                LOG("[coop] fire: lantern %u: its flag %s here (FIRELANTERN)\n", fire_pend[k].hash,
+                    gdt_set_bool(c, flag, true) ? "on" : "could NOT be set");
+        }
         struct Fire *f = fire_match(fire_pend[k].hash, fire_pend[k].pos);
         if (!f) continue;
         bool cur = fire_burning(fire_chem(c, f->actor));
@@ -460,7 +471,7 @@ static void fire_want(uint32_t hash, uint32_t area, const float pos[3], bool on,
             if (fire_pend[i].until_ns < fire_pend[k].until_ns) k = i;
     }
     fire_pend[k].hash = hash, fire_pend[k].area = area, fire_pend[k].want = on, fire_pend[k].tries = 0;
-    fire_pend[k].blue = on && blue;
+    fire_pend[k].blue = on && blue, fire_pend[k].gdt_done = false;
     memcpy(fire_pend[k].pos, pos, 12);
     fire_pend[k].try_ns = 0, fire_pend[k].until_ns = now + (hash ? FIRE_WAIT_NS : FIRE_WAIT_RT_NS);
 }

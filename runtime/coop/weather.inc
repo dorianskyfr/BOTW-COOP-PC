@@ -369,6 +369,93 @@ static void environment_publish(Cpu *c, CoopState *s) {
     s->weather = weather_published = type + 1;
 }
 
+// (Seamless, REGIONSKY) The weather by climate (seamless_sky.h). Each player tells what their game shows, with event 214: on a
+// change and every five seconds. It cannot be in the state packet: only the host's has a weather.
+// SAVAGEWIND_COOP_REGIONSKY=0: the host's weather near the host, as Savage Wind does (WEATHERNEAR).
+#include "seamless_sky.h"
+#define COOP_EV_SEAMLESS_SKY 214
+#define SKY_SEND_NS 5000000000ull
+#define SKY_OLD_NS 16000000000ull
+static struct { SkyWire w; uint64_t at_ns, session; } sky_of[SKY_PLAYERS];
+static bool regionsky_on(void) {
+    static int on = -1;
+    return sw_on_c(REGIONSKY, &on);
+}
+static void sky_ev(const uint8_t *data, int len, int origin) {
+    SkyWire w;
+    if (len != (int)sizeof w || origin < 0 || origin >= SKY_PLAYERS) return;
+    memcpy(&w, data, sizeof w);
+    if (!sky_wire_ok(&w, sizeof w, COOP_WEATHER_TYPES)) return;
+    sky_of[origin].w = w, sky_of[origin].at_ns = plat_now_ns(), sky_of[origin].session = coop_net_player_session(origin);
+}
+static uint8_t sky_shown(Cpu *c, uint64_t wm) {  // the game's weather now, type + 1
+    Cpu saved = *c;
+    c->x[0] = wm;
+    guest_call(c, A_WORLD_WEATHER);
+    uint8_t type = (uint8_t)c->x[0];
+    *c = saved;
+    return type < COOP_WEATHER_TYPES ? type + 1 : 0;
+}
+static void sky_frame(Cpu *c) {
+    static uint64_t sent_ns;
+    static SkyWire sent;
+    static int leader = -1;
+    static uint8_t applied, source;
+    uint64_t now = plat_now_ns(), wm = coop_world_mgr();
+    int me = coop_net_my_id(), was = leader;
+    if (me < 0 || me >= SKY_PLAYERS) return;
+    bool demo = wm && LD8(wm + WORLD_WEATHER_DEMO), out = wm && local_in_world() && weather_overworld();
+    if (demo && out) return;  // (a scene owns the sky; what we last told holds a while)
+    SkyPlayer p[SKY_PLAYERS] = {0};
+    uint32_t players = coop_net_players(2.0);
+    uint64_t info = player_info_ptr();
+    bool near = false;
+    int lead = -1;
+    if (out && in_guest(info + 0x94)) {
+        char area[96];
+        uint32_t here = local_area(area, sizeof area);
+        p[me].here = true, p[me].climate = (uint8_t)LD32(wm + WORLD_CLIMATE);
+        memcpy(p[me].pos, (const void *)(uintptr_t)(info + 0x88), 12);
+        for (int i = 0; i < me; i++) {
+            CoopState s;
+            double age;
+            if (!(players & (1u << i)) || now - sky_of[i].at_ns > SKY_OLD_NS || !sky_of[i].at_ns ||
+                sky_of[i].session != coop_net_player_session(i)) continue;
+            coop_net_view(i);
+            bool ok = coop_net_get_remote(&s, &age) && age < 2.0;
+            coop_net_view(-1);
+            if (!ok || !(s.flags & COOP_FLAG_IN_WORLD) || s.area != here) continue;
+            p[i].here = true, p[i].weather = sky_of[i].w.weather, p[i].climate = sky_of[i].w.climate;
+            p[i].flags = sky_of[i].w.flags;
+            memcpy(p[i].pos, s.pos, 12);
+        }
+        if (!g_settings.weather) lead = sky_leader(p, me, was, &near);  // (a weather chosen in the options: that one)
+    }
+    SkyWire w = {.ver = SKY_VER, .climate = p[me].climate};
+    if (lead >= 0) {
+        uint8_t want = weather_for_local_temperature(c, wm, p[lead].weather - 1) + 1;
+        static int blend_c = -1;
+        bool ease = was >= 0 && sw_on_c(WEATHERBLEND, &blend_c);  // (eased as the game does; at once when we begin)
+        *(volatile uint8_t *)(uintptr_t)(wm + WORLD_WEATHER_TYPE) = want - 1;
+        *(volatile uint8_t *)(uintptr_t)(wm + WORLD_WEATHER_BLEND) = ease ? 1 : 0;
+        ST32(wm + WORLD_WEATHER_TIMER, 4);  // (short: the region's own weather is back when we stop)
+        if (lead != was || want != applied || p[lead].weather != source)
+            LOG("[seamless] sky: weather %u as player %d's %u (%s, climate %u)\n", want - 1, lead, p[lead].weather - 1,
+                near ? "close by" : "same climate", p[me].climate);
+        applied = want, source = p[lead].weather;
+        w.weather = source;
+        if (near && p[lead].climate != p[me].climate) w.flags = SKY_BORROWED;
+    } else if (out) {
+        if (was >= 0) LOG("[seamless] sky: our own weather again (climate %u)\n", p[me].climate);
+        w.weather = sky_shown(c, wm);
+    }
+    leader = lead;
+    if (memcmp(&w, &sent, sizeof w) ? now - sent_ns > 500000000ull : now - sent_ns > SKY_SEND_NS) {
+        if (players && coop_net_send_event(COOP_EV_SEAMLESS_SKY, &w, sizeof w)) sent = w;
+        sent_ns = now;
+    }
+}
+
 static void coop_weather_frame(Cpu *c) {
     static int wetlog_c = -1;
     if (wetlog_c < 0) wetlog_c = sw_num(WETLOG, 0) == 1;
@@ -393,7 +480,9 @@ static void coop_weather_frame(Cpu *c) {
         }
     }
     if (!sw_on_c(WEATHER, &weather_on_c)) return;
-    if (coop_net_is_host()) { weather_hold_frame(c); return; }
+    if (coop_net_is_host()) weather_hold_frame(c);
+    if (regionsky_on()) { sky_frame(c); return; }  // (Seamless)
+    if (coop_net_is_host()) return;
     uint64_t wm = coop_world_mgr();
     CoopState host;
     double age;

@@ -83,7 +83,18 @@ static int seamless_shrine_flag(const char *f, int *num) {
     int kind = sw_shrine_flag(f, num);
     return kind && sw_on_c(SHRINESHARE, &on) && seamless_prog_on() && !shared_prog_on() && !shared_inv_on() && !ownstory_on() ? kind : 0;
 }
+// (PASSAGES) A wall broken, ice melted, a blue lantern lit: for every player, at any distance, and for who is away.
+#include "seamless_passage.h"
+static bool passages_on(void);  // (seamless_passage.inc)
+static bool passage_want(const char *flag);
+static void passage_frame(Cpu *c, uint64_t now);
+static void pass_ev(const uint8_t *data, int len, int origin);
+static bool seamless_passage_flag(const char *f) {
+    int kind = pass_flag(f, NULL, NULL);
+    return (kind == PASS_KEEP || kind == PASS_LAMP) && seamless_prog_on() && passages_on();
+}
 static bool seamless_story_flag(const char *f) {
+    if (seamless_passage_flag(f)) return true;
     if (seamless_world_flag(f) || seamless_shrine_flag(f, NULL)) return true;
     if (seamless_flag_own(f)) return false;  // (an old journal's entry: each game keeps its own)
     return far_quest_flag(f) || !strncmp(f, "Clear_Remains", 13) || own_tower_flag(f) ||
@@ -392,6 +403,14 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     }
     if (type == 207) {  // (COOP_EV_SEAMLESS_WALLS: the walls broken in the sender's shrine)
         walls_ev(data, len);
+        return true;
+    }
+    if (type == 214) {  // (COOP_EV_SEAMLESS_SKY: the weather and the climate where the sender is; weather.inc)
+        sky_ev(data, len, origin);
+        return true;
+    }
+    if (type == 215) {  // (COOP_EV_SEAMLESS_PASSAGE: a malice eye the sender destroyed)
+        pass_ev(data, len, origin);
         return true;
     }
     if (type == 208) {  // (COOP_EV_SEAMLESS_FEET: Naboris's feet in the sender's assault)
@@ -710,6 +729,12 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                 sj_record_who(SJ_KIND_FLAG, p->e.flag, NULL, 0, p->origin, p->who);
                 seamless_ending_owed(p->catchup ? "a partner won while we were away" : "a partner won far from us");
             }
+        } else if (seamless_passage_flag(p->e.flag)) {  // (done by seamless_passage.inc, the thing first)
+            if (gdt_get_bool(p->e.flag) == 0) {
+                remove = passage_want(p->e.flag);
+                if (remove) LOG("[seamless] passage: %s from player %d%s\n", p->e.flag, p->origin, p->restore ? " (our journal)" : "");
+            }
+            if (remove) sj_record_who(SJ_KIND_FLAG, p->e.flag, NULL, 0, p->origin, p->who);
         } else {
             int v = gdt_get_bool(p->e.flag);
             if (v == 0) {
@@ -1035,6 +1060,7 @@ static void seamless_frame(Cpu *c) {
         sj_restore_frame(now);
         dbag_frame(c, now);
         walls_frame(c, now);
+    passage_frame(c, now);
         feet_frame(c, now);
         orbs_frame(now);
         pieces_frame(c, now);
@@ -1050,6 +1076,7 @@ static void seamless_frame(Cpu *c) {
     dbag_frame(c, now);
     sl_frame(c, now);
     walls_frame(c, now);
+    passage_frame(c, now);
     feet_frame(c, now);
     orbs_frame(now);
     pieces_frame(c, now);
