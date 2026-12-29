@@ -181,13 +181,17 @@ static void st_send(const StLog *l, const StTrade *t, int op) {
     }
 }
 
+static int sg_n;
+static bool sg_other(Cpu *c, const StTrade *t);  // (seamless_ground.inc)
+static void sg_shared(StLog *l);
 // (lock held) Pays what the loaded save is owed.
 struct StPay { Cpu *c; uint64_t now; bool full; };
 static int32_t st_owed_move(void *ctx, const StOwed *o, const StTrade *t) {
     struct StPay *p = ctx;
     if (st_ground(t)) {
         int what = sg_settle(t, o->d, pouch_count_of(t->item));
-        if (what == SG_WAIT) return 0;
+        if (what == SG_WAIT) return time(NULL) - t->time < SG_OLD_S ? 0 : t->count;  // (nobody took it for weeks)
+        if (what == SG_MOVE && o->d < 0 && sg_other(p->c, t)) what = SG_WAIVE;
         if (what == SG_WAIVE) {
             LOG("[seamless] ground: loaded save, %s (id %08x): nothing to %s\n", t->item, sg_drop_of(t->tid), o->d > 0 ? "put back" : "take out");
             return t->count;
@@ -318,6 +322,8 @@ static void st_give_frame(Cpu *c, uint64_t now) {
     // 1. What the loaded save lacks or has in excess (before our own gift: it may be of the same kind).
     static uint64_t saving_ns;  // (what is noted while a save is written, or right after, may be in it or not)
     if (s->epoch) saving_ns = now;
+    if (s->failed) sg_n = 0;  // (what it says would go in the ledger of a later load)
+    if (ready && shared && l->n_owed) sg_shared(l);
     if (ready && !shared) sg_frame(s, saving_ns && now - saving_ns < 3000000000ull);
     if (ready && !shared && pouch && (now >= st_next_owed || pid >= 0)) st_next_owed = now + ST_OWED_NS, st_pay(c, now);
     if (ready && !shared && bag) {

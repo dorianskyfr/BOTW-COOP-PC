@@ -2,7 +2,7 @@
 // BOTW Seamless Coop, DROPLEDGER: what is dropped here and picked up there, in the G6 ledger (rules: seamless_ground.h).
 // The drops' code (drops.inc) only notes what happens; it is written from st_give_frame, in order, once the ledger is open and no
 // save is running. SAVAGEWIND_COOP_DROPLEDGER=0: off.
-static struct { uint8_t op; uint32_t id, gen, kind; int32_t left, life, val; char name[ST_ITEM_LEN]; } sg_q[128];
+static struct { uint8_t op; uint32_t id, gen, kind, play; int32_t left, life, val; char name[ST_ITEM_LEN]; } sg_q[128];
 static int sg_n;
 static int sg_type(const char *s) {
     if (!strncmp(s, "Weapon_Bow_", 11)) return 1;
@@ -12,11 +12,13 @@ static int sg_type(const char *s) {
 }
 static void sg_note(int op, uint32_t id, const char *name, int32_t left, int32_t life, uint32_t kind, int32_t val) {
     if (!sg_on() || !id || shared_inv_on() || !coop_net_on()) return;
+    if (trial_on() && (op == SG_DROP || op == SG_GOT)) return;  // (the pouch of a trial is not the one the saves have)
     if (sg_n == (int)(sizeof sg_q / sizeof *sg_q)) {
         LOG("[seamless] ground: too many at once: %s (id %08x) not noted\n", sg_q[0].name, sg_q[0].id);
         memmove(sg_q, sg_q + 1, (size_t)--sg_n * sizeof *sg_q);
     }
     sg_q[sg_n].op = (uint8_t)op, sg_q[sg_n].id = id, sg_q[sg_n].gen = st_load_gen, sg_q[sg_n].kind = kind;
+    sg_q[sg_n].play = crc_of(splay.id);
     sg_q[sg_n].left = left, sg_q[sg_n].life = life, sg_q[sg_n].val = val;
     snprintf(sg_q[sg_n++].name, sizeof sg_q[0].name, "%s", name);
     dbag_soon();  // (dying right after: the copy of the pouch is without it, or with it)
@@ -50,11 +52,33 @@ static void sg_to(StStore *s, int k, int state, int64_t t0) {
     LOG("[seamless] ground: %s (id %08x) %s%s\n", t.item, sg_drop_of(t.tid),
         (state == ST_DELIVERED) == (t.role == ST_GIVER) ? "is another player's now" : "is ours again", rc == 1 ? "" : " (NOT written)");
 }
+// (lock held) The oldest copy of a weapon is never more worn than the one that was dropped: a more worn one is another one.
+static bool sg_other(Cpu *c, const StTrade *t) {
+    if (st_stackable(t->type)) return false;
+    uint64_t mgr = LD64(A_POUCH_MGR);
+    StTrade e;
+    bool eq = false;
+    dish_call(c, A_DISH_LOCK, mgr + 0x28, 0);
+    uint64_t item = st_entry(mgr, t, false, &eq);
+    bool other = !item || (st_read(item, &e, NULL) && e.value < t->value);
+    dish_call(c, A_DISH_UNLOCK, mgr + 0x28, 0);
+    return other;
+}
+// One pouch for all: what a save has of it comes from the partners, nothing is owed.
+static void sg_shared(StLog *l) {
+    int w = 0;
+    for (int i = 0; i < l->n_owed; i++) {
+        int k = st_find(&l->ledger, l->owed[i].tid);
+        if (k < 0 || !st_ground(&l->ledger.t[k])) l->owed[w++] = l->owed[i];
+    }
+    l->n_owed = w;
+}
 // (lock held; the ledger is open and nothing is being saved)
 static void sg_frame(StStore *s, bool saved_now) {
     int64_t t0 = time(NULL);
     int k = 0;
     for (; k < sg_n && s->log.file; k++) {
+        if (sg_q[k].play != crc_of(s->log.owner.play)) continue;  // (noted in another playthrough)
         int g = sg_find(&s->log.ledger, ST_GIVER, sg_q[k].id, t0), r = sg_find(&s->log.ledger, ST_RECEIVER, sg_q[k].id, t0);
         switch (sg_q[k].op) {
             case SG_DROP: if (g < 0) sg_new(s, k, ST_GIVER, saved_now, t0); break;

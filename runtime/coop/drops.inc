@@ -284,7 +284,7 @@ static bool droprace_on(void) {
     if (on < 0) on = sw_on(DROPRACE);
     return on;
 }
-static struct { uint32_t id; char name[COOP_DROP_NAME]; int32_t base; uint64_t until_ns; bool give; int32_t owed; } drop_race[16];  // (owed: known to be ours to give back, once no menu is open)
+static struct { uint32_t id; char name[COOP_DROP_NAME]; int32_t base; uint64_t until_ns; bool give; int32_t owed; int32_t life; struct WBonus wb; } drop_race[16];  // (owed: known to be ours to give back, once no menu is open)
 static int drop_race_n;
 // dev (a two-game test): SAVAGEWIND_COOP_DROPGONE_DELAY_MS=<ms> holds every received DROP_GONE that long, so two
 // pick-ups "at the same moment" can be staged with real input.
@@ -1051,6 +1051,7 @@ static void drop_race_add(const struct Drop *d, int32_t base, bool give, uint64_
     if (drop_race_n == 16) drop_race[0] = drop_race[--drop_race_n];
     drop_race[drop_race_n].id = d->id, drop_race[drop_race_n].base = base, drop_race[drop_race_n].give = give;
     drop_race[drop_race_n].until_ns = now + DROP_RACE_NS, drop_race[drop_race_n].owed = 0;
+    drop_race[drop_race_n].life = d->life, drop_race[drop_race_n].wb = d->wb_want;  // (Seamless, DROPLEDGER)
     snprintf(drop_race[drop_race_n].name, sizeof drop_race[0].name, "%s", d->name);
     drop_race_n++;
 }
@@ -1105,7 +1106,7 @@ static void drops_race_frame(Cpu *c, uint64_t now, bool paused) {
             snprintf(tmp.name, sizeof tmp.name, "%s", drop_race[i].name);
             LOG("[coop] drops: %s (id %08x) picked up in both games at once: we keep it\n", tmp.name, tmp.id);
             drop_gone_send(&tmp, COOP_DROP_PICKED);
-            sg_note(SG_GOT, tmp.id, tmp.name, pouch_count_of(tmp.name), 0, 0, 0);  // (Seamless)
+            sg_note(SG_GOT, tmp.id, tmp.name, pouch_count_of(tmp.name), drop_race[i].life, drop_race[i].wb.kind, drop_race[i].wb.value);  // (Seamless)
             drop_picked_note(tmp.name, tmp.id, rose, now);  // (Seamless: a third player's pick-up may still come)
         }
         drop_race[i--] = drop_race[--drop_race_n];
@@ -1163,7 +1164,9 @@ static void drops_ev(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         }
         if (g.reason == COOP_DROP_PICKED) {  // (Seamless, DROPLEDGER)
             struct Drop *o = drop_by_id(g.id);
-            if (o && o->ours && !o->confirmed) sg_drop(o, SG_DROP, 1);
+            int32_t out = 0;  // (the menu is still open: the pouch counts all those lying there)
+            for (int k = 0; o && k < drop_n; k++) out += drops[k].ours && !drops[k].confirmed && !strcmp(drops[k].name, o->name);
+            if (o && o->ours && !o->confirmed) sg_drop(o, SG_DROP, out);
             sg_note(SG_TAKEN, g.id, "", 0, 0, 0, 0);
         }
         if (g.reason == COOP_DROP_PICKED && !drop_race_ours())  // (Seamless: a third player took it too while we watch our pouch)
