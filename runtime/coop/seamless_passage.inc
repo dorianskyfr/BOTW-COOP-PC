@@ -15,10 +15,10 @@
 #define PASS_SCAN_NS 1000000000ull
 #define PASS_FORGET_NS 10000000000ull
 static struct PassAct {
-    uint64_t actor, unit, seen_ns;
+    uint64_t actor, unit, seen_ns, first_ns;
     uint32_t unit_id, hash, crc, at;
     int kind;
-    bool off, theirs, told;  // off: seen not done yet; theirs: done here for a partner; told: recorded or sent
+    bool off, theirs, told, lit;  // off: seen not done yet; theirs: done here for a partner; told: recorded or sent
     char flag[PASS_FLAG_LEN];
     float pos[3];
 } pass_act[PASS_ACTS];
@@ -51,7 +51,7 @@ static void pass_found(Cpu *c, uint64_t a, const char *name, void *ctx) {
     if (pass_act_n == PASS_ACTS) return;
     struct PassAct *p = &pass_act[pass_act_n];
     memset(p, 0, sizeof *p);
-    p->actor = a, p->unit = LD64(a + PROC_UNIT), p->unit_id = uid, p->hash = actor_hash(c, a), p->seen_ns = f->now;
+    p->actor = a, p->unit = LD64(a + PROC_UNIT), p->unit_id = uid, p->hash = actor_hash(c, a), p->seen_ns = p->first_ns = f->now;
     p->kind = pass_name(name);
     if (!pass_flag_make(p->flag, sizeof p->flag, f->map, name, p->hash) || !pass_alive(p)) return;
     p->crc = crc_of(p->flag);
@@ -97,9 +97,15 @@ static void pass_send(const char *flag) {
     coop_net_send_event(COOP_EV_SEAMLESS_PASSAGE, &w, sizeof w);
 }
 // Ours: what turned on here goes to the others.
-static void pass_watch(void) {
+static void pass_watch(Cpu *c, uint64_t now) {
     for (int i = 0; i < pass_act_n; i++) {
         struct PassAct *p = &pass_act[i];
+        // (seen 2026-12-29: the flag alone, set for a partner's lantern, did not light it when it was made: lit once, 3 s after)
+        if (p->kind == PASS_LAMP && !p->lit && now - p->first_ns > 3000000000ull && pass_alive(p)) {
+            p->lit = true;
+            if (gdt_get_bool_at(&p->at, p->crc, p->flag) == 1 && !fire_burning(fire_chem(c, p->actor)))
+                fire_want(p->hash, pass_area, p->pos, true, true);
+        }
         if (p->told) continue;
         int v = gdt_get_bool_at(&p->at, p->crc, p->flag);
         if (v < 0) { p->told = true; continue; }  // (no such flag: a thing the game does not remember)
@@ -124,6 +130,9 @@ static bool pass_do(Cpu *c, struct PassWant *w, const char *map, const float me[
     struct PassAct *a = map && !strcmp(map, wm) ? pass_loaded(w->hash, w->flag) : NULL;
     int v = gdt_get_bool(w->flag);
     if (v < 0) return true;
+    // (seen 2026-12-29, the maze of the far north: with its flag on, a destroyed eye is made again at the next load without its
+    // malice, asleep, as in the game alone: nothing to do)
+    if (v && w->kind == PASS_EYE) return true;
     if (a) a->theirs = true;
     if (a && w->kind == PASS_LAMP) fire_want(w->hash, pass_area, a->pos, true, true);
     if (a && w->kind != PASS_LAMP) {
@@ -189,7 +198,7 @@ static void passage_frame(Cpu *c, uint64_t now) {
     const char *map = pass_map(an);
     float me[3];
     if (!map || !player_pos(me)) { if (!pass_want_n || now < scan_ns) return; }
-    else pass_watch();
+    else pass_watch(c, now);
     if (now < scan_ns) return;
     bool first = !scan_ns;
     scan_ns = now + PASS_SCAN_NS;
