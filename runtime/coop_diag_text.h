@@ -17,8 +17,9 @@ static const DgRow dg_rows[] = {
     // rewards and things
     {DG_WARN, "reward", "[coop] drops: picked up in both games at once: gave our %w ", "\"op\":\"twice\",\"src\":\"drop\",\"item\":$1,\"count\":1"},
     {DG_INFO, "reward", "[coop] drops: %w (id %w) picked up in both games at once: we keep it", "\"op\":\"have\",\"src\":\"drop\",\"item\":$1,\"count\":1,\"tx\":$2"},
-    {DG_INFO, "item", "[coop] drops: picked up %w: pouch %n -> %n", "\"op\":\"add\",\"item\":$1,\"count\":1,\"src\":\"drop\""},
-    {DG_INFO, "item", "[coop] drops: we dropped %w (%*, id %w)", "\"op\":\"remove\",\"item\":$1,\"count\":1,\"src\":\"drop\",\"tx\":$3"},
+    // (what enters and leaves the pouch is said once, from the pouch itself: coop/seamless_diag.inc; these say why)
+    {DG_DEBUG, "item", "[coop] drops: picked up %w: pouch %n -> %n", "\"op\":\"add\",\"item\":$1,\"count\":1,\"src\":\"drop\""},
+    {DG_INFO, "object", "[coop] drops: we dropped %w (%*, id %w)", "\"op\":\"create\",\"name\":$1,\"tx\":$3,\"why\":\"we dropped it\""},
     {DG_INFO, "object", "[coop] drops: the other player dropped %w (id %w,%*: made here", "\"op\":\"create\",\"name\":$1,\"tx\":$2,\"why\":\"dropped\""},
     {DG_INFO, "physfix", "[coop] drops: the shared %w (id %w) moved %n m (", "\"name\":$1,\"d\":#3,\"why\":\"lies there\""},
     {DG_INFO, "reward", "[coop] share from the other player: got rupees x%n", "\"op\":\"give\",\"src\":\"share\",\"item\":\"rupees\",\"count\":#1"},
@@ -31,8 +32,8 @@ static const DgRow dg_rows[] = {
     {DG_INFO, "reward", "[seamless] step %w from player %n waits", "\"op\":\"wait\",\"src\":\"step\",\"tx\":$1,\"p\":#2"},
     {DG_WARN, "reward", "[seamless] %n taken by two at once: our %w x%n put back", "\"op\":\"twice\",\"src\":\"chest\",\"tx\":$1,\"item\":$2,\"count\":#3"},
     {DG_ERROR, "reward", "[seamless] deathbag: dish %w (effect %n) could not be given back", "\"op\":\"lost\",\"src\":\"restore\",\"item\":$1,\"count\":1"},
-    {DG_INFO, "item", "[seamless] deathbag: %w x%n got since the save: back", "\"op\":\"add\",\"item\":$1,\"count\":#2,\"src\":\"restore\""},
-    {DG_INFO, "item", "[seamless] deathbag: %w x%n used since the save: taken", "\"op\":\"remove\",\"item\":$1,\"count\":#2,\"src\":\"restore\""},
+    {DG_DEBUG, "item", "[seamless] deathbag: %w x%n got since the save: back", "\"op\":\"add\",\"item\":$1,\"count\":#2,\"src\":\"restore\""},
+    {DG_DEBUG, "item", "[seamless] deathbag: %w x%n used since the save: taken", "\"op\":\"remove\",\"item\":$1,\"count\":#2,\"src\":\"restore\""},
     {DG_DEBUG, "progress", "[seamless] journal: %w (ours", "\"flag\":$1,\"p\":#m"},
     // deaths and loads
     {DG_INFO, "death", "[coop] revive: our player died", "\"p\":#m"},

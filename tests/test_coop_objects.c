@@ -842,6 +842,39 @@ static void test_moving_socket_seating_dungeon061(void) {
     puts("PASS: test_moving_socket_seating_dungeon061");
 }
 
+// (Seamless) A chest in a river that stops drifting in the owner's game for a moment: our copy, let go, is rocked by the
+// water. That is not our player moving it.
+static void test_rocked_chest_stays_theirs(void) {
+    Cpu c;
+    memset(&c, 0, sizeof c);
+    float me[3] = {4, 7, 2}, partner[3] = {-4, 7, 2};
+    reset_env("MainField", false, me, partner);
+    float p0[3] = {0, 4.1f, 2.1f};
+    struct FakeActor *chest = make_actor("TBox_Field_Wood", 2056288946u, p0, true, 0, false, 0);
+    tick(&c, 100000000ull);
+    tick(&c, 3500000000ull);
+    fake_have_ro = true;
+    memset(&fake_ro, 0, sizeof fake_ro);
+    fake_ro.hash = 2056288946u; fake_ro.gen = 1; fake_ro.flags = COOP_OBJ_OWNED; fake_ro.pid = 0;
+    memcpy(fake_ro.pos, p0, 12); fake_ro.rot[3] = 1.0f;
+    fake_ro.vel[0] = 0.25f;
+    fake_ro_age = 0.04;
+    for (int i = 0; i < 6; i++) tick(&c, 500000000ull);
+    assert(objs[0].owner == 2 && objs[0].river_held);
+    fake_ro.vel[0] = 0;  // it lies still there
+    for (int i = 0; i < 10; i++) tick(&c, 500000000ull);
+    assert(objs[0].owner == 2 && !objs[0].river_held && objs[0].matched);
+    float p1[3] = {objs[0].rest[0] + 0.3f, objs[0].rest[1], objs[0].rest[2]};
+    move_actor_pos(chest, p1);
+    tick(&c, 100000000ull);
+    assert(objs[0].owner == 2);  // rocked: still theirs
+    float p2[3] = {objs[0].rest[0] + 1.4f, objs[0].rest[1], objs[0].rest[2]};
+    objs[0].matched = true;
+    move_actor_pos(chest, p2);
+    tick(&c, 100000000ull);
+    assert(objs[0].owner == 1);  // carried off for good: ours
+    puts("PASS: test_rocked_chest_stays_theirs");
+}
 static void test_hostauth_floating_chest_no_pingpong_and_guest_can_interact(void) {
     Cpu c;
     memset(&c, 0, sizeof c);
@@ -973,6 +1006,7 @@ int main(void) {
     test_creeping_barrel_claimed_from_afar("CDungeon/Dungeon005");
     test_moving_socket_seating_dungeon061();
     test_hostauth_floating_chest_no_pingpong_and_guest_can_interact();
+    test_rocked_chest_stays_theirs();
     test_shrine_chained_steered_by_velocity();
     test_magnesis_takes_over();
     puts("ALL OBJECTS TESTS PASSED");

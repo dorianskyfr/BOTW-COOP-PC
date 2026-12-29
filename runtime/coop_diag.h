@@ -23,7 +23,7 @@ void coop_diag_path(char *to, size_t cap);       // "direct", "relay", "lan", "m
 bool coop_diag_on(void);
 // members: JSON members after the common ones ("" for none), with their values made by coop_diag_q.
 void coop_diag_ev(int level, const char *kind, const char *members, ...) __attribute__((format(printf, 3, 4)));
-const char *coop_diag_q(const char *s);          // s as a JSON string, cut to 120 bytes (8 buffers in turn per thread)
+const char *coop_diag_q(const char *s);          // s as a JSON string, cut to 200 bytes (8 buffers in turn per thread)
 void coop_diag_perf(int *cpu, int *mem, int *gpu);  // the newest figures of the log's [perf] lines (-1: none)
 void coop_bug_report(const char *text);  // the player's own report (coop/seamless_diag.inc); text: NULL or their words
 #ifdef __cplusplus

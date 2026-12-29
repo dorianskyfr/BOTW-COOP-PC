@@ -594,6 +594,8 @@ func TestScrub(t *testing.T) {
 		"open /home/jdoe/.config":                    "jdoe",
 		"Room code: QWERTYUI":                        "QWERTYUI",
 		"joined with K7PQ2MXA":                       "K7PQ2MXA",
+		`[coop] player 0 is called "Some One"`:       "Some One",
+		"identity: player 2 (Some One) is known, as": "Some One",
 		"token=abcd1234efgh":                         "abcd1234efgh",
 		"Authorization: Bearer abcdef123456":         "abcdef123456",
 		"key blob 9f8e7d6c5b4a39281706f5e4d3c2b1a00": "9f8e7d6c5b4a39281706",

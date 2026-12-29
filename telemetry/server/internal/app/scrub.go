@@ -20,6 +20,8 @@ var (
 	reSecret = regexp.MustCompile(`(?i)((?:token|password|passwd|pwd|secret|api[_-]?key|authorization|(?:room|join|invite)[ _-]?code|code[ _-]?salon)["']?(?:\s*[:=]\s*|\s+is\s+|\s+)["']?(?:bearer\s+)?)([^\s"',;]{4,})`)
 	reBearer = regexp.MustCompile(`(?i)(bearer\s+)([\w.+/=-]{8,})`)
 	reLong   = regexp.MustCompile(`[A-Za-z0-9+=]{32,}`) // no "/": game paths stay readable
+	// the places where the game's log names a player
+	reNamed = regexp.MustCompile(`(\bis called ")(?:.*)(")|(\bplayer \d+ \()(?:.*)(\) (?:has|is|plays|was|left|joined|as)\b)`)
 	// the mod's room codes: 8 characters of base32 (kept only when letters and digits are mixed)
 	reRoom = regexp.MustCompile(`\b[A-Z2-7]{8}\b`)
 )
@@ -41,6 +43,7 @@ func mask(s string, free bool) string {
 	if !free || len(s) < 8 {
 		return s
 	}
+	s = reNamed.ReplaceAllString(s, "${1}${3}<name>${2}${4}")
 	s = reJWT.ReplaceAllString(s, "<token>")
 	s = rePref.ReplaceAllString(s, "<token>")
 	s = reBearer.ReplaceAllString(s, "${1}<token>")

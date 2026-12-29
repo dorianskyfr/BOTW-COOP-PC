@@ -27,6 +27,20 @@ public sealed class Scrubber
     // (dans le journal des évènements, seuls les textes libres sont relus : les clés et les nombres restent intacts)
     static readonly Regex FreeText = new(@"(""(?:msg|text|detail|reason)""\s*:\s*"")((?:\\.|[^""\\])*)("")", RegexOptions.Compiled);
 
+    // Le journal du jeu nomme les joueurs : « player 1 is called "X" », « player 1 (X) is … », « identity: <id> (X) ». Ces noms sont masqués
+    // là, puis partout ensuite, même si le lanceur ne connaît pas ce joueur.
+    static readonly Regex Called = new(@"(\bis called \"")(.*)("")", RegexOptions.Compiled);
+    static readonly Regex Numbered = new(@"(\bplayer \d+ \()(.*)(\) (?:has|is|plays|was|left|joined|as)\b)", RegexOptions.Compiled);
+    static readonly Regex Identity = new(@"(\] identity: (?:new player id )?[0-9a-fA-F-]{16,} \()(.*?)(\)(?: \(the file.*)?\s*$)", RegexOptions.Compiled);
+    static readonly Regex LongId = new(@"(?<![0-9A-Za-z])[0-9a-f]{32,}(?![0-9A-Za-z])", RegexOptions.Compiled);
+
+    void Learn(string name)
+    {
+        name = name.Trim();
+        if (name.Length >= 2 && name[0] != '<') _known.Add((Name(name), "<nom>"));
+    }
+    static Regex Name(string n) => new(@"(?<![\p{L}\p{N}])" + Regex.Escape(n) + @"(?![\p{L}\p{N}])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     /// <param name="folders">Dossiers de ce PC à remplacer par un nom neutre.</param>
     /// <param name="secrets">Mots de passe, codes, adresses saisies.</param>
     /// <param name="names">Pseudos et noms connus : remplacés seulement en mots entiers.</param>
@@ -42,7 +56,7 @@ public sealed class Scrubber
         foreach (var s in secrets.Where(s => !string.IsNullOrWhiteSpace(s) && s.Trim().Length >= 3).Select(s => s.Trim()).Distinct().OrderByDescending(s => s.Length))
             _known.Add((new Regex(Regex.Escape(s), o), "<secret>"));
         foreach (var n in names.Where(n => !string.IsNullOrWhiteSpace(n) && n.Trim().Length >= 2).Select(n => n.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(n => n.Length))
-            _known.Add((new Regex(@"(?<![\p{L}\p{N}])" + Regex.Escape(n) + @"(?![\p{L}\p{N}])", o), "<nom>"));
+            _known.Add((Name(n), "<nom>"));
     }
 
     /// <summary>Le nettoyeur de ce PC : réglages, dossiers, compte Windows et noms des joueurs connus.</summary>
@@ -64,9 +78,12 @@ public sealed class Scrubber
     public string Line(string text)
     {
         if (string.IsNullOrEmpty(text)) return text;
+        foreach (var says in new[] { Called, Numbered, Identity })
+            text = says.Replace(text, m => { Learn(m.Groups[2].Value); return m.Groups[1].Value + "<nom>" + m.Groups[3].Value; });
         foreach (var (match, by) in _known) text = match.Replace(text, _ => by);
         text = Profile.Replace(text, "%PROFIL%");
         text = UnixHome.Replace(text, "%PROFIL%");
+        text = LongId.Replace(text, "<id>");
         text = Mail.Replace(text, "<e-mail>");
         text = LongCode.Replace(text, "<code>");
         text = ShortCode.Replace(text, "<code>");

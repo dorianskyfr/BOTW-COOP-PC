@@ -50,12 +50,12 @@ static uint64_t utc_ms(void) {
 }
 bool coop_diag_on(void) { return q != NULL; }
 const char *coop_diag_q(const char *s) {
-    static __thread char b[8][160];
+    static __thread char b[8][420];
     static __thread int k;
     k = (k + 1) & 7;
     if (!s) s = "";
     int n = 0;
-    while (n < 120 && s[n]) n++;
+    while (n < 200 && s[n]) n++;
     dg_quote(b[k], sizeof b[k], s, n);
     return b[k];
 }

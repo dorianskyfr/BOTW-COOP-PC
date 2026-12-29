@@ -155,6 +155,9 @@ static class ReportsTests
         Check("codes de partie effacés", Is("SEAM-ABCD-EFGH-1234 et ABC234-DEFGH-JKLMN, secret88") == "<code> et <code>, <secret>");
         Check("dossiers de l'utilisateur et du jeu effacés", Is(@"C:\Users\Jean Dupont\AppData\a.txt C:/Users/marie/x d:/jeux/savage/y /home/bob/z") == @"%PROFIL%\AppData\a.txt %PROFIL%/x %JEU%/y %PROFIL%/z");
         Check("e-mails et pseudos effacés, en mots entiers", Is("jean.d@example.org : zelie, PC-DE-JEAN, Zelies") == "<e-mail> : <nom>, <nom>, Zelies");
+        Check("pseudo d'un joueur inconnu du lanceur, dit par le jeu", Is("[coop] player 0 is called \"Tom (x)\"") == "[coop] player 0 is called \"<nom>\"" && Is("Tom (x) est là") == "<nom> est là"
+            && Is("[seamless] identity: player 2 (Lea B) is 0123456789abcdef0123456789abcdef, as") == "[seamless] identity: player 2 (<nom>) is <id>, as"
+            && Is("[seamless] identity: 0123456789abcdef0123456789abcdef (Max)") == "[seamless] identity: <id> (<nom>)" && Is("Lea B, Max") == "<nom>, <nom>");
         var e = c.Event("{\"k\":\"log\",\"n\":3,\"msg\":\"a \\\"b\\\" C:\\\\Users\\\\x\\\\y 10.0.0.1\",\"name\":\"Zelie_Actor\"}");
         var o = Json.Parse(e) as Dictionary<string, object>;
         Check("journal nettoyé toujours lisible", o.Str("msg") == "a \"b\" %PROFIL%\\y <ip>" && o.Str("name") == "Zelie_Actor");

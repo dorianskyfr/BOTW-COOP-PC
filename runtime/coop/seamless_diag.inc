@@ -74,8 +74,11 @@ static void dg_figures(uint64_t now) {
         for (int p = 0; dg.session && p < COOP_MAX_PLAYERS; p++) {
             CoopNetDiag d;
             if (!(dg.players >> p & 1) || !coop_net_diag(p, &d)) continue;
-            coop_diag_ev(DG_INFO, "net", "\"p\":%d,\"rtt\":%d,\"jit\":%.1f,\"loss\":%.1f,\"tx\":%llu,\"rx\":%llu%s%s%s", p, d.rtt, d.jitter,
-                         d.loss, (unsigned long long)d.sent, (unsigned long long)d.received, path[0] ? ",\"path\":\"" : "", path, path[0] ? "\"" : "");
+            // (a guest hears the other guests through the host, which passes on only part of what they send: no loss to say there)
+            char loss[24] = "";
+            if (coop_net_is_host() || p == 0) snprintf(loss, sizeof loss, ",\"loss\":%.1f", d.loss);
+            coop_diag_ev(DG_INFO, "net", "\"p\":%d,\"rtt\":%d,\"jit\":%.1f%s,\"tx\":%llu,\"rx\":%llu%s%s%s", p, d.rtt, d.jitter,
+                         loss, (unsigned long long)d.sent, (unsigned long long)d.received, path[0] ? ",\"path\":\"" : "", path, path[0] ? "\"" : "");
         }
     }
     dg.frames = 0, dg.worst_ms = 0, dg.tick = now + DG_PERIOD_NS;
@@ -176,7 +179,7 @@ static void dg_bug_frame(Cpu *c, uint64_t now) {
     static uint64_t next_ns;
     if (now < next_ns) { __atomic_store_n(&dg_bug.state, 0, __ATOMIC_RELEASE); return; }
     next_ns = now + 2000000000ull;
-    char id[9], near_j[620] = "";
+    char id[9], near_j[620] = "", said[460] = "";
     snprintf(id, sizeof id, "%08x", arc4random());
     static struct DgNear w;
     memset(&w, 0, sizeof w);
@@ -188,15 +191,17 @@ static void dg_bug_frame(Cpu *c, uint64_t now) {
     memcpy(w.me, dg.at, 12);
     const char *area = dg.area;
     size_t at = 0;
-    for (int i = 0; i < w.n && at < sizeof near_j - 110; i++)
+    if (dg_bug.text[0]) snprintf(said, sizeof said, ",\"text\":%s", coop_diag_q(dg_bug.text));
+    size_t room = dg_bug.text[0] ? 300 : sizeof near_j;  // (one line of the journal holds it all)
+    for (int i = 0; i < w.n && at + 110 < room; i++)
         at += (size_t)snprintf(near_j + at, sizeof near_j - at, "%s{\"name\":%s,\"obj\":\"%u\",\"d\":%.1f}", i ? "," : "", coop_diag_q(w.name[i]), w.hash[i], w.d[i]);
     coop_diag_detail(60);  // (what follows, in full)
     char region[140];
     if (!strcmp(area, "MainField"))  // (the map's own squares: A-1 to J-8)
         snprintf(region, sizeof region, "MainField %c-%d", 'A' + (int)((w.me[0] + 5000) / 1000) % 10, 1 + (int)((w.me[2] + 4000) / 1000) % 8);
     else snprintf(region, sizeof region, "%s", area[0] ? area : "menu");
-    coop_diag_ev(DG_ERROR, "bug", "\"id\":\"%s\",\"region\":%s,\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"near\":[%s]", id, coop_diag_q(region), w.me[0], w.me[1], w.me[2], near_j);
-    if (dg_bug.text[0]) coop_diag_ev(DG_ERROR, "bug", "\"id\":\"%s\",\"region\":%s,\"text\":%s", id, coop_diag_q(region), coop_diag_q(dg_bug.text));
+    coop_diag_ev(DG_ERROR, "bug", "\"id\":\"%s\",\"region\":%s,\"x\":%.1f,\"y\":%.1f,\"z\":%.1f%s,\"near\":[%s]", id, coop_diag_q(region), w.me[0],
+                 w.me[1], w.me[2], said, near_j);
     LOG("[seamless] bug report %s: marked in the diagnostic journal\n", id);
     if (coop_diag_on()) rest_set_notice(now, SAY("Bug signalé (n° %s)", "Bug reported (no. %s)"), id);
     else rest_set_notice(now, SAY("Le journal de diagnostic est coupé", "The diagnostic journal is off"));
