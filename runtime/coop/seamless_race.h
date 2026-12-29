@@ -5,6 +5,10 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+// The first number of a game's own things on the ground: from the clock, 16 a second. It began at 0 at every start: within
+// SS_LATE_NS, the first thing dropped after a restart had the number of one a partner had taken before it, who then gave
+// that one back.
+static inline uint32_t ss_drop_first(uint64_t wall_s) { return (uint32_t)(wall_s * 16u) & 0x03ffffffu; }
 static bool ss_race_keep(int me, int other, bool host) {
     if (me < 0 || other < 0 || me == other) return host;
     return me < other;

@@ -86,6 +86,7 @@ static int seamless_shrine_flag(const char *f, int *num) {
 // (PASSAGES) A wall broken, ice melted, a blue lantern lit: for every player, at any distance, and for who is away.
 #include "seamless_passage.h"
 static bool passages_on(void);  // (seamless_passage.inc)
+static void passages_forget(void);
 static bool passage_want(const char *flag);
 static void passage_frame(Cpu *c, uint64_t now);
 static void pass_ev(const uint8_t *data, int len, int origin);
@@ -121,6 +122,7 @@ static void sj_journal_leave(const char *file) {
 }
 // Opens the journal of the playthrough just placed (splay_select): <save root>/seamless/<mode>/journal.tsv.
 static void sj_journal_open(void) {
+    if (sj_path[0]) passages_forget();  // (what was open in the game left says nothing of this one)
     sj_journal_leave(sj_path);
     sj_restores_forget();
     memset(&sj, 0, sizeof sj);
@@ -881,10 +883,10 @@ static void sj_catchup_frame(uint64_t now) {
 // ---- a save loaded: the journal's steps it lacks are set again (same playthrough only)
 static int sj_on_flag(const char *flag, void *ctx) {
     (void)ctx;
-    // (own flags may be off here for good; a tower or a shrine seeded from our own save says nothing of whose
+    // (own flags may be off here for good; a wall or a rock broken after that save is no other story; a tower or a shrine seeded from our own save says nothing of whose
     // playthrough it is)
     return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) || piece_flag(flag) ||
-           sw_shrine_flag(flag, NULL) == SW_SHRINE_OPEN ? -1 : gdt_get_bool(flag);
+           pass_flag(flag, NULL, NULL) != PASS_NONE || sw_shrine_flag(flag, NULL) == SW_SHRINE_OPEN ? -1 : gdt_get_bool(flag);
 }
 // (2026-12-20, reconnect test nab-helm3: a caught-up quest flag made the game set a step's trigger by itself before
 // this check ran, so the step's other flags were never set again.) Nothing received is applied and no step of ours
@@ -984,6 +986,7 @@ static void sj_restore_frame(uint64_t now) {
         splay.id[0] = 0;
         splay_select();
         memset(&sj, 0, sizeof sj);
+        passages_forget();
         sj_catchup_restart();
         sj_hello_all();
         sj_seed_story();

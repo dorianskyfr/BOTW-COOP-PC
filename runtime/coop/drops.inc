@@ -473,6 +473,8 @@ static struct Drop *drop_new(uint64_t a, const char *name, bool ours, uint64_t n
     drop_read_pos(a, d->pos);
     d->base = drop_pouch_count(drop_pouch_name(name));
     d->life_want = -1;
+    static bool numbered;
+    if (ours && !numbered) numbered = true, drop_counter = ss_drop_first((uint64_t)time(NULL));  // (Seamless)
     if (ours) d->id = COOP_DROP_ID | coop_net_id_tag() | (++drop_counter & 0x03ffffffu);
     return d;
 }

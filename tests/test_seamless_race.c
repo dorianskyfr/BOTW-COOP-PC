@@ -133,6 +133,9 @@ int main(void) {
     bad += ss_since(5, 6) != 0 || ss_since(6, 5) != 1;
     bad += ss_dying(true, false, false, 12) || ss_dying(true, true, true, 12);  // (alive; back from a death)
     bad += !ss_dying(true, true, false, 12) || !ss_dying(false, false, false, 0) || !ss_dying(true, false, false, 0);
+    // a game started again numbers its things past those of the last ten minutes (5000 dropped before), never twice alike
+    bad += ss_drop_first(1000) == ss_drop_first(1001) || ss_drop_first(1767000000 + 330) - ss_drop_first(1767000000) <= 5000;
+    bad += ss_drop_first(~0ull) > 0x03ffffffu;
     // told late: the same thing by its number, for ten minutes; what could not be told is told again
     bad += !ss_picked_same(7, 7, S, 200 * S) || ss_picked_same(7, 7, S, 700 * S) || ss_picked_same(0, 0, S, S) || ss_picked_same(7, 8, S, S);
     {

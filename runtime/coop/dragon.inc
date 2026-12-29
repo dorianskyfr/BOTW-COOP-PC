@@ -48,9 +48,11 @@ static struct {
     } dev;
 } dragon_st;
 
+static struct { uint64_t actor[3][2], unit[3][2], scan_ns; uint32_t id[3][2]; } dragon_seen;  // (dragon_scan)
 RT_ON_RESET(coop_dragon_reset) {
     memset(&dragon_st, 0, sizeof dragon_st);
     memset(&dragon_phase, 0, sizeof dragon_phase);
+    memset(&dragon_seen, 0, sizeof dragon_seen);
 }
 
 static bool dragonsync_on(void) {
@@ -93,40 +95,47 @@ static bool dragon_obj_active(uint64_t obj, float out_pos[3]) {
     return true;
 }
 
-// Find the live flying dragon actor's current position (prefers near actor over _Far).
-static bool dragon_live_actor_pos(int kind, float out_pos[3]) {
+// (Seamless) The live dragon actors, near and _Far, by kind: one walk of the actor list for the six names, 4 times a second (the
+// walk was made up to 9 times a frame with no dragon about). In between, one that went away is seen by its unit.
+static uint64_t dragon_seen_one(int kind, int is_far) {
+    uint64_t a = dragon_seen.actor[kind][is_far], u = dragon_seen.unit[kind][is_far];
+    return a && in_guest(a) && in_guest(a + ACTOR_MTX + 0x30) && in_guest(u) && LD32(u + UNIT_ID) == dragon_seen.id[kind][is_far] &&
+                   LD64(u + UNIT_ACTOR) == a && LD8(a + PROC_STATE) != 3 ? a : 0;
+}
+static void dragon_scan(void) {
+    uint64_t now = plat_now_ns();
+    if (dragon_seen.scan_ns && now - dragon_seen.scan_ns < 250000000ull) return;
+    memset(&dragon_seen, 0, sizeof dragon_seen);
+    dragon_seen.scan_ns = now;
     uint64_t pinfo = player_info_ptr(), pa = pinfo ? LD64(pinfo + 0x60) : 0;
     uint64_t start = in_guest(pa) ? LD64(pa + PROC_UNIT) : 0;
-    if (!in_guest(start)) return false;
-    bool found_far = false;
-    float far_pos[3] = {0, 0, 0};
+    if (!in_guest(start)) return;
     uint64_t u = start, unit_vt = LD64(start);
     for (unsigned step = 0; step < 16384; step++) {
         uint64_t next = LD64(u + UNIT_NODE + 8);
         uint64_t a = LD64(u) == unit_vt ? LD64(u + UNIT_ACTOR) : 0;
-        if (in_guest(a) && in_guest(a + ACTOR_MTX + 0x30) && LD32(u + UNIT_ID) == LD32(a + PROC_ID) &&
-            LD8(a + PROC_STATE) != 3) {
+        if (in_guest(a) && in_guest(a + ACTOR_MTX + 0x30) && LD32(u + UNIT_ID) == LD32(a + PROC_ID) && LD8(a + PROC_STATE) != 3) {
             const char *nm = (const char *)(uintptr_t)(a + 0x1c);
-            bool is_near = !strcmp(nm, dragon_names[kind]);
-            bool is_far = !is_near && !strcmp(nm, dragon_far_names[kind]);
-            if (is_near || is_far) {
-                const float *m = (const float *)(uintptr_t)(a + ACTOR_MTX);
-                if (isfinite(m[3]) && isfinite(m[7]) && isfinite(m[11]) && m[7] >= 0.0f) {
-                    if (is_near) {
-                        out_pos[0] = m[3], out_pos[1] = m[7], out_pos[2] = m[11];
-                        return true;
-                    }
-                    far_pos[0] = m[3], far_pos[1] = m[7], far_pos[2] = m[11];
-                    found_far = true;
-                }
-            }
+            if (!strncmp(nm, "Enemy_Dragon_", 13))
+                for (int k = 0; k < 3; k++)
+                    for (int f = 0; f < 2; f++)
+                        if (!dragon_seen.actor[k][f] && !strcmp(nm, f ? dragon_far_names[k] : dragon_names[k]))
+                            dragon_seen.actor[k][f] = a, dragon_seen.unit[k][f] = u, dragon_seen.id[k][f] = LD32(u + UNIT_ID);
         }
         if (!in_guest(next)) break;
         u = next - UNIT_NODE;
         if (u == start) break;
     }
-    if (found_far) {
-        memcpy(out_pos, far_pos, 12);
+}
+// Where the live flying dragon is (the near actor before the _Far one).
+static bool dragon_live_actor_pos(int kind, float out_pos[3]) {
+    dragon_scan();
+    for (int f = 0; f < 2; f++) {
+        uint64_t a = dragon_seen_one(kind, f);
+        if (!a) continue;
+        const float *m = (const float *)(uintptr_t)(a + ACTOR_MTX);
+        if (!isfinite(m[3]) || !isfinite(m[7]) || !isfinite(m[11]) || m[7] < 0.0f) continue;
+        out_pos[0] = m[3], out_pos[1] = m[7], out_pos[2] = m[11];
         return true;
     }
     return false;
@@ -211,23 +220,9 @@ static void dragon_follow(Cpu *c, uint64_t mm, const float me[3], uint64_t now) 
 
 // (Seamless) The live dragon actor itself (the near one first), or 0.
 static uint64_t dragon_actor(int kind) {
-    uint64_t pinfo = player_info_ptr(), pa = pinfo ? LD64(pinfo + 0x60) : 0, far_a = 0;
-    uint64_t start = in_guest(pa) ? LD64(pa + PROC_UNIT) : 0;
-    if (!in_guest(start)) return 0;
-    uint64_t u = start, unit_vt = LD64(start);
-    for (unsigned step = 0; step < 16384; step++) {
-        uint64_t next = LD64(u + UNIT_NODE + 8);
-        uint64_t a = LD64(u) == unit_vt ? LD64(u + UNIT_ACTOR) : 0;
-        if (in_guest(a) && in_guest(a + ACTOR_MTX + 0x30) && LD32(u + UNIT_ID) == LD32(a + PROC_ID) && LD8(a + PROC_STATE) != 3) {
-            const char *nm = (const char *)(uintptr_t)(a + 0x1c);
-            if (!strcmp(nm, dragon_names[kind])) return a;
-            if (!strcmp(nm, dragon_far_names[kind])) far_a = a;
-        }
-        if (!in_guest(next)) break;
-        u = next - UNIT_NODE;
-        if (u == start) break;
-    }
-    return far_a;
+    dragon_scan();
+    uint64_t a = dragon_seen_one(kind, 0);
+    return a ? a : dragon_seen_one(kind, 1);
 }
 static bool dragon_put(Cpu *c, int kind, const float pos[3]) {
     uint64_t a = dragon_actor(kind), rb = actor_rb(a);
@@ -285,7 +280,7 @@ static void sdragon_ev(const uint8_t *data, int len, int origin) {
     SeamlessDragonEv e;
     if (!dragonphase_on() || len != (int)sizeof e) return;
     memcpy(&e, data, sizeof e);
-    if (e.kind > 2 || !isfinite(e.t) || !(e.age_s >= 0.0f)) return;
+    if (e.kind > 2 || !isfinite(e.t) || !isfinite(e.age_s) || e.age_s < 0.0f) return;
     for (int q = 0; q < 3; q++)
         if (!isfinite(e.at[q]) || fabsf(e.at[q]) > 10000.0f || !isfinite(e.dir[q]) || fabsf(e.dir[q]) > 1.01f) return;
     uint64_t now = plat_now_ns();
@@ -376,7 +371,7 @@ static void dragon_frame(Cpu *c) {
     bool local_any = false;
     for (int k = 0; k < 3; k++) {
         uint64_t o = LD64(mm + DRAGON_OBJ_BASE + (uint64_t)k * 8);
-        uint64_t f = dragon_far_twin(c, o);
+        uint64_t f = dragonphase_on() ? 0 : dragon_far_twin(c, o);
         float pos[3];
         bool act = dragonphase_on() ? dragon_live_actor_pos(k, pos) :  // (Seamless)
                    dragon_obj_active(o, pos) || dragon_obj_active(f, pos) || dragon_live_actor_pos(k, pos);

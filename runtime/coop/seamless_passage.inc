@@ -41,6 +41,7 @@ static bool pass_alive(const struct PassAct *a) {
     return in_guest(a->actor) && in_guest(a->unit) && LD32(a->unit + UNIT_ID) == a->unit_id &&
            LD64(a->unit + UNIT_ACTOR) == a->actor && LD8(a->actor + PROC_STATE) != 3;
 }
+static void passages_forget(void) { pass_act_n = pass_want_n = 0, pass_eyes.n = 0; }  // (another playthrough)
 static bool pass_actor_name(const char *n) { return pass_name(n) != PASS_NONE; }
 struct PassFind { uint64_t now; const char *map; };
 static void pass_found(Cpu *c, uint64_t a, const char *name, void *ctx) {
@@ -203,9 +204,10 @@ static void passage_frame(Cpu *c, uint64_t now) {
     }
     if (area != pass_area) pass_act_n = 0, scan_ns = 0, pass_area = area;
     const char *map = pass_map(an);
-    float me[3];
-    if (!map || !player_pos(me)) { if (!pass_want_n || now < scan_ns) return; }
-    else pass_watch(c, now);
+    float me[3] = {0};
+    if (map && !player_pos(me)) return;
+    if (map) pass_watch(c, now);
+    else if (!pass_want_n) return;
     if (now < scan_ns) return;
     bool first = !scan_ns;
     scan_ns = now + PASS_SCAN_NS;
@@ -220,6 +222,7 @@ static void passage_frame(Cpu *c, uint64_t now) {
     for (int i = 0; i < pass_want_n && budget > 0; i++) {
         struct PassWant *w = &pass_wants[i];
         if (w->set && !(map && pass_loaded(w->hash, w->flag))) continue;
+        if (now < w->hit_ns) continue;  // (tried a moment ago: the room is for the others)
         budget--;
         if (pass_do(c, w, map, me, now)) pass_wants[i--] = pass_wants[--pass_want_n];
     }
