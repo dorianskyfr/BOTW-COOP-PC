@@ -17,6 +17,9 @@
 #include "seamless_journal.h"
 #include "seamless_store.h"
 #include "seamless_keep.h"
+#include "seamless_given.h"
+static CrBare cr_bare;  // (CRASHKEEP) steps this load set again from our journal without their reward
+static CrSave cr_save;  // (SAVEAFTER)
 #include "seamless_steps.inc"
 
 #define COOP_EV_SEAMLESS_ENTRY 200  // SjWireEntry: a journal entry (live step or catch-up)
@@ -268,15 +271,17 @@ static void seamless_note_peer(const char *flag, uint32_t hashid, int origin) {
     int k = sj_record(SJ_KIND_FLAG, flag, NULL, 0, origin);
     sj_peer_last[origin & 7].k = k, sj_peer_last[origin & 7].at_ns = plat_now_ns();
 }
-static void seamless_note_peer_item(const char *name, int32_t count, int origin) {
+static void seamless_note_peer_bonus(const char *name, int32_t count, int origin, const struct WBonus *b) {
     if (!seamless_prog_on()) return;
     int o = origin & 7, k = sj_peer_last[o].k;
     if (k < 0 || k >= sj.n || plat_now_ns() - sj_peer_last[o].at_ns > 15000000000ull) return;
     SjItem it;
-    snprintf(it.name, sizeof it.name, "%s", name);
+    sw_name_bonus(it.name, sizeof it.name, name, b ? b->kind : 0, b ? b->value : 0);
     it.count = count;
     sj_record(sj.e[k].kind, sj.e[k].flag, &it, 1, sj.e[k].origin);
 }
+
+static void seamless_note_peer_item(const char *name, int32_t count, int origin) { seamless_note_peer_bonus(name, count, origin, NULL); }
 
 // ---- received entries wait here until our game is calm (in the world, no scene, not saving)
 #define SJ_PENDING (SJ_MAX + 64)  // (a few copies beside: ss_copy_of; a whole journal: it was 1024, and the rest of a long game was lost to who joined while busy)
@@ -320,6 +325,8 @@ static int sj_pend_add(uint8_t kind, const char *flag, int origin, bool catchup,
     for (int i = 0; i < sj_pend_n; i++) {
         if (!sj_pend_is(i, crc, flag)) continue;
         struct SjPending *p = &sj_pend[i];
+        // (CRASHKEEP: our journal has the step without its reward: a partner's copy with one is kept beside it)
+        if (cr_beside(&cr_bare, crc, p->restore, restore, restore ? p->from.want + p->e.n_items : want)) continue;
         if (restore) {  // (our own journal's: its reward is the one of our journal, not a partner's copy on top)
             sj_pend_shut(i);
             p->restore = true, p->live = false, p->e.n_items = 0, memset(&p->from, 0, sizeof p->from);
@@ -656,6 +663,22 @@ static void sj_shrines_watch(void) {
         if (sj_record(SJ_KIND_FLAG, f, NULL, 0, coop_net_my_id()) >= 0) LOG("[seamless] journal: %s (open here)\n", f);
     }
 }
+static void sj_give_items(Cpu *c, const SjEntry *e, char *list, size_t cap) {  // (an entry's reward into our pouch; list: what, for the log)
+    for (int k = 0; k < e->n_items; k++) {
+        if (sj_item_pooled(e->items[k].name)) continue;
+        if (ss_item_single(e->items[k].name) && pouch_count_of(e->items[k].name) > 0) {
+            snprintf(list + strlen(list), cap - strlen(list), " %s (ours already)", e->items[k].name);
+            continue;
+        }
+        struct WBonus b = {0};
+        char item[SJ_ITEM_LEN];
+        snprintf(item, sizeof item, "%s", e->items[k].name);
+        bool bonus = sw_name_split(item, &b.kind, &b.value) && wb_ok(&b);
+        give_shared_item_bonus(c, item, e->items[k].count, &b, bonus ? 1 : 0);
+        snprintf(list + strlen(list), cap - strlen(list), " %s x%d", e->items[k].name, (int)e->items[k].count);
+    }
+    if (e->n_items) cr_save_want(&cr_save, plat_now_ns());  // (SAVEAFTER)
+}
 static void sj_pending_frame(Cpu *c, uint64_t now) {
     if (!sj_pend_n || !sj_free() || !sj_restore_checked()) return;
     // (s9-ganon3: Ganon's sanctum forbids saving from its entrance on. A player who came back there after the victory
@@ -757,20 +780,8 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                     quest_take_note(p->e.flag);  // (QUESTTAKE: an item the step consumes)
                     if (seamless_world_flag(p->e.flag)) sj_world_applied(c, p->e.flag, p->restore);
                     if (shrine) sj_shrine_applied(c, shrine, shrine_n);
-                    for (int k = 0; k < p->e.n_items; k++) {
-                        if (sj_item_pooled(p->e.items[k].name)) continue;
-                        if (ss_item_single(p->e.items[k].name) && pouch_count_of(p->e.items[k].name) > 0) {
-                            snprintf(list + strlen(list), sizeof list - strlen(list), " %s (ours already)", p->e.items[k].name);
-                            continue;
-                        }
-                        struct WBonus b = {0};
-                        char item[SJ_ITEM_LEN];
-                        snprintf(item, sizeof item, "%s", p->e.items[k].name);
-                        bool bonus = sw_name_split(item, &b.kind, &b.value) && wb_ok(&b);
-                        give_shared_item_bonus(c, item, p->e.items[k].count, &b, bonus ? 1 : 0);
-                        snprintf(list + strlen(list), sizeof list - strlen(list), " %s x%d", p->e.items[k].name,
-                                 (int)p->e.items[k].count);
-                    }
+                    sj_give_items(c, &p->e, list, sizeof list);
+                    if (p->e.n_items) cr_bare_drop(&cr_bare, p->e.crc);  // (CRASHKEEP)
                     int k = sj_record_who(SJ_KIND_FLAG, p->e.flag, p->e.items, p->e.n_items, p->origin, p->who);
                     if (p->live) sj_peer_last[p->origin & 7].k = k, sj_peer_last[p->origin & 7].at_ns = now;  // (an item still to come)
                 } else if (++p->tries < 10) remove = false;  // (again at the next turn)
@@ -781,6 +792,13 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                 // (done here already: no item twice. Its reward goes in our journal when that has none: whoever gets the step
                 // from us later gets it whole)
                 int k = sj_find(&sj, p->e.flag, sj_crc);
+                if (!p->restore && k >= 0 && cr_bare_owed(&cr_bare, p->e.crc, sj.e[k].n_items, p->e.n_items)) {  // (CRASHKEEP)
+                    char list[SJ_ITEMS * (SJ_ITEM_LEN + 20)] = "";
+                    cr_bare_drop(&cr_bare, p->e.crc);
+                    sj_give_items(c, &p->e, list, sizeof list);
+                    LOG("[seamless] given: %s was set again without its reward (the game stopped between the two): player %d's copy has it:%s\n",
+                        p->e.flag, p->origin, list);
+                }
                 sj_record_who(SJ_KIND_FLAG, p->e.flag, p->e.items, k < 0 || !sj.e[k].n_items ? p->e.n_items : 0, p->origin, p->who);
                 if (p->live) peer_ev_taken[p->origin & 7] = false;
             }
@@ -788,7 +806,9 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
         if (!remove) continue;
         p->gone = any_gone = true;
         for (int j = 0; j < sj_pend_n; j++)  // (another player's copy of it: done with this one)
-            if (j != i && sj_pend_is(j, p->e.crc, p->e.flag)) sj_pend[j].gone = true;
+            if (j != i && sj_pend_is(j, p->e.crc, p->e.flag) &&
+                !cr_beside(&cr_bare, p->e.crc, p->restore, sj_pend[j].restore, sj_pend[j].from.want + sj_pend[j].e.n_items))  // (CRASHKEEP: its reward is still owed)
+                sj_pend[j].gone = true;
     }
     if (any_gone) sj_pend_sweep();
 }
@@ -907,6 +927,7 @@ static void sj_load_started(void) {
     sj_restored_placed = sj_settle_since = 0;
     sj_loading = true;
     attempts_forget();
+    cr_bare.n = 0, cr_save_loaded(&cr_save);  // (CRASHKEEP, SAVEAFTER)
 }
 
 RT_ON_RESET(seamless_progress_load_reset) {
@@ -1004,6 +1025,8 @@ static void sj_restore_frame(uint64_t now) {
     for (int i = 0; i < sj.n; i++) {
         if (gdt_get_bool(sj.e[i].flag) != 0 || seamless_flag_own(sj.e[i].flag)) continue;
         // (journal order: a step's earlier steps come back first)
+        static int keep_c = -1;
+        if (own_pouch && !sj.e[i].n_items && sj.e[i].kind == SJ_KIND_FLAG && sw_on_c(CRASHKEEP, &keep_c)) cr_bare_add(&cr_bare, sj.e[i].crc);
         bool again;
         int k = sj_pend_add(sj.e[i].kind, sj.e[i].flag, sj.e[i].origin, false, true, 0, &again);
         missing++;
@@ -1031,6 +1054,7 @@ static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_pieces.inc"
 #include "seamless_onehit.inc"
 #include "seamless_attempts.inc"
+#include "seamless_given.inc"
 
 // Seamless G6: whose ledger the save being played belongs to. Also right for a save made before G7 has looked at it, or
 // without co-op: the playthrough's id is read then, never made.
@@ -1121,6 +1145,7 @@ static void seamless_frame(Cpu *c) {
         pieces_frame(c, now);
         onehit_frame(c, now);
         attempts_frame(c, now);
+        cr_frame(c, now);
         sj_pending_frame(c, now);
         own_flags_frame(c, now);
         return;
@@ -1137,6 +1162,7 @@ static void seamless_frame(Cpu *c) {
     pieces_frame(c, now);
     onehit_frame(c, now);
     attempts_frame(c, now);
+    cr_frame(c, now);
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
     sj_shrines_watch();

@@ -43,6 +43,7 @@
 // `coop sv watch 0|1 | save | auto | load <slot> [flag]` (dev, RE 2026-12-07): the watcher logs every change of the
 // save managers, the pause save/load screen's globals and the scene state; the others call the game's functions.
 static void sl_save_begin(void), sl_saved(int slot), sl_loaded(int slot), dback_saved(void);  // (Seamless: seamless_loot.inc, seamless_deathbag.inc)
+static void cr_save_begin(void), cr_saved(void);  // (Seamless: seamless_given.inc)
 static struct { volatile int pending, watch; int op, slot, flag; } sv_dev;
 static void sv_dev_frame(Cpu *c) {
     static uint32_t last[16];
@@ -478,7 +479,7 @@ static void hostsave_frame(Cpu *c) {
     // a save starts (manual: GSM 0 -> 1; autosave: 0 -> 8)
     if (st != hsv.gsm_st && hsv.gsm_st == 0 && (st == 1 || st == 8) && !hsv.kind) {
         st_game_begin(); // Seamless G6
-        sl_save_begin(); // Seamless LOOTSHARE
+        sl_save_begin(), cr_save_begin(); // Seamless LOOTSHARE, SAVEAFTER
         hsv.kind = st == 1 ? COOP_HOSTSAVE_MANUAL : COOP_HOSTSAVE_AUTO, hsv.kind_ns = now, hsv.cur_id = 0, hsv.wrote = false;
         if (host && hostsave_on()) {
             hsv.cur_id = hs_new_id();
@@ -491,7 +492,7 @@ static void hostsave_frame(Cpu *c) {
     if (hsv.kind && st == 0 && hsv.gsm_st != 0 && hsv.wrote) {
         int slot = (int)LD32(gsm + HS_GSM_SLOT);
         st_game_finish(slot); // Seamless G6
-        sl_saved(slot), dback_saved(); // Seamless LOOTSHARE, EATBACK
+        sl_saved(slot), dback_saved(), cr_saved(); // Seamless LOOTSHARE, EATBACK, SAVEAFTER
         if (slot >= 0 && slot < HS_SLOTS) {
             hs_record(slot, hsv.cur_id);
             LOG("[coop] hostsave: %s written to slot %d (id %u%s)\n", hs_kind_name(hsv.kind), slot, hsv.cur_id,
