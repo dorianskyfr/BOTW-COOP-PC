@@ -10,6 +10,14 @@ static bool sz_yield(bool ours, bool theirs, bool held_there_before, int me, int
     return ours && theirs && me != them && (held_there_before || them < me);
 }
 
+// (STASISEND) What each game moves by itself (gears, seesaws) is shared only while a Stasis holds it. At its end the holder let
+// go without a word, so the partner's copy stayed frozen until the last pose was too old (1.5 s): from then on the two gears
+// turned 1.5 s apart. The holder says for a moment that it is free: an entry without the OWNED flag, which every version reads.
+#define SZ_FREE_NS 1000000000ull
+static inline bool sz_tell_free(int owner, uint64_t let_ns, uint64_t now) {
+    return owner == 0 && let_ns && now >= let_ns && now - let_ns < SZ_FREE_NS;
+}
+
 // Our blows on an object the partner's Stasis holds: our game stores them and throws our copy when the lock ends. That
 // throw is what they did to it: the speed it gained since our last look, along the arrow the game had drawn.
 #define SZ_PUSH_MIN 0.5f    // m/s: less is the object's own settling

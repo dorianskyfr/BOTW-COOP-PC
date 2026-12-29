@@ -1751,7 +1751,7 @@ static int build_objects_for(int G, CoopObject *out, int max, uint64_t now) {
         const ObjLink *t = &ol[L];
         for (int c = 0; c < t->n && n < max; c++) {
             int k = (int)((c + turn) % (unsigned)t->n);
-            if (!t->at[k] || now - t->at[k] > OBJ_RELAY_NS || !(t->o[k].flags & COOP_OBJ_OWNED)) continue;
+            if (!t->at[k] || now - t->at[k] > OBJ_RELAY_NS || (t->o[k].flags && !(t->o[k].flags & COOP_OBJ_OWNED))) continue;  // (Seamless: 0 = let go of, STASISEND)
             int j = 0;
             while (j < n && out[j].hash != t->o[k].hash) j++;
             if (j < n) continue;

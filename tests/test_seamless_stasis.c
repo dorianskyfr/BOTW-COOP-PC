@@ -22,6 +22,9 @@ int main(void) {
     CHECK(!sz_push(still, wild, arrow, out) && !sz_push(still, no, arrow, out));
     SzPush p = {7, {1, 2, 3}}, q = {0, {1, 2, 3}}, r = {7, {INFINITY, 0, 0}};
     CHECK(sz_push_ok(&p) && !sz_push_ok(&q) && !sz_push_ok(&r));
+    // STASISEND: told for a second after the end, not once somebody holds it again, never for what no Stasis held
+    CHECK(sz_tell_free(0, 5, 5) && sz_tell_free(0, 5, 4 + SZ_FREE_NS) && !sz_tell_free(0, 5, 5 + SZ_FREE_NS));
+    CHECK(!sz_tell_free(1, 5, 6) && !sz_tell_free(2, 5, 6) && !sz_tell_free(0, 0, 6));
     printf(bad ? "test_seamless_stasis: FAILED\n" : "test_seamless_stasis: ok\n");
     return bad;
 }

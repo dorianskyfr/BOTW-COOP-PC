@@ -25,6 +25,7 @@ Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul j
 | Bloc Cryonis | Celui qui l'a créé ; un autre peut le briser en le visant | Jamais | `runes.inc` |
 | Feux et marmites | Le dernier qui allume ou éteint ; retenu 15 min | Après une coupure, le changement le plus récent gagne | `fire.inc`, `seamless_firestate.h` |
 | Marqueurs de carte | Celui qui les pose ; chacun peut les enlever | Après une coupure, le changement le plus récent gagne | `mapmark.inc`, `seamless_marks.inc` |
+| Engrenages, balançoires des sanctuaires | Chaque jeu fait tourner les siens ; pendant une Cinétis, celui qui l'a lancée | La fin de la Cinétis est dite aussitôt (`STASISEND`) | `objects.inc`, `seamless_stasis.inc` |
 | Boulets que le jeu fait tomber | Chaque jeu les siens : ils peuvent rouler à deux endroits | — | `objects.inc` |
 | Interrupteurs, torches | Tous : les appuis s'ajoutent | Relâché après 5 s sans nouvelles | `switches.inc` |
 | Plateformes et minuteries | L'hôte, sauf si un joueur les a déclenchées | Sans nouvelles de l'hôte pendant 5 s, chaque jeu reprend les siennes | `water.inc`, `beast.inc` |

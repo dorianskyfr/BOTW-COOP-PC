@@ -995,7 +995,41 @@ static void test_magnesis_takes_over(void) {
     puts("PASS: test_magnesis_takes_over");
 }
 
+// (Seamless, STASISEND) A gear our Stasis lets go of: said at once; the partner's copy thaws on that, not 1.5 s later.
+static void test_stasis_gear_let_go_is_said(void) {
+    Cpu c;
+    memset(&c, 0, sizeof c);
+    float me[3] = {0, 0, 0}, partner[3] = {2, 0, 0}, p[3] = {0, 1, 5};
+    reset_env("CDungeon/Dungeon028", true, me, partner);
+    struct FakeActor *g = make_actor("SwitchGear", 77u, p, true, 0, false, 0);
+    tick(&c, 100000000ull);
+    tick(&c, 100000000ull);
+    assert(obj_n == 1 && objs[0].owner == 0 && fake_sent_obj_n == 0);  // (it turns by itself: nothing said)
+    fake_stasis_actor = g->actor;
+    tick(&c, 50000000ull);
+    assert(fake_sent_obj_n == 1 && fake_sent_objs[0].flags == (COOP_OBJ_OWNED | COOP_OBJ_STASIS));
+    fake_stasis_actor = 0;
+    tick(&c, 50000000ull);
+    assert(objs[0].owner == 0 && fake_sent_obj_n == 1 && fake_sent_objs[0].hash == 77u && fake_sent_objs[0].flags == 0);
+    CoopObject said = fake_sent_objs[0];
+    tick(&c, 1100000000ull);
+    assert(fake_sent_obj_n == 0);
+
+    reset_env("CDungeon/Dungeon028", false, me, partner);
+    make_actor("SwitchGear", 77u, p, true, 0, false, 0);
+    tick(&c, 100000000ull);
+    tick(&c, 100000000ull);
+    fake_have_ro = true, fake_ro = said, fake_ro.flags = COOP_OBJ_OWNED | COOP_OBJ_STASIS, fake_ro_age = 0.05;
+    tick(&c, 50000000ull);
+    assert(objs[0].owner == 2 && objs[0].frozen_there);
+    fake_ro = said;
+    tick(&c, 50000000ull);
+    assert(objs[0].owner == 0 && !objs[0].frozen_there);
+    puts("PASS: test_stasis_gear_let_go_is_said");
+}
+
 int main(void) {
+    test_stasis_gear_let_go_is_said();
     test_brk_unload_vs_real_break();
     test_brk_despawn_natural_and_lod_defer();
     test_farbrk_respects_inflight_kill_ns();

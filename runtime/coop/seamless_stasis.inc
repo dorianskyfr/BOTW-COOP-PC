@@ -14,6 +14,10 @@ static bool stasispush_on(void) {
     static int on = -1;
     return sw_on_c(STASISPUSH, &on);
 }
+static bool stasisend_on(void) {  // SAVAGEWIND_COOP_STASISEND=0: a gear or seesaw let go of thaws at the partner's 1.5 s later
+    static int on = -1;
+    return sw_on_c(STASISEND, &on);
+}
 static void rb_fix(Cpu *c, uint64_t rb, bool fixed);
 static bool sz_arrow(float out[3]);  // (stasisfx.inc: the arrow our game draws for the blows stored here)
 static struct { SzPush p; uint64_t at_ns; } sz_in[8];
