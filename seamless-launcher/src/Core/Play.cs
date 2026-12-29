@@ -181,6 +181,9 @@ public sealed partial class Engine
 
     string Name() => LauncherSettings.CleanName(Settings.Nickname) is { Length: > 0 } n ? n : throw new UserError("Choisissez d'abord votre pseudo (page Mon profil).");
 
+    /// <summary>Où le jeu lit si la liaison est directe ou relayée (journal de diagnostic).</summary>
+    void TellGamePath() => Endpoint.PathFile = Game == null ? "" : System.IO.Path.Combine(Game.PlayDir, "diag", "link.txt");
+
     public PlaySession HostAdventure(Adventure a)
     {
         if (Session != null) throw new UserError("Une partie est déjà ouverte : quittez-la d'abord.");
@@ -188,6 +191,7 @@ public sealed partial class Engine
         var name = Name();
         // Le port habituel aide les box déjà réglées ; pris par un autre programme, n'importe quel port convient.
         int port = Net.UdpPortFree(Settings.Port) ? Settings.Port : 0;
+        TellGamePath();
         var h = new HostSession(a, Me, name, MyBuild, port, Rendezvous) { Rules = a.Rules ??= Rules.Of(Settings) };
         a.LearnDifficulty();
         a.Save();
@@ -209,6 +213,7 @@ public sealed partial class Engine
         }
         to.Password = password ?? "";
         if (to.Lookup != "" && Rendezvous == "") throw new UserError("Ce code court demande le serveur de rendez-vous, que ce lanceur ne connaît pas encore. Connectez-vous à internet et cherchez les mises à jour, ou demandez le code long à l'hôte.");
+        TellGamePath();
         var g = new GuestSession(Me, Name(), MyBuild, to, Rendezvous) { ConfirmNewHost = confirmNewHost };
         void Say() => say(g.State);
         g.Changed += Say;
@@ -237,6 +242,7 @@ public sealed partial class Engine
         var s = Session;
         Session = null;
         s?.Dispose();
+        if (s != null && Endpoint.PathFile != "") { try { System.IO.File.Delete(Endpoint.PathFile); } catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { } Endpoint.PathFile = ""; }
         if (s != null) Reports.Request("leave");
     }
 

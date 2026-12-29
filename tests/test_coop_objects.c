@@ -311,6 +311,10 @@ static bool looks_world_ray(Cpu *c, const float from[3], const float to[3], floa
     return false;
 }
 #include "coop/objects.inc"
+// (Seamless: what the fork calls from here, out of these tests)
+static bool stasis_lock_now(Cpu *c, uint32_t hash, uint64_t actor) { (void)c, (void)hash, (void)actor; return false; }
+static bool sz_arrow(float out[3]) { (void)out; return false; }
+int coop_net_my_id(void) { return coop_net_is_host() ? 0 : 1; }
 
 // Helpers to set up test fixtures cleanly
 static void reset_env(const char *area, bool is_host, const float me_pos[3], const float partner_pos[3]) {

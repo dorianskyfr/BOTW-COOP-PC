@@ -193,12 +193,15 @@ static class NetTests
             using (var r = await Open(at, "", e => e.TestNoDirect = true))
             {
                 Check("relais quand aucun chemin direct ne s'ouvre", r.A.Relayed && r.B.Relayed);
+                string gone = r.Guest.PathLine(), came = r.Host.PathLine();
+                Check($"raison du relais donnée au jeu ({gone})", gone.StartsWith("relay ") && gone.Contains("router") && came.StartsWith("relay ") && !System.Text.RegularExpressions.Regex.IsMatch(gone + came, @"\d+\.\d+\.\d+"));
                 Check("message de 300 Ko par le relais", await Carries(r.B, r.A, 300_000, 20));
                 var (got, ms) = await Game(r, 50);
                 Check($"paquets du jeu par le relais ({ms:0.00} ms)", got == 50);
                 r.Host.TestNoDirect = r.Guest.TestNoDirect = false;
                 for (int i = 0; i < 80 && (r.A.Relayed || r.B.Relayed); i++) await Task.Delay(100);
                 Check("retour automatique au chemin direct", !r.A.Relayed && !r.B.Relayed);
+                Check("chemin direct dit au jeu", r.Guest.PathLine() == "lan" && r.Host.PathLine() == "lan");
             }
             Check("code inconnu expliqué", (await Refused(async () => { using var g = new Endpoint(0, at); await g.ConnectAsync(new SessionInfo { Lookup = "ZZZZZZ", Secret = "X" }, _ => { }, None); return new Pair(); })).Contains("Aucune partie"));
             using var p = await Open(at);

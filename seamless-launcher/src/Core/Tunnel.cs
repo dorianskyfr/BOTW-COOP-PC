@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -40,6 +41,8 @@ public sealed class Link
     public readonly byte[] Binding;
     public int Rtt = -1;
     public bool Relayed => Route.Relay;
+    /// <summary>Pourquoi le relais sert, pour le journal de diagnostic (en anglais, sans adresse).</summary>
+    public string Why = "";
     public bool Closed { get; private set; }
     public string CloseReason = "";
     public readonly BlockingCollection<byte[]> Inbox = new();
@@ -534,6 +537,7 @@ public sealed class Endpoint : IDisposable
                 // Le premier paquet scellé de l'hôte prouve qu'il a accepté notre réponse.
                 if (q.Ready == null || q.Host || !q.Ready.Open(b, n, from)) return;
                 _links[key] = q.Ready;
+                if (q.Ready.Relayed) { q.Ready.Why = Blocked(q); Log.Write("chemin direct impossible : " + q.Ready.Why); }
                 q.Done?.TrySetResult(q.Ready);
                 return;
             }
@@ -686,6 +690,7 @@ public sealed class Endpoint : IDisposable
                         Server(3, _cookie, Lookup.Length == 6 ? Encoding.ASCII.GetBytes(Lookup) : new byte[6], _token, HomeAddresses());
                     }
                 }
+                TellGame(now);
                 lock (_gate)
                 {
                     foreach (var kv in _pending.ToList())
@@ -705,11 +710,51 @@ public sealed class Endpoint : IDisposable
                         l.LastProbe = now;
                         if (l.Relayed) { var ping = Packet(Ping, l.Conn, BitConverter.GetBytes(now)); foreach (var c in l.Candidates) Send(new Route { To = c }, l.Conn, ping, ping.Length); }
                     }
-                    if (guest && !l.Relayed && l.RelayAllowed && now - l.LastIn > 4000) { l.Route = new Route { Relay = true }; RouteChanged(l); }
+                    if (guest && !l.Relayed && l.RelayAllowed && now - l.LastIn > 4000) { l.Why = "the direct path went silent for 4 s"; l.Route = new Route { Relay = true }; RouteChanged(l); }
                 }
             }
             catch (Exception e) when (!(e is OutOfMemoryException)) { Log.Write("réseau : " + e.GetType().Name + " " + e.Message); }
         }
+    }
+
+    /// <summary>Ce qu'on sait d'un chemin direct qui ne s'est pas ouvert : ce que nous avions à essayer, et ce que fait notre box.</summary>
+    string Blocked(Pending p)
+    {
+        int outside = p.Candidates.Count(c => !Net.IsPrivate(c.Address) && !Net.IsCgnat(c.Address));
+        var why = p.Candidates.Count == 0 ? "the server gave no direct address"
+            : outside == 0 ? "only home network addresses to try"
+            : p.Candidates.Count + " addresses tried and no answer: a firewall or a strict router on one side";
+        return why + Router();
+    }
+    // (le serveur nous voit sur un autre port que le nôtre : la box en change, c'est le cas difficile)
+    string Router() => PublicAddress == null ? "" : PublicAddress.Port == Port ? "; our router keeps the port" : "; our router changes the port";
+
+    /// <summary>Le fichier où le jeu lit par où passent les paquets (diag/link.txt, voir runtime/coop_diag.c). Vide : aucun.</summary>
+    public static string PathFile = "";
+    string _told = ""; long _toldAt;
+    /// <summary>« direct », « relay », « lan » ou « mixed », puis la raison.</summary>
+    internal string PathLine()
+    {
+        var all = _links.Values.Where(l => !l.Closed).ToList();
+        if (all.Count == 0) return "";
+        var kinds = all.Select(l => l.Relayed ? "relay" : l.Route.To != null && (Net.IsPrivate(l.Route.To.Address) || IPAddress.IsLoopback(l.Route.To.Address)) ? "lan" : "direct").Distinct().ToList();
+        var why = all.Where(l => l.Relayed).Select(l => l.Why).FirstOrDefault(w => w != "") ?? (all.Any(l => l.Relayed) ? "the guest came by the relay" + Router() : "");
+        return ((kinds.Count == 1 ? kinds[0] : "mixed") + " " + why).TrimEnd();
+    }
+    void TellGame(long now)
+    {
+        if (PathFile == "" || now - _toldAt < 2000) return;
+        _toldAt = now;
+        var line = PathLine();
+        // (le jeu efface le fichier à son démarrage : il est alors réécrit)
+        if (line == _told && (line == "" || File.Exists(PathFile))) return;
+        try
+        {
+            if (!Directory.Exists(Path.GetDirectoryName(PathFile))) return;
+            File.WriteAllText(PathFile, line + "\n");
+            _told = line;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
     }
 
     internal void RouteChanged(Link l) => Log.Write(l.Relayed ? "liaison : par le relais" : "liaison : directe");

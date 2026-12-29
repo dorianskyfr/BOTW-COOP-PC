@@ -469,6 +469,9 @@ static bool hostsave_prohib_ours(void) { return false; }  // (Seamless: hostsave
 static uint64_t boot_mem(uint64_t *p, uint64_t size) { return *p ? *p : (*p = (uint64_t)(uintptr_t)hle_alloc(size)); }
 void control_fail(ControlReply *r, const char *fmt, ...) { (void)r, (void)fmt; }
 #include "../runtime/coop/gate.inc"
+// (Seamless: what the fork calls from here, out of these tests)
+static bool sl_owe(const char *name, const struct WBonus *b) { (void)name, (void)b; return false; }
+static bool respawn_fade_on(void) { return false; }
 static void beastwp_event(const uint8_t *data, int len) { (void)data, (void)len; }  // (beastwp.inc is not in this test)
 // (BOTW Seamless Coop) the journal hooks gate.inc calls: off here, the upstream behaviour is what this test checks
 // (tests/test_seamless_progress.c tests the journal).

@@ -236,6 +236,10 @@ static void foekeep_hooks_init(void) {}
 static struct { bool pending; uint64_t died_ns; } revive;  // (Seamless: avatar.inc, read by enemies_save_loaded)
 #include "coop/bootmem.inc"
 #include "coop/enemies.inc"
+// (Seamless: what the fork calls from here, out of these tests)
+static bool foeground_on(void) { return false; }
+static bool fg_offset_ok(const float o[3]) { (void)o; return true; }
+static void fg_settle(Cpu *c, struct Enemy *e, const char *why) { (void)c, (void)e, (void)why; }
 
 static uint64_t make_actor(const char *name, float x, float y, float z, int32_t life, bool with_body) {
     uint64_t a = fake_alloc(0x900);
