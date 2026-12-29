@@ -181,6 +181,7 @@ static struct Obj {
     bool frozen_there;      // the other player's Stasis holds it: our copy is fixed at their pose
     uint64_t kick_ns;       // (Seamless, STASISPUSH) when that Stasis, or ours, ended
     uint64_t fly_ns;        // ... our copy flies by itself until then
+    uint64_t let_ns;        // (Seamless, STASISEND) a gear or seesaw our Stasis let go of: since when
     bool struck, yield;     // ... our player struck it; both locked it and theirs counts
     float arrow[3], was_vel[3];
     bool fake_fixed;        // (`coop stasisfake`: we fixed the body ourselves)
@@ -1659,6 +1660,7 @@ static void objects_frame(Cpu *c) {
             if (o->fake_fixed) rb_fix(c, o->rb, false), o->fake_fixed = false;
             if ((obj_is_seesaw(o->name) || obj_is_stasis_gear(o->name)) && o->owner == 1) {
                 o->owner = 0, o->have_put = false, o->matched = false, o->changed_ns = now;
+                if (stasisend_on()) o->let_ns = now;  // (Seamless)
                 memcpy(o->rest, pos, 12);
             }
             LOG("[coop] stasis: %s %u released here (at %.2f %.2f %.2f)\n", o->name, o->hash, pos[0], pos[1], pos[2]);
@@ -2190,6 +2192,14 @@ static void objects_frame(Cpu *c) {
         memcpy(e.pos, (void *)(uintptr_t)(o->body + 0x1a0), 12);
         memcpy(e.rot, (void *)(uintptr_t)(o->body + 0x1d0), 16);
         memcpy(e.vel, o->vel, 12);
+        out[out_n++] = e;
+    }
+    for (int i = 0; i < obj_n && out_n < COOP_OBJ_MAX; i++) {  // (Seamless, STASISEND: not ours any more, said for a moment)
+        struct Obj *o = &objs[i];
+        if (!sz_tell_free(o->owner, o->let_ns, now)) continue;
+        CoopObject e = {.hash = o->hash, .gen = o->gen};
+        memcpy(e.pos, (void *)(uintptr_t)(o->body + 0x1a0), 12);
+        memcpy(e.rot, (void *)(uintptr_t)(o->body + 0x1d0), 16);
         out[out_n++] = e;
     }
     for (int k = 0; k < on_ - fresh && out_n < COOP_OBJ_MAX; k++) {
