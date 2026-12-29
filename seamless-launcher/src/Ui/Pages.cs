@@ -295,7 +295,7 @@ public sealed partial class MainForm
         if (_e.Reports.ShouldAsk) AskReports();
         if (_e.Session == null) return;
         await _e.Session.LaunchAsync(Progress, _work.Token);
-        _line.Text = "Le jeu est lancé. Gardez ce lanceur ouvert.";
+        _line.Text = _e.Game.ModsActive ? "Le jeu est lancé avec des mods. Ils ne sont pas comparés : chaque joueur doit avoir les mêmes." : "Le jeu est lancé. Gardez ce lanceur ouvert.";
         if (_e.Settings.MinimizeOnPlay) WindowState = FormWindowState.Minimized;
     }
 

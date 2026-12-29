@@ -15,6 +15,14 @@ static class OpenGameTests
         var held = Path.Combine(game.PlayDir, "savagewind.log");
         File.WriteAllText(held, "journal");
 
+        var stamp = Path.Combine(game.ModDir, "local", "overlay", "coop_mods_stamp.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(stamp));
+        bool before = game.ModsActive;
+        File.WriteAllText(stamp, "none\r\n");
+        bool none = game.ModsActive;
+        File.WriteAllText(stamp, "12-0123456789abcdef\r\n");
+        check("mods : signalés seulement quand la préparation en a mis", !before && !none && game.ModsActive);
+
         bool Refused(Action a)
         {
             try { a(); return false; }

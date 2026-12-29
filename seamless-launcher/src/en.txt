@@ -917,3 +917,4 @@ Un fichier est utilisé par un autre programme (antivirus, synchronisation de fi
 Le jeu est encore ouvert	The game is still open
 Ce lanceur n'est plus relié à cette partie. Sauvegardez dans le jeu et fermez-le, puis rouvrez l'aventure ou rejoignez de nouveau.	This launcher is no longer linked to that session. Save in the game and close it, then reopen the adventure or join again.
 VÉRIFIER DE NOUVEAU	CHECK AGAIN
+Le jeu est lancé avec des mods. Ils ne sont pas comparés : chaque joueur doit avoir les mêmes.	The game has started with mods. They are not compared: every player must have the same ones.

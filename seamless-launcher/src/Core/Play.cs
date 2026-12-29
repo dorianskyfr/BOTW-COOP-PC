@@ -67,6 +67,7 @@ public sealed class PlaySession : IDisposable
         if ((Hosting ? Host.Rules : Guest.Rules).Expert == true && !game.HasDlc)
             throw new UserError("Cette aventure est en mode Expert : il faut les deux DLC dans votre jeu préparé.");
         _e.WriteModIdentity(game);
+        if (game.ModsActive) Log.Write("des mods sont actifs dans le jeu préparé");
         Began = DateTime.UtcNow;
         var p = GameRunner.Start(game, env);
         Game = p;

@@ -18,6 +18,20 @@ public sealed class GameInstall
     public string ModDir => Path.Combine(Dir, AppPaths.ModFolder);
     public string PlayDir => Path.Combine(ModDir, "play");
     public string SaveDir => Path.Combine(PlayDir, "save");
+
+    /// <summary>Vrai si la dernière préparation a mis des mods dans le jeu (empreinte écrite par build_overlay.py).</summary>
+    public bool ModsActive
+    {
+        get
+        {
+            try
+            {
+                var f = Path.Combine(ModDir, "local", "overlay", "coop_mods_stamp.txt");
+                return File.Exists(f) && File.ReadAllText(f).Trim() is var s && s != "" && s != "none";
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return false; }
+        }
+    }
     public string GameExe => Path.Combine(ModDir, "savagewind.exe");
     public string PrepareExe => Path.Combine(ModDir, "Savage Wind Co-op.exe");
     public string Extracted => Path.Combine(Dir, "extracted");
