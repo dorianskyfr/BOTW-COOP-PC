@@ -4,6 +4,10 @@
 
 ### Unreleased
 
+- Shared inventory and progression: a player who lost the connection for long gets what they missed, change by change, before the
+  counts are compared (event 217). What was eaten, sold or used came back, a piece of armor improved meanwhile was there twice,
+  and a heart, stamina or Korok slot bought meanwhile was free for who was away. `SAVAGEWIND_COOP_BAGLOG=0`: off.
+  Tests: `tests/test_seamless_baglog.c`, `tests/test_seamless_onepouch.c` (simulated players, not tried in game yet).
 - Shared inventory: the same armor bought by two players within three minutes stays bought twice. The second one was taken back
   and its rupees were lost. `SAVAGEWIND_COOP_BUYTWIN=0`: off. Test: `tests/test_seamless_buy.c`.
 

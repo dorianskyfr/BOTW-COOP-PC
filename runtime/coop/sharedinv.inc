@@ -70,6 +70,7 @@ static bool shared_dish_env_on(void) {
 static bool shared_rupees_on(void) { return shared_rupees_env_on() && coop_net_share_rupees() == 1; }
 static bool shared_dish_on(void) { return shared_dish_env_on() && shared_inv_on(); }
 
+static bool bl_send(uint16_t type, const void *data, int len);  // (Seamless, BAGLOG: seamless_baglog.inc) a change of ours, numbered
 // (108) The session id of every player we share a world with (0 for the rest). A snapshot is sent again only when a
 // player's session changes (a restart / reconnect) or sharing was switched on, never merely because they paused long
 // enough for their state packets to go stale (that used to re-run the whole reconciliation every few seconds).
@@ -181,7 +182,8 @@ static void sinv_dish_send(uint8_t kind, const CoopDish *d, uint8_t count) {
     CoopSharedDish sd = {0};
     sd.kind = kind, sd.count = count, sd.dish = *d;
     if (!coop_shared_dish_ok(&sd)) return;
-    bool ok = coop_net_send_event(COOP_EV_SHAREDINV_DISH, &sd, sizeof sd);
+    bool ok = kind == COOP_SDISH_FLOOR ? coop_net_send_event(COOP_EV_SHAREDINV_DISH, &sd, sizeof sd)
+                                       : bl_send(COOP_EV_SHAREDINV_DISH, &sd, sizeof sd);  // (Seamless, BAGLOG)
     LOG("[coop] sharedinv: dish %s %s x%d: %s\n", kind == COOP_SDISH_ADD ? "add" : kind == COOP_SDISH_REMOVE ? "remove" : "floor",
         d->name, (int)count, ok ? "sent" : "not sent");
 }
@@ -906,7 +908,7 @@ static void sinv_pouch_poll(uint64_t now, bool inv_on) {
         int32_t lost = sinv.seed_drop + ((seeds >= 0 && sinv.prev_seeds >= 0 && seeds < sinv.prev_seeds) ? sinv.prev_seeds - seeds : 0);
         CoopSharedInv ev;
         if (sinv_pouch_event(p, inv_on ? 0 : lost, &ev)) {
-            bool sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev);
+            bool sent = bl_send(COOP_EV_SHAREDINV, &ev, sizeof ev);
             LOG("[coop] sharedinv: local pouch weapons %d->%d bows %d->%d shields %d->%d, seeds paid %d: %s (POUCHSHARE)\n",
                 sinv.prev_pouch[0], p[0], sinv.prev_pouch[1], p[1], sinv.prev_pouch[2], p[2], inv_on ? 0 : lost,
                 sent ? "sent" : "not sent");
@@ -1024,7 +1026,7 @@ static void sinv_rupee_send_local(int32_t rupee) {
         ev.kind = COOP_SINV_RUPEE_DELTA;
         ev.delta = left > 999 ? 999 : left < -999 ? -999 : left;
         left -= ev.delta;
-        if (coop_sharedinv_ok(&ev)) sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev) && sent;
+        if (coop_sharedinv_ok(&ev)) sent = bl_send(COOP_EV_SHAREDINV, &ev, sizeof ev) && sent;
     }
     LOG("[coop] sharedinv: local rupees %+d (%d -> %d): %s\n", d, sinv.prev_rupees, rupee, sent ? "sent" : "not sent");
     sinv_short_move("rupees", sinv.prev_rupees, 0);
@@ -1183,6 +1185,7 @@ static void sinv_buy_look(uint64_t now) {
     }
 }
 // Our own gain: the part that pairs with a partner's one already applied here is taken back and not sent.
+// (Seamless: -1: not known yet, look again)
 static int32_t sinv_twin_local(Cpu *c, const char *name, int32_t delta, uint64_t now) {
     if (delta <= 0 || !sinv_twin_item(name)) return delta;
     struct SinvTwin *t = sinv_twin_of(name);
@@ -1978,6 +1981,7 @@ static void sinv_orbcatch_frame(Cpu *c, uint64_t now) {
     sinv.prev_orbs = has;
     if (pickup_toast_on() && has > had && getdemo_mode() >= 0) getdemo_push("Obj_DungeonClearSeal");
 }
+#include "seamless_baglog.inc"  // (Seamless, BAGLOG) before it: the changes made while somebody was away
 #include "seamless_onepouch.inc"
 static void sinv_inv_poll(Cpu *c, uint64_t now) {
     // 1. Shared inventory delta poll
@@ -1989,7 +1993,7 @@ static void sinv_inv_poll(Cpu *c, uint64_t now) {
         sinv.snap_n = sinv.snap_pos = 0;
         sinv.send_korok_count = false;
     } else {
-        bool new_peer = sinv_peer_sessions(sinv.inv_peer_sess);
+        bool new_peer = !bl_hold(now) && sinv_peer_sessions(sinv.inv_peer_sess);  // (Seamless, BAGLOG: what was missed first)
         static struct PouchCount cur[POUCH_MAX];
         int cn = sinv_read_filtered(cur);
         static struct WbSnap wb_cur;
@@ -2027,7 +2031,7 @@ static void sinv_inv_poll(Cpu *c, uint64_t now) {
                     snprintf(ev.name, sizeof ev.name, "%s", cur[i].name);
                     wb_note_gain(ev.name, sizeof ev.name, d > 0 ? &wb_cur : &wb_sinv, d > 0 ? &wb_sinv : &wb_cur, false);
                     if (coop_sharedinv_ok(&ev)) {
-                        bool sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev);
+                        bool sent = bl_send(COOP_EV_SHAREDINV, &ev, sizeof ev);
                         LOG("[coop] sharedinv: local %s %+d (%d -> %d): %s\n", ev.name, d, before, cur[i].count,
                             sent ? "sent" : "not sent");
                     }
@@ -2047,7 +2051,7 @@ static void sinv_inv_poll(Cpu *c, uint64_t now) {
                     snprintf(ev.name, sizeof ev.name, "%s", sinv.prev[j].name);
                     wb_note_gain(ev.name, sizeof ev.name, &wb_sinv, &wb_cur, false);
                     if (coop_sharedinv_ok(&ev)) {
-                        bool sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev);
+                        bool sent = bl_send(COOP_EV_SHAREDINV, &ev, sizeof ev);
                         LOG("[coop] sharedinv: local %s %+d (%d -> 0): %s\n", ev.name, d, sinv.prev[j].count,
                             sent ? "sent" : "not sent");
                     }
@@ -2097,6 +2101,7 @@ static void sharedinv_frame(Cpu *c) {
     op_watch();  // (Seamless, ONEPOUCH)
     sinv_reload_watch();
     uint64_t now = plat_now_ns();
+    bl_frame(now);  // (Seamless, BAGLOG)
     bool placed = last_local.placed_since_ns && now - last_local.placed_since_ns > 3000000000ull;
     // (#195, LOADSNAP / #198, LOADBASE) Pause local delta polling while a save is loading (reload_guard), so
     // loading an older save never sends fake item/stat deltas (e.g. +4 Spirit Orbs) to partners. Once the load
@@ -2147,7 +2152,7 @@ static void sharedinv_frame(Cpu *c) {
     if (sinv_was_reloading) {
         sinv_was_reloading = false;
         if (loadbase_on) {
-            if (!op_on()) sinv.prev_n = -1, sinv.inv_was_on = false;  // (Seamless: the shared pouch is the group's)
+            if (!op_on()) sinv.prev_n = -1, sinv.inv_was_on = false, bl_new_pouch();  // (Seamless: the shared pouch is the group's)
             sinv.prev_life = 0;
             sinv.prev_stam = 0;
             sinv.prev_orbs = -1;
@@ -2170,17 +2175,18 @@ static void sharedinv_frame(Cpu *c) {
     sinv_orbcatch_frame(c, now);
     sinv_dish_drain(c);
 
-    if (sinv.want_inv_snap && shared_inv_on() && (!sinv.last_inv_snap_ns || now - sinv.last_inv_snap_ns > SINV_SNAP_COOLDOWN_NS)) {
+    bool hold = bl_hold(now);  // (Seamless, BAGLOG)
+    if (!hold && sinv.want_inv_snap && shared_inv_on() && (!sinv.last_inv_snap_ns || now - sinv.last_inv_snap_ns > SINV_SNAP_COOLDOWN_NS)) {
         sinv.want_inv_snap = false;
         sinv_start_inv_snapshot(now, false);
     }
-    if (sinv.want_prog_snap && shared_prog_on() && (!sinv.last_prog_snap_ns || now - sinv.last_prog_snap_ns > SINV_SNAP_COOLDOWN_NS)) {
+    if (!hold && sinv.want_prog_snap && shared_prog_on() && (!sinv.last_prog_snap_ns || now - sinv.last_prog_snap_ns > SINV_SNAP_COOLDOWN_NS)) {
         bool req = sinv.want_prog_snap_req;
         sinv.want_prog_snap = false;
         sinv.want_prog_snap_req = false;
         sinv_start_prog_snapshot(now, req);
     }
-    sinv_pace_out(now);
+    if (!hold) sinv_pace_out(now);
     sinv_loc_frame(c);  // (SHARELOC)
     sinv_travel_frame(c, now);  // (FARTRAVEL)
 
@@ -2203,7 +2209,7 @@ static void sharedinv_frame(Cpu *c) {
         sinv.prog_flag_n = sinv.prog_flag_pos = 0;
         sinv.send_prog_stats = false;
     } else {
-        bool new_peer = sinv_peer_sessions(sinv.prog_peer_sess);
+        bool new_peer = !bl_hold(now) && sinv_peer_sessions(sinv.prog_peer_sess);
         int32_t life = 0;
         float stam_f = 0.0f;
         bool have_l = gdt_get_s32("MaxHartValue", &life) && life >= 12 && life <= 120 && (life % 4) == 0;
@@ -2245,7 +2251,7 @@ static void sharedinv_frame(Cpu *c) {
                     ev.delta = life;
                     ev.val2 = stam;
                     if (shared_upgrades_on() && coop_sharedinv_ok(&ev)) {
-                        bool sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev);
+                        bool sent = bl_send(COOP_EV_SHAREDINV, &ev, sizeof ev);
                         LOG("[coop] sharedinv: local progression max_hearts %d->%d max_stamina %d->%d orb_delta %d: %s\n",
                             sinv.prev_life, life, sinv.prev_stam, stam, (int)orb_d, sent ? "sent" : "not sent");
                     }
@@ -2287,14 +2293,14 @@ static void sharedinv_frame(Cpu *c) {
                 ev.kind = COOP_SINV_RUPEE_DELTA;
                 ev.delta = d;
                 if (coop_sharedinv_ok(&ev)) {
-                    bool sent = coop_net_send_event(COOP_EV_SHAREDINV, &ev, sizeof ev);
+                    bool sent = bl_send(COOP_EV_SHAREDINV, &ev, sizeof ev);
                     LOG("[coop] sharedinv: local rupees %+d (%d -> %d): %s\n", d, sinv.prev_rupees, rupee,
                         sent ? "sent" : "not sent");
                 }
             }
             sinv.prev_rupees = rupee;
         }
-        if (sinv_peer_sessions(sinv.rupee_peer_sess)) {
+        if (!bl_hold(now) && sinv_peer_sessions(sinv.rupee_peer_sess)) {
             CoopSharedInv ev = {0};
             ev.kind = COOP_SINV_RUPEE_FLOOR;
             ev.delta = rupee;
@@ -2305,7 +2311,7 @@ static void sharedinv_frame(Cpu *c) {
         }
     }
 
-    sinv_short_tell(now);
+    if (!bl_hold(now)) sinv_short_tell(now);
 
     // 4. (108) Cooked dishes (the host's Shared inventory option covers them too)
     if (!shared_dish_on()) {
@@ -2313,7 +2319,7 @@ static void sharedinv_frame(Cpu *c) {
         sinv.dish_q_n = 0;
         memset(sinv.dish_peer_sess, 0, sizeof sinv.dish_peer_sess);
     } else {
-        if (sinv_peer_sessions(sinv.dish_peer_sess)) {  // the owner's whole list, once per peer session
+        if (!bl_hold(now) && sinv_peer_sessions(sinv.dish_peer_sess)) {  // the owner's whole list, once per peer session
             CoopDish cur[COOP_DISH_MAX];
             int cn = sinv_dish_read(cur);
             bool sent[COOP_DISH_MAX] = {false};

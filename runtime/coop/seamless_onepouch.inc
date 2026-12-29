@@ -77,6 +77,7 @@ static bool op_say_tag(int to, int what, int32_t v, uint64_t tag) {
 static void op_new_pouch(void) {
     op_me.tag = 0, op_me.settled = op_me.done_say = false, op_me.meet_ns = 0, op_me.born_ns = plat_now_ns();
     op_me.asked_ns = op_me.behind_ns = 0, op_me.answers = 0, op_keep = false;
+    bl_new_pouch();  // (BAGLOG)
     if (!op_switch()) return;
     sinv.inv_was_on = false, sinv.prev_n = -1;  // (or the save's difference would go out as things used up)
     sinv.rupees_was_on = false, sinv.prev_rupees = -1;
@@ -215,6 +216,7 @@ static bool op_event(const CoopSharedInv *ev, int origin) {
                 sinv.in_q[w++] = sinv.in_q[i];
         }
         sinv.in_n = w, sinv.dish_q_n = 0;
+        bl_list_in();  // (BAGLOG: so are the changes we missed)
     } else if (origin != op_in.from) return true;
     else if (what == OP_RUPEES) op_in.rupees = ev->delta;
     else if (what == OP_ITEM && op_in.n < POUCH_MAX) {
@@ -290,6 +292,7 @@ static bool op_frame(uint64_t now) {
             op_peer[p].send = false;
             op_out.to = p, op_out.pos = op_out.dish_pos = op_out.n = 0;
             op_out.begun = op_out.rupees_sent = false, op_out.since_ns = now;
+            bl_list_to(p);  // (BAGLOG: all that we did is in it)
             for (int i = 0; i < sinv.prev_n; i++)  // (as told to everybody so far: what comes after is told after)
                 if (op_item_ok(sinv.prev[i].name, sinv.prev[i].count)) op_out.it[op_out.n++] = sinv.prev[i];
             op_out.wb = wb_sinv;
