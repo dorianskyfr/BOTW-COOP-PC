@@ -4,6 +4,11 @@
 
 ### Unreleased
 
+- Shared inventory and progression: a player who lost the connection for long gets what they missed, change by change, before the
+  counts are compared (event 217). What was eaten, sold or used came back, a piece of armor improved meanwhile was there twice,
+  and a heart, stamina or Korok slot bought meanwhile was free for who was away. `SAVAGEWIND_COOP_BAGLOG=0`: off.
+  Tests: `tests/test_seamless_baglog.c`, `tests/test_seamless_onepouch.c` (simulated players, not tried in game yet).
+
 ### 1.0.0-rc.3.5 (release candidate, pre-release, 2026-12-29; protocol 248: every player needs it)
 
 Record: `docs/evidence/2026-12-29_rc3.5.md`. What was not played in the game is said there.
