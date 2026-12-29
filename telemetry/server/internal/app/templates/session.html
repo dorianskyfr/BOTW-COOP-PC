@@ -1,0 +1,64 @@
+{{define "events"}}
+<table class="events">
+<tr><th>heure (UTC)</th><th>joueur</th><th>p</th><th>type</th><th>niveau</th><th>détails</th></tr>
+{{range .}}<tr class="lv-{{.Lv}}{{if eq .K "bug"}} isbug{{end}}">
+<td class="mono">{{clock .Ts}}</td><td class="mono c{{.Color}}">{{short .Player}}</td><td>{{if ge .P 0}}{{.P}}{{end}}</td>
+<td>{{.K}}</td><td>{{.Lv}}</td><td class="mono wrap">{{.Text}}</td></tr>
+{{else}}<tr><td colspan="6">Aucun événement.</td></tr>{{end}}
+</table>
+{{end}}
+{{define "content"}}
+{{with .Data}}
+<p><a class="button" href="{{.Path}}/export.zip">Exporter en ZIP (pour analyse)</a></p>
+
+<section class="box"><h2>Joueurs</h2>
+<table><tr><th>joueur</th><th>n°</th><th>version</th><th>système</th><th>état</th><th>trous</th><th>perdus</th><th>décalage d'horloge</th><th>journaux</th></tr>
+{{range .Members}}<tr>
+<td class="mono c{{.color}}">{{.player}} <a href="/run/{{.run}}">({{short .run}})</a></td>
+<td>{{if ge .me 0}}{{.me}}{{if .host}} (hôte){{end}}{{end}}</td><td>{{.mod}}</td><td>{{.os}}</td>
+<td>{{if .crash}}<span class="tag bad">crash</span>{{else if not .events}}<span class="tag bad">journal absent</span>{{else if not .parsed}}en attente d'indexation{{else if .has_end}}fin normale{{else}}fin non reçue{{end}}
+{{if .truncated}}<span class="tag bad">tronqué</span>{{end}}</td>
+<td>{{.holes}}</td><td>{{.lost}}</td>
+<td>{{if .off_known}}{{.off}} ms{{else}}inconnu (UTC brut){{end}}</td>
+<td>{{if .events}}événements {{end}}{{if .log}}texte{{end}}</td></tr>
+{{end}}</table>
+{{range .Missing}}<p class="alert">Journal manquant : joueur <span class="mono">{{.}}</span> annoncé dans la session.</p>{{end}}
+{{if .Unnamed}}<p class="alert">Journaux manquants : {{.Unnamed}} joueur(s) non identifié(s).</p>{{end}}
+</section>
+
+<section class="box"><h2>Anomalies détectées</h2>
+<table><tr><th>heure (UTC)</th><th>type</th><th>objet / transaction</th><th>détail</th></tr>
+{{range .Findings}}<tr><td class="mono">{{date .ts}}</td><td>{{kind .type}}</td><td class="mono">{{.obj}}</td><td class="wrap">{{.detail}}</td></tr>
+{{else}}<tr><td colspan="4">Aucune.</td></tr>{{end}}
+</table></section>
+
+<section class="box"><h2>Signalements de bug</h2>
+{{if eq (len .Bugs) 20}}<p>Seuls les 20 premiers sont dépliables ici : filtrez la chronologie sur le type bug pour les autres.</p>{{end}}
+{{range .Bugs}}
+<details><summary><span class="mono">{{clock .Ts}}</span> — <span class="mono c{{.Color}}">{{short .Player}}</span> — <span class="wrap">{{.Text}}</span></summary>
+<p><a href="{{.Link}}">Ouvrir ces deux minutes dans la chronologie</a></p>
+{{template "events" .Context}}
+</details>
+{{else}}<p>Aucun.</p>{{end}}
+</section>
+
+<section class="box" id="chrono"><h2>Chronologie commune</h2>
+<form method="get" action="{{.Path}}#chrono" class="filters">
+<label>Joueur <select name="run"><option value="">tous</option>
+{{range .Members}}<option value="{{.run}}"{{if eq $.Data.F.run .run}} selected{{end}}>{{.player}}</option>{{end}}</select></label>
+<label>Type <select name="k"><option value="">tous</option>
+{{range .Kinds}}<option value="{{.k}}"{{if eq $.Data.F.k .k}} selected{{end}}>{{.k}}</option>{{end}}</select></label>
+<label>Gravité <select name="lv"><option value="">toutes</option>
+<option value="error"{{if eq .F.lv "error"}} selected{{end}}>erreur</option>
+<option value="warn"{{if eq .F.lv "warn"}} selected{{end}}>avertissement</option>
+<option value="info"{{if eq .F.lv "info"}} selected{{end}}>info</option></select></label>
+<label>Texte <input name="q" value="{{.F.q}}"></label>
+<label><input type="checkbox" name="all" value="1"{{if .F.all}} checked{{end}}> avec réseau, performances et debug</label>
+<label><input type="checkbox" name="raw" value="1"{{if .F.raw}} checked{{end}}> horloges brutes</label>
+<button>Filtrer</button> <a href="{{.Path}}#chrono">Réinitialiser</a>
+</form>
+{{template "events" .Lines}}
+<p>{{if .Prev}}<a href="{{.Prev}}">« Précédent</a>{{end}} Page {{.Page}} {{if .Next}}<a href="{{.Next}}">Suivant »</a>{{end}}</p>
+</section>
+{{end}}
+{{end}}

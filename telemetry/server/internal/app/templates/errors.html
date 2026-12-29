@@ -1,0 +1,10 @@
+{{define "content"}}
+<p>Erreurs et avertissements regroupés : les nombres et les adresses sont remplacés par #.</p>
+<section class="box">
+<table><tr><th>message</th><th>gravité</th><th>fois</th><th>parties</th><th>sessions</th><th>dernière (UTC)</th><th>exemple</th></tr>
+{{range .Data}}<tr><td class="mono wrap"><a href="/sessions?q={{.fp}}">{{.fp}}</a></td>
+<td>{{if .error}}<span class="tag bad">erreur</span>{{else}}avert.{{end}}</td><td>{{.n}}</td><td>{{.runs}}</td><td>{{.sessions}}</td>
+<td>{{date .last}}</td><td>{{if .example}}<a href="/session/{{.example}}" class="mono">session</a>{{else}}<a href="/run/{{.run}}" class="mono">partie</a>{{end}}</td></tr>
+{{else}}<tr><td colspan="7">Aucune erreur.</td></tr>{{end}}
+</table></section>
+{{end}}
