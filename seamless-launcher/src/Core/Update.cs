@@ -30,7 +30,7 @@ public sealed class ReleaseAsset
 /// <summary>release.json : ce qu'une version contient. Sa signature prouve qu'elle vient bien du projet.</summary>
 public sealed class ReleaseInfo
 {
-    public string Version = "", Channel = "", Published = "", Notes = "", CoopVersion = "", Rendezvous = "";
+    public string Version = "", Channel = "", Published = "", Notes = "", CoopVersion = "", Rendezvous = "", Reports = "", ReportsKey = "";
     public int Protocol;
     public List<string> GameLib = new();
     public ReleaseAsset Mod, Launcher;
@@ -51,6 +51,9 @@ public sealed class ReleaseInfo
         };
         var at = o.Str("rendezvous");
         if (System.Text.RegularExpressions.Regex.IsMatch(at, @"^[A-Za-z0-9.-]{3,120}:[0-9]{2,5}$")) r.Rendezvous = at;
+        // Serveur des rapports de diagnostic : https seulement ; le joueur doit encore donner son accord.
+        var reports = ReportCenter.CleanUrl(o.Str("reports"));
+        if (reports.StartsWith("https://", StringComparison.Ordinal)) { r.Reports = reports; r.ReportsKey = ReportCenter.CleanKey(o.Str("reports_key")); }
         if (SemVer.Parse(r.Version) == null) throw new FormatException("manifeste : version illisible");
         return r;
     }

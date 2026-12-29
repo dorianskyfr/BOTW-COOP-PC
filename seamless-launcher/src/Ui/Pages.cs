@@ -290,6 +290,9 @@ public sealed partial class MainForm
     async Task LaunchAsync()
     {
         _launched = true;
+        // La question des rapports, une seule fois, avant que le jeu ne soit ouvert.
+        if (_e.Reports.ShouldAsk) AskReports();
+        if (_e.Session == null) return;
         await _e.Session.LaunchAsync(Progress, _work.Token);
         _line.Text = "Le jeu est lancé. Gardez ce lanceur ouvert.";
         if (_e.Settings.MinimizeOnPlay) WindowState = FormWindowState.Minimized;

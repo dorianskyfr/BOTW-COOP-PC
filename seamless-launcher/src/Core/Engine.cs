@@ -17,7 +17,58 @@ public sealed partial class Engine
     public GameInstall Game => string.IsNullOrEmpty(Settings.GameDir) ? null : new GameInstall(Settings.GameDir);
     readonly ISessionDirectory _directory = new DirectDirectory();
 
-    public Engine(LauncherSettings s) => Settings = s;
+    public readonly ReportCenter Reports;
+
+    public Engine(LauncherSettings s)
+    {
+        Settings = s;
+        Reports = new ReportCenter(s, () => ReportsUrl, () => ReportsKey, () => Game?.PlayDir)
+        {
+            Names = KnownNames,
+            Secrets = () => new[] { Session?.Guest?.GameCode, Session?.Host?.GameCode },
+        };
+    }
+
+    /// <summary>L'adresse des rapports : variable d'environnement, sinon launcher.ini, sinon le manifeste signé. Vide : rien n'est envoyé.</summary>
+    public string ReportsUrl
+    {
+        get
+        {
+            var forced = Environment.GetEnvironmentVariable("SEAMLESS_REPORTS_URL");
+            if (forced != null) return ReportCenter.CleanUrl(forced);
+            if (Settings.ReportUrl != "") return ReportCenter.CleanUrl(Settings.ReportUrl);
+            if (Latest != null) return Latest.Reports;
+            return ReportCenter.CleanUrl(Settings.ManifestReports);
+        }
+    }
+
+    string ReportsKey => ReportCenter.CleanKey(Environment.GetEnvironmentVariable("SEAMLESS_REPORTS_KEY") is { } k ? k
+        : Settings.ReportKey != "" ? Settings.ReportKey : Latest != null ? Latest.ReportsKey : Settings.ManifestReportsKey);
+
+    /// <summary>Les pseudos à masquer dans les journaux : joueurs de la partie et des aventures de ce PC.</summary>
+    public IEnumerable<string> KnownNames()
+    {
+        var names = new List<string>();
+        try
+        {
+            if (Session is { } now) names.AddRange(now.Members.Select(m => m.Name));
+            // (lecture seule : Adventure.Open répare des fichiers, ce qui n'a rien à faire dans un fil d'arrière-plan)
+            if (Directory.Exists(Adventure.Root))
+                foreach (var dir in Directory.GetDirectories(Adventure.Root))
+                {
+                    var meta = Path.Combine(dir, "Metadata.json");
+                    if (!File.Exists(meta)) continue;
+                    try { names.AddRange((Json.Parse(File.ReadAllText(meta, Files.Utf8)) as Dictionary<string, object>).Arr("players").OfType<Dictionary<string, object>>().Select(p => p.Str("name"))); }
+                    catch (FormatException) { }
+                }
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
+        return names;
+    }
+
+    /// <summary>Les journaux, nettoyés, dans une archive que le joueur transmet lui-même.</summary>
+    public string ExportJournals(string zip, int days = JournalExport.Days)
+        => JournalExport.Create(zip, Game, Scrubber.For(Settings, KnownNames(), new[] { Session?.Guest?.GameCode, Session?.Host?.GameCode }), days);
 
     public GameInstall NeedGame()
     {
@@ -54,6 +105,11 @@ public sealed partial class Engine
         try { Latest = await u.LatestAsync(Settings.Channel, stop).ConfigureAwait(false); }
         finally { NewsItem.Keep(u.List); }
         if (!string.IsNullOrEmpty(Latest?.Rendezvous) && Latest.Rendezvous != Settings.Rendezvous) { Settings.Rendezvous = Latest.Rendezvous; Settings.Save(); }
+        if (Latest != null && (Latest.Reports != Settings.ManifestReports || Latest.ReportsKey != Settings.ManifestReportsKey))
+        {
+            Settings.ManifestReports = Latest.Reports; Settings.ManifestReportsKey = Latest.ReportsKey;
+            Settings.Save();
+        }
         Log.Write(Latest == null ? "aucune version publiée sur ce canal" : "dernière version publiée : " + Latest.Version);
     }
 
