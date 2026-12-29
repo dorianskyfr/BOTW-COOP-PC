@@ -32,7 +32,11 @@ int main(void) {
     memcpy(m.data, bl_at(&l, 9)->data, sizeof(CoopSharedInv));
     CHECK(bl_msg_ok(&m, BL_HEAD + m.len, &got) && bl_void(&got));
     for (int i = 0; i < 2 * BL_LOG; i++) alone(COOP_SINV_ITEM, "Weapon_Sword_001", 1);
-    CHECK(bl_first(&l) == l.last - BL_LOG + 1);
+    CHECK(bl_first(&l) == l.last - BL_LOG + 2);
+    alone(COOP_SINV_ITEM, "Item_Fruit_B", 1);
+    uint32_t first = bl_first(&l), was = l.last;
+    alone(COOP_SINV_ITEM, "Item_Fruit_B", 1);  // put with the one before: the place it took for a moment was not in use
+    CHECK(l.last == was && bl_first(&l) == first && !strcmp(((CoopSharedInv *)bl_at(&l, first)->data)->name, "Weapon_Sword_001"));
 
     // what is not a message of ours
     CHECK(!bl_msg_ok(&m, BL_HEAD + m.len - 1, &got) && !bl_msg_ok(&m, 3, &got) && !bl_msg_ok(&m, sizeof m + 1, &got));
@@ -51,6 +55,9 @@ int main(void) {
     CHECK(bl_take(p, 3) && !bl_take(p, 3) && !bl_upto(p, 7) && p->missing == 4 && bl_forgo(p, 5) == 2 && bl_want(p) == 6);
     CHECK(!bl_take(p, 2) && bl_forgo(p, 12) == 2 && p->top == 11 && !p->missing && bl_want(p) == 12);
     CHECK(bl_upto(p, 11 + BL_LOG + 5) == 5 && p->missing == BL_LOG && bl_want(p) == 17 && !bl_take(p, 16) && bl_take(p, 17));
+    p = bl_peer(&s, 79, true, 1);  // told live while an earlier one is missing: after it
+    CHECK(!bl_early(p, 1) && bl_take(p, 1) && bl_early(p, 3) && p->missing == 2 && bl_early(p, 4) && bl_want(p) == 2);
+    CHECK(bl_take(p, 2) && bl_take(p, 3) && bl_take(p, 4) && !p->missing && !bl_early(p, 5));
     static uint8_t seen[60000];
     p = bl_peer(&s, 78, true, 2);
     uint32_t top = 0;

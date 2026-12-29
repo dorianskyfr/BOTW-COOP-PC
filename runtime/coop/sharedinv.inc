@@ -21,6 +21,7 @@
 //        remote changes, and gate.inc skips EV_ITEM for items handled by sharedinv while shared_inv_on().
 
 #define SINV_SETTLE_NS 250000000ull
+#define SINV_REPLAYED 1  // (Seamless, BAGLOG) pad[0] of a queued event
 #define SINV_Q_MAX 1024  // (Seamless: was 256. A long challenge keeps all of it waiting, seamless_trial.inc)
 #define SINV_PROG_FLAGS_MAX 640  // (+ shrine and tower map markers, SHARELOC; travel points, FARTRAVEL)
 #define SINV_PACE_NS 50000000ull
@@ -820,6 +821,7 @@ static void sinv_apply_pouch(Cpu *c, const CoopSharedInv *ev) {
     int32_t cur[3], want[3] = {ev->delta, ev->val2 & 0xff, (ev->val2 >> 8) & 0xff};
     int32_t raw = 0, own = 0;
     if (!sinv_pouch_read(cur)) return;
+    bool pays = ev->pad[0] != SINV_REPLAYED || want[0] > cur[0] || want[1] > cur[1] || want[2] > cur[2];  // (Seamless)
     // (a rise of ours still waiting in sinv_pouch_poll is kept, with the seeds it cost, and sent afterwards)
     bool held = sinv.prev_pouch[0] && (cur[0] > sinv.prev_pouch[0] || cur[1] > sinv.prev_pouch[1] || cur[2] > sinv.prev_pouch[2]);
     if (gdt_get_s32(sinv_pouch_flag[0], &raw)) own = raw - cur[0];
@@ -837,7 +839,7 @@ static void sinv_apply_pouch(Cpu *c, const CoopSharedInv *ev) {
     }
     if (!held) memcpy(sinv.prev_pouch, cur, sizeof cur);
     int32_t had = pouch_count_of("Obj_KorokNuts");
-    if (ev->orb_delta < 0 && !shared_inv_on()) {
+    if (ev->orb_delta < 0 && !shared_inv_on() && pays) {
         sinv_pouch_remove(c, "Obj_KorokNuts", -ev->orb_delta);
         int32_t now_has = pouch_count_of("Obj_KorokNuts");
         sinv_partner_moved("Obj_KorokNuts", had, now_has);
@@ -1360,7 +1362,8 @@ static void sinv_drain_in(Cpu *c, uint64_t now) {
                         "locally (pouch %d -> %d) (LOADORBS)\n", up_h, up_s, want_sub, had_orbs, now_orbs);
                 }
             }
-            if (ev->orb_delta < 0 && !shared_inv_on()) {
+            bool pays = ev->pad[0] != SINV_REPLAYED || want_life > cur_life || want_stam > cur_stam;  // (Seamless, BAGLOG)
+            if (ev->orb_delta < 0 && !shared_inv_on() && pays) {
                 int32_t had_orbs = pouch_count_of("Obj_DungeonClearSeal");
                 sinv_pouch_remove(c, "Obj_DungeonClearSeal", -ev->orb_delta);
                 int32_t now_orbs = pouch_count_of("Obj_DungeonClearSeal");

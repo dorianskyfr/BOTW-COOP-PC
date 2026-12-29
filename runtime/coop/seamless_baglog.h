@@ -32,6 +32,7 @@ static bool bl_msg_ok(const void *data, int size, CoopBagLog *m) {
     if (size < BL_HEAD || size > (int)sizeof *m) return false;
     memset(m, 0, sizeof *m);
     memcpy(m, data, (size_t)size);
+    if (m->a > 0x7fffffffu) return false;
     if (!m->tag || m->len != size - BL_HEAD || (m->flags & ~(BL_ASKS | BL_AGAIN))) return false;
     if (m->what == BL_LAST) return !m->len;
     if (m->what == BL_WANT || m->what == BL_GONE) return !m->len && m->a;
@@ -49,7 +50,8 @@ struct BlLog {
     struct BlOut it[BL_LOG];
 };
 static struct BlOut *bl_at(struct BlLog *l, uint32_t n) { return &l->it[n % BL_LOG]; }
-static uint32_t bl_first(const struct BlLog *l) { return l->last > BL_LOG ? l->last - BL_LOG + 1 : 1; }
+// (one less than there is room for: bl_fold gives back the newest place, which the oldest change had)
+static uint32_t bl_first(const struct BlLog *l) { return l->last >= BL_LOG ? l->last - BL_LOG + 2 : 1; }
 static uint32_t bl_add(struct BlLog *l, uint8_t type, const void *data, int len) {
     struct BlOut *o = bl_at(l, ++l->last);
     memset(o, 0, sizeof *o);
@@ -122,6 +124,13 @@ static bool bl_take(struct BlPeer *p, uint32_t n) {  // number n came: is it new
     if (n > p->top) bl_upto(p, n);
     else if (p->top - n >= BL_LOG || !bl_missed(p, n)) return false;
     bl_mark(p, n, false);
+    return true;
+}
+// A change told live while earlier ones are still missing: it waits for its turn, and comes again after them. (A dish eaten told
+// before the dish cooked: nothing to take away, then one too many.)
+static bool bl_early(struct BlPeer *p, uint32_t n) {
+    if (!p->missing && n <= p->top + 1) return false;
+    bl_upto(p, n);
     return true;
 }
 static uint32_t bl_low(const struct BlPeer *p) { return p->top > BL_LOG ? p->top - BL_LOG + 1 : 1; }

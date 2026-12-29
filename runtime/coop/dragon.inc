@@ -127,11 +127,21 @@ static void dragon_scan(void) {
         if (u == start) break;
     }
 }
-// Where the live flying dragon is (the near actor before the _Far one).
-static bool dragon_live_actor_pos(int kind, float out_pos[3]) {
+static uint64_t dragon_path_ai(uint64_t actor, uint64_t *path);
+// The one that flies its path, the near one first; else whichever is there (seen 2026-12-29: a near one that stayed where it was
+// made while the _Far one flew on).
+static uint64_t dragon_actor(int kind) {
+    uint64_t path;
     dragon_scan();
-    for (int f = 0; f < 2; f++) {
-        uint64_t a = dragon_seen_one(kind, f);
+    uint64_t a = dragon_seen_one(kind, 0), b = dragon_seen_one(kind, 1);
+    if (a && b && !dragon_path_ai(a, &path) && dragon_path_ai(b, &path)) return b;
+    return a ? a : b;
+}
+// Where the live flying dragon is.
+static bool dragon_live_actor_pos(int kind, float out_pos[3]) {
+    uint64_t first = dragon_actor(kind);
+    for (int f = -1; f < 2; f++) {
+        uint64_t a = f < 0 ? first : dragon_seen_one(kind, f);
         if (!a) continue;
         const float *m = (const float *)(uintptr_t)(a + ACTOR_MTX);
         if (!isfinite(m[3]) || !isfinite(m[7]) || !isfinite(m[11]) || m[7] < 0.0f) continue;
@@ -218,12 +228,6 @@ static void dragon_follow(Cpu *c, uint64_t mm, const float me[3], uint64_t now) 
     }
 }
 
-// (Seamless) The live dragon actor itself (the near one first), or 0.
-static uint64_t dragon_actor(int kind) {
-    dragon_scan();
-    uint64_t a = dragon_seen_one(kind, 0);
-    return a ? a : dragon_seen_one(kind, 1);
-}
 static bool dragon_put(Cpu *c, int kind, const float pos[3]) {
     uint64_t a = dragon_actor(kind), rb = actor_rb(a);
     if (!rb) return false;

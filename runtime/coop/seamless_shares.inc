@@ -264,6 +264,7 @@ static void sp_twin_frame(Cpu *c) {
 // after a later death (a chest set open whose item that save does not hold), and an item still queued belongs to a flag
 // this save may not have (the journal gives a quest step back with its reward).
 static void shares_drop(void);
+static void bl_new_pouch(void);  // (seamless_baglog.inc)
 static void shares_save_loaded(void) {
     if (revive.pending && !revive.since_ns) return;  // (since_ns: back from it already, this load is another one)
     if (op_save_chosen()) {  // (one pouch for all and it is not ours to take back: the chests that filled it stay open)
@@ -272,6 +273,7 @@ static void shares_save_loaded(void) {
         return;
     }
     if (!hostsave_on() && !coop_net_players(30.0)) op_new_pouch();
+    else if (hostsave_on()) bl_new_pouch();  // (BAGLOG: every pouch goes back with the host's save)
     shares_drop();
 }
 static void shares_drop(void) {

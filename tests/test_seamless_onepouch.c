@@ -59,6 +59,10 @@ static void rules(void) {
 #define WB_MAX 8
 #define WB_SNAP_MAX 64
 #define COOP_DISH_MAX 60
+#define SINV_Q_MAX 256
+#define SINV_REPLAYED 1
+#define coop_net_share_inv() 1
+#define coop_net_share_rupees() 1
 struct PouchCount { char name[64]; int32_t count; };
 struct WBonus { int32_t a, b; };
 struct WbSnap { int n; struct { char name[48]; struct WBonus b; } e[WB_SNAP_MAX]; };
@@ -95,7 +99,8 @@ static struct {
     int snap_n, snap_pos;
     struct PouchCount snap[8];
     struct PouchCount prev[POUCH_MAX];
-    CoopSharedInv in_q[256];
+    CoopSharedInv in_q[SINV_Q_MAX];
+    CoopSharedDish dish_q[256];
     CoopDish dish_base[COOP_DISH_MAX];
 } sinv;
 
@@ -246,8 +251,8 @@ static void frame(void) {  // (sharedinv_frame, in short; one frame is 50 ms)
     for (int i = 0; i < sinv.in_n; i++) {
         const CoopSharedInv *e = &sinv.in_q[i];
         if (e->kind == COOP_SINV_PROG) {  // (hearts are never taken away; the price of a shared one is paid by all)
+            if (hearts < e->delta || e->pad[0] != SINV_REPLAYED) orbs += e->orb_delta;
             if (hearts < e->delta) hearts = e->delta;
-            orbs += e->orb_delta;
             continue;
         }
         bool money = e->kind == COOP_SINV_RUPEE_DELTA || e->kind == COOP_SINV_RUPEE_FLOOR;
@@ -496,6 +501,14 @@ static void away(void) {
             be(0); int32_t apples = bag[0]; be(1); CHECK(bag[0] == apples);
         }
 
+    for (int k = 0; k < 40; k++) {  // back: what they do right then is told before what was missed (found, then sold)
+        meet(2);
+        lose(1), run(1), be(0), bag[3] = 1, run(40), back(1);
+        for (int i = 0; i < k; i++) for (int p = 0; p < 2; p++) be(p), frame(), T += 50000000ull;
+        be(0), bag[3] = 0, run(30);
+        ALL(12, 0, 2, 0, 150);
+    }
+
     meet(2);  // its game starts again from a save meanwhile: nothing is played back, the group's pouch counts
     lose(1), run(6);
     be(0), bag[0] -= 5, run(1);
@@ -516,6 +529,16 @@ static void away(void) {
     be(1), bag[3] = 2;
     run(1), back(1), run(60);
     ALL(7, 0, 2, 2, 150);
+
+    // both bought one while apart: each has paid theirs, nobody pays for the other's
+    sharing = false;
+    memset(kept, 0, sizeof kept), memset(sess, 0, sizeof sess), memset(cut, 0, sizeof cut), memset(heard, 0, sizeof heard);
+    for (int p = 0; p < 2; p++) start(p, save0, 100), hearts = 12, orbs = 8;
+    run(15), lose(1), run(6);
+    for (int p = 0; p < 2; p++) be(p), hearts += 4, orbs -= 4, tell_hearts(4);
+    run(40), back(1), run(30);
+    for (int p = 0; p < 2; p++) { be(p); CHECK(hearts == 16 && orbs == 4); }
+    sharing = true;
 
     // a heart bought at a statue while somebody was away, each their own pouch: paid by them too, and only once
     for (int off = 0; off < 2; off++) {

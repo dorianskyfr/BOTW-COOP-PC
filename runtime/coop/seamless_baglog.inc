@@ -77,6 +77,20 @@ static void bl_ask(struct BlPeer *p, uint64_t now) {
 static void bl_lost(int origin, int n) {
     if (n > 0) LOG("[seamless] bag log: %d changes of player %d are too old to be sent again: the counts are compared\n", n, origin);
 }
+// Can it be kept until it is put in our pouch? (paused for long, or the host's settings not heard yet)
+static bool bl_room(const CoopBagLog *m) {
+    if (coop_net_share_inv() < 0 || coop_net_share_rupees() < 0) return false;
+    if (m->type == COOP_EV_SHAREDINV_DISH) return sinv.dish_q_n < (int)(sizeof sinv.dish_q / sizeof sinv.dish_q[0]);
+    return sinv.in_n < SINV_Q_MAX - 8;
+}
+// A heart, stamina or slot bought while we were apart. We may have bought the same one: its price is paid only if it raises
+// ours (SINV_REPLAYED, looked at when it is applied; never on the network).
+static void bl_replayed(CoopSharedInv *e, int origin) {
+    if (!coop_sharedinv_ok(e)) return;
+    int n = sinv.in_n;
+    sharedinv_ev((const uint8_t *)e, sizeof *e, origin);
+    if (sinv.in_n == n + 1) sinv.in_q[n].pad[0] = SINV_REPLAYED;
+}
 static void baglog_ev(const uint8_t *data, int len, int origin) {
     CoopBagLog m;
     uint64_t now = plat_now_ns();
@@ -90,8 +104,18 @@ static void baglog_ev(const uint8_t *data, int len, int origin) {
                 p = bl_peer(&bl_known, m.tag, true, now), p->top = m.a - 1;
             }
             p->slot = origin;
+            if (!again && bl_early(p, m.a)) return;
+            if (!bl_room(&m)) {  // (it stays missing, and is asked for again)
+                if (m.a > p->top) bl_upto(p, m.a);
+                return;
+            }
             if (!bl_take(p, m.a)) return;  // (we have it)
-            if (again) bl.since_ns = now, bl.back = true, p->tries = 0;
+            if (again) bl.since_ns = p->ask_ns = now, bl.back = true, p->tries = 0;
+            CoopSharedInv e;
+            if (again && m.type == COOP_EV_SHAREDINV && (memcpy(&e, m.data, sizeof e), e.kind == COOP_SINV_PROG || e.kind == COOP_SINV_POUCH)) {
+                bl_replayed(&e, origin);
+                return;
+            }
         }
         if (bl_void(&m)) return;
         if (m.type == COOP_EV_SHAREDINV) sharedinv_ev(m.data, m.len, origin);

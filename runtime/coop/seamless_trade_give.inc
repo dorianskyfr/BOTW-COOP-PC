@@ -361,7 +361,7 @@ static void st_give_frame(Cpu *c, uint64_t now) {
             else if (st_may_offer(l, t)) st_send(l, t, ST_SEND_OFFER);
         }
         if (!waiting) st_cancel = false;
-        if (!unsaved) st_ask_save = false;
+        st_ask_save = unsaved > 0;  // (also one taken out again after a load: it left that save in excess)
     }
     if (now >= st_next_scan) {
         st_next_scan = now + 500000000ull;
