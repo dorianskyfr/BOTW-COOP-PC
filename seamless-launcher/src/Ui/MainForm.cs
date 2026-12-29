@@ -311,6 +311,7 @@ public sealed partial class MainForm : Form
         _language.Items.AddRange(new object[] { Lang.T("Automatique (Windows)"), "Français", "English" });
         Put(app, _language, 20, 430, 252, 26);
         _language.SelectedIndexChanged += (_, _) => ChangeLanguage();
+        BuildReports(video);
     }
 
     void BuildUpdates()
@@ -416,6 +417,7 @@ public sealed partial class MainForm : Form
     // ---- État ----
 
     public IEnumerable<string> PageNames => _pages.Keys;
+    internal string ReportsUrl => _e.Reports.Url;
 
     public void ShowPage(string name)
     {
@@ -553,6 +555,7 @@ public sealed partial class MainForm : Form
             _netInfo.Text = l.Count == 0 ? "Aucun réseau détecté sur ce PC." : string.Join("\n", l.Select(x => $"{x.Kind} : {x.Ip} ({x.Adapter})").Take(4))
                 + "\n\nServeur de rendez-vous : " + (_e.Rendezvous == "" ? "pas encore connu. Il est annoncé avec les mises à jour ; en attendant, un code long marche en réseau local." : "connu. Il ne voit ni vos sauvegardes, ni le contenu de la partie.");
         }
+        if (_pages[Options].Page.Visible) RefreshReports();
         RefreshProfile();
         RefreshSetup();
         RefreshLobby();
@@ -630,10 +633,12 @@ public sealed partial class MainForm : Form
                 }
             }
             if (IsDisposed) return;
+            _e.Reports.Request("quit");   // (rapports restés depuis la dernière fois, plantage compris)
             RefreshAll();
             if (!_e.Settings.CheckUpdates && !updated) return;
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             await _e.CheckAsync(stop.Token);
+            _e.Reports.Request("quit");   // (l'adresse vient peut-être d'arriver)
             if (!IsDisposed) LoadNews(_pages[News].Page.Visible);
             // Le joueur a déjà accepté cette version : le mod suit son lanceur sans nouvelle question.
             if (updated && r is { Error: "" } && Problem() == null && _e.Installed != "" && _e.UpdateAvailable && !_busy) await Run(UpdateAsync);

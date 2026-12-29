@@ -884,3 +884,31 @@ Expert, pour tous les joueurs. Les deux DLC sont nécessaires chez chacun.	Maste
 Normale, pour tous les joueurs.	Normal, for every player.
 Nouvelle partie en mode Expert, pas encore commencée.	New game in Master Mode, not started yet.
 Cette aventure est en mode Expert : il faut les deux DLC dans votre jeu préparé.	This adventure is in Master Mode: your prepared game needs both DLC.
+# Diagnostic reports
+Rapports de diagnostic	Diagnostic reports
+RAPPORTS DE DIAGNOSTIC	DIAGNOSTIC REPORTS
+Envoyer les rapports de diagnostic	Send diagnostic reports
+Envoi pendant les longues parties	Sending during long games
+Envoi à la fin seulement	Send at the end only
+Toutes les 15 minutes	Every 15 minutes
+Toutes les 30 minutes	Every 30 minutes
+Toutes les 60 minutes	Every 60 minutes
+Exporter les journaux	Export the logs
+Supprimer les rapports envoyés	Delete sent reports
+Aucun serveur de rapports n'est configuré pour cette version : rien n'est envoyé. « Exporter les journaux » crée un fichier à transmettre vous-même.	No report server is set up for this version: nothing is sent. “Export the logs” creates a file you can pass on yourself.
+Destination : {0}	Destination: {0}
+Destination :	Destination:
+Après vos parties, un rapport technique nettoyé, gardé 30 jours. Jamais de mot de passe, de sauvegarde ni de fichier du jeu. Refuser n'empêche pas de jouer.	After your games, a cleaned technical report, kept 30 days. Never a password, a save or a game file. Saying no does not stop you playing.
+Aider à corriger les bugs ?	Help fix bugs?
+Le lanceur peut envoyer un rapport technique après vos parties. C'est vous qui décidez.	The launcher can send a technical report after your games. You decide.
+Envoyé : le déroulement technique de la partie (erreurs, désynchronisations, objets et récompenses, morts, connexion, performances) et le journal texte du jeu, avec un identifiant qui ne dit pas qui vous êtes.	Sent: what happened technically in the game (errors, desyncs, items and rewards, deaths, connection, performance) and the game's text log, with an identifier that does not say who you are.
+Jamais envoyé : mots de passe, sauvegardes, fichiers du jeu, fichiers personnels. Les adresses IP, codes de partie, e-mails, pseudos connus et noms de vos dossiers sont effacés avant l'envoi.	Never sent: passwords, saves, game files, personal files. IP addresses, game codes, e-mails, known nicknames and your folder names are erased before sending.
+Les rapports y sont gardés 30 jours. Comme pour tout site internet, le serveur voit votre adresse IP au moment de l'envoi.	Reports are kept there for 30 days. As with any website, the server sees your IP address when you send.
+Refuser n'empêche ni de jouer, ni de jouer à plusieurs. Vous pouvez changer d'avis à tout moment dans « Paramètres », et supprimer ce qui a été envoyé.	Saying no stops neither playing nor playing together. You can change your mind at any time in “Settings”, and delete what was sent.
+Oui, envoyer les rapports	Yes, send reports
+Non merci	No thanks
+Journaux exportés sur ce PC. Rien n'est envoyé : c'est vous qui transmettez ce fichier.	Logs exported on this PC. Nothing is sent: you pass this file on yourself.
+Demander au serveur de supprimer tous les rapports que ce PC lui a envoyés ?	Ask the server to delete every report this PC has sent to it?
+{0} rapport(s) supprimé(s), {1} pas encore : le serveur n'a pas répondu. Réessayez plus tard.	{0} report(s) deleted, {1} not yet: the server did not answer. Try again later.
+{0} rapport(s) supprimé(s) du serveur.	{0} report(s) deleted from the server.
+Un envoi est en cours. Réessayez dans un instant.	A report is being sent. Try again in a moment.

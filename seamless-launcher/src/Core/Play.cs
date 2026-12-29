@@ -28,7 +28,16 @@ public sealed class PlaySession : IDisposable
     internal PlaySession(Engine e, HostSession h, GuestSession g)
     {
         _e = e; Host = h; Guest = g;
-        if (h != null) h.Changed += () => Changed?.Invoke(); else g.Changed += () => Changed?.Invoke();
+        if (h != null) h.Changed += () => Changed?.Invoke();
+        else
+        {
+            bool told = false;
+            g.Changed += () =>
+            {
+                if (g.Over && !told) { told = true; e.Reports.Request("lost"); }   // (déconnexion définitive)
+                Changed?.Invoke();
+            };
+        }
     }
 
     public string Title => Hosting ? Host.Adventure.Name : Guest.Title;
@@ -82,6 +91,7 @@ public sealed class PlaySession : IDisposable
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Log.Write("fin de partie : " + e.Message); }
         Log.Write($"jeu fermé (code {code}, {(int)t.TotalMinutes} min{(safe ? "" : ", dernière sauvegarde pas encore confirmée par l'hôte")})");
         Game = null;
+        _e.Reports.Request("quit", code);   // (en arrière-plan ; un code non nul signale un plantage)
         Changed?.Invoke();
         Ended?.Invoke(t, code, safe);
     }
@@ -227,6 +237,7 @@ public sealed partial class Engine
         var s = Session;
         Session = null;
         s?.Dispose();
+        if (s != null) Reports.Request("leave");
     }
 
     /// <summary>Les parties co-op des versions précédentes du lanceur, à importer en aventures. Elles ne sont que lues.</summary>

@@ -31,6 +31,11 @@ public sealed class LauncherSettings
     public bool MinimizeOnPlay = true, AutoLaunch = true;
     public bool KeepHistory;
     public string Language = "auto";             // langue du lanceur : auto, fr ou en
+    public string ReportConsent = "";            // « » pas encore demandé, yes ou no
+    public string ReportConsentFor = "", ReportSince = "";   // adresse acceptée, et depuis quand (secondes Unix)
+    public string ReportUrl = "", ReportKey = "";            // réglages à la main ; vides : ceux du manifeste
+    public string ManifestReports = "", ManifestReportsKey = "";
+    public int ReportInterval;                   // minutes entre deux envois pendant une partie ; 0 : à la fin seulement
     public string InstalledVersion = "";
     public string PreviousVersion = "", InstalledModSha = "";
 
@@ -65,6 +70,11 @@ public sealed class LauncherSettings
         s.KeepHistory = B("keep_history", false);
         s.AutoLaunch = B("auto_launch", true);
         s.Language = T("language", "auto") switch { "fr" => "fr", "en" => "en", _ => "auto" };
+        s.ReportConsent = T("report_consent", "") switch { "yes" => "yes", "no" => "no", _ => "" };
+        s.ReportConsentFor = T("report_consent_for", ""); s.ReportSince = T("report_since", "");
+        s.ReportUrl = T("report_url", ""); s.ReportKey = T("report_key", "");
+        s.ManifestReports = T("reports", ""); s.ManifestReportsKey = T("reports_key", "");
+        s.ReportInterval = N("report_interval", 0, 0, 1440) is var every && every > 0 ? Math.Max(15, every) : 0;
         s.InstalledVersion = T("installed_version", "");
         s.PreviousVersion = T("previous_version", "");
         s.InstalledModSha = T("installed_mod", "");
@@ -98,6 +108,10 @@ public sealed class LauncherSettings
         B("keep_history", KeepHistory);
         B("auto_launch", AutoLaunch);
         ini["language"] = Language;
+        ini["report_consent"] = ReportConsent; ini["report_consent_for"] = ReportConsentFor; ini["report_since"] = ReportSince;
+        ini["report_url"] = OneLine(ReportUrl); ini["report_key"] = OneLine(ReportKey);
+        ini["reports"] = ManifestReports; ini["reports_key"] = ManifestReportsKey;
+        ini["report_interval"] = ReportInterval.ToString();
         ini["installed_version"] = InstalledVersion;
         ini["previous_version"] = PreviousVersion;
         ini["installed_mod"] = InstalledModSha;

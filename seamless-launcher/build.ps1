@@ -6,8 +6,9 @@
 #   powershell -File seamless-launcher\build.ps1 -Package        everything (after Co-op\build_coop.sh)
 #   ... -KeyFile <private key>                                   signs release.json (new-release-key.ps1)
 #   ... -Rendezvous host:port                                 the rendezvous server announced in the signed manifest
+#   ... -ReportsUrl https://...                              the diagnostic-report server in the signed manifest (empty: none)
 #   ... -Test                                                    also builds and runs the launcher's tests
-param([switch]$Package, [switch]$Test, [string[]]$TestGroups = @('coeur', 'aventures', 'reseau'), [string]$KeyFile = '', [string]$Rendezvous = '', [string]$TestPublicKey = '', [string]$Break = '', [string]$Version = '', [string]$Out = '', [string]$ModDir = '')
+param([switch]$Package, [switch]$Test, [string[]]$TestGroups = @('coeur', 'aventures', 'reseau'), [string]$KeyFile = '', [string]$Rendezvous = '', [string]$ReportsUrl = '', [string]$ReportsKey = '', [string]$TestPublicKey = '', [string]$Break = '', [string]$Version = '', [string]$Out = '', [string]$ModDir = '')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $here = $PSScriptRoot
@@ -116,7 +117,7 @@ function Get-Asset([string]$File) { [ordered]@{ name = [IO.Path]::GetFileName($F
 $ids = @('gamelib.id', 'gamelib-compat.id' | ForEach-Object { [IO.File]::ReadAllText((Join-Path $ModDir $_)).Trim() })
 $release = [ordered]@{
     schema = 1; version = $Version; channel = $(if ($Version -match '-dev') { 'dev' } elseif ($Version -match '-') { 'beta' } else { 'stable' })
-    published = (Get-Date -Format 'yyyy-MM-dd'); protocol = [int]$coop.protocol; coop_version = $coop.version; gamelib = $ids; rendezvous = $Rendezvous
+    published = (Get-Date -Format 'yyyy-MM-dd'); protocol = [int]$coop.protocol; coop_version = $coop.version; gamelib = $ids; rendezvous = $Rendezvous; reports = $ReportsUrl; reports_key = $ReportsKey
     notes = [IO.File]::ReadAllText((Join-Path $here 'NOTES.md')).Trim(); mod = Get-Asset $modZip; launcher = Get-Asset $exe
 }
 $json = Join-Path $Out 'release.json'

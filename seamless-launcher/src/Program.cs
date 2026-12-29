@@ -66,12 +66,14 @@ public static class Program
             return 1;
         }
         Log.Write("lanceur " + Version + " ouvert");
-        var form = new MainForm(new Engine(settings) { TestFeed = Opt("--feed") });
+        var engine = new Engine(settings) { TestFeed = Opt("--feed") };
+        var form = new MainForm(engine);
         if (test) return SelfTest(form, Opt("--selftest"));
         bool updated = args.Contains("--after-update");
         form.Shown += async (_, _) => { if (updated) SelfUpdate.ReportAlive(); await form.StartupAsync(updated); };
         Application.Run(form);
         ReleaseSingleInstance();
+        engine.Reports.Close(2000);   // (fenêtre déjà fermée ; ce qui n'est pas parti attendra le prochain démarrage)
         return 0;
     }
 
@@ -104,6 +106,22 @@ public static class Program
                 }
                 b.Save(Path.Combine(dir, p.Replace("è", "e") + ".png"), ImageFormat.Png);
             }
+            if (form.ReportsUrl != "")   // (la question des rapports, seulement quand un serveur est configuré)
+            {
+                using var ask = form.ConsentForm(form.ReportsUrl);
+                ask.StartPosition = FormStartPosition.Manual;
+                ask.Location = form.Location;
+                ask.Show(form);
+                await Task.Delay(500);
+                using var b = new Bitmap(ask.Width, ask.Height);
+                using (var g = Graphics.FromImage(b))
+                {
+                    var dc = g.GetHdc();
+                    PrintWindow(ask.Handle, dc, 2);
+                    g.ReleaseHdc(dc);
+                }
+                b.Save(Path.Combine(dir, "consentement.png"), ImageFormat.Png);
+            }
             code = 0;
             form.Close();
         };
@@ -113,7 +131,7 @@ public static class Program
 
     /// <summary>
     /// Mêmes actions que la fenêtre, sans fenêtre, pour les essais : --cli status|check|install|verify|repair|rollback|
-    /// prepare|play|test|diagnose|backup|report [--feed http://127.0.0.1:port]. Résultat sur la sortie standard.
+    /// prepare|play|test|diagnose|backup|report|export-logs [--feed http://127.0.0.1:port]. Résultat sur la sortie standard.
     /// </summary>
     static int Cli(string command, string feed, string[] args)
     {
@@ -179,6 +197,9 @@ public static class Program
                     case "restore": Backups.Restore(e.NeedGame(), args[Array.IndexOf(args, "--file") + 1]); o.WriteLine("restauré"); break;
                     case "restore-adventure": Adventure.Open(Path.Combine(Adventure.Root, Arg("--adventure"))).Restore(Arg("--file")); o.WriteLine("aventure restaurée"); break;
                     case "uninstall": Installer.Uninstall(e.NeedGame()); o.WriteLine("mod retiré"); break;
+                    case "export-logs":   // export-logs <archive.zip> [--days N]
+                        o.WriteLine(e.ExportJournals(Arg(command), args.Contains("--days") && int.TryParse(Arg("--days"), out var days) && days > 0 ? days : JournalExport.Days));
+                        break;
                     case "report": o.WriteLine(BugReport.Create(e.Game, e.Settings)); break;
                     default: throw new UserError("commande inconnue : " + command);
                 }
@@ -219,6 +240,7 @@ public static class Program
             await Task.WhenAny(over.Task, Task.Delay(1000));
         }
         e.LeaveSession();
+        e.Reports.Close(2000);
         o.WriteLine("partie quittée");
     }
 }
