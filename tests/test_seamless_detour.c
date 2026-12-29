@@ -23,6 +23,19 @@ int main(void) {
     orig = (int (*)(int))coop_detour(f, (void *)hook);
     OK(orig != NULL);
     if (orig) OK(fn(5) == 11 && fn(-3) == 0 && fn(20) == 41 && calls == 3);
+    // push rbx; push rsi; push rdi; sub rsp,32; mov rsi,rcx; mov rax,[rip+..]; lea eax,[rax+rcx]; add rsp,32; pop..; ret
+    static const uint8_t load[] = {0x53, 0x56, 0x57, 0x48, 0x83, 0xec, 0x20, 0x48, 0x89, 0xce, 0x48, 0x8b, 0x05, 0, 0, 0, 0,
+                                   0x8d, 0x04, 0x08, 0x48, 0x83, 0xc4, 0x20, 0x5f, 0x5e, 0x5b, 0xc3};
+    uint8_t *g = f + 512;
+    int64_t *global = (int64_t *)(f + 1024);
+    int32_t disp = (int32_t)((uint8_t *)global - (g + 17));
+    memcpy(g, load, sizeof load), memcpy(g + 13, &disp, 4), *global = 100;
+    fn = (int (*)(int))(void *)g;
+    OK(coop_detour_span(g, 14) == 17 && fn(7) == 107);
+    orig = (int (*)(int))coop_detour(g, (void *)hook), calls = 0;
+    OK(orig != NULL);
+    *global = 200;  // (read each time, not a copy)
+    if (orig) OK(fn(7) == 207 && fn(-1) == 0 && calls == 2);
 #endif
     printf(bad ? "FAILED\n" : "detour ok\n");
     return bad != 0;

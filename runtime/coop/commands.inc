@@ -83,6 +83,7 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
     if (argc >= 3 && !strcmp(argv[1], "rest")) { rest_cmd(argc, argv, r); return; }
     if (argc >= 2 && !strcmp(argv[1], "trade")) { st_trade_cmd(argc, argv, r); return; }
     if (argc >= 2 && (!strcmp(argv[1], "fights") || !strcmp(argv[1], "fight"))) { invite_cmd(argc, argv, r); return; }
+    if (argc == 2 && !strcmp(argv[1], "loot")) { sl_cmd(r); return; }  // (Seamless, seamless_loot.inc)
     if (argc >= 2 && !strcmp(argv[1], "talk")) { talk_cmd(argc, argv, r); return; }  // (Seamless, seamless_talk.inc)
     if (argc >= 3 && !strcmp(argv[1], "zeldacall")) {  // (dev, zelda.inc: 0 first beast, 1 four beasts)
         int id = atoi(argv[2]);
@@ -1147,6 +1148,11 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
         control_field_str(r, "state", chained_dev ? "on" : "off");
         return;
     }
+    if (argc >= 2 && !strcmp(argv[1], "bug")) {  // coop bug [word] (dev): the player's report, as the key or the menu makes it
+        coop_bug_report(argc > 2 ? argv[2] : NULL);
+        control_field_str(r, "state", "asked");
+        return;
+    }
     if (argc == 4 && !strcmp(argv[1], "objtrace")) {  // coop objtrace <hash> <seconds> (dev): shared object trace
         objtrace_dev.next_ns = 0;
         objtrace_dev.until_ns = plat_now_ns() + (uint64_t)(atof(argv[3]) * 1e9);
@@ -1229,6 +1235,11 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
     if ((argc == 3 || argc == 4) && !strcmp(argv[1], "stasisfake")) {  // coop stasisfake <hash> [s] (dev)
         stasis_fake.until_ns = plat_now_ns() + (uint64_t)((argc == 4 ? atof(argv[3]) : 8.0) * 1e9);
         stasis_fake.hash = (uint32_t)strtoul(argv[2], NULL, 0);
+        control_field_str(r, "state", "queued (see the log: [coop] stasis ...)");
+        return;
+    }
+    if (argc == 3 && !strcmp(argv[1], "stasislock")) {  // coop stasislock <hash> (dev): our rune's own lock on a shared object, no aiming
+        stasis_lock_dev = (uint32_t)strtoul(argv[2], NULL, 0);
         control_field_str(r, "state", "queued (see the log: [coop] stasis ...)");
         return;
     }

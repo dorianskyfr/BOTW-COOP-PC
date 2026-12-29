@@ -76,6 +76,7 @@ static uint64_t stasis_target(Cpu *c) {
 // `coop stasisfake <hash> [s]` (dev): objects_frame treats that shared object as frozen by our Stasis for s seconds
 // (default 8; the body is fixed here like the game's Stasis does), to test the sync without using the rune.
 static struct { volatile uint32_t hash; volatile uint64_t until_ns; } stasis_fake;
+static volatile uint32_t stasis_lock_dev;  // `coop stasislock <hash>` (dev)
 static bool stasis_fake_holds(uint32_t hash, uint64_t now) {
     return stasis_on() && stasis_fake.hash && stasis_fake.hash == hash && now < stasis_fake.until_ns;
 }
@@ -98,6 +99,13 @@ static bool stasis_msg(Cpu *c, uint64_t actor, uint32_t msg) {
     guest_call(c, A_MSG_SEND);
     *c = saved;
     return true;
+}
+static bool stasis_lock_now(Cpu *c, uint32_t hash, uint64_t actor) {
+    if (!stasis_lock_dev || stasis_lock_dev != hash) return false;
+    stasis_lock_dev = 0;
+    bool ok = stasis_msg(c, actor, STASIS_MSG_LOCK);
+    LOG("[coop] stasis: dev lock on %u: %s\n", hash, ok ? "sent" : "NOT sent");
+    return ok;
 }
 static uint32_t stasis_fx_msg(bool on) {
     const char *e = on ? sw_text(STASISFX_ON) : sw_text(STASISFX_OFF);
@@ -373,6 +381,21 @@ static struct Ice *ice_copy_make(Cpu *c, uint32_t id, const float m[12], int rem
         (unsigned long long)a, am[3], am[7], am[11], m[3], m[7], m[11], remakes ? " - made again" : "");
     return b;
 }
+// (Seamless, ICEBREAKER) A copy's AI is off so that it never breaks by itself, and our Cryonis asks that same AI to break it:
+// nothing happened, a player could not break the other's block. While our player aims Cryonis its AI is on again.
+// SAVAGEWIND_COOP_ICEBREAKER=0: off.
+#define ICE_AIM_NS 400000000ull
+static bool ice_rune_ready(struct Ice *b, const float me[3], uint64_t now) {
+    static int on = -1;
+    float p[3] = {b->m[3], b->m[7], b->m[11]};
+    if (!sw_on_c(ICEBREAKER, &on) || b->killing || b->ai_off_ns) return false;
+    bool aimed = cryonis_aim_ns && now - cryonis_aim_ns < ICE_AIM_NS && dist3(p, me) < ICE_OWN_REACH;
+    uint8_t f = LD8(b->actor + ENEMY_FLAGS), g = (uint8_t)(aimed ? f & ~ENEMY_SKIP_AI : f | ENEMY_SKIP_AI);
+    if (f == g) return false;
+    ST8(b->actor + ENEMY_FLAGS, g);
+    LOG("[seamless] cryonis: copy %08x: %s\n", b->id, aimed ? "our Cryonis is aimed: it can be broken" : "solid again");
+    return true;
+}
 static void ice_frame(Cpu *c) {
     if (!cryonis_on()) return;
     uint64_t now = plat_now_ns();
@@ -453,6 +476,7 @@ static void ice_frame(Cpu *c) {
             if (icecopy_on() && !old.killing && !ours && together && old.remakes < ICE_REMAKES)
                 ice_copy_make(c, old.id, old.m, old.remakes + 1);
             continue;
+        } else if (ice_rune_ready(b, me, now)) {  // (Seamless, ICEBREAKER)
         } else if (b->ai_off_ns && now >= b->ai_off_ns && !b->killing) {  // (n5) its rise played: AI off
             b->ai_off_ns = 0;
             ST8(b->actor + ENEMY_FLAGS, (uint8_t)(LD8(b->actor + ENEMY_FLAGS) | ENEMY_SKIP_AI));

@@ -16,6 +16,7 @@
 #include "../platform.h"
 #include "../control.h"
 #include "../coop_split.h"
+#include "../coop_diag.h"
 #include "../game_sites.h"
 #include "../nvn/nvn.h"
 #include "../nvn/renderer.h"
@@ -457,6 +458,12 @@ static void recompute_pad(void) {
     if (fly_down && !fly_was_down && control_enabled() && !menu_input_captured() && !bind_capture_active(NULL, NULL, NULL))
         control_fly_toggle();
     fly_was_down = fly_down;
+    // (Seamless) the bug report: none by default on a controller
+    static bool report_was_down;
+    int rep = g_bind_pad[BIND_REPORT], rep2 = g_bind_pad2[BIND_REPORT];
+    bool rep_down = (rep >= 0 && rep < PADB_HOST_COUNT && (host >> rep & 1)) || (rep2 >= 0 && rep2 < PADB_HOST_COUNT && (host >> rep2 & 1));
+    if (rep_down && !report_was_down && !bind_capture_active(NULL, NULL, NULL)) coop_bug_report(NULL);
+    report_was_down = rep_down;
     if (!pad || host_test) pad_lx = test_lx, pad_ly = test_ly, pad_rx = test_rx, pad_ry = test_ry;
     else {
         dead_zone(&pad_lx, &pad_ly, SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX),
@@ -1173,6 +1180,10 @@ void input_handle_event(const SDL_Event *e) {
             ((g_bind_key[BIND_FLY] && e->key.scancode == g_bind_key[BIND_FLY]) ||
              (g_bind_key2[BIND_FLY] && e->key.scancode == g_bind_key2[BIND_FLY])) &&
             control_enabled() && !menu_input_captured()) control_fly_toggle();  // (fly mode, test builds)
+        if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && !(e->key.mod & SDL_KMOD_ALT) &&
+            ((g_bind_key[BIND_REPORT] && e->key.scancode == g_bind_key[BIND_REPORT]) ||
+             (g_bind_key2[BIND_REPORT] && e->key.scancode == g_bind_key2[BIND_REPORT])) &&
+            !bind_capture_active(NULL, NULL, NULL) && !menu_input_captured()) coop_bug_report(NULL);  // (Seamless)
         if (e->key.scancode < SDL_SCANCODE_COUNT) keys_down[e->key.scancode] = e->type == SDL_EVENT_KEY_DOWN;
         // (not the OS's own shortcuts: Print Screen, or a key with the Windows / Command key held, e.g. Win+Shift+S for a
         // screenshot, must not turn a controller's button prompts into keycaps)

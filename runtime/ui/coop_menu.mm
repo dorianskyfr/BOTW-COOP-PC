@@ -37,6 +37,7 @@
 extern "C" {
 #include "../coop_net.h"
 #include "../coop_say.h"
+#include "../coop_diag.h"
 #include "../coop_split.h"
 #include "../coop_upnp.h"
 #include "../coop_steam.h"
@@ -74,6 +75,7 @@ enum {
     R_TP_GO,
     // (Seamless, Sprint 7) "Fights in progress": one Join row per scripted fight running (coop_invite.h)
     R_FIGHT0, R_FIGHT_LAST = R_FIGHT0 + COOP_FIGHT_ROWS - 1,
+    R_REPORT,  // (Seamless) a bug report in the diagnostic journal (coop/seamless_diag.inc)
     R_TALK_YES, R_TALK_NO,  // (Seamless) an important conversation waiting for everyone (coop_talk_menu.h)
     R_TR_ITEM, R_TR_COUNT, R_TR_TO, R_TR_GIVE, R_TR_BACK,
     // (HUDCOOP, GitHub #10) the game's HUD size rows, also on the Your player page (one row for setup and lobby)
@@ -328,6 +330,8 @@ const CoopMenuRow k_rows[] = {
     {R_TR_TO, COOP_PAGE_LOBBY, COOP_ROW_CHOICE, "To", ""},
     {R_TR_GIVE, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Give an item", "It leaves your pouch for good. Close the menu to hand it over."},
     {R_TR_BACK, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Gifts on their way", "Nobody has them yet. Taking them back works while the other player is connected."},
+    {R_REPORT, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Report a bug",
+     "Marks this moment in the diagnostic journal, with a few words. Its key marks it without words."},
     {R_TALK_YES, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Dialogue important", ""},
     {R_TALK_NO, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Dialogue important", ""},
     {R_FIGHT0 + 0, COOP_PAGE_LOBBY, COOP_ROW_BUTTON, "Fight", ""},
@@ -624,7 +628,7 @@ bool stop_only(void) {
 
 // A text row: the keyboard over the screen; true: a new text in out
 bool ask(const char *title, const char *initial, int max_len, char *out, int cap) {
-    char t[96] = "";
+    char t[804] = "";
     if (!menu_keyboard_run_titled(tr(title), initial, max_len, t, sizeof t)) return false;
     // (leading / trailing blanks: a stray space would make an address or a code differ)
     char *s = t;
@@ -1323,6 +1327,7 @@ extern "C" const char *coop_menu_label(int id, int v) {
         return code;
     }
     case R_REFRESH: return tr("Refresh");
+    case R_REPORT: return tr("Report a bug");
     case R_LEAVE: return tr(stop_only() ? "Stop" : leave_armed() ? "Press A again" : leavekeep() ? "Stop" : "Leave");
     }
     if (id >= R_PLAYER0 && id <= R_PLAYER_LAST) {
@@ -1745,6 +1750,12 @@ extern "C" int coop_menu_press(int id) {
     }
     case R_REFRESH:
         return COOP_PRESS_REOPEN;
+    case R_REPORT: {
+        char t[201] = "";
+        if (!ask("What happened?", "", 200, t, sizeof t)) return COOP_PRESS_NONE;
+        coop_bug_report(t);
+        return COOP_PRESS_REDRAW;
+    }
     case R_LOOK_APPLY: case R_LOOK_APPLY_L:
         if (!lookapply_on() || coop_menu_off(id, 0)) return COOP_PRESS_NONE;
         if (!lookapply_armed()) {
@@ -2075,6 +2086,7 @@ extern "C" void coop_menu_draw(float scale, bool in_game) {
             for (int i = 0; i < g_nlobby && i < COOP_MAX_PLAYERS; i++)
                 draw_coop_row(R_PLAYER0 + i, need_setup);
             draw_coop_row(R_REFRESH, need_setup);
+            draw_coop_row(R_REPORT, need_setup);
             draw_coop_row(R_LEAVE, need_setup);
             if (coop_dish_enabled() && g_ndishes > 0) {
                 opt_section("Give a dish");

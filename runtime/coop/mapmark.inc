@@ -605,6 +605,7 @@ static void mapmark_send(int what, int no, const float pos[3]) {
     if (coop_net_send_event(COOP_EV_MAPMARK, &e, sizeof e)) mm_sent++;
 }
 
+#include "seamless_marks.inc"  // (Seamless, MARKSYNC)
 // (gate.inc's event dispatch, game thread, in the world)
 static void mapmark_ev(Cpu *c, const uint8_t *data, int len) {
     if (len != (int)sizeof(CoopMapMark)) return;
@@ -613,6 +614,7 @@ static void mapmark_ev(Cpu *c, const uint8_t *data, int len) {
     if (!coop_mapmark_ok(&e)) { LOG("[coop] mapmark: a bad marker event dropped\n"); return; }
     if (!sharemarks_on()) { LOG("[coop] mapmark: marker event ignored (shared markers off)\n"); return; }
     mm_got++;
+    if (sm_event(c, &e)) return;  // (Seamless)
     if (e.what == COOP_MAPMARK_ADD) {
         for (int i = 0; i < mm_known_n; i++)
             if (mm_known[i].no == e.no && mm_near(mm_known[i].pos, e.pos)) return;  // (have it already)
@@ -655,6 +657,7 @@ static void mapmark_poll(Cpu *c) {
         for (int i = 0; i < n; i++) mm_known_add(now[i].no, now[i].pos, false);
         mm_primed = true;
         LOG("[coop] mapmark: %d marker(s) on our map (not sent: they were there before)\n", n);
+        sm_primed(c);  // (Seamless)
         return;
     }
     int policy = sharemarks_on() ? g_settings.coop_sharemarks : 0;
@@ -672,11 +675,12 @@ static void mapmark_poll(Cpu *c) {
         bool moved_by_ours = false;
         if (mm_known[k].got && mapmark_is_pin(mm_known[k].no) && sw_on_c(PINKEEP, &pinkeep2_c))
             for (int i = 0; i < n && !moved_by_ours; i++) moved_by_ours = now[i].no == mm_known[k].no;
+        int their_no = sm_gone(mm_known[k].no, mm_known[k].pos, moved_by_ours);  // (Seamless)
         if (moved_by_ours)
             LOG("[coop] mapmark: the partner's pin No %d replaced by our own pin of that colour: theirs kept on their map\n",
                 mm_known[k].no);
         else if (mm_known[k].shared && policy && peers) {
-            mapmark_send(COOP_MAPMARK_DEL, mm_known[k].no, mm_known[k].pos);
+            mapmark_send(COOP_MAPMARK_DEL, their_no, mm_known[k].pos);
             LOG("[coop] mapmark: shared marker No %d at %.1f %.1f removed: sent\n", mm_known[k].no, mm_known[k].pos[0],
                 mm_known[k].pos[2]);
         }
@@ -690,10 +694,13 @@ static void mapmark_poll(Cpu *c) {
         if (known) continue;
         bool share = peers && (policy == 2 || (policy == 1 && mapmark_is_pin(now[i].no)));
         if (share) mapmark_send(COOP_MAPMARK_ADD, now[i].no, now[i].pos);
-        mm_known_add(now[i].no, now[i].pos, share);
+        bool wanted = policy == 2 || (policy == 1 && mapmark_is_pin(now[i].no));
+        mm_known_add(now[i].no, now[i].pos, share || (sm_on() && wanted));
+        sm_new(now[i].no, now[i].pos, wanted);  // (Seamless: alone too, told when a player comes)
         LOG("[coop] mapmark: new marker No %d at %.1f %.1f %.1f: %s\n", now[i].no, now[i].pos[0], now[i].pos[1],
             now[i].pos[2], share ? "sent to the others" : policy ? "kept (not shared: setting)" : "kept (sharing off)");
     }
+    sm_frame(c);  // (Seamless)
 }
 
 // maptp: the game's own map tooltip for the partner, as for a shrine or tower. With the cursor on the partner's star

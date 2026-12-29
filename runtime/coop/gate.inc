@@ -37,6 +37,8 @@ static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem 
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin);
 static void seamless_note_peer_item(const char *name, int32_t count, int origin);
 static bool seamless_live_hold(const EvWorld *w, int origin);
+struct WBonus;
+static bool sl_owe(const char *name, const struct WBonus *b);  // (seamless_loot.inc)
 static bool seamless_live_item(const EvItem *it, int origin);
 static bool seamless_flag_private(const char *actor);  // (seamless_rewards.inc: each player's own heart container)
 static bool seamless_placed_own(const char *flag);     // (seamless_rewards.inc: ... and Master Sword)
@@ -902,7 +904,7 @@ static void find_hashid(Cpu *c, uint64_t a, const char *name, void *ctx) {
 #define SK_SLOTS 4096  // (open addressing, power of 2)
 #define SK_REPLAY 0x4b494c4cu
 #define SK_SEND_PER_FRAME 6
-static struct { uint32_t hash; char flag[80]; } sk_list[SK_MAX];
+static struct { uint32_t hash; uint64_t at_ns; char flag[80]; } sk_list[SK_MAX];  // (Seamless: at_ns, when we knew)
 static int sk_n;
 static uint32_t sk_slot[SK_SLOTS];  // hashes (0: empty)
 static int sk_send_i = -1;          // next list entry to send (-1: nothing to send)
@@ -920,7 +922,7 @@ static void sk_record(const char *flag, uint32_t h) {
     if (!h || !flag || strncmp(flag, "MainField_Enemy_", 16) || strlen(flag) >= sizeof sk_list[0].flag || sk_has(h) ||
         sk_n >= SK_MAX || !sk_on())
         return;
-    sk_list[sk_n].hash = h;
+    sk_list[sk_n].hash = h, sk_list[sk_n].at_ns = plat_now_ns();
     snprintf(sk_list[sk_n].flag, sizeof sk_list[sk_n].flag, "%s", flag);
     sk_n++;
     uint32_t i = h & (SK_SLOTS - 1);
@@ -950,7 +952,9 @@ static void sk_apply(Cpu *c, const char *why) {
         }
     LOG("[coop] session kills: %s: %d of %d enemy flags were off here, set again\n", why, set, sk_n);
 }
+#include "seamless_reloadkeep.inc"  // (Seamless, EARLYKILLS)
 static void sk_frame(Cpu *c) {
+    reload_keep_frame(c, plat_now_ns());  // (Seamless)
     static bool was_in;
     static uint32_t players_was;
     bool in = local_in_world();
@@ -1580,7 +1584,8 @@ static void give_shared_item_bonus(Cpu *c, const char *name, int count, const st
         // nothing.) A weapon / shield / bow that did not fit is put on the ground at our Link instead, as the game
         // does with a chest item that does not fit. SAVAGEWIND_COOP_FULLDROP=0: off.
         static int fulldrop_c = -1;
-        if (now_has <= had && !strncmp(it.name, "Weapon_", 7) && sw_on_c(FULLDROP, &fulldrop_c)) {
+        if (now_has <= had && !strncmp(it.name, "Weapon_", 7) && sl_owe(it.name, bn > 0 ? &b[0] : NULL)) {  // (Seamless: it waits for room)
+        } else if (now_has <= had && !strncmp(it.name, "Weapon_", 7) && sw_on_c(FULLDROP, &fulldrop_c)) {
             float p[3];
             if (player_pos(p)) {
                 p[1] += 1.0f;
@@ -3070,6 +3075,7 @@ static bool revive_pick_safe_spot(Cpu *c, const float ref[3], float yaw_deg, flo
 static float last_safe_pos[3];
 static uint32_t last_safe_area;
 static bool last_safe_valid;
+static bool respawn_fade_on(void);  // (Seamless, seamless_respawn.inc)
 static void revive_frame(Cpu *c, uint64_t now) {
     reload_rm_frame(c, now);  // (Seamless, seamless_reload.inc)
     uint64_t pi = player_info_ptr(), pa_act = pi ? LD64(pi + 0x60) : 0;
@@ -3119,7 +3125,8 @@ static void revive_frame(Cpu *c, uint64_t now) {
                 return;
             }
             uint64_t pa = control_cell_addr(&control_cell_player_pos);
-            bool ok = pa && control_mem_poke(pa, to, sizeof to);
+            // (Seamless, RESPAWNFADE: far in the open world its ground is not loaded: the helper holds Link until it is)
+            bool ok = respawn_fade_on() && !in_shrine && d > 80.0f ? control_tp_request(to[0], to[1], to[2]) : pa && control_mem_poke(pa, to, sizeof to);
             LOG("[coop] revive: back at death location (%.0f m from the save point) at %.1f %.1f %.1f%s (we were at %.0f %.0f %.0f)\n",
                 d, to[0], to[1], to[2], ok ? "" : " (could not move Link)", me[0], me[1], me[2]);
         } else {
@@ -3156,7 +3163,7 @@ static void revive_frame(Cpu *c, uint64_t now) {
     else if (rs.area != here) why = "the other player is in another area";
     else if (!revive_ground(&rs)) why = "the other player is not on the ground";
     if (why) {
-        if (now - revive.since_ns > 30000000000ull) {
+        if (now - revive.since_ns > (respawn_fade_on() ? 8000000000ull : 30000000000ull)) {  // (Seamless, RESPAWNFADE)
             revive.pending = false;
             LOG("[coop] revive: staying here (%s)\n", why);
         }
@@ -3198,7 +3205,8 @@ static void revive_frame(Cpu *c, uint64_t now) {
         to[2] = rs.pos[2] - 1.5f * cosf(yaw);
     }
     uint64_t pa = control_cell_addr(&control_cell_player_pos);
-    bool ok = pa && control_mem_poke(pa, to, sizeof to);
+    // (Seamless, RESPAWNFADE: no ground seen there yet: the helper holds Link until it is loaded)
+    bool ok = respawn_fade_on() && !clear && !in_shrine && d > 80.0f ? control_tp_request(to[0], to[1], to[2]) : pa && control_mem_poke(pa, to, sizeof to);
     LOG("[coop] revive: back next to the other player (%.0f m from the save point) at %.1f %.1f %.1f%s (%s, player %d; we were at %.0f %.0f %.0f)\n",
         d, to[0], to[1], to[2], ok ? "" : " (could not move Link)",
         !safe_used ? "legacy" : clear ? "safe-offset" : "safe-fallback",

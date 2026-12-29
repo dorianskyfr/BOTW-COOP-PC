@@ -54,6 +54,7 @@ struct Fire {
     uint32_t unit_id, hash;
     char name[48];
     float pos[3];
+    bool checked;  // (Seamless, FIRESTATE)
     bool on, seen, blue;  // (blue: a blue flame, sent with it since protocol 112)
     uint64_t found_ns, injected_ns;
 };
@@ -127,7 +128,11 @@ static void fire_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
         else f->injected_ns = plat_now_ns();
     }
 }
+#include "seamless_firestate.h"
+static FkList fk_list;
+static bool fk_on(void) { static int on = -1; return sw_on_c(FIRESTATE, &on); }
 static void fire_send(struct Fire *f, uint32_t area) {
+    if (fk_on()) fk_note(&fk_list, f->hash, area, f->pos, f->on, f->blue, plat_now_ns()), f->checked = true;  // (Seamless)
     CoopFire e;
     memset(&e, 0, sizeof e);
     e.hash = f->hash, e.area = area, e.on = f->on;
@@ -209,6 +214,37 @@ static void fire_dev_run(Cpu *c) {
     }
     if (fire_dev.mode == FIRE_LIST) LOG("[coop] fire list: %d known\n", fire_n);
 }
+// (Seamless, FIRESTATE) A fire just made by a load here, against what the session knows of it: put right the way an event is.
+// SAVAGEWIND_COOP_FIRESTATE=0: told once, as before.
+static void fire_want(uint32_t hash, uint32_t area, const float pos[3], bool on, bool blue);
+static void fk_frame(uint32_t here, uint64_t now) {
+    static uint32_t was;
+    static int send_i = -1;
+    if (!fk_on()) return;
+    uint32_t players = coop_net_players(10.0);
+    for (int i = 0; i < fire_n && players; i++) {
+        struct Fire *f = &fires[i];
+        FkFire *k = f->found_ns ? fk_find(&fk_list, f->hash, here, now) : NULL;
+        if (!k) continue;
+        if (f->on == k->on) { k->at_ns = now; continue; }  // (still watched: a camp's pot lights itself 3 s after its load)
+        if (f->checked || now < f->found_ns + 1000000000ull) continue;  // (found_ns is later than `now` the first time)
+        f->checked = true;
+        if (now - f->found_ns > FIRE_SETTLE_NS) continue;  // (here for long: its own event puts it right)
+        f->injected_ns = now;
+        LOG("[seamless] fire: %s %u is %s here after its load, %s for the session: put right\n", f->name, f->hash,
+            f->on ? "lit" : "out", k->on ? "lit" : "out");
+        fire_want(k->hash, here, k->pos, k->on, k->blue);
+    }
+    if (players & ~was && fk_list.n) send_i = 0;
+    was = players;
+    for (int n = 0; n < 2 && send_i >= 0 && send_i < fk_list.n; n++, send_i++) {
+        FkFire *k = &fk_list.f[send_i];
+        CoopFire e = {.hash = k->hash, .area = k->area, .on = k->on, .flags = k->on && k->blue ? COOP_FIRE_BLUE : 0};
+        memcpy(e.pos, k->pos, 12);
+        if (now - k->at_ns < FK_KEEP_NS && coop_fire_ok(&e)) coop_net_send_event(COOP_EV_FIRE, &e, sizeof e);
+    }
+    if (send_i >= fk_list.n) send_i = -1;
+}
 static void fire_frame(Cpu *c) {
     static uint64_t next_ns;
     static uint32_t last_area;
@@ -238,11 +274,13 @@ static void fire_frame(Cpu *c) {
         bool cur = fire_burning(chm), blue = cur && fire_chem_blue(chm);
         if (cur == f->on && blue == f->blue) continue;
         f->on = cur, f->blue = blue;
-        bool ours = now - f->injected_ns > FIRE_ECHO_NS && now - f->found_ns > FIRE_SETTLE_NS;
+        bool ours = now - f->injected_ns > FIRE_ECHO_NS && (now - f->found_ns > FIRE_SETTLE_NS ||
+            (fk_on() && fk_ours_early(f->pos, (const float *)(uintptr_t)(player_info_ptr() + 0x88), now - f->found_ns)));  // (Seamless)
         LOG("[coop] fire: %s %u now %s%s\n", f->name, f->hash, cur ? (blue ? "burning blue" : "burning") : "out",
             ours ? " (here)" : "");
         if (ours) fire_send(f, here);
     }
+    fk_frame(here, now);  // (Seamless)
     fire_pending_frame(c, here, now);
     fire_dev_run(c);
 }
@@ -392,12 +430,18 @@ static void fire_ev(Cpu *c, const uint8_t *data, int len) {
     CoopFire e;
     memcpy(&e, data, sizeof e);
     if (!coop_fire_ok(&e)) { LOG("[coop] fire: bad event dropped\n"); return; }
+    if (fk_on()) fk_note(&fk_list, e.hash, e.area, e.pos, e.on, (e.flags & COOP_FIRE_BLUE) != 0, plat_now_ns());  // (Seamless)
+    fire_want(e.hash, e.area, e.pos, e.on, (e.flags & COOP_FIRE_BLUE) != 0);
+    LOG("[coop] fire: the other player's %u at %.1f %.1f %.1f is %s (applied when it is here)\n", e.hash, e.pos[0],
+        e.pos[1], e.pos[2], e.on ? (e.flags & COOP_FIRE_BLUE ? "lit (blue)" : "lit") : "out");
+}
+static void fire_want(uint32_t hash, uint32_t area, const float pos[3], bool on, bool blue) {
     uint64_t now = plat_now_ns();
     int k = -1;
     for (int i = 0; i < FIRE_PEND && k < 0; i++) {
         if (!fire_pend[i].until_ns) continue;
-        float dx = fire_pend[i].pos[0] - e.pos[0], dy = fire_pend[i].pos[1] - e.pos[1], dz = fire_pend[i].pos[2] - e.pos[2];
-        if (e.hash ? fire_pend[i].hash == e.hash : (!fire_pend[i].hash && dx * dx + dy * dy + dz * dz < 1.0f)) k = i;
+        float dx = fire_pend[i].pos[0] - pos[0], dy = fire_pend[i].pos[1] - pos[1], dz = fire_pend[i].pos[2] - pos[2];
+        if (hash ? fire_pend[i].hash == hash : (!fire_pend[i].hash && dx * dx + dy * dy + dz * dz < 1.0f)) k = i;
     }
     for (int i = 0; i < FIRE_PEND && k < 0; i++)
         if (!fire_pend[i].until_ns) k = i;
@@ -406,10 +450,8 @@ static void fire_ev(Cpu *c, const uint8_t *data, int len) {
         for (int i = 1; i < FIRE_PEND; i++)
             if (fire_pend[i].until_ns < fire_pend[k].until_ns) k = i;
     }
-    fire_pend[k].hash = e.hash, fire_pend[k].area = e.area, fire_pend[k].want = e.on, fire_pend[k].tries = 0;
-    fire_pend[k].blue = e.on && (e.flags & COOP_FIRE_BLUE);
-    memcpy(fire_pend[k].pos, e.pos, 12);
-    fire_pend[k].try_ns = 0, fire_pend[k].until_ns = now + (e.hash ? FIRE_WAIT_NS : FIRE_WAIT_RT_NS);
-    LOG("[coop] fire: the other player's %u at %.1f %.1f %.1f is %s (applied when it is here)\n", e.hash, e.pos[0],
-        e.pos[1], e.pos[2], e.on ? (fire_pend[k].blue ? "lit (blue)" : "lit") : "out");
+    fire_pend[k].hash = hash, fire_pend[k].area = area, fire_pend[k].want = on, fire_pend[k].tries = 0;
+    fire_pend[k].blue = on && blue;
+    memcpy(fire_pend[k].pos, pos, 12);
+    fire_pend[k].try_ns = 0, fire_pend[k].until_ns = now + (hash ? FIRE_WAIT_NS : FIRE_WAIT_RT_NS);
 }

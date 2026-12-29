@@ -371,6 +371,7 @@ static bool looks_world_ray(Cpu *c, const float from[3], const float to[3], floa
     bool hit = (c->x[0] & 1) != 0;
     *c = saved;
     uint64_t hit_rb = hit ? LD64(looks_ray_mem + 0xe0) : 0;
+    looks_ray_rb = hit_rb;  // (Seamless, RIDEFOLLOW)
     if (hit && hit_pos) {
         c->x[0] = looks_ray_mem; c->x[1] = looks_ray_mem + 0x120;
         guest_call(c, A_RAY_HIT_POS);

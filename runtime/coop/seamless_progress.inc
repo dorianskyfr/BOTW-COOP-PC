@@ -67,7 +67,24 @@ static void sj_catchup_again(int p);
 
 #include "../coop_ownflags.h"
 // Progress the journal keeps besides the quest lists: a Divine Beast freed (its rewards: seamless_rewards.inc), a tower.
+// (WORLDSHARE) A chest or a Korok, with a bag for each player: in the journal with what it gave. Before, a partner more than
+// a few dozen metres away, or gone for a moment, had to come and open it again. (With unique loot, a shared inventory or
+// each their own story, their own rules.) SAVAGEWIND_COOP_WORLDSHARE=0: near players only, as before.
+#include "seamless_worldflag.h"
+static bool seamless_world_flag(const char *f) {
+    static int on = -1;
+    return sw_world_flag(f) && sw_on_c(WORLDSHARE, &on) && seamless_prog_on() && !enemyloot_on() && !shared_inv_on() && !ownstory_on();
+}
+// (SHRINESHARE) The shrines, one orb for each player: finished, open to travel to, and their place on the map, for who is far
+// away or gone too. Before, who was gone had to do them again, and a far shrine gave its orb but no travel point. (Shared
+// progression has its own way.) SAVAGEWIND_COOP_SHRINESHARE=0: as before.
+static int seamless_shrine_flag(const char *f, int *num) {
+    static int on = -1;
+    int kind = sw_shrine_flag(f, num);
+    return kind && sw_on_c(SHRINESHARE, &on) && seamless_prog_on() && !shared_prog_on() && !shared_inv_on() && !ownstory_on() ? kind : 0;
+}
 static bool seamless_story_flag(const char *f) {
+    if (seamless_world_flag(f) || seamless_shrine_flag(f, NULL)) return true;
     if (seamless_flag_own(f)) return false;  // (an old journal's entry: each game keeps its own)
     return far_quest_flag(f) || !strncmp(f, "Clear_Remains", 13) || own_tower_flag(f) ||
            !strcmp(f, "IsPlayed_Demo147_0");  // (G5 victory)
@@ -195,12 +212,30 @@ static int sj_record(uint8_t kind, const char *flag, const SjItem *items, int n,
 // ---- hooks called by upstream code (gate.inc)
 // Our own step (acq_send / a same-tick flag): flag and what reached our pouch with it.
 static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n, int32_t rupees) {
-    if (!(seamless_prog_on() || sj_own_on()) || hashid || !seamless_story_flag(flag)) return;
+    if (!(seamless_prog_on() || sj_own_on()) || !seamless_story_flag(flag)) return;
+    bool world = seamless_world_flag(flag);
+    if (hashid && !world) return;
+    // (a small key counts only in its shrine; what a challenge gives goes with it; without its item it is not told yet)
+    if (world && (acq.keys > 0 || trial_on() || (n <= 0 && rupees <= 0))) return;
+    if (seamless_shrine_flag(flag, NULL)) {
+        SjItem orb = {.name = "Obj_DungeonClearSeal", .count = 1};
+        char name[32];
+        bool got = false;
+        for (int i = 0; i < n; i++) got |= !strcmp(items[i].name, orb.name);
+        int what = sw_shrine_entry(flag, got, name);
+        if (what && sj_record(SJ_KIND_FLAG, name, &orb, what == 2, coop_net_my_id()) >= 0)
+            LOG("[seamless] journal: %s (ours%s)\n", name, what == 2 ? ", with its orb" : "");
+        if (!what) LOG("[seamless] journal: %s NOT in it: no orb came with it here\n", flag);
+        return;
+    }
     SjItem it[SJ_ITEMS];
     int m = 0;
     for (int i = 0; i < n && m < SJ_ITEMS; i++) {
-        snprintf(it[m].name, sizeof it[m].name, "%s", items[i].name);
-        it[m++].count = items[i].count;
+        struct WBonus b[WB_MAX];
+        EvItem e = items[i];
+        int bn = wb_unpack(e.name, sizeof e.name, b);
+        sw_name_bonus(it[m].name, sizeof it[m].name, e.name, bn > 0 ? b[0].kind : 0, bn > 0 ? b[0].value : 0);
+        it[m++].count = e.count;
     }
     if (rupees > 0 && m < SJ_ITEMS && foundrupees_on()) {  // (a quest paid in rupees: who was away gets them too)
         snprintf(it[m].name, sizeof it[m].name, "%s", FOUND_RUPEE_NAME);
@@ -334,9 +369,11 @@ static void sj_restores_forget(void) {
 
 static void zelda_ev(const uint8_t *data, int len, int origin);  // (zelda.inc)
 static void talk_ev(const uint8_t *data, int len, int origin);   // (seamless_talk.inc)
+static void page_ev(const uint8_t *data, int len, int origin);   // (seamless_pages.inc)
 static void walls_ev(const uint8_t *data, int len);               // (seamless_walls.inc)
 static void feet_ev(const uint8_t *data, int len, int origin);    // (seamless_feet.inc)
 static void orbs_ev(const uint8_t *data, int len, int origin);  // (seamless_orbs.inc)
+static void loot_ev(Cpu *c, const uint8_t *data, int len, int origin);  // (seamless_loot.inc)
 // The network side (gate.inc world_event_from): true when the event was ours.
 static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin) {
     (void)c;
@@ -363,6 +400,18 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     }
     if (type == 209) {  // (COOP_EV_SEAMLESS_ORBS: Ruta's orbs in the sender's assault)
         orbs_ev(data, len, origin);
+        return true;
+    }
+    if (type == 212) {  // (COOP_EV_SEAMLESS_PAGE: where the sender is in the words of a scene)
+        page_ev(data, len, origin);
+        return true;
+    }
+    if (type == COOP_EV_SEAMLESS_PUSH) {  // (213: a partner struck what our Stasis held)
+        push_ev(data, len);
+        return true;
+    }
+    if (type == 211) {  // (COOP_EV_SEAMLESS_LOOT: what a partner took from an enemy)
+        loot_ev(c, data, len, origin);
         return true;
     }
     if (type == COOP_EV_SEAMLESS_POOL) {  // (seamless_pool.inc: the enemies' reserve of life in Expert)
@@ -431,17 +480,24 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
 // or held by QUESTBUSY, and its reward was dropped: held, or five minutes in the menu, or the queue lost with a crash.
 // It waits here with its items like a step caught up; done by ourselves in the meantime, our own reward is the one.
 static bool sj_restore_checked(void);
+static bool sj_in_shrine(void) {
+    char area[96] = "";
+    local_area(area, sizeof area);
+    return !strncmp(area, "CDungeon", 8);
+}
 static bool onehit_waits(const char *flag);  // (seamless_onehit.inc)
 static bool seamless_live_hold(const EvWorld *w, int origin) {
     if (origin < 0) return false;
     int o = origin & 7;
     sj_live[o] = -1;
     if (!w) return false;
+    int shrine = seamless_shrine_flag(w->flag, NULL);  // (while we are in one ourselves: seamless_shares.inc, our own monk may give our orb)
+    if (shrine && sj_in_shrine()) return false;
     bool behind = false;  // (one held already: the next one behind it, in order)
     for (int i = 0; i < sj_pend_n; i++) behind |= sj_pend[i].live && sj_pend[i].origin == origin;
     if (!seamless_prog_on() || !seamless_story_flag(w->flag) || !sid_trusted(origin) || gdt_get_bool(w->flag) != 0 ||
         !(behind || local_paused() || save_forbidden_by_game() || !sj_restore_checked() ||
-          (rise_flag(w->flag) && event_running()) || onehit_waits(w->flag)))
+          ((shrine || rise_flag(w->flag)) && event_running()) || onehit_waits(w->flag)))
         // (right after a load our journal is not open yet, the step would not be in it. A shrine's flag during our own scene
         // of it would take that scene's actor away)
         return false;
@@ -523,6 +579,52 @@ static bool sj_free(void) {
 }
 static bool sj_calm(void) { return sj_free() && !save_forbidden_by_game(); }
 
+static bool sj_catchup_midway(void);
+static int gdt_get_bool_at(uint32_t *at, uint32_t crc, const char *name);  // (seamless_deathbag.inc)
+// (WORLDSHARE) A chest or a Korok done elsewhere: our copy of it, when it is loaded here, is done too.
+static void sj_world_applied(Cpu *c, const char *flag, bool restore) {
+    uint32_t hid = sw_flag_object(flag);
+    struct HashHit hit = {hid, 0};
+    if (hid) walk_actors(c, share_actor_name, find_hashid, &hit);
+    if (!sw_korok_flag(flag)) {
+        if (hit.a && !chest_early_was(hit.a)) chest_lid_open(c, hit.a);
+        else if (hit.a && !chest_lid_pending(hit.a)) chest_freeze(hit.a);
+    } else {
+        korok_note_shared(hid);
+        if (hit.a) despawn_now(c, hit.a, ACTOR_DELETE_REASON);
+        int32_t kn = 0;  // (after a load too: that save's count is without it)
+        if (gdt_get_s32("HiddenKorok_Number", &kn) && kn >= 0 && kn < 900 && !(restore && kn >= session_korok_max && session_korok_max >= 0)) {
+            gdt_set_s32(c, "HiddenKorok_Number", kn + 1);
+            if (kn + 1 > session_korok_max) session_korok_max = kn + 1;
+        }
+    }
+}
+// (SHRINESHARE) A shrine finished or opened elsewhere: a finished one is open to travel to as well, and both are on the map.
+static void sj_shrine_applied(Cpu *c, int kind, int num) {
+    char f[32];
+    int32_t seen = 0;
+    bool open = false, place = false;
+    if (kind == SW_SHRINE_CHESTS) return;
+    snprintf(f, sizeof f, "Open_Dungeon%03d", num);
+    if (kind == SW_SHRINE_CLEAR && gdt_get_bool(f) == 0 && gdt_set_bool(c, f, true)) sj_mark_applied(f), open = true;
+    snprintf(f, sizeof f, "Location_Dungeon%03d", num);
+    if (gdt_get_s32(f, &seen) && seen == 0) place = gdt_set_s32(c, f, 1);
+    LOG("[seamless] shrine %03d: %s%s\n", num, kind == SW_SHRINE_OPEN || open ? "we can travel there" : "its travel point was here", place ? ", on our map now" : "");
+}
+// Our doors opened (also those of our save): in the journal, which takes them to everyone. Four a frame.
+static void sj_shrines_watch(void) {
+    static int at;
+    static uint32_t idx[SW_SHRINES], crc[SW_SHRINES];
+    if (!local_in_world() || reload_guard() || !sj_restore_checked() || sj_catchup_midway()) return;
+    for (int k = 0; k < 4; k++, at = (at + 1) % SW_SHRINES) {
+        char f[32];
+        snprintf(f, sizeof f, "Open_Dungeon%03d", at);
+        if (!seamless_shrine_flag(f, NULL)) return;
+        if (!crc[at]) crc[at] = crc_of(f);
+        if (gdt_get_bool_at(&idx[at], crc[at], f) != 1 || sj_find(&sj, f, sj_crc) >= 0) continue;
+        if (sj_record(SJ_KIND_FLAG, f, NULL, 0, coop_net_my_id()) >= 0) LOG("[seamless] journal: %s (open here)\n", f);
+    }
+}
 static void sj_pending_frame(Cpu *c, uint64_t now) {
     if (!sj_pend_n || !sj_free() || !sj_restore_checked()) return;
     // (s9-ganon3: Ganon's sanctum forbids saving from its entrance on. A player who came back there after the victory
@@ -544,6 +646,10 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
         }
         int items = p->restore ? SS_READY : ss_items_state(&p->from, coop_net_player_session(p->from.origin), now - p->at_ns);
         if (items == SS_WAIT) break;  // (its items are still on their way)
+        int shrine_n = 0, shrine = seamless_shrine_flag(p->e.flag, &shrine_n);
+        // (in a shrine ourselves: once out, our own monk may have given our orb. A door: a partner close by sees it open first)
+        if (shrine == SW_SHRINE_CLEAR && sj_in_shrine()) continue;
+        if (shrine == SW_SHRINE_OPEN && !p->restore && now - p->at_ns < 20000000000ull && gdt_get_bool(p->e.flag) == 0) continue;
         if (onehit_waits(p->e.flag)) continue;  // (our own one-hit challenge first; also in a save loaded from the middle of it)
         if (items == SS_LATE) {
             if (!p->said) p->said = true, LOG("[seamless] %s from player %d: %d of its %d items since a minute: NOT applied "
@@ -612,13 +718,19 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                 if (ok) {
                     sj_mark_applied(p->e.flag);
                     quest_take_note(p->e.flag);  // (QUESTTAKE: an item the step consumes)
+                    if (seamless_world_flag(p->e.flag)) sj_world_applied(c, p->e.flag, p->restore);
+                    if (shrine) sj_shrine_applied(c, shrine, shrine_n);
                     for (int k = 0; k < p->e.n_items; k++) {
                         if (sj_item_pooled(p->e.items[k].name)) continue;
                         if (ss_item_single(p->e.items[k].name) && pouch_count_of(p->e.items[k].name) > 0) {
                             snprintf(list + strlen(list), sizeof list - strlen(list), " %s (ours already)", p->e.items[k].name);
                             continue;
                         }
-                        give_shared_item(c, p->e.items[k].name, p->e.items[k].count);
+                        struct WBonus b = {0};
+                        char item[SJ_ITEM_LEN];
+                        snprintf(item, sizeof item, "%s", p->e.items[k].name);
+                        bool bonus = sw_name_split(item, &b.kind, &b.value) && wb_ok(&b);
+                        give_shared_item_bonus(c, item, p->e.items[k].count, &b, bonus ? 1 : 0);
                         snprintf(list + strlen(list), sizeof list - strlen(list), " %s x%d", p->e.items[k].name,
                                  (int)p->e.items[k].count);
                     }
@@ -644,7 +756,6 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
     if (any_gone) sj_pend_sweep();
 }
 
-static bool sj_catchup_midway(void);
 // ---- our steps: a collective step's trigger that turned on here
 static void sj_steps_watch(Cpu *c, uint64_t now) {
     static uint64_t next_ns;
@@ -742,7 +853,8 @@ static int sj_on_flag(const char *flag, void *ctx) {
     (void)ctx;
     // (own flags may be off here for good; a tower or a shrine seeded from our own save says nothing of whose
     // playthrough it is)
-    return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) || piece_flag(flag) ? -1 : gdt_get_bool(flag);
+    return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) || piece_flag(flag) ||
+           sw_shrine_flag(flag, NULL) == SW_SHRINE_OPEN ? -1 : gdt_get_bool(flag);
 }
 // (2026-12-20, reconnect test nab-helm3: a caught-up quest flag made the game set a step's trigger by itself before
 // this check ran, so the step's other flags were never set again.) Nothing received is applied and no step of ours
@@ -874,6 +986,7 @@ static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_trade_pouch.inc"
 #include "seamless_trade_give.inc"
 #include "seamless_deathbag.inc"
+#include "seamless_loot.inc"
 #include "seamless_walls.inc"
 #include "seamless_feet.inc"
 #include "seamless_orbs.inc"
@@ -935,6 +1048,7 @@ static void seamless_frame(Cpu *c) {
     st_profile_frame();
     st_give_frame(c, now);
     dbag_frame(c, now);
+    sl_frame(c, now);
     walls_frame(c, now);
     feet_frame(c, now);
     orbs_frame(now);
@@ -943,6 +1057,7 @@ static void seamless_frame(Cpu *c) {
     attempts_frame(c, now);
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
+    sj_shrines_watch();
     sj_catchup_frame(now);
     sr_frame(c, now);
     own_flags_frame(c, now);

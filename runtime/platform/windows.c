@@ -1202,6 +1202,8 @@ int plat_exit_status;
 void plat_terminate(void) {
     extern bool seamless_log_drain(unsigned ms);  // (Seamless: runtime/seamless_log.c)
     seamless_log_drain(5000);
+    extern void coop_diag_end(const char *reason);  // (Seamless: runtime/coop_diag.c)
+    coop_diag_end("quit");
     plat_accessibility_shortcuts(true);  // (the atexit handlers after this one don't run)
     TerminateProcess(GetCurrentProcess(), (UINT)plat_exit_status);
 }

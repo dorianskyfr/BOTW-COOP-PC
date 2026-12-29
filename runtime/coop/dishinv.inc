@@ -135,12 +135,12 @@ static void dinv_label_text(int pid, char *out, size_t cap) {
     char name[COOP_NAME_LEN] = "";
     if (pid >= 0 && !coop_net_player_name(pid, name, sizeof name)) name[0] = 0;
     const char *lang = language_text_folder();
-    bool pt = lang && strstr(lang, "pt");
+    bool pt = lang && strstr(lang, "pt"), fr = lang && strstr(lang, "fr");  // (Seamless: French)
     if (!*name) {
-        snprintf(out, cap, pt ? "Dar ao parceiro" : "Give to partner");
+        snprintf(out, cap, pt ? "Dar ao parceiro" : fr ? "Donner au partenaire" : "Give to partner");
         return;
     }
-    const char *pre = pt ? "Dar a " : "Give to ";
+    const char *pre = pt ? "Dar a " : fr ? "Donner à " : "Give to ";
     int budget = dinv_fit - dinv_units(pre), room = DINV_MAX_UNITS - dinv_u16(pre);
     if (dinv_units(name) <= budget && dinv_u16(name) <= room) {
         snprintf(out, cap, "%s%s", pre, name);

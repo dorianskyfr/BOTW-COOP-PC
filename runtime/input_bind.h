@@ -27,6 +27,7 @@ enum {
     BIND_MENU_SUBTAB_PREV, BIND_MENU_SUBTAB_NEXT,        // pause menu sub-tab switch (mirrors right stick left/right)
     BIND_CONSOLE,                                        // opens/closes the console (runtime/ui/menu.mm; keyboard only)
     BIND_DURABILITY,                                     // inventory and Quick Replace only
+    BIND_REPORT,                                         // (Seamless) a bug report in the diagnostic journal, any time
     BIND_KEY_COUNT                                       // keyboard: buttons + both sticks + walk + tilt + gyro + fly + sub-tab + console + durability
 };
 // BIND_DEV_ANY (a capture only): the next press of either device is taken, a controller button for the controller side,

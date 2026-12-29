@@ -6,6 +6,7 @@
 // back to what they were at the death: got since the save comes back, used or sold since the save does not.
 // A load the player chooses from the menu is not touched. SAVAGEWIND_COOP_DEATHBAG=0: off.
 #include "../coop_deathbag.h"
+#include "../coop_eatback.h"
 
 static struct {
     BagItem item[BAG_MAX];
@@ -177,6 +178,45 @@ static bool dbag_take(Cpu *c, const BagItem *b) {
     sinv_sync_other_baselines(b->name, pouch_count_of(b->name));
     return ok;
 }
+// (EATBACK, coop_eatback.h) The pouch as counts by name, its dishes too: the ingredients in any order are the same dish.
+static struct {
+    BagItem ate[BAG_MAX], last[BAG_MAX], loaded[BAG_MAX];
+    int an, ln, dn;
+    uint8_t seq;
+} dback;
+static bool dback_on(void) { static int on = -1; return sw_on_c(EATBACK, &on); }
+static void dback_dish_key(const CoopDish *d, char out[64]) {
+    CoopDish x = *d;
+    for (int i = 1; i < COOP_DISH_INGREDIENTS; i++)
+        for (int j = i; j > 0 && x.ingredient[j - 1] > x.ingredient[j]; j--) {
+            __typeof__(x.ingredient[0]) t = x.ingredient[j];
+            x.ingredient[j] = x.ingredient[j - 1], x.ingredient[j - 1] = t;
+        }
+    uint64_t h = 1469598103934665603ull;
+    for (size_t i = 0; i < sizeof x; i++) h = (h ^ ((const uint8_t *)&x)[i]) * 1099511628211ull;
+    snprintf(out, 64, "dish:%016llx", (unsigned long long)h);
+}
+static int dback_list(BagItem *out, const BagItem *item, int n, const CoopDish *dish, int dn) {
+    int w = 0;
+    for (int i = 0; i < n && w < BAG_MAX; i++) if (bag_edible(item[i].name)) out[w++] = item[i];
+    for (int i = 0; i < dn && w < BAG_MAX; i++) out[w] = (BagItem){.count = 1}, dback_dish_key(&dish[i], out[w++].name);
+    return w;
+}
+static void dback_look(void) {  // (with each new copy of the pouch)
+    static BagItem cur[BAG_MAX];
+    if (!dback_on() || dbag.n < 0 || dbag.dn < 0) return;
+    int n = dback_list(cur, dbag.item, dbag.n, dbag.dish, dbag.dn);
+    bag_ate_note(dback.ate, &dback.an, dback.last, dback.ln, cur, n, (uint8_t)(eat_tx.seq - dback.seq));
+    memcpy(dback.last, cur, sizeof cur), dback.ln = n, dback.seq = eat_tx.seq;
+}
+static void dback_saved(void) { dback.an = 0; }  // (the new save is without them)
+static void dback_loaded(void) {  // (the older save's pouch, before anything is done with it)
+    static BagItem raw[BAG_MAX];
+    CoopDish d[COOP_DISH_MAX];
+    if (dback.dn >= 0 || !dback_on()) return;
+    int n = dbag_read(raw), dn = sinv_dish_read(d);
+    if (n >= 0 && dn >= 0) dback.dn = dback_list(dback.loaded, raw, n, d, dn);
+}
 static void dbag_restore(Cpu *c) {
     static BagItem cur[BAG_MAX], add[BAG_MAX], del[BAG_MAX];
     int an = 0, dn = 0, bad = 0;
@@ -197,12 +237,20 @@ static void dbag_restore(Cpu *c) {
             LOG("[seamless] deathbag: the pouch cannot be read: left as the save has it\n");
             return;
         }
+        for (int i = 0; dback.dn > 0 && i < dead; i++)  // (EATBACK: eaten since the load)
+            if (bag_first(dbag.item, i)) {
+                int32_t d = bag_gone_since(dback.loaded, dback.dn, cur, cn, dbag.item[i].name);
+                dbag.item[i].count = d < dbag.item[i].count ? dbag.item[i].count - d : 0;
+            }
         bag_diff(dbag.item, dead, cur, cn, add, &an, del, &dn);
         if (bag_doubtful(dbag.item, dead, cur, cn)) {
             LOG("[seamless] deathbag: %d kinds of %d used up since the save, not believed: nothing is taken\n", dn, cn);
             dn = 0;
         }
         for (int i = 0; i < dn; i++) {  // (first: room for the rest)
+            int32_t keep = dback_on() ? bag_ate_keep(dback.ate, dback.an, del[i].name, del[i].count) : 0;
+            if (keep) LOG("[seamless] deathbag: %s x%d eaten since the save: back, as in the game\n", del[i].name, keep);
+            if (!(del[i].count -= keep)) continue;
             bool ok = dbag_take(c, &del[i]);
             bad += !ok;
             LOG("[seamless] deathbag: %s x%d used since the save: taken%s\n", del[i].name, del[i].count, ok ? "" : " (FAILED)");
@@ -217,23 +265,40 @@ static void dbag_restore(Cpu *c) {
     if (!shared_dish_on() && dbag.dn >= 0 && in_guest(mgr)) {
         CoopDish cur_d[COOP_DISH_MAX];
         bool used[COOP_DISH_MAX] = {false};
-        int cn = sinv_dish_read(cur_d), added = 0, gone = 0;
+        int cn = sinv_dish_read(cur_d), added = 0, gone = 0, kept = 0, failed = 0;
+        static BagItem now_l[BAG_MAX];
+        int nl = cn >= 0 ? dback_list(now_l, NULL, 0, cur_d, cn) : 0;
+        char key[64];
         for (int i = 0; i < cn; i++) {
             int j = 0;
             while (j < dbag.dn && (used[j] || !dish_same(&cur_d[i], &dbag.dish[j]))) j++;
+            dback_dish_key(&cur_d[i], key);
             if (j < dbag.dn) used[j] = true;
+            else if (dback_on() && bag_ate_keep(dback.ate, dback.an, key, 1)) kept++;
             else if (dish_remove(c, mgr, &cur_d[i])) gone++;
         }
-        for (int j = 0; j < dbag.dn && cn >= 0; j++)
-            if (!used[j] && dish_add(c, mgr, &dbag.dish[j])) added++;
+        for (int j = 0; j < dbag.dn && cn >= 0; j++) {
+            if (used[j]) continue;
+            dback_dish_key(&dbag.dish[j], key);
+            if (dback.dn > 0 && bag_gone_since(dback.loaded, dback.dn, now_l, nl, key) > 0) {  // (EATBACK: eaten since the load)
+                bag_count_add(now_l, &nl, key, 1);
+                continue;
+            }
+            if (dish_add(c, mgr, &dbag.dish[j])) added++;
+            else failed++, LOG("[seamless] deathbag: dish %s (effect %d) could not be given back\n", dbag.dish[j].name, (int)dbag.dish[j].effect);
+        }
+        bad += failed;
         sharedinv_dish_resync();
-        if (added || gone) LOG("[seamless] deathbag: %d dishes back, %d eaten since the save taken\n", added, gone);
+        if (added || gone || kept || failed)
+            LOG("[seamless] deathbag: %d dishes back, %d eaten since the save kept, %d given or thrown since taken, %d failed\n",
+                added, kept, gone, failed);
     }
     int32_t r = 0;
     if (!shared_rupees_on() && dbag.rupees_ok && sinv_rupee_now(&r) && r != dbag.rupees) {
         sinv_rupee_to(c, dbag.rupees);
         LOG("[seamless] deathbag: rupees %d -> %d\n", (int)r, (int)dbag.rupees);
     }
+    dback.an = dback.ln = 0, dback.dn = -1, dback.seq = eat_tx.seq;
     LOG("[seamless] deathbag: back from a death: %d kinds back, %d taken, %d failed\n", an, dn, bad);
 }
 static bool dbag_owed(void) {  // (G6 puts the loaded save right itself first)
@@ -243,6 +308,7 @@ static bool dbag_owed(void) {  // (G6 puts the loaded save right itself first)
     pthread_mutex_unlock(&st_lock);
     return o;
 }
+static void dg_pouch(const BagItem *now_l, int n);
 static void dbag_frame(Cpu *c, uint64_t now) {
     static int on_c = -1;
     if (!sw_on_c(DEATHBAG, &on_c)) return;
@@ -261,6 +327,8 @@ static void dbag_frame(Cpu *c, uint64_t now) {
         dbag.dn = sinv_dish_read(dbag.dish);
         dbag.rupees_ok = sinv_rupee_now(&dbag.rupees);
         dbag.have = dbag.n >= 0;
+        dback_look(), dback.dn = -1;
+        dg_pouch(dbag.item, dbag.n);  // (seamless_diag.inc)
         return;
     }
     if (dbag.state == 1) {
@@ -268,6 +336,7 @@ static void dbag_frame(Cpu *c, uint64_t now) {
         else if (!revive.pending) dbag.state = 0;  // (helped up by the partner: nothing was loaded)
         return;
     }
+    if (last_local.world_since_ns && local_in_world() && sj_restore_checked()) dback_loaded();
     // (not after revive.pending: the way back to the partner takes ten seconds, and what is picked up meanwhile would count
     // as "used since". The copy is kept until then: a second death on the way loses nothing either.)
     if (!last_local.world_since_ns || !last_local.placed_since_ns || !sj_free() || spawn_hold() || !sj_restore_checked() ||

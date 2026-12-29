@@ -120,6 +120,7 @@ static void sp_replay(Cpu *c, int k, int32_t orbs) {
             if (own_orb || (flag == 1 && p.had < 0)) continue;
             orb_done = true;
             orbcatch_orb(p.w.flag + 6);
+            if (flag != 1) seamless_note_peer_item(p.it[i].name, p.it[i].count, p.origin);  // (with its shrine in the journal)
             give_shared_item(c, p.it[i].name, p.it[i].count);
             continue;
         }

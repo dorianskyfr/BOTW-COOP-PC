@@ -210,6 +210,14 @@ static bool stasisfx_log(void) {
     return on;
 }
 
+static bool sz_arrow(float out[3]) {  // (Seamless, STASISPUSH)
+    uint64_t mgr = stasis_mgr(), fx = mgr ? elink_live_effect(mgr + STASIS_ENTRY0 + STASIS_ARROW_HANDLE) : 0;
+    if (!fx) return false;
+    float d[3] = {LDF32(fx + 0xc8), LDF32(fx + 0xd8), LDF32(fx + 0xe8)}, len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (!(len > 0.99f && len < 1.01f) || !(LDF32(fx + 0xbc) > 1.0f)) return false;
+    memcpy(out, d, sizeof d);
+    return true;
+}
 static void stasisfx_publish(Cpu *c, CoopState *s) {
     bool visuals = stasisfx_on();
     uint64_t actor = (s->flags & COOP_FLAG_IN_WORLD) && s->area && (visuals || stasisfoe_on()) ? stasis_target(c) : 0;

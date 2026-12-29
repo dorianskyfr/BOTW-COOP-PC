@@ -22,7 +22,7 @@
 #include <string.h>
 #include <time.h>
 
-#define SJ_MAX 4096        // entries kept (a whole playthrough has about 2 500 quest flags)
+#define SJ_MAX 8192        // entries kept (a whole playthrough: about 2 500 quest flags, 1 300 chests, 900 Koroks)
 #define SJ_FLAG_LEN 80
 #define SJ_ITEM_LEN 64
 #define SJ_ITEMS 4         // items kept with one entry (a quest reward: one to three)

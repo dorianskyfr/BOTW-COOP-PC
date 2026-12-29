@@ -36,6 +36,7 @@ static TkSession tks[TK_PLAYERS];  // by initiator
 static GuestFn tk_call_orig;
 static TkConv tkc;                 // the conversation lived together now
 static void tk_choice_hooks(void);
+static void pages_hook(void);  // (seamless_pages.inc)
 static struct {
     volatile bool pass;          // our own event_start is calling
     volatile uint64_t a_ns;      // A last seen pressed
@@ -199,6 +200,7 @@ static void talk_hooks_init(void) {
     if (!tk_call_orig) tk_call_orig = (GuestFn)coop_detour((void *)dispatch_lookup(A_EVT_CALL), (void *)tk_call_hook);
     LOG("[coop] talk: %d rows, hook %s\n", TK_ROWS, tk_call_orig ? "on" : "not possible with this game code: off");
     tk_choice_hooks();
+    pages_hook();
 }
 // ---- messages
 static uint32_t tk_table(void) {
@@ -402,6 +404,7 @@ static void tk_conv_frame(Cpu *c, uint64_t now, bool event, uint32_t others) {
         tk_wait_say = now + 5000000000ull;
     }
 }
+#include "seamless_pages.inc"
 // ---- each frame (game thread)
 static float tk_dist(const TkSession *s) {
     char an[96];
@@ -553,6 +556,7 @@ static void talk_frame(Cpu *c) {
     int start = 0;
     float start_pos[3] = {0};
     tk_conv_frame(c, now, in_guest(ev), others);
+    pages_frame(c, now, ev);
     tk_auto_frame(c, ev, now);
     pthread_mutex_lock(&tk_lock);
     // our player spoke to someone important

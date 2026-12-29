@@ -178,6 +178,10 @@ static struct Obj {
     bool stasis;            // our Stasis holds it (we own it and send COOP_OBJ_STASIS)
     bool magnet;            // (Seamless) our Magnesis holds it (we own it and send COOP_OBJ_MAGNET)
     bool frozen_there;      // the other player's Stasis holds it: our copy is fixed at their pose
+    uint64_t kick_ns;       // (Seamless, STASISPUSH) when that Stasis, or ours, ended
+    uint64_t fly_ns;        // ... our copy flies by itself until then
+    bool struck, yield;     // ... our player struck it; both locked it and theirs counts
+    float arrow[3], was_vel[3];
     bool fake_fixed;        // (`coop stasisfake`: we fixed the body ourselves)
     // hinged objects (2026-11-16, HINGE)
     bool hinged;            // a seesaw / hinged door / fence / gear: obj_is_hinged
@@ -186,6 +190,7 @@ static struct Obj {
     uint8_t claim_frames;   // consecutive looks a claim condition held (hinged objects need OBJ_HINGE_FRAMES)
     uint64_t post_release_until_ns;  // (2026-11-30, SHRINE_CALM) after free_until_ns ends: releaser stays owner while rolling
     uint64_t ice_until_ns;  // (2026-12-01, ICECHEST) a chest at a Cryonis block: no passive claims / gentle following until then
+    bool ridden;            // (Seamless, RIDEFOLLOW) our Link stands on it, and it is theirs
     int8_t ice_side;        // (ICECHEST) 1: our own real block is at it (our rune lifts it), 2: only a copy of the partner's block
 } objs[OBJ_MAX];
 static int ice_block_near(const float p[3], float r);  // (runes.inc, ICECHEST) 0 none, 1 our real block, 2 a copy only
@@ -193,6 +198,7 @@ static bool icechest_on(void) {
     static int on = -1;
     return sw_on_c(ICECHEST, &on);
 }
+#include "seamless_stasis.inc"
 // (2026-12-22, HOSTAUTH) Host-authoritative default ownership with active-interaction lease:
 // Passive physics drift (water currents, moving platforms, Havok contact jitter) never lets a non-interacting
 // follower steal ownership; explicit interactions (Carry, Magnesis, Stasis, Tilt, close push, or remote bomb/arrow
@@ -407,6 +413,7 @@ static bool gyro_maze_ball(uint32_t hash, bool *driving);
 static uint64_t stasis_target(Cpu *c);   // (runes.inc: the actor our Stasis holds, or 0)
 static bool stasis_fake_holds(uint32_t hash, uint64_t now);  // (runes.inc: `coop stasisfake`)
 static bool stasis_on(void);
+static bool stasis_lock_now(Cpu *c, uint32_t hash, uint64_t actor);
 static void stasis_fx(Cpu *c, uint64_t actor, bool start);
 #define SOCK_MAX 16
 static struct BallSock {
@@ -819,8 +826,17 @@ static void brk_found(Cpu *c, uint64_t a, const char *name, struct ObjFind *f) {
 // Vanished here, sent after BRK_WAIT_NS unless a load / area change came in between.
 static struct { uint32_t hash; uint16_t gen; float pos[3]; uint64_t at_ns; char name[40]; } brk_pend[BRK_MASS + 1];
 static int brk_pend_n, brk_pend_over;
+#include "seamless_blast.h"  // (Seamless, BLASTGONE) SAVAGEWIND_COOP_BLASTGONE=0: off
+static SbList blasts;
+static bool blast_gone(const char *name, const float p[3], uint64_t moved_ns, uint64_t now) {
+    static int on = -1;
+    if (!sw_on_c(BLASTGONE, &on) || !sb_blown(&blasts, name, p, moved_ns, now)) return false;
+    if (sb_explosive(name)) sb_note(&blasts, p, now);
+    return true;
+}
 static void brk_vanished(uint32_t hash, uint16_t gen, const char *name, const float pos[3], uint64_t now,
                          const char *why) {
+    if (sb_explosive(name)) sb_note(&blasts, pos, now);  // (Seamless)
     if (!hash) return;
     if (reload_guard()) {  // (RELOADGUARD: the save's teardown, not a break)
         LOG("[coop] break: %s %u vanished while a save loads: not sent\n", name, hash);
@@ -919,6 +935,7 @@ static bool brk_apply(Cpu *c, uint32_t hash, const float at[3], bool silent) {
             return true;
         }
         if (o->kill_ns) return true;
+        if (sb_explosive(o->name)) sb_note(&blasts, o->last, now);  // (Seamless: theirs go off here too)
         if (o->parked) {  // (out of sight under the carrier: just remove it)
             bool deferred = false;
             if (brk_despawn(c, o->actor, brk_ow, &deferred)) {
@@ -1015,6 +1032,7 @@ static void brk_frame(Cpu *c, uint64_t now, const float me[3], const struct ObjN
             bool near = dm < BRK_NEAR_M || b->hit;
             bool unhurt = overworld && !brk_is_burn_cover(b->name) && farbrk_hit_on() && b->life_at && !b->hit &&
                           dm >= FB_HIT_M && !gone_flag_on(b->name, b->hash);
+            if (unhurt && blast_gone(b->name, b->pos, 0, now)) unhurt = false;  // (Seamless)
             if (b->hash && !b->kill_ns && fresh && near) {
                 if (unhurt)
                     LOG("[coop] break: %s %u vanished with its life untouched (%.1f m from us): an unload, not sent\n",
@@ -1198,6 +1216,7 @@ static void farbrk_frame(Cpu *c, uint64_t now, const float me[3], bool together)
             // (GONE, split test 2026-12-03: 2 boxes our player broke read "life untouched", and their loot was not
             // shared) Its game flag on (gone.inc) is a break for sure.
             if (unhurt && gone_flag_on(w->name, w->hash)) unhurt = false;
+            if (unhurt && fresh && dm < BRK_NEAR_M && blast_gone(w->name, w->pos, 0, now)) unhurt = false;  // (Seamless)
             if (!together && !w->quiet && w->hash && fresh && dm < BRK_NEAR_M) {
                 if (!unhurt) brk_vanished(w->hash, 0, w->name, w->pos, now,
                                           w->hit || !w->life_at ? "gone, partner not near" : "gone right by our Link");
@@ -1343,6 +1362,19 @@ static void objtrace_line(const struct Obj *o, const CoopObject *ro, bool have_r
         have_ro ? ro->pos[1] : 0.f, have_ro ? ro->pos[2] : 0.f, have_ro ? ro->flags : 0u, have_ro ? ro->gen : 0u,
         have_ro ? age : -1.0);
 }
+#include "seamless_ride.h"  // (Seamless, RIDEFOLLOW) SAVAGEWIND_COOP_RIDEFOLLOW=0: off
+static uint64_t looks_ray_rb;  // (looks.inc: the body the last ray met)
+static bool looks_world_ray(Cpu *c, const float from[3], const float to[3], float hit_pos[3]);
+static bool ride_on(void) { static int on = -1; return sw_on_c(RIDEFOLLOW, &on); }
+// The body under our Link's feet, when something the other game moves is near enough to be it.
+static uint64_t ride_body(Cpu *c, const float me[3]) {
+    bool near = false;
+    for (int i = 0; i < obj_n && !near; i++) near = objs[i].owner == 2 && dist3(objs[i].last, me) < 12.0f;
+    if (!near || !ride_on()) return 0;
+    float a[3] = {me[0], me[1] + 0.5f, me[2]}, b[3] = {me[0], me[1] - 0.6f, me[2]}, h[3];
+    looks_ray_rb = 0;
+    return looks_world_ray(c, a, b, h) ? looks_ray_rb : 0;
+}
 static bool col_near_avatar(const float p[3], float r);
 static int rails_fill(Cpu *c, CoopObject *out, int max);  // (coop/rails.inc)
 static void objects_frame(Cpu *c) {
@@ -1422,6 +1454,7 @@ static void objects_frame(Cpu *c) {
     }
     CoopObject out[COOP_OBJ_MAX];
     int out_n = rails_fill(c, out, 4);  // (rails.inc) the host's rail lifts first
+    uint64_t ride_rb = ride_body(c, me);  // (Seamless)
     static int rr;  // round-robin start among owned objects (more than fit in a packet)
     for (int i = 0; i < obj_n; i++) {
         struct Obj *o = &objs[i];
@@ -1448,6 +1481,7 @@ static void objects_frame(Cpu *c) {
                 // Shrines (!overworld) do not stream-unload props by distance; burning crates vanish with full life.
                 bool unhurt = overworld && farbrk_hit_on() && o->life_at && !o->hit && !released &&
                               dist3(o->last, me) >= FB_HIT_M && !gone_flag_on(o->name, o->hash);
+                if (unhurt && blast_gone(o->name, o->last, o->moved_ns, now)) unhurt = false;  // (Seamless)
                 if (unhurt)
                     LOG("[coop] break: %s %u vanished with its life untouched (%.1f m from us): an unload, not sent\n",
                         o->name, o->hash, dist3(o->last, me));
@@ -1541,8 +1575,19 @@ static void objects_frame(Cpu *c) {
         }
         // (2026-11-14, protocol 43) Our Stasis holds it: ours at once, like a lift (the frozen object is launched by
         // our player's hits, which only our game sees); sent with COOP_OBJ_STASIS while it lasts.
+        stasis_lock_now(c, o->hash, o->actor);
         bool fake = stasis_fake_holds(o->hash, now);
         bool frozen = (frozen_actor && o->actor == frozen_actor) || fake;
+        if (stasispush_on()) {  // (Seamless: both locked it: one holds it, the other follows until its own lock is over)
+            bool there = theirs && (ro.flags & COOP_OBJ_STASIS);
+            if (!frozen) o->yield = false;
+            else if (!o->yield && sz_yield(true, there, o->frozen_there, coop_net_my_id(), ro.pid)) {
+                o->yield = true, o->stasis = false, o->owner = 2, o->gen = ro.gen, o->opid = (int8_t)ro.pid, o->changed_ns = now;
+                LOG("[seamless] stasis: %s %u: player %u locked it too and holds it\n", o->name, o->hash, ro.pid);
+            }
+            if (o->yield) frozen = false;
+            sz_take(c, o, now);
+        }
         if (frozen) {
             if (o->owner != 1) {
                 uint16_t g = o->gen;
@@ -1562,7 +1607,7 @@ static void objects_frame(Cpu *c) {
             o->sock_actor = 0, o->sock_cand_ns = 0, o->sock_left_ns = 0;
             if (o->frozen_there) o->frozen_there = false;  // (ours now)
         } else if (o->stasis) {
-            o->stasis = false, o->moved_ns = now;
+            o->stasis = false, o->moved_ns = now, o->kick_ns = now;
             if (o->fake_fixed) rb_fix(c, o->rb, false), o->fake_fixed = false;
             if (obj_is_seesaw(o->name) && o->owner == 1) {
                 o->owner = 0, o->have_put = false, o->matched = false, o->changed_ns = now;
@@ -1651,6 +1696,11 @@ static void objects_frame(Cpu *c) {
         float owner_d = o->owner == 2 ? dist3(pos, obj_player_pos(&nr, o->opid)) : other_d;
         bool mag_there = o->owner == 2 && !holding && !mag_holding && !frozen && theirs && obj_mag_there(&nr, o->opid, ro.pos);
         if (mag_there) calm = false;  // (MAGKEEP)
+        bool ridden = ride_rb && o->rb == ride_rb && o->owner == 2 && !hinged;  // (Seamless, RIDEFOLLOW)
+        if (ridden != o->ridden) {
+            o->ridden = ridden;
+            LOG("[seamless] ride: our Link %s %s %u, which the other game moves\n", ridden ? "stands on" : "is off", o->name, o->hash);
+        }
         bool active_interact = holding || mag_holding || frozen || gyro_driving ||
                                (my_d < 2.2f && my_d + 2.0f < other_d);
         // (2026-12-01, ICECHEST, Reddit report: a chest raised from the water with Cryonis "flew away") The partner's ice
@@ -1751,8 +1801,11 @@ static void objects_frame(Cpu *c) {
                 stasis_fx(c, o->actor, true);
             }
             o->frozen_there = true, o->matched = false, o->have_put = false, o->free_until_ns = 0, o->driven_ns = now;
+            if (stasispush_on() && sz_arrow(o->arrow)) o->struck = true;  // (Seamless: our player strikes it)
         } else if (o->frozen_there) {
+            o->fly_ns = 0, memset(o->was_vel, 0, sizeof o->was_vel);
             o->frozen_there = false, o->matched = false, o->have_put = false, o->changed_ns = now;
+            o->kick_ns = now;
             rb_fix(c, o->rb, false);
             stasis_fx(c, o->actor, false);
             LOG("[coop] stasis: %s %u: the other player's Stasis ended: following (their vel %.2f %.2f %.2f)\n",
@@ -1784,6 +1837,7 @@ static void objects_frame(Cpu *c) {
                 o->moved_ns = o->changed_ns = now, o->drift_ns = 0;
                 LOG("[coop] objects: %s %u drifting, our player is at it: ours (claim %u)\n", o->name, o->hash, o->gen);
             }
+            if (want && ridden) want = false;  // (Seamless: moved by its speed below, it carries our Link)
             if (want && !o->river_held)
                 LOG("[coop] objects: %s %u drifts in the other game: our copy held at their pose (RIVERFLOAT)\n", o->name, o->hash);
             if (!want && o->river_held) {
@@ -1807,7 +1861,8 @@ static void objects_frame(Cpu *c) {
         // angular velocity breaks Havok's character controller contact (Link falls straight through the
         // slab and cannot press it down with weight).
         bool seesaw_local = obj_is_seesaw(o->name) && !o->frozen_there;
-        if (o->parked || o->free_until_ns || o->frozen_there || o->river_held || seesaw_local) {
+        bool struck = o->owner == 2 && !o->frozen_there && (o->struck || o->fly_ns) && sz_struck(c, o, now);
+        if (o->parked || o->free_until_ns || o->frozen_there || o->river_held || seesaw_local || struck) {
             if (seesaw_local && o->owner == 2 && !theirs) {
                 o->owner = 0, o->have_put = false, o->matched = false, o->changed_ns = now;
                 memcpy(o->rest, pos, 12);
@@ -1831,6 +1886,8 @@ static void objects_frame(Cpu *c) {
             bool moving_claim_ok = !shrine_calm_on() || !ro_moving || holding || mag_holding || frozen ||
                                    gyro_driving || (my_d < 2.0f && my_d + near_margin < owner_d);
             bool match_claim_ok = (!river && !rolls) || moving_claim_ok;
+            if (river && ride_on() && o->ro_move_ns)  // (Seamless: it floats, the water moves both copies)
+                match_claim_ok = sr_float_claim(holding || mag_holding || frozen, ridden, my_d, owner_d, dist3(o->vel, zero));
             if (o->matched && o->drop_settle_ns) {
                 memcpy(o->rest, pos, 12);
                 if (now >= o->drop_settle_ns) o->drop_settle_ns = 0;
@@ -1991,7 +2048,7 @@ static void objects_frame(Cpu *c) {
                 o->driven_ns = now;
                 // (MAGKEEP) Steered like CHAINED things: Magnesis presses the cart ~0.3 m into its rails, and a copy set in place
                 // there is squeezed out again by our physics each frame, which threw a rider 10 m (seen 2026-12-21).
-                if ((chained || mag_there) && dist3(pos, to) < OBJ_CHAIN_JUMP_M) {  // (CHAINED)
+                if (sr_steer(ridden, chained, mag_there, dist3(pos, to), OBJ_CHAIN_JUMP_M)) {  // (CHAINED; Seamless: ridden)
                     float v[3], w[3];
                     for (int k = 0; k < 3; k++) v[k] = dvel[k] + (to[k] - pos[k]) * OBJ_CHAIN_GAIN;
                     float sp = dist3(v, zero);
@@ -2006,6 +2063,7 @@ static void objects_frame(Cpu *c) {
                 quat_mtx(ro.rot, to, m);
                 rb_set_transform(c, o->rb, m);
                 rb_set_linvel(c, o->rb, dvel);
+                memcpy(o->was_vel, dvel, sizeof o->was_vel);
                 // (where it should be at our next look: it moves along that velocity until then)
                 for (int k = 0; k < 3; k++) o->put[k] = to[k] + dvel[k] * (1.0f / 30.0f);
                 o->have_put = true;

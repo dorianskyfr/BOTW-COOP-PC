@@ -1,0 +1,41 @@
+// BOTW Seamless Coop (FIRESTATE): the fires the players lit or put out, kept for the session. Plain C, no game:
+// tests/test_seamless_firestate.c.
+//
+// Before: a fire was told once, when it changed. After a death, a load or a walk away and back, the game makes its cooking
+// pots and campfires anew, unlit: lit for one player, out for the other, and nothing said so. A player who came in later
+// never knew.
+#ifndef SEAMLESS_FIRESTATE_H
+#define SEAMLESS_FIRESTATE_H
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#define FK_MAX 64
+#define FK_KEEP_NS 900000000000ull  // (a fire nobody has seen for 15 minutes: as the game has it)
+typedef struct { uint32_t hash, area; float pos[3]; bool on, blue; uint64_t at_ns; } FkFire;
+typedef struct { FkFire f[FK_MAX]; int n; } FkList;
+static FkFire *fk_find(FkList *l, uint32_t hash, uint32_t area, uint64_t now) {
+    for (int i = 0; hash && i < l->n; i++)
+        if (l->f[i].hash == hash && l->f[i].area == area) return now - l->f[i].at_ns < FK_KEEP_NS ? &l->f[i] : NULL;
+    return NULL;
+}
+static void fk_note(FkList *l, uint32_t hash, uint32_t area, const float pos[3], bool on, bool blue, uint64_t now) {
+    if (!hash) return;  // (a run-time fire, a lit bundle: it goes with the load)
+    int k = 0;
+    while (k < l->n && (l->f[k].hash != hash || l->f[k].area != area)) k++;
+    if (k == l->n) {
+        if (l->n < FK_MAX) l->n++;
+        else for (int i = k = 0; i < l->n; i++) if (l->f[i].at_ns < l->f[k].at_ns) k = i;
+    }
+    l->f[k] = (FkFire){.hash = hash, .area = area, .on = on, .blue = on && blue, .at_ns = now};
+    memcpy(l->f[k].pos, pos, 12);
+}
+// A fire that changes in the 15 s after its load is taken for the game's own (campfires light themselves then) and was never
+// told: a pot lit by a player who has just come back from a death stayed out for the partner. Our Link right beside it and the
+// first seconds over: it is ours.
+#define FK_OWN_NS 5000000000ull
+#define FK_BESIDE_M 5.0f
+static bool fk_ours_early(const float fire[3], const float me[3], uint64_t since_found) {
+    float dx = fire[0] - me[0], dy = fire[1] - me[1], dz = fire[2] - me[2];
+    return since_found > FK_OWN_NS && dx * dx + dy * dy + dz * dz < FK_BESIDE_M * FK_BESIDE_M;
+}
+#endif

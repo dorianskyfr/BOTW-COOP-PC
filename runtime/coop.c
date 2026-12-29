@@ -703,6 +703,7 @@ static uint8_t elemarrow_publish(uint64_t pa);
 
 #include "coop/npc.inc"  // (2026-11-20) townspeople in the same places for both players (rides in the enemy packet)
 #include "coop/roadnpc.inc"  // (2026-12-04, ROADNPC) the host's road travellers and donkeys for both players
+#include "coop/seamless_foeground.inc"  // (BOTW Seamless Coop, FOEGROUND) an enemy under the ground
 #include "coop/enemies_frame.inc"  // per-frame work of the shared enemies (uses the world and gate code above)
 #include "coop/fauna.inc"  // (2026-11-19, protocol 80) birds, fish, insects: the host's are the guest's while close
 #include "coop/wildlife.inc"
@@ -718,6 +719,7 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/bullet.inc"  // (BULLETTIME, issue #43) slow motion shared with the close partners
 #include "coop/party.inc"  // (114, PARTYHUD, issue #42) partners' hearts and stamina panel
 #include "coop/tpbuddy.inc"  // (2026-12-01, issue #21) teleport to the partner
+#include "coop/seamless_respawn.inc"  // (BOTW Seamless Coop, RESPAWNFADE) after a Game Over: one arrival
 #include "coop/lookapply.inc"  // (2026-12-01, LOOKAPPLY) Options > Co-op "Apply look": restart in place, co-op comes back
 #include "coop/enemyloot.inc"  // (ENEMYLOOT) one set of enemy loot: the side that runs the enemy shares it
 #include "coop/gone.inc"  // (116, GONE) what one player destroys is gone in the other game too
@@ -734,6 +736,7 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/seamless_heaps.inc"  // (BOTW Seamless Coop) room for the partners in the game's small fixed heaps
 #include "coop/seamless_newgame.inc"  // (BOTW Seamless Coop) an Expert adventure's first game, before any save
 #include "coop/seamless_talk.inc"  // (BOTW Seamless Coop, TALKSYNC) the story's conversations started together
+#include "coop/seamless_diag.inc"  // (BOTW Seamless Coop, DIAG) what the diagnostic journal watches in the game
 
 // Start of every game frame, on the game's main thread (runtime/hle/framepace.c rt_vfr_update).
 void rt_coop_game_frame(void) {
@@ -878,6 +881,7 @@ void rt_coop_game_frame(void) {
         gdtq_frame(gc);  // (GDTQ, beast.inc: game flags that waited for a save)
         sk_frame(gc);  // (SESSIONKILLS, gate.inc: enemy kills after a reload / for a late joiner)
         tpbuddy_frame(gc);
+        respawn_fade_frame(gc, plat_now_ns());  // (Seamless, RESPAWNFADE: after revive_frame)
         zelda_frame(gc);  // (ZELDACALL)
         talk_frame(gc);  // (Seamless, TALKSYNC)
         leave_watch();
@@ -930,6 +934,7 @@ void rt_coop_game_frame(void) {
     } else if (gc && bloodmoon.prohibit_tm && code_matches()) {
         bloodmoon_release_day(gc);
     }
+    dg_frame(gc);  // (Seamless, DIAG: also alone)
     if (enemy_report) {
         enemy_report = 0;
         report_enemies(code_matches() ? gc : NULL);

@@ -442,6 +442,11 @@ void coop_net_set_local(const CoopState *s);
 bool coop_net_get_remote(CoopState *out, double *age_s);  // false until a packet arrived
 bool coop_net_get_host(CoopState *out, double *age_s, uint64_t *session);
 bool coop_net_set_enemy_generation(uint16_t generation);  // clear old damage when the host's blood moon rolls over
+// (Seamless, the diagnostic journal) since the last call for that player: ping (ms, -1: unknown), jitter (ms), loss (%).
+typedef struct { int rtt; double jitter, loss; uint32_t got; uint64_t sent, received; } CoopNetDiag;
+bool coop_net_diag(int pid, CoopNetDiag *out);
+uint64_t coop_net_diag_session(void);
+int coop_net_protocol(void);
 void coop_net_stats(uint32_t *sent, uint32_t *received, bool *peer_known);
 
 // (protocol 56, 2026-11-16) More than two players: a star around the host. The host accepts up to

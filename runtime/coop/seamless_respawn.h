@@ -1,0 +1,24 @@
+// (BOTW Seamless Coop, RESPAWNFADE) When the screen goes dark after a Game Over and when it comes back. Pure: see
+// tests/test_seamless_respawn.c.
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+#define SR_WAIT_NS 8000000000ull     // the partner can be joined by then, or we stay where we are
+#define SR_GROUND_NS 300000000ull    // on solid ground that long after the move
+#define SR_SETTLE_MAX_NS 6000000000ull
+typedef struct { bool dark; uint64_t since, moved, stood; } SrFade;
+enum { SR_KEEP, SR_DARK, SR_LIGHT };
+// pending: the move is still to come; will: it is going to happen; stands: Link stands on ground that is loaded.
+static int sr_fade_step(SrFade *f, uint64_t now, bool pending, bool will, bool stands) {
+    if (!f->dark) {
+        if (!pending || !will) return SR_KEEP;
+        *f = (SrFade){.dark = true, .since = now};
+        return SR_DARK;
+    }
+    if (pending) return !will || now - f->since > SR_WAIT_NS ? SR_LIGHT : SR_KEEP;
+    if (!f->moved) f->moved = now;
+    if (!stands) f->stood = 0;
+    else if (!f->stood) f->stood = now;
+    if (f->stood && now - f->stood >= SR_GROUND_NS) return SR_LIGHT;
+    return now - f->moved > SR_SETTLE_MAX_NS ? SR_LIGHT : SR_KEEP;
+}

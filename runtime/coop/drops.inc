@@ -450,7 +450,9 @@ static struct Drop *drop_by_id(uint32_t id) {
         if (drops[i].id == id) return &drops[i];
     return NULL;
 }
+static void sl_note_drop(uint32_t proc_id);  // (seamless_loot.inc)
 static struct Drop *drop_new(uint64_t a, const char *name, bool ours, uint64_t now) {
+    sl_note_drop(LD32(a + PROC_ID));  // (Seamless: a player's own, never an enemy's loot)
     if (drop_n == DROP_MAX) {  // full: forget the oldest
         int o = 0;
         for (int i = 1; i < drop_n; i++) if (drops[i].made_ns < drops[o].made_ns) o = i;
@@ -645,6 +647,7 @@ static bool drops_watch_frame(void) {
 // created after the menu opened (proc id above the newest one at that moment), or the weapon / shield / bow he held,
 // moved off his body.
 static struct { bool was; uint32_t ref; int found, opened; } menu_w;
+#include "seamless_menudrop.h"  // (Seamless, HELDMENU)
 struct MenuFind { float me[3]; uint32_t ref; uint64_t now; int added; };
 static bool menu_want(const char *name) {
     if (!drop_name_ok(name)) return false;
@@ -667,7 +670,9 @@ static void menu_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     bool was_held = drop_was_held(a);
     if (id <= f->ref && !was_held) return;  // (it lay here before the menu opened)
     float bd = drop_bone_dist(p);
-    if (bd < (was_held ? GEAR_NEAR_M : 0.45f)) return;  // (still on Link: equipped / in his hands)
+    static int heldmenu_c = -1;
+    // (still on Link: equipped / in his hands)
+    if (!ss_menu_dropped(was_held, sw_on_c(HELDMENU, &heldmenu_c), bd, was_held ? GEAR_NEAR_M : 0.45f)) return;
     uint64_t pa = LD64(player_info_ptr() + 0x60);
     if (in_guest(pa) && LD64(pa + 0x88) == a) return;
     if (actor_hash(c, a)) return;  // (placed on the map)

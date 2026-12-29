@@ -966,6 +966,12 @@ static void enemies_frame(Cpu *c) {
             char fdflag[96];
             if (life > 1 && !e->spawned && (fardead_take(e->hash) || sk_dead(e->hash)) &&
                 snprintf(fdflag, sizeof fdflag, "MainField_%s_%u", enemy_map_name(e), e->hash) > 0 && gdt_get_bool(fdflag) == 1) {
+                if (reload_keep_ghost(e->hash) && despawn_now(c, e->actor, ACTOR_DELETE_REASON)) {  // (Seamless, EARLYKILLS)
+                    LOG("[seamless] enemy %s %u: dead before our reload, made alive again here (life %d): removed, no loot\n",
+                        e->name, e->hash, life);
+                    e->actor = 0, e->following = false, e->last = 0, e->dead = true;
+                    continue;
+                }
                 LOG("[coop] enemy %s %u: the partner killed it far away; set up here now (life %d): it dies here too\n",
                     e->name, e->hash, life);
                 ST32(e->actor + ENEMY_LIFE, 0);
@@ -1801,6 +1807,7 @@ static void enemies_frame(Cpu *c) {
                                boss_on(e) ||  // (BOSSHOLD: a boss taken over is in a fight, whatever it shows)
                                lookout_rings_here(c, e));  // (LOOKOUT: its talk was not broken off - sim bB1)
                 stal_head_settle(c, e, "this side runs it now");  // (STALHEADFALL: a loose skull, above)
+                fg_settle(c, e, "this side runs it now");  // (Seamless, FOEGROUND)
                 // (DIEWAKE, GitHub #95 "dark enemy": a copy that showed the other side's Die was taken over and
                 // "kicked awake" out of it: it fought on, dark, on one screen only) The copy we take over shows a
                 // death there: no wake, no kick; it dies here too (the killing blow as a hit, so the game plays it).
@@ -1854,6 +1861,7 @@ static void enemies_frame(Cpu *c) {
             } else if (e->wake_ns && e->last > 0) {
                 enemy_wake_check(c, e, now);
             }
+            if (!local_ev) fg_frame(c, e, now);  // (Seamless, FOEGROUND)
             if (!local_ev && e->mine && !e->following) enemy_stuck_check(c, e, now);
             else e->stuck_as[0] = 0;
             if (!local_ev && e->mine && !e->following && e->last > 0 && !e->animal) enemy_target_frame(c, e, now);  // (the partner as a target)

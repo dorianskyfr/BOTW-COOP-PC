@@ -47,7 +47,7 @@ typedef int CoopSocket;
 // (BOTW Seamless Coop) The fork's own protocol number, far above upstream's (129 in 0.7.6.1): a Seamless game and an
 // upstream Savage Wind Co-op game refuse each other at the handshake (their events differ: COOP_EV_SEAMLESS_*).
 // Seamless protocol 1 = 241. Upstream's history of the number follows.
-#define COOP_VERSION 246  // (246: upstream 0.7.6.1 merged, its protocol 129)
+#define COOP_VERSION 247  // (247: Seamless LOOTSHARE; 246: upstream 0.7.6.1 merged, its protocol 129)
 #define COOP_UPSTREAM_VERSION 129 // (129: BEASTWP, reliable event COOP_EV_BEAST_WP 56 (GitHub #159: Dark Beast Ganon's open weak points); 128: SMALLKEY, an EV_ITEM named "SmallKey" after a share is the map's small-key count (GitHub #31: a shrine / Divine Beast chest key); an older game would put it in the pouch; 127: FOUNDRUPEES, an EV_ITEM named "CurrentRupee" after a share is wallet rupees (GitHub #131: a chest's rupee, a quest's pay); an older game would put it in the pouch; 126: EWLOOSE, reliable event COOP_EV_ENEMY_WEAPON_REST 55 (GitHub #111 bug 4: where an enemy's weapon lies that fell out of its hand, or that it holds it again); 125: TREELIVE, reliable event COOP_EV_TREE_LIVE 52 (trees still cut / damaged within 150 m of the sender); FRUITONE, reliable event COOP_EV_FRUIT 54 (a tree's fallen fruit); TREEDROP, CoopDrop flags TREE 4 / LIVE 8 (PR 106 by Witredd, 124 there); 124: ENEMYRAG, an eleventh datagram kind "SWCD" CoopEnemyPosePacket 432 B (GitHub #104: a dying or knocked-down (flag COOP_EPOSE_DOWN) enemy's ragdoll pose from the game that runs it, up to 2 enemies); 123: BOLTWARN, state packet aim_flags bit COOP_AIM_BOLTWARN 8 (#31-a: a storm warns the sender's own gear; the partner shows the sparks); 122: PING (120, reliable event COOP_EV_PING 50, #87: a spot pointed at with the scope) merged with STORYSPOT; 121: STORYSPOT, reliable event COOP_EV_STORYREQ 51 (#91: a shared cutscene's start matrix, so the other game's camera matches); 119: SWORDBOLT, reliable event COOP_EV_DROPBOLT 49 (#31: the host's storm warns / strikes a shared dropped item; the copy in the other game gets the same); 118: HOSTSAVE, host option bit COOP_SHARE_OPT_HOSTSAVE 0x80 in the name packet ("Host saves for everyone") and reliable event COOP_EV_HOSTSAVE 48 (the host saved / loads: the guests save / load the matching save); 117: LIVEWORLD, host option bit COOP_HOST_OPT2_LIVEWORLD 0x40 in the name packet (#70: the host's "Live world in menus" for everyone); 116: ONEWORLD, reliable events COOP_EV_GONE 46 (a placed enemy / breakable's "gone" game flag) and COOP_EV_ENEMY_WEAPON 47 (an enemy's weapon in slot 0/1, WEAPONSYNC), enemy flag COOP_ENEMY_NOTICED bit 20 (NOTICE); 115: MTUCHUNK, "SWCK" 2-part chunks of datagrams over 1160 B when a peer gets no full-size packets (issue #28, PR 55); 114: PARTYHUD, reliable event COOP_EV_VITALS 45 (issue #42: partners' hearts and stamina panel); 113: BULLETTIME, reliable event COOP_EV_BULLET 44 (issue #43: slow motion shared with close partners); 112: road travellers + donkeys (ROADNPC; Npc_Road_ spawn names) and the fire event's blue-flame flag (#37, Hateno lanterns); 111: more host options + Coliseum Lynel level in the name packet; 110: RUPEEFIX + KOROKAPPEAR; 109: LOOKS, a player's look index (0 Link, 1..15 the overlay's look) in the name entry's tint high nibble; see the history below) // 4: session identity and reciprocal acknowledgement; 5: enemy positions; 6: enemy AS; 7: body pos+rot;
                         // 8: sword attack anims; 9: enemy ownership flags; 10: hour of day;
                         // 11: weapon name in the state packet; 12: run-time enemies (names), reliable events;
@@ -2956,6 +2956,39 @@ static uint64_t sim_next(void) {
     return t;
 }
 
+// (Seamless, runtime/coop/seamless_diag.inc) How well each player's state arrives: packets that should have come and those that did,
+// and how unevenly (RFC 3550's smoothed deviation, against the usual gap). Written here, `lock` held.
+static struct { uint32_t due, got; double gap_ms, jit_ms; uint64_t at; } diag_net[COOP_MAX_PLAYERS];
+static void diag_seq(int pid, uint32_t step, uint64_t now) {
+    if (pid < 0 || pid >= COOP_MAX_PLAYERS) return;
+    diag_net[pid].due += step < 1000 ? step : 1, diag_net[pid].got++;
+    double gap = (double)(now - diag_net[pid].at) / 1e6;
+    if (diag_net[pid].at && gap < 2000) {
+        double d = fabs(gap - diag_net[pid].gap_ms * (step < 20 ? step : 1));
+        if (diag_net[pid].gap_ms > 0) diag_net[pid].jit_ms += (d - diag_net[pid].jit_ms) / 16;
+        diag_net[pid].gap_ms += (gap / (step && step < 20 ? step : 1) - diag_net[pid].gap_ms) / 16;
+    }
+    diag_net[pid].at = now;
+}
+bool coop_net_diag(int pid, CoopNetDiag *o) {
+    if (pid < 0 || pid >= COOP_MAX_PLAYERS) return false;
+    pthread_mutex_lock(&lock);
+    o->rtt = pings[pid], o->jitter = diag_net[pid].jit_ms, o->got = diag_net[pid].got;
+    o->loss = diag_net[pid].due ? 100.0 * (diag_net[pid].due - diag_net[pid].got) / diag_net[pid].due : 0;
+    o->sent = net_tx_n, o->received = net_rx_n;
+    diag_net[pid].due = diag_net[pid].got = 0;
+    pthread_mutex_unlock(&lock);
+    return true;
+}
+// The same number in every player's game, a new one when the host starts again. Not the session itself: that one proves who we are.
+uint64_t coop_net_diag_session(void) {
+    pthread_mutex_lock(&lock);
+    uint64_t s = host_mode ? local_session : peer_session;
+    pthread_mutex_unlock(&lock);
+    return s ? siphash24(0x6469616773657373ull, 0x73656d6c6573730aull, (const unsigned char *)&s, sizeof s) : 0;
+}
+int coop_net_protocol(void) { return COOP_VERSION; }
+
 static void handle_datagram(const unsigned char *wire, int n, struct sockaddr_in from);
 static void send_local(uint32_t *seq);
 static void send_names(uint64_t now);
@@ -4170,6 +4203,7 @@ static void handle_datagram(const unsigned char *wire, int n, struct sockaddr_in
         if (v && p.session == (host_mode ? conn[pid].session : peer_session) && p.echo == local_session &&
             (v->at_ns == 0 || (int32_t)(p.seq - v->seq) > 0 || (!host_mode && now - v->at_ns > 1000000000ull))) {
             CoopState *st = &v->st;
+            diag_seq(pid, v->at_ns ? (uint32_t)(p.seq - v->seq) : 1, now);  // (Seamless: the diagnostic journal)
             v->seq = p.seq;
             memcpy(st->pos, p.pos, sizeof st->pos);
             st->yaw = p.yaw, st->speed = p.speed, st->anim = p.anim, st->flags = p.flags;

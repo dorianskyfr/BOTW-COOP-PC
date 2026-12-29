@@ -2171,6 +2171,9 @@ static void enemy_body_slot(Cpu *c, struct Enemy *e, const char *as) {
         play_anim(c, e->actor, e->body_as, 1);
     }
 }
+static bool foeground_on(void);  // (Seamless, seamless_foeground.inc)
+static bool fg_offset_ok(const float o[3]);
+static void fg_settle(Cpu *c, struct Enemy *e, const char *why);
 static void enemy_follow(Cpu *c, struct Enemy *e, int32_t life) {
     float p[3], rot[4];
     double age = 99;
@@ -2247,6 +2250,7 @@ static void enemy_follow(Cpu *c, struct Enemy *e, int32_t life) {
     if (!fresh || (life <= 0 && !dthrow)) {  // (dead: the game's death may need the AI; let it run)
         if (e->following) {
             if (life > 0) stal_head_settle(c, e, "no position from the other side");  // (STALHEADFALL)
+            if (life > 0) fg_settle(c, e, "no position from the other side");  // (Seamless, FOEGROUND)
             enemy_ai(e, true);
             e->following = false;
             LOG("[coop] enemy %s %u own AI again (%s)\n", e->name, e->hash, life <= 0 ? "dead" : "no position from the other side");
@@ -2335,6 +2339,11 @@ static void enemy_follow(Cpu *c, struct Enemy *e, int32_t life) {
         if (body) {
             memcpy(e->shown, (void *)(uintptr_t)(body + 0x1a0), 12);
             for (int k = 0; k < 3; k++) e->mtx_off[k] = e->shown[k] - am[3 + 4 * k];
+            if (foeground_on() && !fg_offset_ok(e->mtx_off)) {  // (Seamless, FOEGROUND: read while it was set up or lay down)
+                if (their_mtx) LOG("[seamless] foeground: %s %u: its body is %.1f %.1f %.1f from its feet now: 1 m up taken\n", e->name, e->hash,
+                                   e->mtx_off[0], e->mtx_off[1], e->mtx_off[2]);
+                e->mtx_off[0] = e->mtx_off[2] = 0, e->mtx_off[1] = e->animal ? 0.5f : 1.0f;
+            }
         } else {
             for (int k = 0; k < 3; k++) e->shown[k] = am[3 + 4 * k];
         }

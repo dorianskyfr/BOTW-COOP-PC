@@ -306,6 +306,10 @@ static void guest_call(Cpu *c, uint64_t pc) {
     }
 }
 
+static bool looks_world_ray(Cpu *c, const float from[3], const float to[3], float hit_pos[3]) {  // (RIDEFOLLOW: nobody rides here)
+    (void)c, (void)from, (void)to, (void)hit_pos;
+    return false;
+}
 #include "coop/objects.inc"
 
 // Helpers to set up test fixtures cleanly

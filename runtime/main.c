@@ -439,6 +439,8 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
     extern void seamless_log_start(void);  // (Seamless: runtime/seamless_log.c)
     if (!cmd || !strcmp(cmd, "run")) seamless_log_start();
+    extern void coop_diag_start(void);  // (Seamless: runtime/coop_diag.c)
+    if (!cmd || !strcmp(cmd, "run")) coop_diag_start();
     // A crash's report from the start, not from the game's: setup and the start screen crashed in drivers (Intel's,
     // #1502) with nothing in the log to say where (kernel.c installs it again, a no-op)
     extern void crash_handler_install(void);

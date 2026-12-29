@@ -228,7 +228,7 @@ static ImGuiKey key_from_pad(Uint8 b) {
 // they last used a controller.
 static std::atomic<int> g_kbd{0};  // 1 open, 2 confirmed, 3 cancelled
 static std::atomic<bool> g_last_pad{false};
-static char g_kbd_text[96];
+static char g_kbd_text[804];
 static int g_kbd_max = 8;
 static const char *g_kbd_title;  // menu_keyboard_run_titled (NULL: "Enter your name")
 // Window size's list over the game's Options screen (game_options.mm A_SIZE_LIST): up, and until when the press that

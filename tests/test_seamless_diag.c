@@ -1,0 +1,37 @@
+// The lines of the log that become events of the diagnostic journal, and what is taken out of the others (runtime/coop_diag_text.h).
+#include <assert.h>
+#include "../runtime/coop_diag_text.h"
+static char o[900];
+static const char *ev(const char *line, const char *kind) {
+    const DgRow *r = NULL;
+    o[0] = 0;
+    if (!dg_event(line, 1, &r, o, sizeof o)) return "";
+    if (strcmp(r->kind, kind)) { printf("kind %s, expected %s: %s\n", r->kind, kind, line); assert(0); }
+    return o;
+}
+#define SAYS(line, kind, want) do { const char *g = ev(line, kind); if (strcmp(g, want)) { printf("got  %s\nwant %s\n", g, want); assert(0); } } while (0)
+static const char *clean(const char *l) { snprintf(o, sizeof o, "%s", l); dg_clean(o); return o; }
+int main(void) {
+    SAYS("[coop] objects: Barrel_A 123456 moved here: ours (claim 1)\n", "authority", "\"obj\":\"123456\",\"name\":\"Barrel_A\",\"to\":1,\"why\":\"moved\"");
+    SAYS("[coop] objects: Barrel_A 123456 is the other player's now (claim 3, player 0)\n", "authority", "\"obj\":\"123456\",\"name\":\"Barrel_A\",\"to\":0,\"why\":\"theirs\"");
+    SAYS("[coop] enemy Enemy_Bokoblin_Junior 42 died here\n", "object", "\"op\":\"destroy\",\"obj\":\"42\",\"name\":\"Enemy_Bokoblin_Junior\",\"why\":\"killed here\"");
+    SAYS("[coop] share from the other player: got rupees x20\n", "reward", "\"op\":\"give\",\"src\":\"share\",\"item\":\"rupees\",\"count\":20");
+    SAYS("[seamless] deathbag: Item_Cook_A_01 x1 got since the save: back\n", "item", "\"op\":\"add\",\"item\":\"Item_Cook_A_01\",\"count\":1,\"src\":\"restore\"");
+    SAYS("[vk] coop objects moved here\n", "", "");
+    SAYS("[coop] nothing known\n", "", "");
+    assert(dg_trouble("[coop] bad event 7\n") == DG_WARN && dg_trouble("FATAL x\n") == DG_ERROR && dg_trouble("[vk] FAILED\n") == -1);
+    assert(!strstr(clean("[coop] player 2 (Some Name) left\n"), "Some") && strstr(o, "player 2 (") && strstr(o, ") left"));
+    assert(!strstr(clean("[coop] from 192.168.1.42:47000 now\n"), "192") && !strstr(o, "168"));
+    assert(!strstr(clean("[seamless] id 0123456789abcdef0123456789abcdef ok\n"), "0123"));
+    assert(!strstr(clean("[coop] read C:\\Users\\Some One\\a.sav, ok\n"), "One"));
+    assert(!strstr(clean("[coop] name \"Some One\" ok\n"), "One") && strstr(o, "ok"));
+    // JSON strings: closed, escaped, never cut inside a letter
+    char q[16];
+    assert(dg_quote(q, sizeof q, "a\"b\\", 4) == 8 && !strcmp(q, "\"a\\\"b\\\\\""));
+    for (int cap = 3; cap < 16; cap++) {
+        size_t n = dg_quote(q, (size_t)cap, "\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9", 12);
+        assert(n >= 2 && n < (size_t)cap && q[0] == '"' && q[n - 1] == '"' && (n - 2) % 2 == 0);
+    }
+    puts("ok");
+    return 0;
+}

@@ -603,6 +603,8 @@ static void fatal_trace(void) __attribute__((noreturn));
 static void fatal_trace(void) {
     extern bool seamless_log_drain(unsigned ms);  // (Seamless: the lines before the crash first, runtime/seamless_log.c)
     seamless_log_drain(2000);
+    extern void coop_diag_crash(const char *what);  // (Seamless: runtime/coop_diag.c)
+    coop_diag_crash("the game crashed");
     fprintf(stderr, "host backtrace (guest functions are f_<addr>):\n");
     plat_print_backtrace();
     if (rt_crash_note) rt_crash_note();

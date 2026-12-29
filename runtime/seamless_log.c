@@ -29,7 +29,9 @@ static void put(const char *p, size_t n) {  // (lock held, room checked)
     memcpy(q, p + first, n - first);
     used += n;
 }
+void (*seamless_log_tap)(const char *line, size_t n);  // (runtime/coop_diag.c: the diagnostic journal reads along)
 static bool sink(const char *p, size_t n) {
+    if (seamless_log_tap) seamless_log_tap(p, n);
     pthread_mutex_lock(&lock);
     if (dropped && QUEUE - used >= n + 128) {
         char s[96];

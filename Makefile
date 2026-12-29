@@ -346,6 +346,8 @@ $(B)/rt/nvn/maxwell/translate.o $(B)/rt/nvn/vulkan/spirv.o: $(SHADER_IDS)
 $(B)/rt/nvn/maxwell/translate.o $(B)/rt/nvn/vulkan/spirv.o: RTFLAGS += -include $(SHADER_IDS)
 $(B)/rt/main.o: $(B)/source_id
 $(B)/rt/main.o: RTFLAGS += -DSW_SOURCE='"$(SW_SOURCE)"'
+$(B)/rt/coop_diag.o: RTFLAGS += -DSEAMLESS_VERSION='"$(shell cat seamless-launcher/VERSION)"'  # (Seamless: the diagnostic journal)
+$(B)/rt/coop_diag.o: seamless-launcher/VERSION
 $(B)/rt/ui/launcher.o $(B)/rt/update_appimage.o $(B)/rt/cli.o: $(B)/nightly_id
 $(B)/rt/ui/launcher.o: CXXFLAGS += $(NIGHTLY_FLAGS)
 $(B)/rt/cli.o: RTFLAGS += $(NIGHTLY_FLAGS)
