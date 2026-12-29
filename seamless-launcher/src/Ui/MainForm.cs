@@ -789,7 +789,7 @@ public sealed partial class MainForm : Form
     async Task ReportAsync()
     {
         Progress(30, "Rassemblement des journaux");
-        var path = await Task.Run(() => BugReport.Create(_e.Game, _e.Settings));
+        var path = await Task.Run(() => _e.CreateBugReport());
         Process.Start("explorer.exe", $"/select,\"{path}\"");
         _line.Text = "Rapport créé sur ce PC. Rien n'est envoyé : relisez-le, puis joignez-le vous-même à votre message.";
     }

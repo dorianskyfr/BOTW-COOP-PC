@@ -200,7 +200,7 @@ public static class Program
                     case "export-logs":   // export-logs <archive.zip> [--days N]
                         o.WriteLine(e.ExportJournals(Arg(command), args.Contains("--days") && int.TryParse(Arg("--days"), out var days) && days > 0 ? days : JournalExport.Days));
                         break;
-                    case "report": o.WriteLine(BugReport.Create(e.Game, e.Settings)); break;
+                    case "report": o.WriteLine(e.CreateBugReport()); break;
                     default: throw new UserError("commande inconnue : " + command);
                 }
             }).GetAwaiter().GetResult();

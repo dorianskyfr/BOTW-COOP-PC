@@ -68,7 +68,11 @@ public sealed partial class Engine
 
     /// <summary>Les journaux, nettoyés, dans une archive que le joueur transmet lui-même.</summary>
     public string ExportJournals(string zip, int days = JournalExport.Days)
-        => JournalExport.Create(zip, Game, Scrubber.For(Settings, KnownNames(), new[] { Session?.Guest?.GameCode, Session?.Host?.GameCode }), days);
+        => JournalExport.Create(zip, Game, Scrub(), days);
+
+    Scrubber Scrub() => Scrubber.For(Settings, KnownNames(), new[] { Session?.Guest?.GameCode, Session?.Host?.GameCode });
+
+    public string CreateBugReport() => BugReport.Create(Game, Settings, Scrub());
 
     public GameInstall NeedGame()
     {

@@ -17,6 +17,16 @@ int main(void) {
     SAYS("[coop] enemy Enemy_Bokoblin_Junior 42 died here\n", "object", "\"op\":\"destroy\",\"obj\":\"42\",\"name\":\"Enemy_Bokoblin_Junior\",\"why\":\"killed here\"");
     SAYS("[coop] share from the other player: got rupees x20\n", "reward", "\"op\":\"give\",\"src\":\"share\",\"item\":\"rupees\",\"count\":20");
     SAYS("[seamless] deathbag: Item_Cook_A_01 x1 got since the save: back\n", "item", "\"op\":\"add\",\"item\":\"Item_Cook_A_01\",\"count\":1,\"src\":\"restore\"");
+    SAYS("[seamless] passage: Wall_Flag_1 destroyed by player 2\n", "progress", "\"flag\":\"Wall_Flag_1\",\"p\":2");
+    SAYS("[seamless] passage: Wall_Flag_1 destroyed here: told\n", "progress", "\"flag\":\"Wall_Flag_1\",\"p\":1");
+    SAYS("[seamless] passage: Wall_Flag_1 from player 0 (our journal)\n", "progress", "\"flag\":\"Wall_Flag_1\",\"p\":0");
+    SAYS("[seamless] passage: Wall_Flag_1: gone here too, 12 m from us\n", "object", "\"op\":\"destroy\",\"name\":\"Wall_Flag_1\",\"why\":\"passage\"");
+    SAYS("[seamless] passage: Wall_Flag_1: its flag could NOT be set here\n", "desync", "\"what\":\"passage flag not set\",\"name\":\"Wall_Flag_1\"");
+    SAYS("[seamless] dragon: Enemy_Dragon_Ice placed where the partner's flies, 250 m from us\n", "physfix", "\"name\":\"Enemy_Dragon_Ice\",\"d\":250,\"why\":\"dragon placed\"");
+    SAYS("[seamless] dragon: Enemy_Dragon_Fire set where player 1's flies (80 m from its place; path 0000002a, point 1.50; ours was on 0000002b)\n",
+         "physfix", "\"name\":\"Enemy_Dragon_Fire\",\"p\":1,\"d\":80,\"why\":\"dragon moved\"");
+    SAYS("[seamless] horse: GameRomHorse00L stays 90 m behind while we ride: another one is under us\n", "desync", "\"what\":\"horse left behind\",\"name\":\"GameRomHorse00L\",\"d\":90");
+    SAYS("[seamless] slate: IsGet_Obj_StopTimer was missing beside the camera: on\n", "physfix", "\"name\":\"IsGet_Obj_StopTimer\",\"why\":\"slate flag put back\"");
     SAYS("[vk] coop objects moved here\n", "", "");
     SAYS("[coop] nothing known\n", "", "");
     assert(dg_trouble("[coop] bad event 7\n") == DG_WARN && dg_trouble("FATAL x\n") == DG_ERROR && dg_trouble("[vk] FAILED\n") == -1);
