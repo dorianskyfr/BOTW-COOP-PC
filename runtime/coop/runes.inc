@@ -384,7 +384,7 @@ static struct Ice *ice_copy_make(Cpu *c, uint32_t id, const float m[12], int rem
 }
 // (Seamless, ICEBREAKER) A copy's AI is off so that it never breaks by itself, and our Cryonis asks that same AI to break it:
 // nothing happened, a player could not break the other's block. While our player aims Cryonis at it, its AI is on again: at this
-// one only, and not while our Link is on it (that AI would break it under them, and the partner's real one with it).
+// one only (seen 2026-12-29: stood on and aimed at for ten seconds it does not break by itself, and "Break" breaks it).
 // SAVAGEWIND_COOP_ICEBREAKER=0: off.
 #include "seamless_iceaim.h"
 #define ICE_AIM_NS 400000000ull
