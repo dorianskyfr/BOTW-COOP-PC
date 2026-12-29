@@ -497,6 +497,7 @@ static bool seamless_live_item(const EvItem *it, int origin) { (void)it, (void)o
 static void korok_hold_of(int o, bool keep) { (void)o, (void)keep; }
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin) { (void)flag, (void)hashid, (void)origin; }
 static void seamless_note_peer_item(const char *name, int32_t count, int origin) { (void)name, (void)count, (void)origin; }
+static void seamless_note_peer_bonus(const char *name, int32_t count, int origin, const struct WBonus *b) { (void)name, (void)count, (void)origin, (void)b; }
 static bool seamless_flag_private(const char *actor) { (void)actor; return false; }
 #include "coop_ownflags.h"
 static bool seamless_flag_own(const char *flag) { return own_flag_name(flag); }

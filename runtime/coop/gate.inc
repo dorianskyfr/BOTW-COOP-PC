@@ -35,9 +35,10 @@ static bool seamless_prog_on(void);
 static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin);
 static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem *items, int n, int32_t rupees);
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin);
-static void seamless_note_peer_item(const char *name, int32_t count, int origin);
-static bool seamless_live_hold(const EvWorld *w, int origin);
 struct WBonus;
+static void seamless_note_peer_item(const char *name, int32_t count, int origin);
+static void seamless_note_peer_bonus(const char *name, int32_t count, int origin, const struct WBonus *b);
+static bool seamless_live_hold(const EvWorld *w, int origin);
 static bool sl_owe(const char *name, const struct WBonus *b);  // (seamless_loot.inc)
 static bool seamless_live_item(const EvItem *it, int origin);
 static bool seamless_flag_private(const char *actor);  // (seamless_rewards.inc: each player's own heart container)
@@ -1404,7 +1405,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         if (!peer_world_taken || it.count <= 0 || it.count > 999) return;
         if (own_sword_item(it.name)) return;  // (Seamless: an older version's; each player pulls out their own)
         if (!sp_replaying && seamless_live_item(&it, seamless_ev_origin)) return;  // (Seamless: kept with its step)
-        seamless_note_peer_item(it.name, it.count, seamless_ev_origin);  // (Seamless: journal)
+        seamless_note_peer_bonus(it.name, it.count, seamless_ev_origin, bonus_n > 0 ? &bonus[0] : NULL);  // (Seamless: journal)
         if (!strcmp(it.name, FOUND_KEY_NAME)) sp_keys_from(seamless_ev_origin);  // (Seamless)
         if (!strcmp(it.name, FOUND_RUPEE_NAME)) sp_money_from(seamless_ev_origin);
         if (!strcmp(it.name, FOUND_RUPEE_NAME) && !foundrupees_on()) {
