@@ -432,7 +432,11 @@ static int sim_main(void) {
 static bool recv_events_ms(SOCKET s, CoopEventPacket *out, int min_count, int ms) {
     for (uint64_t end = plat_now_ns() + (uint64_t)ms * 1000000ull; plat_now_ns() < end;) {
         unsigned char wire[MAX_DATAGRAM + COOP_TAG + 1];
-        DWORD tmo = 50; setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,(char *)&tmo,sizeof tmo);
+        // (Seamless) select, as the mod does: about one run in 80 died inside mswsock.dll, called by this recv when it had
+        // a receive timeout (SO_RCVTIMEO, which the mod never uses).
+        fd_set fds; FD_ZERO(&fds); FD_SET(s,&fds);
+        struct timeval wait = {0, 50000};
+        if (select((int)s + 1,&fds,NULL,NULL,&wait) <= 0) continue;
         int n = recv(s,(char *)wire,sizeof wire,0);
         if (n > 0) n = tag_check(wire,n);  // (protocol 53: the sender's join-code tag)
         if (n == (int)sizeof *out) { memcpy(out,wire,sizeof *out); if (out->magic==COOP_EVENT_MAGIC && out->count>=min_count) return true; }
