@@ -1023,6 +1023,7 @@ static void sr_frame(Cpu *c, uint64_t now);  // (seamless_rewards.inc)
 static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_trade_pouch.inc"
 #include "seamless_trade_give.inc"
+#include "seamless_ground.inc"
 #include "seamless_deathbag.inc"
 #include "seamless_loot.inc"
 #include "seamless_walls.inc"
@@ -1079,6 +1080,13 @@ static void st_open_profile(bool create) {
         st_first_marks(s, paths);
         if (st_accept) st_trust(s, st_before.ledger.t ? &st_before : NULL);
         else st_resume_slot(s, st_loaded_slot, st_loaded_slot >= 0 && st_loaded_slot < HS_SLOTS ? st_paths[st_loaded_slot] : NULL);
+    }
+    if (s->failed && !st_gifts_on()) {  // (DROPLEDGER alone: a save made without it is taken as it is, nobody has to say so)
+        st_shutdown(s);
+        bool gifts = !st_acquire(s, journal, &owner, false);
+        for (int i = 0; !gifts && i < s->log.ledger.n; i++) gifts = !st_ground(&s->log.ledger.t[i]);
+        if (gifts) st_stop(s);
+        else st_trust(s, NULL), LOG("[seamless] ground: this save has no receipt: taken as it is\n");
     }
     st_accept = false;
     st_free(&st_before.ledger);

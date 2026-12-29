@@ -81,6 +81,17 @@ static const char *st_state_name(int s) {
 
 static bool st_stackable(int type) { return type == 2 || type == 7; }
 
+// An item left on the ground and picked up by another player (seamless_ground.h): the other side is nobody, and each side
+// only keeps what its own saves need.
+#define ST_NOBODY "ffffffffffffffffffffffffffffffff"
+static bool st_ground(const StTrade *t) { return !strcmp(t->role == ST_GIVER ? t->receiver : t->giver, ST_NOBODY); }
+// Two players can pick the same thing up at once and one gives it back: delivered and reverted may follow each other.
+static bool st_ground_ok(int role, int from, int to) {
+    if (from == to) return true;
+    if (from == ST_NONE) return to == (role == ST_GIVER ? ST_ESCROW : ST_DELIVERED);
+    return (from == ST_ESCROW || from == ST_DELIVERED || from == ST_REVERTED) && (to == ST_DELIVERED || to == ST_REVERTED);
+}
+
 // Which moves a side may make. Giver: INTENT -> ESCROW | CANCELLED; ESCROW -> DELIVERED | REVERTED | DISPUTED.
 // Receiver: (new) -> DELIVERED | CANCELLED. A final state never moves again (a repeat of it is idempotent).
 static bool st_move_ok(int role, int from, int to) {
@@ -151,7 +162,7 @@ static int st_apply(StLedger *l, const StTrade *t, int to, int64_t now) {
     if (now < 0 || !st_trade_ok(t) || to <= ST_NONE || to > ST_DISPUTED) return -1;
     int k = st_find(l, t->tid);
     if (k < 0) {
-        if (!st_move_ok(t->role, ST_NONE, to) || !st_reserve(l, l->n + 1)) return -1;
+        if (!(st_ground(t) ? st_ground_ok(t->role, ST_NONE, to) : st_move_ok(t->role, ST_NONE, to)) || !st_reserve(l, l->n + 1)) return -1;
         k = l->n++;
         l->t[k] = *t;
         l->t[k].state = (uint8_t)to, l->t[k].time = now;
@@ -160,7 +171,7 @@ static int st_apply(StLedger *l, const StTrade *t, int to, int64_t now) {
     StTrade *e = &l->t[k];
     if (!st_same(e, t)) return -1;
     if (e->state == to) return 0;
-    if (!st_move_ok(e->role, e->state, to)) return -1;
+    if (!(st_ground(e) ? st_ground_ok(e->role, e->state, to) : st_move_ok(e->role, e->state, to))) return -1;
     e->state = (uint8_t)to, e->time = now;
     return 1;
 }

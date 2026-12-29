@@ -45,12 +45,21 @@ static bool st_sync(FILE *file) {
 #endif
 }
 
+static int st_cut(FILE *file, long end) {
+#ifdef _WIN32
+    return _chsize_s(_fileno(file), end);
+#else
+    return ftruncate(fileno(file), end);
+#endif
+}
+
 static bool st_owned(const StOwner *owner, const StTrade *t) {
     return st_trade_ok(t) && !strcmp(owner->uid, t->role == ST_GIVER ? t->giver : t->receiver);
 }
 
 // Load all records and optionally reconstruct the precise prefix recorded for a slot.
-// A damaged tail is never skipped: until repaired we cannot know who owns the item.
+// A damaged line is never skipped: until repaired we cannot know who owns the item. A last line without its end was never
+// confirmed (the disk was full, the power went), and nothing was done after it: it is cut off.
 static bool st_open(StLog *log, FILE *file, const StOwner *owner, bool create, long offset, StLedger *saved) {
     char header[ST_LINE], line[ST_LINE];
     log->file = NULL;
@@ -74,6 +83,10 @@ static bool st_open(StLog *log, FILE *file, const StOwner *owner, bool create, l
             found = true;
         }
         if (!fgets(line, sizeof line, file)) break;
+        if (!strchr(line, '\n') && feof(file)) {
+            if (fflush(file) || st_cut(file, log->end) || fseek(file, log->end, SEEK_SET)) return false;
+            break;
+        }
         StTrade t;
         if (!st_parse(line, &t) || !st_owned(owner, &t) || st_apply(&log->ledger, &t, t.state, t.time) != 1)
             return false;
@@ -98,7 +111,9 @@ static int st_commit(StLog *log, const StTrade *t, int to, int64_t now) {
     int len = st_format(&log->ledger.t[k < 0 ? n : k], line, sizeof line);
     FILE *f = log->file;
     if (len <= 0 || len >= ST_LINE || fseek(f, 0, SEEK_END) || ftell(f) != log->end ||
-        fwrite(line, 1, (size_t)len, f) != (size_t)len || !st_sync(f) || ftell(f) != log->end + len) {
+        fwrite(line, 1, (size_t)len, f) != (size_t)len ||
+        (st_ground(t) ? fflush(f) != 0 : !st_sync(f)) ||  // (on the ground: out to the disk with the next save, st_mark_hash)
+        ftell(f) != log->end + len) {
         log->ledger.n = n;
         if (k >= 0) log->ledger.t[k] = previous;
         log->file = NULL;
@@ -118,7 +133,7 @@ static int st_owed_find(const StLog *log, const char *tid) {
 // An item is only offered once a save without it is on the disk. Before that, a game that stops comes back with the item
 // (in the pouch, or in the world again) while the other player would keep it too.
 static bool st_may_offer(const StLog *log, const StTrade *t) {
-    return log->file && t->role == ST_GIVER && t->state == ST_ESCROW && t->end > 0 && t->end <= log->covered &&
+    return log->file && !st_ground(t) && t->role == ST_GIVER && t->state == ST_ESCROW && t->end > 0 && t->end <= log->covered &&
            st_owed_find(log, t->tid) < 0;
 }
 
@@ -148,6 +163,7 @@ static bool st_owe(StLog *log, const int32_t *delta) {
     log->n_owed = 0;
     for (int i = 0; i < log->ledger.n; i++) {
         if (!delta[i]) continue;
+        if (log->n_owed >= ST_OWED_MAX - 256 && st_ground(&log->ledger.t[i])) continue;  // (a gift comes first)
         if (log->n_owed == ST_OWED_MAX) {
             log->n_owed = 0;
             return false;

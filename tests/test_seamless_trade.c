@@ -7,6 +7,7 @@
 #include "coop/seamless_trade_store.h"
 #include "coop/seamless_trade_wire.h"
 #include "coop/seamless_trade_catalog.h"
+#include "coop/seamless_ground.h"
 
 static int fails;
 #define CHECK(x)                                                        \
@@ -187,8 +188,9 @@ static void disk(void) {
     CHECK(fputs("partial", f) >= 0);
     StTrade next = mk("33333333333333333333333333333333", ST_GIVER, "Item_Fruit_A", 7, 2, 2, 0);
     CHECK(st_commit(&log, &next, ST_INTENT, 8) == -2 && log.ledger.n == 2 && !log.file);
-    CHECK(!st_open(&log, f, &owner, false, debit, &saved));
-    CHECK(st_commit(&log, &next, ST_INTENT, 9) == -2);
+    // (the unfinished line goes: nothing was done after it)
+    CHECK(st_open(&log, f, &owner, false, debit, &saved) && log.ledger.n == 2);
+    CHECK(st_commit(&log, &next, ST_INTENT, 9) == 1 && st_open(&log, f, &owner, false, debit, &saved) && log.ledger.n == 3);
     fclose(f);
 }
 
@@ -745,7 +747,169 @@ static void catalog(void) {
     }
 }
 
+// ---- DROPLEDGER: pa drops one of its things, pb picks it up. Whatever is saved, loaded or stopped in between, there are as many
+// in the end as at the start, and nothing else is ever taken.
+#define DROP_ID 0x0c123456u
+static int32_t g_move(void *ctx, const StOwed *o, const StTrade *t) {
+    Player *p = ctx;
+    int what = sg_settle(t, o->d, p->g.pouch);
+    if (what == SG_WAIT) return 0;
+    if (what == SG_MOVE) p->g.pouch += o->d;
+    return 1;
+}
+static void g_pay(Player *p) { if (p->s.log.file && !p->s.frozen) st_settle(&p->s.log, g_move, p); }
+static StTrade g_trade(Player *p, int role, bool saving) {
+    StTrade t = mk(T1, role, "Item_Fruit_A", 7, 1, 1, 0);
+    snprintf(role == ST_GIVER ? t.giver : t.receiver, ST_ID_LEN, "%s", p->owner.uid);
+    strcpy(role == ST_GIVER ? t.receiver : t.giver, ST_NOBODY);
+    sg_tid(t.tid, DROP_ID, p->g.pouch, saving, p->owner.uid, ++clock_now);
+    return t;
+}
+static void g_new(Player *p, int role, bool saving) {
+    StTrade t = g_trade(p, role, saving);
+    CHECK(st_record(&p->s, &t, role == ST_GIVER ? ST_ESCROW : ST_DELIVERED, clock_now) == 1);
+}
+static int g_to(Player *p, int role, int state) {
+    int k = sg_find(&p->s.log.ledger, role, DROP_ID, clock_now);
+    if (k < 0) return -9;
+    StTrade t = p->s.log.ledger.t[k];
+    return st_record(&p->s, &t, state, ++clock_now);
+}
+// Save slot i is made just before step i. Steps: 0 drop, 1 noted, 2 picked up by pb, 3 noted there, 4 pa hears of it.
+#define G_STEPS 5
+static void g_step(int k) {
+    if (k == 0) pa.g.pouch--;
+    if (k == 1) g_new(&pa, ST_GIVER, false);
+    if (k == 2) pb.g.pouch++;
+    if (k == 3) g_new(&pb, ST_RECEIVER, false);
+    if (k == 4) CHECK(g_to(&pa, ST_GIVER, ST_DELIVERED) == 1);
+}
+static void ground(void) {
+    for (int32_t n = 1; n <= 6; n += 5)
+        for (int32_t has = 0; has <= 2; has += 2) {
+            // A save of each player at every step (not between the pick-up and its note: a frame, and the next case).
+            for (int a = -1; a <= G_STEPS; a++)
+                for (int b = -1; b <= G_STEPS; b++) {
+                    if (b == 3) continue;
+                    int before = fails;
+                    p_init(&pa, A, T1, 'a', n, 0), p_init(&pb, B, T2, 'b', has, 0);
+                    CHECK(p_open(&pa) && p_open(&pb));
+                    CHECK(p_save(&pa, 7, 5) && p_save(&pb, 7, 5));
+                    for (int k = 0; k <= G_STEPS; k++) {
+                        if (k == a) CHECK(p_save(&pa, 0, 5));
+                        if (k == b) CHECK(p_save(&pb, 0, 5));
+                        if (k < G_STEPS) g_step(k);
+                    }
+                    CHECK(pa.g.pouch == n - 1 && pb.g.pouch == has + 1);
+                    if (a >= 0) { p_kill(&pa); CHECK(p_load(&pa, 0)); }
+                    if (b >= 0) { p_kill(&pb); CHECK(p_load(&pb, 0)); }
+                    for (int r = 0; r < 3; r++) g_pay(&pa), g_pay(&pb);
+                    CHECK(pa.g.pouch == n - 1 && pb.g.pouch == has + 1 && !pa.s.log.n_owed && !pb.s.log.n_owed);
+                    // saved again, and the oldest ones loaded once more
+                    CHECK(p_save(&pa, 1, 5) && p_save(&pb, 1, 5));
+                    for (int slot = 1; slot <= 7; slot += 6) {
+                        CHECK(p_load(&pa, slot) && p_load(&pb, slot));
+                        g_pay(&pa), g_pay(&pb);
+                        CHECK(pa.g.pouch == n - 1 && pb.g.pouch == has + 1);
+                    }
+                    if (fails != before) printf("  (ground: n %d, pb had %d, saves before steps %d and %d)\n", (int)n, (int)has, a, b);
+                    p_clean(&pa), p_clean(&pb);
+                }
+            // pa loads the save from before while the thing still lies there: it has it again, until pb picks it up.
+            p_init(&pa, A, T1, 'a', n, 0), p_init(&pb, B, T2, 'b', has, 0);
+            CHECK(p_open(&pa) && p_open(&pb) && p_save(&pa, 0, 5) && p_save(&pb, 0, 5));
+            g_step(0), g_step(1);
+            CHECK(p_load(&pa, 0));
+            g_pay(&pa);
+            CHECK(pa.g.pouch == n && pa.s.log.n_owed == 1);
+            CHECK(p_save(&pa, 1, 5) && p_load(&pa, 1));  // (still so after another save)
+            g_pay(&pa);
+            CHECK(pa.g.pouch == n && pa.s.log.n_owed == 1);
+            g_step(2), g_step(3), g_step(4);
+            g_pay(&pa), g_pay(&pa);
+            CHECK(pa.g.pouch == n - 1 && pb.g.pouch == has + 1 && !pa.s.log.n_owed);
+            p_clean(&pa), p_clean(&pb);
+        }
+    // What was found after the save and dropped: the older save has nothing too many, its own things stay.
+    p_init(&pa, A, T1, 'a', 4, 0);
+    CHECK(p_open(&pa) && p_save(&pa, 0, 5));
+    pa.g.pouch = 9, g_step(0), g_step(1);
+    CHECK(g_to(&pa, ST_GIVER, ST_DELIVERED) == 1);
+    CHECK(p_load(&pa, 0));
+    g_pay(&pa);
+    CHECK(pa.g.pouch == 4 && !pa.s.log.n_owed);
+    pa.g.pouch++, g_pay(&pa);  // (one more found later: ours)
+    CHECK(pa.g.pouch == 5);
+    p_clean(&pa);
+    // Dropped and picked up again by its owner: the save made in between gets it back, the one before has it already.
+    p_init(&pa, A, T1, 'a', 3, 0);
+    CHECK(p_open(&pa) && p_save(&pa, 0, 5));
+    g_step(0), g_step(1);
+    CHECK(p_save(&pa, 1, 5));
+    pa.g.pouch++;
+    CHECK(g_to(&pa, ST_GIVER, ST_REVERTED) == 1 && p_load(&pa, 1));
+    g_pay(&pa);
+    CHECK(pa.g.pouch == 3 && p_load(&pa, 0));
+    g_pay(&pa);
+    CHECK(pa.g.pouch == 3 && !pa.s.log.n_owed);
+    p_clean(&pa);
+    // Both picked it up at once and pb gave it back: pb's save made with it loses it again, once.
+    p_init(&pb, B, T2, 'b', 2, 0);
+    CHECK(p_open(&pb) && p_save(&pb, 1, 5));
+    pb.g.pouch++, g_new(&pb, ST_RECEIVER, false);
+    CHECK(p_save(&pb, 0, 5));
+    pb.g.pouch--;
+    CHECK(g_to(&pb, ST_RECEIVER, ST_REVERTED) == 1 && p_load(&pb, 0));
+    g_pay(&pb);
+    CHECK(pb.g.pouch == 2 && !pb.s.log.n_owed);
+    p_clean(&pb);
+    // Picked up while a save was being written, noted after it: that save may have it, the one before has not.
+    for (int in = 0; in < 2; in++) {
+        p_init(&pb, B, T2, 'b', 2, 0);
+        CHECK(p_open(&pb) && p_save(&pb, 1, 5));
+        if (in) pb.g.pouch++;
+        CHECK(p_save(&pb, 0, 5));
+        if (!in) pb.g.pouch++;
+        g_new(&pb, ST_RECEIVER, true);
+        for (int slot = 0; slot < 2; slot++) {
+            CHECK(p_load(&pb, slot));
+            g_pay(&pb);
+            CHECK(pb.g.pouch == 3);
+        }
+        p_clean(&pb);
+    }
+    // The ledger is read again whole, and a ground trade never leaves as a gift.
+    p_init(&pa, A, T1, 'a', 3, 0);
+    CHECK(p_open(&pa) && p_save(&pa, 1, 5));
+    g_step(0), g_step(1);
+    CHECK(p_save(&pa, 0, 5) && !st_may_offer(&pa.s.log, &pa.s.log.ledger.t[0]));
+    CHECK(g_to(&pa, ST_GIVER, ST_DELIVERED) == 1 && g_to(&pa, ST_GIVER, ST_REVERTED) == 1 && g_to(&pa, ST_GIVER, ST_DELIVERED) == 1);
+    CHECK(g_to(&pa, ST_GIVER, ST_CANCELLED) == -1 && g_to(&pa, ST_GIVER, ST_ESCROW) == -1);
+    CHECK(p_load(&pa, 0) && pa.s.log.ledger.n == 1 && pa.s.log.ledger.t[0].state == ST_DELIVERED);
+    CHECK(sg_drop_of(pa.s.log.ledger.t[0].tid) == DROP_ID && sg_left(pa.s.log.ledger.t[0].tid) == 2 && !sg_saving(pa.s.log.ledger.t[0].tid));
+    p_clean(&pa);
+}
+
+// The disk was full in the middle of a line: nobody acted on that line, it goes, and the ledger is read again.
+static void torn(void) {
+    p_init(&pa, A, T1, 'a', 3, 0);
+    CHECK(p_open(&pa) && p_save(&pa, 0, 5));
+    g_step(0), g_step(1);
+    CHECK(p_save(&pa, 1, 5));
+    p_kill(&pa);
+    FILE *f = fopen(pa.base, "ab");
+    CHECK(f && fputs("0c123457\t0\tESC", f) >= 0 && !fclose(f));
+    CHECK(p_load(&pa, 1) && pa.s.log.ledger.n == 1 && !pa.s.log.n_owed);
+    CHECK(g_to(&pa, ST_GIVER, ST_DELIVERED) == 1 && p_save(&pa, 2, 5) && p_load(&pa, 2) && pa.s.log.ledger.t[0].state == ST_DELIVERED);
+    // (a whole line that says nothing: not ours to skip)
+    p_kill(&pa);
+    f = fopen(pa.base, "ab");
+    CHECK(f && fputs("nonsense\n", f) >= 0 && !fclose(f) && !p_load(&pa, 2) && pa.s.failed);
+    p_clean(&pa);
+}
+
 int main(void) {
+    ground(), torn();
     catalog();
     wire();
     storage();

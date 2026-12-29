@@ -145,3 +145,7 @@ static void ss_unsent_add(struct SsUnsent *q, uint32_t id, uint8_t reason, uint6
 static void ss_unsent_old(struct SsUnsent *q, uint64_t now) {
     for (int i = 0; i < q->n; i++) if (ss_since(now, q->g[i].ns) > SS_LATE_NS) q->g[i--] = q->g[--q->n];
 }
+
+// (DROPLEDGER, seamless_ground.inc) What a drop of ours or theirs has become: left our pouch for the ground; another player has it;
+// it is in our pouch; we gave ours back (both had picked it up).
+enum { SG_DROP, SG_TAKEN, SG_GOT, SG_BACK };

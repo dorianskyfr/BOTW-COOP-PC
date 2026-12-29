@@ -37,7 +37,7 @@ static bool st_bound(const StTrade *t, const StOwner *to) { return !strncmp(t->t
 
 static void st_receive(int origin, const uint8_t *data, int len) {
     StOwner peer;
-    if (!st_enabled() || !seamless_prog_on() || !sj_restore_checked() || len != sizeof(StWire) ||
+    if (!st_gifts_on() || !seamless_prog_on() || !sj_restore_checked() || len != sizeof(StWire) ||
         !st_peer_owner(origin, &peer)) return;
     StWire reply;
     bool send = false;

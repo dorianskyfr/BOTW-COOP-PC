@@ -12,9 +12,17 @@ static bool st_accept;             // `coop trade accept`, or the menu: for the 
 static StLog st_before;            // `accept`: the ledger as we knew it, when the pouch had been put right with it
 static bool st_early;              // opened by a save, before G7 had looked at the loaded one
 static void st_open_profile(bool create);  // (seamless_progress.inc)
-static bool st_enabled(void) {
-    return sw_on(SEAMLESS_TRADE);
+static uint32_t st_load_gen;       // loads so far
+static bool st_gifts_on(void) {
+    static int on = -1;
+    return sw_on_c(SEAMLESS_TRADE, &on);
 }
+static bool sg_on(void) {  // (DROPLEDGER, seamless_ground.inc: things left on the ground, in the same ledger)
+    static int on = -1;
+    return sw_on_c(DROPLEDGER, &on);
+}
+static void sg_frame(StStore *s, bool saved_now);  // (seamless_ground.inc)
+static bool st_enabled(void) { return st_gifts_on() || sg_on(); }
 
 void seamless_trade_open(StWrite *w, const char *path) {
     if (!st_enabled()) return;
@@ -53,6 +61,7 @@ static void st_game_begin(void) {
     pthread_mutex_lock(&st_lock);
     // (a save made before the ledger is open, on arrival or without co-op, needs its receipt too)
     if (st_enabled() && !st_store.stream && !st_store.failed && !st_none) st_open_profile(false);
+    if (st_store.log.file && !st_store.frozen && !st_store.epoch) sg_frame(&st_store, true);  // (what was just picked up or dropped, before the save)
     if (st_store.log.file) st_begin_save(&st_store, ++st_generation);
     pthread_mutex_unlock(&st_lock);
 }
@@ -76,7 +85,7 @@ static void st_game_finish(int slot) {
 
 static void st_game_load(int slot) {
     pthread_mutex_lock(&st_lock);
-    st_loaded_slot = slot;
+    st_loaded_slot = slot, st_load_gen++;
     st_none = st_accept = false;
     st_shutdown(&st_store);
     st_free(&st_before.ledger);

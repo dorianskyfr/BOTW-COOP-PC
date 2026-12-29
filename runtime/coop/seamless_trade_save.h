@@ -28,7 +28,7 @@ static bool st_hash_stream(FILE *f, long bytes, uint8_t digest[32]) {
 static bool st_mark_hash(const StLog *log, const uint8_t save[32], FILE *marker) {
     uint8_t ledger[32];
     if (!log->file || !marker || marker == log->file || fseek(marker, 0, SEEK_END) || ftell(marker) != 0 ||
-        fseek(log->file, 0, SEEK_END) || ftell(log->file) != log->end || !st_hash_stream(log->file, log->end, ledger))
+        !st_sync(log->file) || fseek(log->file, 0, SEEK_END) || ftell(log->file) != log->end || !st_hash_stream(log->file, log->end, ledger))
         return false;
     if (fprintf(marker, "%ld\n", log->end) <= 0 || fwrite(save, 1, 32, marker) != 32 || fwrite(ledger, 1, 32, marker) != 32)
         return false;
