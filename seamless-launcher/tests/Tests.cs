@@ -284,6 +284,14 @@ static class Tests
         File.WriteAllText(Path.Combine(g.ModDir, "nouveau.txt"), "x");
         Check("installation coupée : annulée au démarrage", Installer.Recover(g) && Tree(g.ModDir) == state && !Installer.Recover(g));
 
+        // Un antivirus tient un fichier un court instant : l'installation attend au lieu de refuser.
+        var held = File.Open(Path.Combine(g.ModDir, "savagewind.exe"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = new Thread(() => { Thread.Sleep(900); held.Dispose(); });
+        release.Start();
+        Installer.Install(g, z7, r7, P, None);
+        release.Join();
+        Check("fichier tenu un instant : installation faite", Installer.InstalledVersion(g) == "1.2.0" && Installer.Verify(g, P, None).Count == 0);
+
         Installer.Uninstall(g);
         Check("retrait : sauvegardes gardées", !g.ModInstalled && File.Exists(Path.Combine(g.SaveDir, "game_data.sav")));
         var empty = new GameInstall(Path.Combine(_root, "vide"));

@@ -270,7 +270,13 @@ public static class Installer
     }
 
     static bool Exists(string p) => File.Exists(p) || Directory.Exists(p);
-    static void Move(string a, string b) { if (Directory.Exists(a)) Directory.Move(a, b); else File.Move(a, b); }
+    // Un antivirus qui lit un fichier tout juste écrit le tient une seconde ou deux : ce n'est pas un refus.
+    static void Move(string a, string b)
+    {
+        for (int left = 8; ; left--)
+            try { if (Directory.Exists(a)) Directory.Move(a, b); else File.Move(a, b); return; }
+            catch (Exception e) when (left > 0 && (e is IOException || e is UnauthorizedAccessException) && Exists(a) && !Exists(b)) { System.Threading.Thread.Sleep(250); }
+    }
     static void Delete(string p) { if (Directory.Exists(p)) Files.DeleteTree(p); else if (File.Exists(p)) File.Delete(p); }
 
     /// <summary>Annule un échange interrompu. Sans danger si on l'appelle deux fois.</summary>
