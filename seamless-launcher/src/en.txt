@@ -912,3 +912,8 @@ Demander au serveur de supprimer tous les rapports que ce PC lui a envoyés ?	As
 {0} rapport(s) supprimé(s), {1} pas encore : le serveur n'a pas répondu. Réessayez plus tard.	{0} report(s) deleted, {1} not yet: the server did not answer. Try again later.
 {0} rapport(s) supprimé(s) du serveur.	{0} report(s) deleted from the server.
 Un envoi est en cours. Réessayez dans un instant.	A report is being sent. Try again in a moment.
+Le jeu est déjà ouvert. Sauvegardez dans le jeu, fermez-le, puis recommencez. Rien n'a été changé.	The game is already open. Save in the game, close it, then try again. Nothing was changed.
+Un fichier est utilisé par un autre programme (antivirus, synchronisation de fichiers…). Fermez-le, puis recommencez.	A file is being used by another program (antivirus, file sync…). Close it, then try again.
+Le jeu est encore ouvert	The game is still open
+Ce lanceur n'est plus relié à cette partie. Sauvegardez dans le jeu et fermez-le, puis rouvrez l'aventure ou rejoignez de nouveau.	This launcher is no longer linked to that session. Save in the game and close it, then reopen the adventure or join again.
+VÉRIFIER DE NOUVEAU	CHECK AGAIN

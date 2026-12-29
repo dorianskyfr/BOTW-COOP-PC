@@ -149,7 +149,7 @@ public sealed partial class MainForm : Form
         HandleCreated += (_, _) => Theme.DarkTitleBar(Handle);
         FormClosing += OnClosing;
         FormClosed += (_, _) => { Log.Line -= OnLog; _tick.Dispose(); _e.LeaveSession(); };
-        _tick.Tick += (_, _) => RefreshLobby();
+        _tick.Tick += (_, _) => { RefreshLobby(); WatchOpenGame(); };
         _tick.Start();
         ShowPage(Home);
     }
@@ -512,6 +512,7 @@ public sealed partial class MainForm : Form
         void State(Color c, string t, string more, string button, Action go) { (_status.Dot, _status.Text, _statusMore.Text, _go.Text, _goAction) = (c, t, more, button, go); }
         if (session?.Game != null) State(Theme.Sheikah, "Partie en cours", "« " + session.Title + " ». Gardez le lanceur ouvert : la liaison avec les autres joueurs passe par lui.", "VOIR LE SALON", () => ShowPage(Play));
         else if (session != null) State(Theme.Sheikah, "Salon ouvert", "« " + session.Title + " », " + session.Members.Count + " joueur(s).", "REVENIR AU SALON", () => ShowPage(Lobby));
+        else if (_orphan) State(Theme.Sheikah, "Le jeu est encore ouvert", "Ce lanceur n'est plus relié à cette partie. Sauvegardez dans le jeu et fermez-le, puis rouvrez l'aventure ou rejoignez de nouveau.", "VÉRIFIER DE NOUVEAU", () => WatchOpenGame(true));
         else if (problem != null) State(Theme.Warn, Lang.T(problem).Split('.', ':')[0], GameSetup.Unfinished() != null ? "Une installation est commencée : elle reprendra là où elle s'était arrêtée." : "L'assistant prépare tout à partir de votre propre copie du jeu : base, mise à jour 1.9.0 et DLC.", GameSetup.Unfinished() != null ? "REPRENDRE L'INSTALLATION" : "INSTALLER LE JEU", () => ShowPage(Setup));
         else if (s.Nickname == "") State(Theme.Warn, "Il reste à choisir votre pseudo", "C'est le nom que verront les autres joueurs, au-dessus de votre personnage.", "CHOISIR MON PSEUDO", () => { ShowPage(Profile); _nick.Box.Focus(); });
         else State(Theme.Ok, "Prêt à jouer", installed == "" ? "Le mod sera installé au premier lancement." : "Bonjour " + s.Nickname + ". Mod " + installed + ".", "JOUER", () => ShowPage(Play));
@@ -588,8 +589,9 @@ public sealed partial class MainForm : Form
         catch (Exception e) when (!(e is OutOfMemoryException))
         {
             Log.Write("erreur : " + e.GetBaseException().GetType().Name + " — " + e.Message.Split('\n')[0]);
-            _line.Text = e.Message.Split('\n')[0];
-            if (!IsDisposed) MessageBox.Show(this, Lang.T(e is UserError ? e.Message : "Erreur inattendue : " + e.Message + "\n\nLe détail est dans le journal du lanceur."), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            var plain = e is UserError ? e.Message : GameInstall.Explain(e);
+            _line.Text = (plain ?? e.Message).Split('\n')[0];
+            if (!IsDisposed) MessageBox.Show(this, Lang.T(plain ?? "Erreur inattendue : " + e.Message + "\n\nLe détail est dans le journal du lanceur."), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
         {
@@ -604,6 +606,23 @@ public sealed partial class MainForm : Form
             }
         }
         return ok;
+    }
+
+    bool _orphan;   // un jeu tourne sans que ce lanceur tienne sa partie (lanceur fermé puis rouvert, par exemple)
+    int _ticks;
+
+    /// <summary>Retrouve un jeu resté ouvert et le montre « en partie » ; on attend qu'il se ferme, on ne le ferme jamais.</summary>
+    void WatchOpenGame(bool now = false)
+    {
+        if (!now && _ticks++ % 3 != 0) return;
+        bool open = _e.Session == null && !_busy && GameInstall.GameRunning();
+        if (open == _orphan || _busy) return;
+        _orphan = open;
+        Log.Write(open ? "un jeu est déjà ouvert, sans partie dans ce lanceur" : "le jeu resté ouvert s'est fermé");
+        if (!open)
+            try { if (_e.Game != null && _e.Game.Problem() == null) { GameSetup.RecoverLib(_e.Game.Dir); Installer.Recover(_e.Game); } }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Log.Write("reprise après le jeu : " + e.Message); }
+        RefreshAll();
     }
 
     bool Ask(string text) => MessageBox.Show(this, Lang.T(text), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
@@ -634,6 +653,7 @@ public sealed partial class MainForm : Form
             }
             if (IsDisposed) return;
             _e.Reports.Request("quit");   // (rapports restés depuis la dernière fois, plantage compris)
+            WatchOpenGame(true);
             RefreshAll();
             if (!_e.Settings.CheckUpdates && !updated) return;
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));

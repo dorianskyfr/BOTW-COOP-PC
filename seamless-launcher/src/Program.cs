@@ -206,7 +206,7 @@ public static class Program
             }).GetAwaiter().GetResult();
             return 0;
         }
-        catch (Exception e) { o.WriteLine((e is UserError ? "REFUS : " : "ERREUR : " + e.GetType().Name + " ") + e.Message); return 2; }
+        catch (Exception e) { var plain = e is UserError ? e.Message : GameInstall.Explain(e); o.WriteLine(plain != null ? "REFUS : " + plain : "ERREUR : " + e.GetType().Name + " " + e.Message); return 2; }
     }
 
     /// <summary>--cli host --adventure ID | join --code CODE : [--password P] [--no-game] [--stop FICHIER]. S'arrête avec le jeu, ou quand le fichier existe.</summary>

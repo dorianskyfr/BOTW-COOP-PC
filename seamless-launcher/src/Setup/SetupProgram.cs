@@ -42,6 +42,7 @@ static class SetupProgram
     {
         dir = Path.GetFullPath(dir);
         foreach (var p in Process.GetProcessesByName("BOTW-Seamless-Coop")) { p.Dispose(); throw new IOException("Le lanceur est ouvert : fermez-le, puis recommencez."); }
+        foreach (var p in Process.GetProcessesByName("savagewind")) { p.Dispose(); throw new IOException("Le jeu est déjà ouvert. Sauvegardez dans le jeu, fermez-le, puis recommencez. Rien n'a été changé."); }
         if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any() && !File.Exists(Path.Combine(dir, Exe)))
             throw new IOException("Ce dossier contient déjà autre chose. Choisissez un dossier vide ou nouveau.");
         Directory.CreateDirectory(dir);

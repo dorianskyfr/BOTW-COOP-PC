@@ -47,7 +47,8 @@ public sealed class PlaySession : IDisposable
 
     public async Task LaunchAsync(Action<int, string> progress, CancellationToken stop)
     {
-        if (Game != null) throw new UserError("Le jeu est déjà ouvert.");
+        if (Game != null) throw new UserError(GameInstall.AlreadyOpen);
+        GameInstall.RequireClosed();  // (avant d'écrire quoi que ce soit : un jeu resté ouvert tient ses fichiers)
         if (!Hosting && !Guest.Synced) throw new UserError("Votre personnage n'est pas encore arrivé.");
         // Ces deux règles passent par le fichier du jeu de l'hôte, qui les annonce lui-même aux autres jeux.
         if (Hosting)
@@ -187,6 +188,7 @@ public sealed partial class Engine
     public PlaySession HostAdventure(Adventure a)
     {
         if (Session != null) throw new UserError("Une partie est déjà ouverte : quittez-la d'abord.");
+        GameInstall.RequireClosed();
         NeedMod();
         var name = Name();
         // Le port habituel aide les box déjà réglées ; pris par un autre programme, n'importe quel port convient.
@@ -203,6 +205,7 @@ public sealed partial class Engine
     public async Task<PlaySession> JoinAsync(string code, string password, Func<string, bool> confirmNewHost, Action<string> say, CancellationToken stop)
     {
         if (Session != null) throw new UserError("Une partie est déjà ouverte : quittez-la d'abord.");
+        GameInstall.RequireClosed();  // (rejoindre écrit la sauvegarde de l'invité, que le jeu ouvert utilise)
         NeedMod();
         var to = SessionCodes.Parse(code);
         if (to == null)

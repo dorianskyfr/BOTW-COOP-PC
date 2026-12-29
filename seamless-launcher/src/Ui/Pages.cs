@@ -195,6 +195,7 @@ public sealed partial class MainForm
     /// <summary>Installe le mod s'il manque encore ; faux si le joueur renonce.</summary>
     async Task<bool> ModReadyAsync()
     {
+        GameInstall.RequireClosed();  // (un jeu resté ouvert : ni installation, ni partie par-dessus)
         if (Problem() is { } p) { ShowPage(Setup); throw new UserError(p + ".\n\nL'assistant d'installation s'en occupe."); }
         if (_e.Settings.Nickname == "") { ShowPage(Profile); _nick.Box.Focus(); throw new UserError("Choisissez d'abord votre pseudo."); }
         if (_e.Installed != "") return true;

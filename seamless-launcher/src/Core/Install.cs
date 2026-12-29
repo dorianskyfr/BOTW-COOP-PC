@@ -69,8 +69,33 @@ public sealed class GameInstall
     }
 
     public static bool IgnoreRunning;  // (essais automatiques, sur de faux jeux)
+    internal static Func<bool> RunningProbe = null;  // (essais : un jeu « ouvert » sans en lancer un)
+    public const string AlreadyOpen = "Le jeu est déjà ouvert. Sauvegardez dans le jeu, fermez-le, puis recommencez. Rien n'a été changé.";
+    const string FileBusy = "Un fichier est utilisé par un autre programme (antivirus, synchronisation de fichiers…). Fermez-le, puis recommencez.";
+
+    public static void RequireClosed()
+    {
+        if (GameRunning()) throw new UserError(AlreadyOpen);
+    }
+
+    /// <summary>
+    /// L'erreur brute de Windows « fichier utilisé par un autre processus » (ou un accès refusé pendant que le jeu tourne),
+    /// dite en clair ; null pour toute autre erreur. Le jeu n'est jamais arrêté par le lanceur.
+    /// </summary>
+    public static string Explain(Exception e)
+    {
+        for (; e != null; e = e.InnerException)
+        {
+            if (e is UserError) return null;
+            bool busy = e is IOException && (e.HResult & 0xFFFF) is 32 or 33;  // (partage ou verrou refusé)
+            if (busy || e is UnauthorizedAccessException) return GameRunning() ? AlreadyOpen : busy ? FileBusy : null;
+        }
+        return null;
+    }
+
     public static bool GameRunning()
     {
+        if (RunningProbe != null) return RunningProbe();
         if (IgnoreRunning) return false;
         var all = Process.GetProcessesByName("savagewind");
         foreach (var p in all) p.Dispose();
@@ -360,6 +385,7 @@ public static class Backups
     public static string Create(GameInstall game, string reason)
     {
         if (!Directory.Exists(game.SaveDir)) return null;
+        GameInstall.RequireClosed();  // (le jeu écrit dans son profil : la copie serait à moitié faite)
         Directory.CreateDirectory(AppPaths.Backups);
         var name = $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss-fff}_{reason}.zip";
         string path = Path.Combine(AppPaths.Backups, name), tmp = path + ".part";

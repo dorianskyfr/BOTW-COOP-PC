@@ -26,7 +26,7 @@ public static class GameRunner
     /// </summary>
     public static async Task PrepareAsync(GameInstall game, Action<int, string> progress, CancellationToken stop)
     {
-        if (GameInstall.GameRunning()) throw new UserError("Le jeu est déjà ouvert.");
+        GameInstall.RequireClosed();
         var local = Path.Combine(game.ModDir, "local");
         string setupLog = Path.Combine(local, "overlay-setup.log"), prepareLog = Path.Combine(local, "prepare.log");
         var began = DateTime.UtcNow.AddSeconds(-2);
@@ -139,7 +139,7 @@ public static class GameRunner
     /// <summary>Lance le jeu, détaché : il continue si le lanceur est fermé, et son journal s'écrit sans passer par nous.</summary>
     public static Process Start(GameInstall game, Dictionary<string, string> env)
     {
-        if (GameInstall.GameRunning()) throw new UserError("Le jeu est déjà ouvert.");
+        GameInstall.RequireClosed();
         string log = Path.Combine(game.PlayDir, "savagewind.log"), prev = Path.Combine(game.PlayDir, "savagewind.prev.log");
         if (File.Exists(log)) { File.Delete(prev); File.Move(log, prev); }
         var sa = new SecurityAttributes { Length = Marshal.SizeOf<SecurityAttributes>(), Inherit = 1 };
