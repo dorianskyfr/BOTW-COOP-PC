@@ -11,6 +11,8 @@ static struct {
     uint32_t players, met;
     unsigned frames;
     double worst_ms;
+    unsigned coop_frames;
+    uint64_t coop_sum_ns, coop_max_ns;
     char gone[COOP_MAX_PLAYERS][SJ_UID_LEN], area[96];  // (who left, by the number they had)
     float at[3];  // where our Link was last seen: the Game Over screen has none
     bool head;
@@ -67,8 +69,10 @@ static void dg_figures(uint64_t now) {
     if (dg.tick && dg.frames) {
         int cpu, mem, gpu;
         coop_diag_perf(&cpu, &mem, &gpu);
-        coop_diag_ev(DG_INFO, "perf", "\"fps\":%.1f,\"ms_max\":%.1f,\"cpu\":%d,\"mem\":%d,\"gpu\":%d",
-                     dg.frames * 1e9 / (double)(now - dg.tick + DG_PERIOD_NS), dg.worst_ms, cpu, mem, gpu);
+        coop_diag_ev(DG_INFO, "perf", "\"fps\":%.1f,\"ms_max\":%.1f,\"cpu\":%d,\"mem\":%d,\"gpu\":%d,"
+                     "\"coop_ms\":%.3f,\"coop_ms_max\":%.3f",
+                     dg.frames * 1e9 / (double)(now - dg.tick + DG_PERIOD_NS), dg.worst_ms, cpu, mem, gpu,
+                     dg.coop_frames ? dg.coop_sum_ns / (1e6 * dg.coop_frames) : 0.0, dg.coop_max_ns / 1e6);
         char path[16];
         coop_diag_path(path, sizeof path);
         for (int p = 0; dg.session && p < COOP_MAX_PLAYERS; p++) {
@@ -82,6 +86,7 @@ static void dg_figures(uint64_t now) {
         }
     }
     dg.frames = 0, dg.worst_ms = 0, dg.tick = now + DG_PERIOD_NS;
+    dg.coop_frames = 0, dg.coop_sum_ns = 0, dg.coop_max_ns = 0;
 }
 
 // ---- the pouch: what came and went, whatever the way (called with each new copy of it, seamless_deathbag.inc)
@@ -207,7 +212,7 @@ static void dg_bug_frame(Cpu *c, uint64_t now) {
     else rest_set_notice(now, SAY("Le journal de diagnostic est coupé", "The diagnostic journal is off"));
     __atomic_store_n(&dg_bug.state, 0, __ATOMIC_RELEASE);
 }
-static void dg_frame(Cpu *c) {
+static void dg_frame(Cpu *c, uint64_t coop_start) {
     uint64_t now = plat_now_ns();
     if (!coop_diag_on()) { dg_bug_frame(c, now); return; }
     if (!dg.head) {
@@ -220,6 +225,11 @@ static void dg_frame(Cpu *c) {
         if (ms > dg.worst_ms) dg.worst_ms = ms;
     }
     dg.frame = now, dg.frames++;
+    if (coop_start) {
+        uint64_t span = now - coop_start;
+        dg.coop_frames++, dg.coop_sum_ns += span;
+        if (span > dg.coop_max_ns) dg.coop_max_ns = span;
+    }
     static uint64_t slow;
     if (now >= slow) {
         slow = now + 250000000ull, dg_players(now);

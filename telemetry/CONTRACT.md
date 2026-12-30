@@ -26,7 +26,7 @@ Kinds (more keys may come):
 | `player.join` / `player.leave` | `p`, `player` (their pseudonym, when known), `reason` |
 | `reconnect` | `p`, `gap` (ms) |
 | `net` | every 10 s, per player: `p`, `rtt`, `jit` (ms), `loss` (%; absent between two guests: the host passes on only part of what they send), `tx`, `rx` (packets), `path` (`direct`, `relay`, `lan`) |
-| `perf` | every 10 s: `fps`, `ms_max`, `cpu` (%), `mem` (MB), `gpu` (%) |
+| `perf` | every 10 s: `fps`, `ms_max`, `cpu` (%), `mem` (MB), `gpu` (%), `coop_ms` and `coop_ms_max` (sampled co-op update duration, ms) |
 | `authority` | `obj`, `name`, `from`, `to` (player numbers), `why` |
 | `object` | `op` (`create`, `destroy`), `obj`, `name`, `why` |
 | `item` | `op` (`add`, `remove`), `item`, `count`, `src` (`loot`, `chest`, `share`, `drop`, `gift`, `restore`), `tx` |
@@ -34,6 +34,8 @@ Kinds (more keys may come):
 | `death` / `respawn` | `p`, `cause`, `ms` |
 | `rune` | `op`, `rune` (`magnesis`, `stasis`, `cryonis`, `bomb`), `obj` |
 | `physfix` | `obj`, `name`, `d` (m), `why` (a correction or a rollback) |
+| `save` | `op` (`written`, `requested`, `indicator`, `stalled`, `idle`), optional `kind`, `slot`, `result`, `display`, `state` and `worker` |
+| `marker` | `op` (`removed`), `p`, `id`, `reason` |
 | `desync` | `what`, `obj`, `name`, `d`, `detail` |
 | `bug` | the player's own report: `id` (8 hex), `region`, `x`, `y`, `z`, `near` (array of `{name,obj,d}`), `text` (optional) |
 | `path` | how this PC reaches the others: `path` (`direct`, `relay`, `lan`), `why` (why not directly) |

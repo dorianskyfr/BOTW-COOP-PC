@@ -25,9 +25,12 @@ Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul j
 | Bloc Cryonis | Celui qui l'a créé ; un autre peut le briser en le visant | Jamais | `runes.inc` |
 | Feux et marmites | Le dernier qui allume ou éteint ; retenu 15 min | Après une coupure, le changement le plus récent gagne | `fire.inc`, `seamless_firestate.h` |
 | Marqueurs de carte | Celui qui les pose ; chacun peut les enlever | Après une coupure, le changement le plus récent gagne | `mapmark.inc`, `seamless_marks.inc` |
+| Ping temporaire de la tablette | Celui qui le pose ; chaque joueur peut le supprimer depuis la carte | La suppression s'applique à l'identifiant du ping et est gardée pendant sa durée de vie dans la session | `ping.inc` |
 | Engrenages, balançoires des sanctuaires | Chaque jeu fait tourner les siens ; pendant une Cinétis, celui qui l'a lancée | La fin de la Cinétis est dite aussitôt (`STASISEND`) | `objects.inc`, `seamless_stasis.inc` |
 | Boulets que le jeu fait tomber | Chaque jeu les siens : ils peuvent rouler à deux endroits | — | `objects.inc` |
 | Interrupteurs, torches | Tous : les appuis s'ajoutent | Relâché après 5 s sans nouvelles | `switches.inc` |
+| Entraînement de combat de Cocorico | Le joueur effectue ses propres gestes et déclenche ses consignes | Aucun changement d'autorité sur son Gardien d'entraînement | `story.inc`, `enemies.inc`, `gate.inc` |
+| Attaque de poules | Le jeu du joueur qui déclenche la scène | La scène ne se lance que dans ce jeu | `story.inc` |
 | Plateformes et minuteries | L'hôte, sauf si un joueur les a déclenchées | Sans nouvelles de l'hôte pendant 5 s, chaque jeu reprend les siennes | `water.inc`, `beast.inc` |
 | Décor cassé, ennemis déjà morts | Celui qui casse ou tue ; les autres rattrapent | La Lune de sang remet à neuf | `gone.inc` |
 | Projectiles d'un ennemi | Le jeu qui fait bouger cet ennemi | Avec lui | `shots.inc` |
@@ -53,6 +56,7 @@ Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul j
 | Statue maléfique (échange de cœurs et d'endurance) | Chacun la sienne | Sans objet | `../coop_ownflags.h` |
 | Grandes Fées, fin de l'Épreuve de l'épée | Chacun les siennes : elles vont avec un nombre propre au joueur | Sans objet | `../coop_ownflags.h` |
 | Coffre, Korogu | Le premier qui l'ouvre ou le trouve ; chacun reçoit sa part à toute distance | Rattrapés à la connexion | `gate.inc`, `seamless_shares.inc`, `seamless_progress.inc` |
+| Rubis posé par la carte, avec drapeau de ramassage | Le jeu qui confirme le ramassage ; chaque portefeuille reçoit la valeur de ce rubis une fois | Rattrapé avec le drapeau par le journal d'aventure | `gate.inc`, `seamless_progress.inc`, `seamless_worldflag.h` |
 | Butin d'un ennemi (classique) | Le premier qui prend l'objet ; les autres reçoivent le même, une fois | Rattrapé au retour, selon ce que contient sa sauvegarde | `seamless_loot.inc` |
 | Pages d'une scène vue ensemble | Tous : la page tourne quand chacun a validé | Pas attendu ; 45 s au plus pour un joueur qui ne répond pas | `seamless_pages.inc` |
 | Objet au sol | Premier arrivé ; à égalité, le plus petit numéro | Sans objet | `drops.inc`, `seamless_race.h` |

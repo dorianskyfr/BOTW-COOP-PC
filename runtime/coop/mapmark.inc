@@ -167,6 +167,8 @@ static bool maptp_cursor_ok;
 static uint64_t maptp_cursor_pane;  // (the last one read: maptp_tooltip finds the tooltip's panes from its root)
 static volatile int maptp_tip_ok;  // the game's own tooltip shows the partner (else ui/menu.mm draws a label)
 static float maptp_cursor[2];
+static bool mapmark_cursor_has_marker(void);
+static bool ping_needs_map_cursor(void);
 static bool maptp_on(void) {
     static int on = -1;
     if (on < 0) on = sw_on(MAPTP);
@@ -246,7 +248,8 @@ static void maptp_dump(Cpu *c) {
 static void maptp_cursor_frame(Cpu *c) {
     if (__atomic_exchange_n(&maptp_dump_pending, 0, __ATOMIC_ACQ_REL)) maptp_dump(c);
     maptp_cursor_ok = false;
-    if (!maptp_on() || !coop_tpbuddy_enabled() || !coop_net_on() || !local_in_world() || !local_paused()) return;
+    if (!coop_net_on() || !local_in_world() || !local_paused() ||
+        ((!maptp_on() || !coop_tpbuddy_enabled()) && !ping_needs_map_cursor())) return;
     maptp_cursor_ok = maptp_cursor_read(c, maptp_cursor);
 }
 // (the pad poll, input.c, after every other button source) A pressed with the cursor on a player: that A never reaches
@@ -496,14 +499,15 @@ static void maparrow_frame(void) {
     }
     // maptp: the full-map arrow nearest the map's cursor, within reach
     int hover = -1;
-    if (maptp_cursor_ok && full_map && coop_tpbuddy_can_request()) {
+    if (maptp_cursor_ok && maptp_on() && coop_tpbuddy_enabled() && full_map && coop_tpbuddy_can_request()) {
         float bd = MAPTP_RADIUS * MAPTP_RADIUS;
         int bi = -1;
         for (int i = 0; i < n; i++) {
             float dx = out[i].x - maptp_cursor[0], dy = out[i].y - maptp_cursor[1], d2 = dx * dx + dy * dy;
             if (out[i].alpha > 0.3f && d2 < bd) bd = d2, bi = i;
         }
-        if (bi >= 0) out[bi].hover = __atomic_load_n(&maptp_tip_ok, __ATOMIC_RELAXED) ? 2 : 1, hover = out[bi].pid;
+        if (bi >= 0 && !mapmark_cursor_has_marker())
+            out[bi].hover = __atomic_load_n(&maptp_tip_ok, __ATOMIC_RELAXED) ? 2 : 1, hover = out[bi].pid;
     }
     static int last_hover = -1;
     if (hover != last_hover) {
@@ -561,6 +565,32 @@ static int mapmark_list(MarkNow *out, int max) {
         }
     }
     return n;
+}
+
+static float mapmark_cursor_distance(uint64_t obj) {
+    uint64_t wrapper = LD64(obj + 8);
+    uint64_t pane = in_guest(wrapper) ? LD64(wrapper + 0x10) : 0;
+    if (!in_guest(pane)) return INFINITY;
+    // Batched stamps share a parent transform. Pins use their own pane position.
+    bool stamp = pane_named(pane, "P_StampIcon_00");
+    uint64_t layout = stamp ? LD64(pane + 0x18) : pane;
+    if (!in_guest(layout)) return INFINITY;
+    float alpha;
+    if (!pane_shown(layout, &alpha) || alpha < 0.02f) return INFINITY;
+    const float *m = pane_mtx(layout);
+    float lx = stamp ? LDF32(obj + 0x34) : 0, ly = stamp ? LDF32(obj + 0x38) : 0;
+    float dx = m[0] * lx + m[1] * ly + m[3] - maptp_cursor[0];
+    float dy = m[4] * lx + m[5] * ly + m[7] - maptp_cursor[1];
+    return dx * dx + dy * dy;
+}
+
+static bool ping_cursor_has_stamp(void);
+static bool mapmark_cursor_has_marker(void) {
+    MarkNow now[256];
+    int n = mapmark_list(now, 256);
+    for (int i = 0; i < n; i++)
+        if (mapmark_cursor_distance(now[i].obj) < MAPTP_RADIUS * MAPTP_RADIUS) return true;
+    return ping_cursor_has_stamp();
 }
 static void mm_known_add(int no, const float pos[3], bool shared) {
     if (mm_known_n >= MAPMARK_MAX) return;

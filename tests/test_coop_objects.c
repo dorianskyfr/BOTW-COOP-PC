@@ -19,6 +19,7 @@
 
 #include "coop_net.h"
 #include "coop_switch.h"
+#include "coop_switch_plate.h"
 #define COOP_COMMON_MATH_ONLY
 #include "coop/coop_common.h"
 
@@ -392,6 +393,9 @@ static struct FakeActor *make_actor(const char *name, uint32_t hash, const float
         ST64(fa->body, RIGID_BODY_VT);
         ST64(fa->body + 0x18, fa->rb);
         ST64(fa->rb + 0x78, fa->body);
+        uint64_t motion = fake_alloc(0x10);
+        ST64(motion, fake_alloc(0x80));
+        ST64(fa->rb + 0xb8, motion);
         memcpy((void *)(uintptr_t)(fa->body + 0x1a0), pos, 12);
         float q[4] = {0, 0, 0, 1};
         memcpy((void *)(uintptr_t)(fa->body + 0x1d0), q, 16);
@@ -1028,7 +1032,26 @@ static void test_stasis_gear_let_go_is_said(void) {
     puts("PASS: test_stasis_gear_let_go_is_said");
 }
 
+static void test_detached_motion_accessor(void) {
+    Cpu c = {0};
+    float p[3] = {0, 0, 0}, down[3] = {0, -3, 0};
+    reset_env("CDungeon/Dungeon040", false, p, p);
+    struct FakeActor *plate = make_actor("SwitchStepOnce", 2407456768u, p, true, 0, false, 0);
+    rb_set_linvel(&c, plate->rb, down);
+    assert(fake_rb_last_linvel[1] == -3);
+    ST64(plate->rb + 0xb8, 0);
+    rb_set_linvel(&c, plate->rb, p);
+    assert(fake_rb_last_linvel[1] == -3);
+    puts("PASS: detached pressure plate cannot reach the native velocity setter");
+}
+
 int main(void) {
+    bool wait = false;
+    assert(!sw_local_press(0, -1.4f, true, 0, &wait) && wait);
+    assert(!sw_local_press(0, -1.4f, false, 60000000000ull, &wait));
+    assert(!sw_local_press(0, 0, false, 60000000000ull, &wait) && !wait);
+    assert(sw_local_press(0, -0.2f, false, 60000000000ull, &wait));
+    test_detached_motion_accessor();
     test_stasis_gear_let_go_is_said();
     test_brk_unload_vs_real_break();
     test_brk_despawn_natural_and_lod_defer();

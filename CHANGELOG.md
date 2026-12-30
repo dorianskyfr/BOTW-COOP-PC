@@ -2,6 +2,19 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### 1.0.0-rc.4.2 (candidate locale, protocole 251)
+
+- Une plaque de sanctuaire dont le corps a perdu son accesseur de mouvement n'est plus pilotée. Le journal de la première partie a permis d'identifier cet accès nul dans la pile du crash.
+- En classique, le ralenti de combat reste local. La mort signalée d'un ennemi de camp déjà chargé rattrape aussi une copie dont le dernier coup est absent.
+- Les pings supprimés gardent la trace de leur suppression dans la session. Le curseur laisse la priorité aux marqueurs de carte devant une flèche de partenaire.
+- En classique, les rubis posés par la carte et dotés d'un drapeau persistant passent par le journal de l'aventure. Les rubis des coffres et des quêtes partageables utilisent toujours leurs circuits existants.
+- Le butin d'ennemi reçu s'affiche dans la petite fenêtre native de ramassage. Les équipements qui attendent une place ont un indicateur sur le HUD.
+- Les scènes de l'attaque de poules et du tutoriel de combat de Cocorico restent locales. Les plaques ne renvoient plus un appui distant comme un nouvel appui tant qu'elles sont encore enfoncées.
+- Les voyageurs gardent leur copie pendant les trous brefs de positions et peuvent conserver le même acteur lorsque leur route reprend avec un autre identifiant.
+- Le journal suit les appels à l'indicateur natif de sauvegarde, les mouvements verticaux rapides des coffres et le temps de traitement du mod sur le fil du jeu.
+
+Voir le [relevé des deux parties et des essais](docs/evidence/2026-12-30_rc4.2.md) pour les résultats et les cas qui restent ouverts.
+
 ### 1.0.0-rc.4.1 (release candidate, pre-release; protocol 250: every player needs it)
 
 Record: `docs/evidence/2026-12-29_rc4.1.md`. What was not played in the game is said there.

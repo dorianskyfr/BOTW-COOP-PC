@@ -1064,6 +1064,10 @@ bool input_pad_id_sensor_only(SDL_JoystickID id) {
         if (SDL_GetGamepadID(pads[i]) == id) return input_pad_sensor_only(pads[i]);
     return false;
 }
+bool input_pad_id_duplicate(SDL_JoystickID id) {
+    SDL_JoystickID active = pad ? SDL_GetGamepadID(pad) : 0;
+    return active && id != active && motion_pads_twins(active, id);
+}
 static void pad_use(SDL_Gamepad *p) {
     if (p == pad || input_pad_sensor_only(p)) return;
     if (pad) vibration_update(pad, false);

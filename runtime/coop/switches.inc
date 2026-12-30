@@ -10,11 +10,10 @@
 // case presses both anyway and only adds a few events. After a hold ends the plate needs a moment to come back up:
 // no report of ours for SW_GRACE_NS (else the two games would keep pressing each other's switch).
 // SAVAGEWIND_COOP_SWITCH=0 turns this off.
+#include "../coop_switch_plate.h"
 #define SW_MAX 32
-#define SW_PRESSED_M 0.08f              // the plate this far below its rest height: pressed
 #define SW_REFRESH_NS 2000000000ull     // "still pressed" again this often
 #define SW_HOLD_NS 5000000000ull        // a press of theirs not refreshed for this long: let go
-#define SW_GRACE_NS 1500000000ull       // after our hold ends: no report (the plate is still coming up)
 typedef struct EvSwitch { uint32_t hash, area; uint8_t on, pad[3]; } EvSwitch;
 static struct Sw {
     uint64_t actor, unit, rb, body;
@@ -22,7 +21,7 @@ static struct Sw {
     char name[40];
     float rest_y;          // the plate's highest height seen while not held (it rests at the top)
     bool pressed_sent;     // what we last told the other player
-    bool holding;
+    bool holding, wait_for_top;
     bool hit;              // a hit switch (no plate: rb/body are 0)
     bool hit_on;           // its output signal was on at the last look
     uint64_t injected_ns;  // we gave it the other player's hit then (its "On" that follows is not ours to send)
@@ -38,6 +37,12 @@ static int sw_n;
 static uint32_t sw_area;
 static bool sw_probe;  // (`coop switch` was used: look for switches even when playing alone)
 static struct { uint32_t hash; uint64_t until; } sw_remote[SW_MAX];  // pressed in their game (by hash)
+static uint32_t sw_remote_area;
+static void sw_remote_scope(uint32_t area) {
+    if (area == sw_remote_area) return;
+    sw_remote_area = area;
+    memset(sw_remote, 0, sizeof sw_remote);
+}
 static bool switch_on(void) {
     static int on = -1;
     if (on < 0) on = sw_on(SWITCH);
@@ -85,7 +90,7 @@ static void sw_walk(uint64_t obj, int depth, struct SwBodies *f) {
             float dx = bp[0] - m[3], dy = bp[1] - m[7], dz = bp[2] - m[11];
             uint64_t rb = LD64(p + 0x18);
             if (dx * dx + dz * dz < 0.5f && dy > -3 && dy < 3 && in_guest(rb) && LD64(rb + 0x78) == p &&
-                !(LD32(rb + 0x68) & 1)) {
+                !(LD32(rb + 0x68) & 1) && rb_motion(rb)) {
                 bool dup = false;
                 for (int i = 0; i < f->n; i++) dup |= f->rb[i] == rb;
                 if (!dup) f->rb[f->n++] = rb;
@@ -146,7 +151,8 @@ static int sw_pick(const struct SwBodies *f) {
 static bool sw_alive(const struct Sw *s) {
     return in_guest(s->actor) && in_guest(s->unit) && LD32(s->unit + UNIT_ID) == s->unit_id &&
            LD64(s->unit + UNIT_ACTOR) == s->actor && LD8(s->actor + PROC_STATE) != 3 &&
-           (s->hit || LD64(s->rb + 0x78) == s->body);
+           (s->hit || (rb_motion(s->rb) && in_guest(s->body) && LD64(s->body) == RIGID_BODY_VT &&
+                       LD64(s->rb + 0x78) == s->body && LD64(s->body + 0x18) == s->rb));
 }
 // A hit switch's state: its output signal (live 2026-11-08 on the Dungeon034 crystal: a sword hit sets actor+0x71c bit
 // 0 and a second hit clears it - the crystal toggles - and the fences it drives follow). +0x71c is ksys Actor's
@@ -215,6 +221,7 @@ static void switch_hit_ev(const uint8_t *data, int len) {
     memcpy(&e, data, sizeof e);
     char area[96];
     if (!switch_on() || e.area != local_area(area, sizeof area) || e.on > 1) return;
+    sw_remote_scope(e.area);
     uint64_t now = plat_now_ns();
     int k = -1;
     for (int i = 0; i < 8 && k < 0; i++)
@@ -394,19 +401,24 @@ static void switches_frame(Cpu *c) {
     uint64_t now = plat_now_ns();
     char area[96];
     uint32_t here = local_area(area, sizeof area);
+    sw_remote_scope(here);
     if (here != sw_area || !local_in_world()) {  // (a load: the actors are gone)
         if (sw_n) LOG("[coop] switches: %d forgotten (area change or load)\n", sw_n);
         sw_n = 0, sw_area = here;
-        memset(sw_remote, 0, sizeof sw_remote);
         memset(sw_hits_in, 0, sizeof sw_hits_in);
         return;
     }
     CoopState rs;
     double rage = 99;
     bool together = coop_net_get_remote(&rs, &rage) && rage < 3.0 && (rs.flags & COOP_FLAG_IN_WORLD) && rs.area == here;
-    static bool sw_was_together;
-    bool joined_shrine = together && !sw_was_together && !strncmp(area, "CDungeon", 8) && coop_net_is_host() && waterpuz_on();
-    sw_was_together = together;
+    static uint32_t shrine_peers, last_shrine;
+    static uint64_t shrine_join_ns;
+    int partner = coop_net_partner_id();
+    uint32_t peers = together && partner >= 0 && !strncmp(area, "CDungeon/", 9) &&
+                     strcmp(area, "CDungeon/Dungeon099") && waterpuz_on() ? 1u << partner : 0;
+    if (last_shrine != here) last_shrine = here, shrine_peers = 0, shrine_join_ns = 0;
+    if (peers & ~shrine_peers) shrine_join_ns = now;
+    shrine_peers = peers;
     if (!together && !sw_probe) {
         for (int i = 0; i < sw_n; i++) {
             sws[i].holding = false, sws[i].pressed_sent = false, sws[i].remote_on = false;
@@ -416,7 +428,6 @@ static void switches_frame(Cpu *c) {
                 LOG("[coop] switch %s %u: the other player is gone; ours runs again\n", sws[i].name, sws[i].hash);
             }
         }
-        memset(sw_remote, 0, sizeof sw_remote);
         return;
     }
     static uint64_t look_ns;
@@ -429,10 +440,13 @@ static void switches_frame(Cpu *c) {
         struct Sw *s = &sws[i];
         if (!sw_alive(s)) { sws[i--] = sws[--sw_n]; continue; }
         if (s->hit) {
-            if (joined_shrine && s->hit_on && !sw_is_pinwheel(s->name) && now - s->found_ns > 1500000000ull) {
+            if (shrine_join_ns > s->sent_ns && now - shrine_join_ns < 10000000000ull && s->hit_on &&
+                !sw_is_pinwheel(s->name) && now - s->found_ns > 1500000000ull) {
                 EvSwitch e = {s->hash, here, 1, {0}};
-                coop_net_send_event(EV_SWITCH_HIT, &e, sizeof e);
-                LOG("[coop] switch %s %u: host shared active shrine switch on join\n", s->name, s->hash);
+                if (coop_net_send_event(EV_SWITCH_HIT, &e, sizeof e)) {
+                    s->sent_ns = now;
+                    LOG("[coop] switch %s %u: shared active shrine switch on join\n", s->name, s->hash);
+                }
             }
             sw_hit_frame(c, s, together, here, now);
             continue;
@@ -460,8 +474,8 @@ static void switches_frame(Cpu *c) {
         } else if (y > s->rest_y && now - s->released_ns > SW_GRACE_NS) {
             s->rest_y = y;
         }
+        bool pressed = sw_local_press(s->rest_y, y, hold, now - s->released_ns, &s->wait_for_top);
         if (!together) continue;
-        bool pressed = !hold && now - s->released_ns > SW_GRACE_NS && s->rest_y - y > SW_PRESSED_M;
         if (pressed && (!s->pressed_sent || now - s->sent_ns > SW_REFRESH_NS)) sw_send(s, true, here, now);
         else if (!pressed && s->pressed_sent && !hold) sw_send(s, false, here, now);
     }

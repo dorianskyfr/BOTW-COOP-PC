@@ -765,6 +765,9 @@ void rt_coop_game_frame(void) {
     puppet_frame();
     Cpu *gc = kernel_current_cpu();
     bool active = gc && coop_net_on() && code_matches();
+    if (!active || !sl_on()) sl_hud_frame(false, 0);
+    uint64_t coop_start = active && coop_diag_on() ? plat_now_ns() : 0;
+    if (!active && bt_enabled && gc && code_matches()) bullet_stop();
     liveworld_frame(gc);  // (LIVEWORLD: the world keeps running in menus, co-op, setting)
     if (active) lookvoice_pause_frame();  // (LVPAUSE, #116: the partner's look voice stops while a menu is open here)
     if (!active) __atomic_store_n(&lightning_mode, LIGHTNING_NATIVE, __ATOMIC_RELEASE);
@@ -921,7 +924,7 @@ void rt_coop_game_frame(void) {
         rest_frame(gc);
         korok_frame(gc);  // (110, KOROKAPPEAR)
         lynel_frame(gc);  // (111, LYNELARENA)
-        bullet_frame(gc);  // (113, BULLETTIME, issue #43)
+        bullet_frame();  // (113, BULLETTIME; classic Seamless keeps it local)
         party_frame(gc);  // (114, PARTYHUD, issue #42)
         korok_dev_frame(gc);
         hostsave_frame(gc);  // (118, HOSTSAVE; also the `coop sv` dev probe)
@@ -958,7 +961,7 @@ void rt_coop_game_frame(void) {
     } else if (gc && bloodmoon.prohibit_tm && code_matches()) {
         bloodmoon_release_day(gc);
     }
-    dg_frame(gc);  // (Seamless, DIAG: also alone)
+    dg_frame(gc, coop_start);  // (Seamless, DIAG: also alone)
     if (enemy_report) {
         enemy_report = 0;
         report_enemies(code_matches() ? gc : NULL);

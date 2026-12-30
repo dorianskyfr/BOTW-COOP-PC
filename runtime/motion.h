@@ -30,6 +30,7 @@ bool motion_ids_hidden(uint16_t vendor, uint16_t product);  // (the ids of one o
 // The same, or a controller Steam Input shows through its virtual gamepad while SDL sees it too (runtime/hle/input.c)
 bool input_pad_sensor_only(SDL_Gamepad *pad);
 bool input_pad_id_sensor_only(SDL_JoystickID id);
+bool input_pad_id_duplicate(SDL_JoystickID id);
 SDL_JoystickID motion_sensor_pad(void);       // the controller whose sensor events motion_sensor_event takes (0: none)
 void motion_poll(void);  // main window loop: nonblocking motion fallback / freshness
 void motion_sensor_event(const SDL_Event *e);  // SDL_EVENT_GAMEPAD_SENSOR_UPDATE

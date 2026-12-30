@@ -168,3 +168,20 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Sac commun : même coffre ouvert par deux joueurs séparés | A, E assisté (2 instances) | [relevé](evidence/2026-12-29_rc4.1.md) | Un coffre ; Korogu, emblème, cœur et endurance : tests automatiques seulement |
 | Récompense en cours pendant un plantage, sauvegarde après une récompense | A, E assisté (sauvegarde demandée par commande) | [relevé](evidence/2026-12-29_rc4.1.md) | Plantage pendant le ramassage : pas essayé en jeu |
 | Fin de Cinétis sur un engrenage | A | [relevé](evidence/2026-12-29_rc4.1.md) | Pas essayé en jeu |
+
+## RC 4.2
+
+| Fonction | Niveau | Preuve et portée |
+|---|---|---|
+| Compatibilité du protocole 251 et refus des anciens protocoles | A | Suite réseau et test de connexion locale. |
+| Ping partagé et retiré par son identifiant | E, partiel | [Relevé des deux sessions](evidence/2026-12-30_rc4.2.md). Sélection et suppression par commande assistée. Dialogue natif au curseur à vérifier. |
+| Observation de l'indicateur de sauvegarde natif | A | Le test couvre la journalisation. L'icône permanente reste à reproduire. |
+| Rubis posés à drapeau persistant et solde personnel | A | Valeurs natives et idempotence. Ramassage des différentes sources à jouer sur deux PC. |
+| Notification native du butin et HUD des équipements en attente | C | Doublons visuels, quantité, son et accès aux détails avec manette à vérifier en jeu. |
+| Plaque de sanctuaire avec accesseur physique absent et écho de pression | A | Reproduction synthétique de l'accesseur nul du sanctuaire 040 et du retour de plaque du 033. |
+| Scènes des poules et tutoriel de Cocorico locaux | A | Routage et exclusion des drapeaux individuels. Scénarios complets à refaire en jeu. |
+| Rattrapage de la mort d'un ennemi campé | A | Mort reçue sans coup récent, filtrage par identifiant et nom, doublon ignoré. Lune de sang à vérifier. |
+| Voyageur repris à proximité après renouvellement | C | [Relevé](evidence/2026-12-30_rc4.2.md). Variantes de voyageurs et dialogues à jouer. |
+| Manette doublée dans le menu du mod | C | Les menus natifs et les fréquences multiples restent à tester. |
+| Gardiens, envol de coffre, plateformes, barrières résolues, chevaux nommés et effets audiovisuels | — | [Relevé](evidence/2026-12-30_rc4.2.md). Les limitations de chaque cas restent ouvertes. |
+| Nouvelle partie de plusieurs heures entre deux foyers | — | [Parcours](PROTOCOLE_DEUX_FOYERS.md). Les deux parties réelles analysées utilisaient la RC 4.1. |

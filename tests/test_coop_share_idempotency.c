@@ -120,10 +120,11 @@ static int local_anim_now = 0;
 static uint64_t local_chest_open_ns = 0;
 
 // Enemy stubs referenced by gate.inc
-static struct Enemy { uint32_t hash, unit_id; uint64_t actor; int32_t last, base; bool mine; uint64_t erag_wait_ns, peer_hit_ns, peer_dead_ns; char name[32]; } enemies[4];
+static struct Enemy { uint32_t hash, unit_id; uint64_t actor; int32_t last, base; bool mine, spawned; uint64_t erag_wait_ns, peer_hit_ns, peer_dead_ns; char name[32]; } enemies[4];
 static int enemy_count = 0;
-static bool enemy_alive(const struct Enemy *e) { (void)e; return false; }
-static uint64_t enemy_body(uint64_t a) { (void)a; return 0; }
+static bool enemy_alive(const struct Enemy *e) { return e->actor && e->last > 0; }
+static uint64_t enemy_body(uint64_t a) { return a; }
+static const char *enemy_map_name(const struct Enemy *e) { return e->name; }
 
 // Synthetic GDT bool store
 #define FAKE_BOOLS_MAX 2048
@@ -328,7 +329,7 @@ static bool sinv_rupee_set(Cpu *c, int32_t target, int32_t *after) {
 }
 static bool enemyloot_on(void) { return fake_oneworld; }
 static bool fruitzone_on(void) { return false; }
-static bool fardeath_on(void) { return false; }
+static bool fardeath_on(void) { return enemy_count > 0; }
 static void fardead_add(uint32_t h) { (void)h; }
 static bool coop_save_busy(void) { return false; }
 static bool gdtq_put(const char *n, bool s, int32_t v) { (void)n, (void)s, (void)v; return false; }
@@ -493,6 +494,9 @@ static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem 
     (void)flag, (void)hashid, (void)items, (void)n, (void)rupees;
 }
 static bool seamless_live_hold(const EvWorld *w, int origin) { (void)w, (void)origin; return false; }
+static bool fake_seamless_money;
+static bool seamless_money_on(void) { return fake_seamless_money; }
+static bool seamless_money_receive(const EvWorld *w, int origin) { (void)w; (void)origin; return false; }
 static bool seamless_live_item(const EvItem *it, int origin) { (void)it, (void)origin; return fake_live_item; }
 static void korok_hold_of(int o, bool keep) { (void)o, (void)keep; }
 static void seamless_note_peer(const char *flag, uint32_t hashid, int origin) { (void)flag, (void)hashid, (void)origin; }
@@ -1434,7 +1438,41 @@ static void test_s15_own_sword(void) {
     printf("PASS test_s15_own_sword\n");
 }
 
+static void test_loaded_camp_death(void) {
+    reset_env();
+    Cpu cpu = {0};
+    const char *flag = "MainField_Enemy_Bokoblin_Junior_844535813";
+    struct Enemy *e = &enemies[0];
+    *e = (struct Enemy){.hash = 844535813u, .actor = 1, .last = 30, .base = 30, .name = "Enemy_Bokoblin_Junior"};
+    enemy_count = 1;
+    fake_gdt_set(flag, false);
+    fake_gdt_set("MainField_Enemy_Bokoblin_Senior_844535813", false);
+    send_peer_world_item(&cpu, 0, "MainField_Enemy_Bokoblin_Senior_844535813", e->hash, NULL, 0);
+    assert(!e->peer_dead_ns);
+    send_peer_world_item(&cpu, 0, flag, e->hash, NULL, 0);
+    assert(e->peer_dead_ns == fake_now_ns);
+    fake_now_ns += 10000000ull;
+    send_peer_world_item(&cpu, 0, flag, e->hash, NULL, 0);
+    assert(e->peer_dead_ns < fake_now_ns);
+    enemy_count = 0;
+    printf("PASS confirmed placed camp death without a recent hit\n");
+}
+
+static void test_placed_rupee_skips_wallet_diff(void) {
+    reset_env();
+    fake_seamless_money = true;
+    const float pos[3] = {0, 0, 0};
+    rupee_prev = 500;
+    fake_rupees = 521;  // 20 from the placed red rupee, one other rupee already in the wallet.
+    world_flag_open_acq("MainField_PutRupee_Red_123", 123, fake_now_ns, pos);
+    assert(!acq.open && rupee_prev == 520 && sent_ev_n == 1);
+    fake_seamless_money = false;
+    printf("PASS placed rupee sends only its persistent flag and stays outside wallet diffs\n");
+}
+
 int main(void) {
+    test_placed_rupee_skips_wallet_diff();
+    test_loaded_camp_death();
     test_s15_own_sword();
     test_s14_own_progress();
     test_s2_flag_and_item_together();

@@ -21,6 +21,7 @@
 #define PING_UNDO_M 4.0f
 #define PING_STAMP_NO 35
 #define PING_RESEND_NS 5000000000ull
+#define PING_MAX_LIFE_NS 600000000000ull
 static struct PingSlot {
     bool on;
     uint16_t id;
@@ -29,7 +30,13 @@ static struct PingSlot {
     uint64_t born_ns, until_ns, retry_ns;
     uint64_t obj, mgr;  // its map stamp (0: none)
 } pings[COOP_MAX_PLAYERS];
+static struct PingRemoved {
+    uint32_t area;
+    uint16_t id;
+    uint64_t until_ns, replied_ns;
+} ping_removed[COOP_MAX_PLAYERS][8];
 static uint16_t ping_next_id;
+static uint64_t ping_resend_ns;
 static volatile int ping_req;  // (input thread: ZL in the scope)
 static struct { volatile int pending; int op; float pos[3]; } ping_dev;  // op 1 aim, 2 at, 3 clear, 4 dump
 static uint64_t ping_mem;
@@ -76,6 +83,21 @@ static bool ping_stamp_ours(const struct PingSlot *p, int pid) {
            (int32_t)LD32(o + 0x1c) == PING_STAMP_NO && LDF32(o + 0x2c) == PING_TAG_Y - (float)pid &&
            LDF32(o + 0x28) == p->pos[0] && LDF32(o + 0x30) == p->pos[2];
 }
+static bool ping_needs_map_cursor(void) {
+    for (int p = 0; p < COOP_MAX_PLAYERS; p++) if (pings[p].on) return true;
+    return false;
+}
+static int ping_at_map_cursor(void) {
+    int owner = -1;
+    float best = MAPTP_RADIUS * MAPTP_RADIUS;
+    for (int p = 0; p < COOP_MAX_PLAYERS; p++) {
+        if (!pings[p].on || !ping_stamp_ours(&pings[p], p)) continue;
+        float distance = mapmark_cursor_distance(pings[p].obj);
+        if (distance < best) best = distance, owner = p;
+    }
+    return owner;
+}
+static bool ping_cursor_has_stamp(void) { return ping_at_map_cursor() >= 0; }
 static bool ping_stamp_place(Cpu *c, struct PingSlot *p, int pid) {
     uint64_t mgr = LD64(A_MAPICON_MGR);
     if (!in_guest(mgr)) return false;
@@ -144,12 +166,58 @@ static void ping_clear(Cpu *c, int pid, const char *why) {
     p->on = false;
     LOG("[coop] ping: player %d's ping %u removed (%s)\n", pid, p->id, why);
 }
-static void ping_send(int what, int me, const struct PingSlot *p, int secs) {
+static void ping_sync_session(Cpu *c) {
+    static uint64_t session;
+    uint64_t current = coop_net_diag_session();
+    if (!current || current == session) return;
+    if (session) for (int p = 0; p < COOP_MAX_PLAYERS; p++) ping_clear(c, p, "new session");
+    memset(ping_removed, 0, sizeof ping_removed);
+    ping_resend_ns = 0;
+    session = current;
+}
+static void ping_send(int what, int owner, const struct PingSlot *p, int secs) {
     CoopPing e = {0};
-    e.what = (uint8_t)what, e.owner = (uint8_t)me, e.id = p->id, e.area = p->area;
+    e.what = (uint8_t)what, e.owner = (uint8_t)owner, e.id = p->id, e.area = p->area;
     if (what == COOP_PING_ADD) memcpy(e.pos, p->pos, 12), e.secs = (uint16_t)secs;
     if (!coop_ping_ok(&e)) { LOG("[coop] ping: not sent (bad values)\n"); return; }
     if (coop_net_send_event(COOP_EV_PING, &e, sizeof e)) ping_sent++;
+}
+static struct PingRemoved *ping_tombstone(int owner, uint16_t id, uint32_t area, uint64_t now, bool create) {
+    struct PingRemoved *old = &ping_removed[owner][0];
+    for (int i = 0; i < 8; i++) {
+        struct PingRemoved *r = &ping_removed[owner][i];
+        if (r->until_ns > now && r->id == id && r->area == area) return r;
+        if (r->until_ns < old->until_ns) old = r;
+    }
+    if (!create) return NULL;
+    *old = (struct PingRemoved){.area = area, .id = id, .until_ns = now + PING_MAX_LIFE_NS};
+    return old;
+}
+static void ping_delete(Cpu *c, int owner, const char *why) {
+    struct PingSlot *p = &pings[owner];
+    ping_tombstone(owner, p->id, p->area, plat_now_ns(), true);
+    ping_send(COOP_PING_DEL, owner, p, 0);
+    ping_clear(c, owner, why);
+}
+static void ping_map_delete_frame(Cpu *c) {
+    static int owner = -1;
+    static uint16_t id;
+    static bool editing;
+    if (owner >= 0) {
+        uint64_t mgr = g_site.screen_mgr ? LD64(g_site.screen_mgr) : 0;
+        uint64_t screens = in_guest(mgr) && LD32(mgr + 0x28) > 0x3e ? LD64(mgr + 0x30) : 0;
+        uint64_t dlg = in_guest(screens) ? LD64(screens + 8 * 0x3e) : 0;
+        editing |= in_guest(dlg) && LD8(dlg + 0xfe) == 2;
+        struct PingSlot *p = &pings[owner];
+        if (editing && p->on && p->id == id && p->mgr == LD64(A_MAPICON_MGR) && !ping_stamp_ours(p, owner))
+            ping_delete(c, owner, "deleted from the map: sent");
+        if (!local_paused() || !p->on || p->id != id) owner = -1, editing = false;
+    }
+    if (maptp_cursor_ok) {
+        owner = ping_at_map_cursor();
+        if (owner >= 0) id = pings[owner].id;
+        editing = false;
+    }
 }
 // The spot in the middle of the view.
 static bool ping_aim(Cpu *c, float out[3]) {
@@ -173,11 +241,11 @@ static void ping_local(Cpu *c, const float pos[3], uint32_t here) {
     if (p->on) {
         float dx = p->pos[0] - pos[0], dy = p->pos[1] - pos[1], dz = p->pos[2] - pos[2];
         if (dx * dx + dy * dy + dz * dz < PING_UNDO_M * PING_UNDO_M) {
-            ping_send(COOP_PING_DEL, me, p, 0);
-            ping_clear(c, me, "taken away by us: sent");
+            ping_delete(c, me, "taken away by us: sent");
             return;
         }
     }
+    if (!ping_next_id) ping_next_id = (uint16_t)arc4random();
     if (!++ping_next_id) ping_next_id = 1;
     ping_set(c, me, ping_next_id, here, pos, ping_secs());
     ping_send(COOP_PING_ADD, me, p, ping_secs());
@@ -191,12 +259,24 @@ static void ping_ev(Cpu *c, const uint8_t *data, int len, int origin) {
     memcpy(&e, data, sizeof e);
     if (!coop_ping_ok(&e)) { LOG("[coop] ping: a bad ping event dropped\n"); return; }
     if (!ping_on()) return;
-    int pid = origin >= 0 && origin < COOP_MAX_PLAYERS ? origin : e.owner;
-    if (pid == coop_net_my_id()) return;
+    if (origin < 0 || origin >= COOP_MAX_PLAYERS || (e.what == COOP_PING_ADD && origin != e.owner)) return;
+    ping_sync_session(c);
+    int pid = e.owner;
     ping_got++;
     char ab[96];
     uint32_t here = local_area(ab, sizeof ab);
+    uint64_t now = plat_now_ns();
     if (e.what == COOP_PING_ADD) {
+        if (pid == coop_net_my_id()) return;
+        struct PingRemoved *removed = ping_tombstone(pid, e.id, e.area, now, false);
+        if (removed) {
+            if (now - removed->replied_ns >= PING_RESEND_NS) {
+                struct PingSlot gone = {.id = e.id, .area = e.area};
+                ping_send(COOP_PING_DEL, pid, &gone, 0);
+                removed->replied_ns = now;
+            }
+            return;
+        }
         if (e.area != here) {
             LOG("[coop] ping: player %d's ping %u ignored (another area)\n", pid, e.id);
             return;
@@ -207,8 +287,10 @@ static void ping_ev(Cpu *c, const uint8_t *data, int len, int origin) {
             return;
         }
         ping_set(c, pid, e.id, e.area, e.pos, e.secs);
-    } else if (pings[pid].on && pings[pid].id == e.id) {
-        ping_clear(c, pid, "taken away by its owner");
+    } else {
+        ping_tombstone(pid, e.id, e.area, now, true);
+        if (pings[pid].on && pings[pid].id == e.id && pings[pid].area == e.area)
+            ping_clear(c, pid, "deleted by a partner");
     }
 }
 
@@ -307,6 +389,12 @@ static void ping_marks_frame(uint64_t now) {
 static void ping_frame(Cpu *c) {
     static int world_frames;
     static bool cleaned;
+    static uint64_t next_session_check;
+    uint64_t now = plat_now_ns();
+    if (now >= next_session_check) {
+        next_session_check = now + 250000000ull;
+        ping_sync_session(c);
+    }
     if (!ping_on() || !local_in_world()) {
         for (int p = 0; p < COOP_MAX_PLAYERS; p++) pings[p].on = false, pings[p].obj = pings[p].mgr = 0;
         world_frames = 0, cleaned = false, ping_req = 0;
@@ -319,7 +407,6 @@ static void ping_frame(Cpu *c) {
         int n = ping_clean_stamps(c);
         if (n > 0) LOG("[coop] ping: %d old ping stamp(s) removed from the map\n", n);
     }
-    uint64_t now = plat_now_ns();
     char ab[96];
     uint32_t here = local_area(ab, sizeof ab);
     if (ping_dev.pending) {
@@ -331,8 +418,7 @@ static void ping_frame(Cpu *c) {
             if (ok) ping_local(c, pos, here);
             else LOG("[coop] ping (dev): nothing in sight\n");
         } else if (ping_dev.op == 3 && me >= 0 && me < COOP_MAX_PLAYERS && pings[me].on) {
-            ping_send(COOP_PING_DEL, me, &pings[me], 0);
-            ping_clear(c, me, "dev clear: sent");
+            ping_delete(c, me, "dev clear: sent");
         } else if (ping_dev.op == 4) {
             uint64_t mgr = LD64(A_MAPICON_MGR);
             int tagged = 0;
@@ -356,6 +442,7 @@ static void ping_frame(Cpu *c) {
                         ping_stamp_ours(&pings[p], p) ? "ok" : "none");
         }
     }
+    ping_map_delete_frame(c);
     if (ping_req) {
         ping_req = 0;
         float pos[3];
@@ -366,9 +453,8 @@ static void ping_frame(Cpu *c) {
     int me = coop_net_my_id();
     // Ours again every PING_RESEND_NS with the time left: a player who joined, came back from a load or into our area
     // after we pinged sees it too (an unchanged one only refreshes its time there).
-    static uint64_t resend_ns;
-    if (me >= 0 && me < COOP_MAX_PLAYERS && pings[me].on && now - resend_ns > PING_RESEND_NS) {
-        resend_ns = now;
+    if (me >= 0 && me < COOP_MAX_PLAYERS && pings[me].on && now - ping_resend_ns > PING_RESEND_NS) {
+        ping_resend_ns = now;
         int64_t left = (int64_t)(pings[me].until_ns - now) / 1000000000ll;
         if (left >= 1 && heard) ping_send(COOP_PING_ADD, me, &pings[me], (int)left);
     }

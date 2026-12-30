@@ -382,6 +382,18 @@ static bool hs_is_save_state(uint32_t st, uint32_t gdt_c18) {
     return st == 2 || st == 3 || (st >= 11 && st <= 13) || ((st == 28 || st == 29) && (gdt_c18 & 0x100000u));
 }
 #define SV_FN_SAVE_ICON 0x70013f6800ull  // void (int on): what the autosave turns on in state 9 and off at its end
+static GuestFn hs_save_icon_orig;
+static void hs_save_icon_hook(Cpu *c) {
+    bool on = (c->x[0] & 1) != 0;
+    uint64_t gsm = LD64(SV_GSM_PTR), ksm = LD64(SV_KSM_PTR);
+    LOG("[coop] save icon: native %s (state %u, worker %u)\n", on ? "shown" : "hidden",
+        in_guest(gsm) ? LD32(gsm + HS_GSM_STATE) : 0, in_guest(ksm) ? LD32(ksm + HS_KSM_BUSY) : 0);
+    hs_save_icon_orig(c);
+}
+static void hs_save_icon_install(void) {
+    if ((hs_save_icon_orig = dispatch_lookup(SV_FN_SAVE_ICON)))
+        hle_override(SV_FN_SAVE_ICON, hs_save_icon_hook, "coop trace native save icon");
+}
 
 static void hs_stuck_watch(Cpu *c, uint64_t gsm, uint64_t ksm, uint32_t st, uint32_t kb, uint32_t scene, uint64_t now) {
     static struct { uint64_t ns; uint32_t st, kb, scene; uint16_t fl; } h[12];

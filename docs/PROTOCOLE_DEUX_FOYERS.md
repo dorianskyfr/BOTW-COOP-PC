@@ -1,6 +1,6 @@
 # Partie de validation entre deux maisons
 
-Cette partie n'a pas encore été faite. Elle décide de la 1.0. Prévoyez trois à quatre heures, chacun chez soi. A héberge, B rejoint. La connexion se vérifie d'abord avec [Test à deux sur deux PC](DEUX_PC.md).
+Ce parcours reste à jouer avec la RC 4.2. Prévoyez trois à quatre heures, chacun chez soi. A héberge, B rejoint. La connexion se vérifie d'abord avec [Test à deux sur deux PC](DEUX_PC.md). Les anomalies des deux parties précédentes sont consignées dans [le relevé RC 4.2](evidence/2026-12-30_rc4.2.md).
 
 ## Règles
 
@@ -39,6 +39,23 @@ Cette partie n'a pas encore été faite. Elle décide de la 1.0. Prévoyez trois
 14. Comparez : cœurs, endurance, armures, objets importants, sanctuaires, quêtes.
 15. Notez la mémoire du jeu au début et à la fin (gestionnaire des tâches) et les moments de ralentissement.
 16. Exportez les journaux des deux PC depuis le lanceur.
+
+## Parcours des anomalies des sessions A et B
+
+| Partie | Action et résultat à observer |
+|---|---|
+| A | Viser puis effacer un ping proche d'une flèche de partenaire. Laisser un autre tampon en place. Vérifier les deux cartes après retour de l'invité. |
+| A | Ramasser séparément des rubis au sol, dans un coffre, auprès d'un monstre et après avoir cassé un objet. Comparer les variations des deux soldes, puis vendre, acheter et recharger. |
+| A | Remplir le sac d'armes puis obtenir plusieurs récompenses. Relever les icônes, quantités et sons chez les deux. Libérer une place et vérifier la durabilité de l'équipement reçu. |
+| A | Jouer les quatre familles de Gardiens, avec destruction de pattes, tir réfléchi et récupération du butin. Enchaîner esquives et tirs ralentis, aussi simultanément. |
+| A | Revenir dans un camp déjà nettoyé par l'ami, puis rejouer le camp après une Lune de sang. Essayer un coffre flottant sur une plateforme, avec Polaris et Cinetis. |
+| A | Faire une sauvegarde native, puis attendre l'extinction de l'icône. Tester la carte, l'inventaire, les dialogues et le menu du mod avec et sans Steam Input, à 30 et 60 images/s. |
+| B | Suivre un voyageur et laisser un joueur arriver plus tard. Discuter avec le PNJ, puis reprendre la route. Vérifier la dernière position d'un cheval quand son propriétaire quitte la région. |
+| B | Entrer dans le tutoriel de Cocorico à des moments différents. Chacun effectue les esquives, parade et attaque chargée. Vérifier le Gardien et la récompense de chacun. |
+| B | Déclencher les poules par chaque joueur, puis avec l'invité qui arrive pendant l'attaque. Vérifier la caméra, la fin de la scène et la restitution des commandes. |
+| B | Ouvrir la barrière d'un sanctuaire avant l'arrivée de l'autre joueur. Refaire le trajet avec retard, mort, changement de région, reconnexion et rechargement. Marcher à deux sur une plateforme et utiliser les boules mobiles. |
+
+Pour chaque anomalie, noter l'heure locale avec le fuseau, le joueur qui vient d'agir, le dernier mouvement visible de chaque côté et la version de jeu. En cas de plantage, conserver le rapport système local. Si la session est relayée, faire relever le créneau du relais sans transmettre le code de partie.
 
 ## Réussi si
 

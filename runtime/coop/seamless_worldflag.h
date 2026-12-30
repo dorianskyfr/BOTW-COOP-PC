@@ -7,6 +7,30 @@
 #include <stdlib.h>
 #include <string.h>
 
+static bool sw_training_scene(const char *flow) { return !strcmp(flow, "Demo719_0") || !strcmp(flow, "TutorialDungeon"); }
+static bool sw_training_actor(const char *name) { return !strcmp(name, "Enemy_Guardian_Mini_Practice"); }
+static bool sw_training_reward(const char *flag) {
+    return !strcmp(flag, "Clear_Dungeon099") || !strcmp(flag, "CompleteTreasure_Dungeon099");
+}
+
+static int sw_rupee_actor(const char *name, size_t len) {
+    static const struct { const char *name; int value; } rupees[] = {
+        {"PutRupee", 1}, {"PutRupee_Blue", 5}, {"PutRupee_Red", 20},
+        {"PutRupee_Purple", 50}, {"PutRupee_Silver", 100}, {"PutRupee_Gold", 300},
+    };
+    for (size_t i = 0; i < sizeof rupees / sizeof rupees[0]; i++)
+        if (len == strlen(rupees[i].name) && !strncmp(name, rupees[i].name, len)) return rupees[i].value;
+    return 0;
+}
+static int sw_placed_rupee(const char *flag) {
+    const char *actor = !strncmp(flag, "MainField_", 10) ? flag + 10 :
+                        !strncmp(flag, "CDungeon_", 9) ? flag + 9 : NULL;
+    if (!actor || strncmp(actor, "PutRupee_", 9)) return 0;
+    const char *hash = strrchr(actor, '_');
+    if (!hash[1] || strspn(hash + 1, "0123456789") != strlen(hash + 1)) return 0;
+    return sw_rupee_actor(actor, (size_t)(hash - actor));
+}
+
 // A chest's or a Korok's flag: its map, what it is, and the map object's number at the end. The challenges' own maps are
 // not in it (their chests come back with each try).
 static bool sw_world_flag(const char *f) {

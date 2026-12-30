@@ -113,6 +113,7 @@ static struct Road {
     float off[3], shown[3], rot[4];
     char playing[32];
     uint64_t as_ns;         // copy: when we last told it to play an AS
+    uint64_t pose_ns;
     float spd_p[3], speed;  // copy: the host's position 0.4 s ago and its smoothed speed (m/s)
     uint64_t spd_ns;
     uint64_t body_ns;       // copy: the last search for its body (none yet: searched again twice a second)
@@ -151,6 +152,9 @@ static bool road_alive(const struct Road *r) {
     if (!in_guest(r->actor) || !in_guest(r->unit)) return false;
     return LD32(r->unit + UNIT_ID) == r->unit_id && LD64(r->unit + UNIT_ACTOR) == r->actor &&
            LD8(r->actor + PROC_STATE) != 3;
+}
+static bool road_actor_ready(uint64_t a, uint64_t unit, uint32_t id) {
+    return in_guest(unit) && id && LD32(unit + UNIT_ID) == id && LD64(unit + UNIT_ACTOR) == a && LD8(a + PROC_STATE) != 3;
 }
 static void road_ai(struct Road *r, bool on) {
     uint8_t f = LD8(r->actor + ENEMY_FLAGS);
@@ -256,6 +260,9 @@ static void road_talk_set(Cpu *c, struct Road *r) {
 // The follower's pose and AS (as npc.inc npc_follow).
 static void road_follow(Cpu *c, struct Road *r, const float p[3], const float rot[4], const char *as) {
     const float *am = (const float *)(uintptr_t)(r->actor + ACTOR_MTX);
+    uint64_t now = plat_now_ns();
+    float dt = r->pose_ns && now > r->pose_ns ? fminf((now - r->pose_ns) / 1e9f, 0.05f) : 1.0f / 60.0f;
+    r->pose_ns = now;
     if (!r->following) {
         uint64_t body = enemy_body(r->actor);
         r->body = body;
@@ -291,7 +298,10 @@ static void road_follow(Cpu *c, struct Road *r, const float p[3], const float ro
     for (int k = 0; k < 3; k++) d2 += (p[k] - r->shown[k]) * (p[k] - r->shown[k]);
     float dq = fabsf(rot[0] * r->rot[0] + rot[1] * r->rot[1] + rot[2] * r->rot[2] + rot[3] * r->rot[3]);
     bool same = d2 < 0.0004f && dq > 0.9999f;
-    for (int k = 0; k < 3; k++) r->shown[k] = d2 > 64.0f ? p[k] : r->shown[k] + (p[k] - r->shown[k]) * 0.3f;
+    float heading = 1.0f - expf(-18.0f * dt), distance = sqrtf(d2);
+    bool snap = distance > 8.0f && !road_seam(r->actor, p);
+    float blend = snap ? 1.0f : distance > 0.01f ? fminf(heading, 10.0f * dt / distance) : heading;
+    for (int k = 0; k < 3; k++) r->shown[k] += (p[k] - r->shown[k]) * blend;
     memcpy(r->rot, rot, sizeof r->rot);
     if (!same) npc_put(r->actor, r->body, r->shown, r->off, r->rot);
     // (test_roadnpc runs 1-4: the host's travellers report no AS - every slot reads empty on a native traveller, even
@@ -299,7 +309,6 @@ static void road_follow(Cpu *c, struct Road *r, const float p[3], const float ro
     // 8 m/s a runner moves.) No AS from the host: Wait / Walk / Run by the host's speed over the last 0.4 s.
     // SAVAGEWIND_COOP_ROADAS=0: off (the copy keeps its own AS).
     static int roadas_c = -1;
-    uint64_t now = plat_now_ns();
     if (!r->spd_ns) memcpy(r->spd_p, p, 12), r->spd_ns = now;
     else if (now - r->spd_ns > 400000000ull) {
         float dx = p[0] - r->spd_p[0], dz = p[2] - r->spd_p[2];
@@ -423,6 +432,9 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
         walk_actors(c, road_name, road_seen_one, NULL);
         for (int s = 0; s < road_seen.n; s++) {
             uint64_t a = road_seen.s[s].a;
+            uint64_t unit = LD64(a + PROC_UNIT);
+            uint32_t id_local = LD32(a + PROC_ID);
+            if (!road_actor_ready(a, unit, id_local)) continue;
             int k = 0;
             while (k < road_count && roads[k].actor != a) k++;
             if (k < road_count) continue;  // (known: ours, or our copy of the host's)
@@ -527,7 +539,7 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
                 float q[3];
                 bool far = actor_dist(r->actor, me, q) > road_near(r->name) + (road_animal(r->name) ? 15.0f : 40.0f);
                 if (there && !far) continue;
-                if (r->lock && there) continue;  // (our player is talking to it: left alone until done)
+                if (r->lock && (there || in_event)) continue;  // (never remove a conversation's actor on a short network gap)
                 LOG("[coop] road %s %08x: copy removed (%s)\n", r->name, r->id,
                     there ? "far away" : "the host no longer has it");
                 road_release(r, "removed");
@@ -544,7 +556,7 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
                 if (k < road_count) continue;  // (copy exists)
                 bool wait = false;
                 for (int t = 0; t < 32 && !wait; t++) wait = road_retry[t].id == e->hash && now < road_retry[t].ns;
-                if (wait || road_count == ROAD_MAX) continue;
+                if (wait) continue;
                 float p[3], rot[4];
                 double age = 99;
                 uint32_t fl = 0;
@@ -560,6 +572,21 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
                 }
                 float dx = p[0] - me[0], dy = p[1] - me[1], dz = p[2] - me[2];
                 if (dx * dx + dy * dy + dz * dz > road_near(name) * road_near(name)) continue;
+                // A spawner can replace the same route actor during a short unload. Keep the visual copy when the new
+                // id follows the same route segment and its old id has stopped sending positions.
+                for (k = 0; k < road_count; k++) {
+                    struct Road *old = &roads[k];
+                    if (old->native || road_animal(name) || strcmp(old->name, name) ||
+                        coop_net_id_origin(old->id) != coop_net_id_origin(e->hash)) continue;
+                    float old_pos[3], old_rot[4];
+                    double old_age = 99;
+                    if (coop_net_remote_enemy_pos(old->id, old_pos, old_rot, &old_age, NULL, 0) && old_age < ROAD_MAX_AGE) continue;
+                    if (actor_dist(old->actor, p, old_pos) > 16.0f) continue;
+                    LOG("[coop] road %s %08x: route now follows id %08x on the same actor\n", name, old->id, e->hash);
+                    old->id = e->hash;
+                    break;
+                }
+                if (k < road_count || road_count == ROAD_MAX) continue;
                 uint64_t a = spawn_now(c, name, p);
                 if (!a) {
                     road_retry[road_retry_w % 32].id = e->hash, road_retry[road_retry_w++ % 32].ns = now + 5000000000ull;
@@ -637,7 +664,7 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
                 LOG("[coop] road %s %08x: %s\n", r->name, r->id,
                     lock ? "our player is close / in an event: its own AI" : "our player left: follows the host again");
             r->lock = lock;
-            float p[3], rot[4];
+            float p[3], rot[4] = {0};
             double age = 99;
             char as[32] = "";
             bool fresh = coop_net_remote_enemy_pos(r->id, p, rot, &age, as, sizeof as) && age < ROAD_MAX_AGE;
@@ -650,6 +677,16 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
             }
             if (!in_event) road_talk_set(c, r);
             float ql = rot[0] * rot[0] + rot[1] * rot[1] + rot[2] * rot[2] + rot[3] * rot[3];
+            if (!lock && r->following && (!fresh || !(ql > 0.8f && ql < 1.2f))) {
+                if (pub < ROAD_MAX) {
+                    road_pub_actor[pub] = 0;
+                    road_pub_body[pub] = r->body;
+                    memcpy(road_pub_pos[pub], r->shown, 12), memcpy(road_pub_off[pub], r->off, 12);
+                    memcpy(road_pub_rot[pub], r->rot, 16);
+                    road_pub_actor[pub++] = r->actor;
+                }
+                continue;
+            }
             if (lock || !fresh || !(ql > 0.8f && ql < 1.2f)) {
                 if (r->adopted && lock && road_alive(r)) {
                     const float *am = (const float *)(uintptr_t)(r->actor + ACTOR_MTX);

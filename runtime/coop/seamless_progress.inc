@@ -74,8 +74,12 @@ static void sj_catchup_again(int p);
 // a few dozen metres away, or gone for a moment, had to come and open it again. (With unique loot, a shared inventory or
 // each their own story, their own rules.) SAVAGEWIND_COOP_WORLDSHARE=0: near players only, as before.
 #include "seamless_worldflag.h"
+static bool seamless_money_on(void) {
+    return seamless_prog_on() && foundrupees_on() && !enemyloot_on() && !shared_inv_on() && !ownstory_on();
+}
 static bool seamless_world_flag(const char *f) {
     static int on = -1;
+    if (sw_placed_rupee(f)) return seamless_money_on() && sw_flag_object(f) != 0;
     return sw_world_flag(f) && sw_on_c(WORLDSHARE, &on) && seamless_prog_on() && !enemyloot_on() && !shared_inv_on() && !ownstory_on();
 }
 // (SHRINESHARE) The shrines, one orb for each player: finished, open to travel to, and their place on the map, for who is far
@@ -84,6 +88,7 @@ static bool seamless_world_flag(const char *f) {
 static int seamless_shrine_flag(const char *f, int *num) {
     static int on = -1;
     int kind = sw_shrine_flag(f, num);
+    if (sw_training_reward(f)) return 0;
     return kind && sw_on_c(SHRINESHARE, &on) && seamless_prog_on() && !shared_prog_on() && !shared_inv_on() && !ownstory_on() ? kind : 0;
 }
 // (PASSAGES) A wall broken, ice melted, a blue lantern lit: for every player, at any distance, and for who is away.
@@ -100,6 +105,7 @@ static bool seamless_passage_flag(const char *f) {
     return (kind == PASS_KEEP || kind == PASS_LAMP) && seamless_prog_on() && passages_on();
 }
 static bool seamless_story_flag(const char *f) {
+    if (sw_training_reward(f)) return false;
     if (seamless_passage_flag(f)) return true;
     if (seamless_world_flag(f) || seamless_shrine_flag(f, NULL)) return true;
     if (seamless_flag_own(f)) return false;  // (an old journal's entry: each game keeps its own)
@@ -234,7 +240,7 @@ static void seamless_note_local(const char *flag, uint32_t hashid, const EvItem 
     bool world = seamless_world_flag(flag);
     if (hashid && !world) return;
     // (a small key counts only in its shrine; what a challenge gives goes with it; without its item it is not told yet)
-    if (world && (acq.keys > 0 || trial_on() || (n <= 0 && rupees <= 0))) return;
+    if (world && ((acq.keys > 0 && !sw_placed_rupee(flag)) || trial_on() || (n <= 0 && rupees <= 0))) return;
     if (seamless_shrine_flag(flag, NULL)) {
         SjItem orb = {.name = "Obj_DungeonClearSeal", .count = 1};
         char name[32];
@@ -354,6 +360,21 @@ static int sj_pend_add(uint8_t kind, const char *flag, int origin, bool catchup,
     p->origin = p->from.origin = origin, p->catchup = catchup, p->restore = restore, p->at_ns = plat_now_ns();
     *again = true;
     return sj_pend_n++;
+}
+static bool seamless_money_receive(const EvWorld *w, int origin) {
+    int amount = sw_placed_rupee(w->flag);
+    if (!amount) return false;
+    if (!seamless_money_on() || !w->hashid || w->hashid != sw_flag_object(w->flag) || origin < 0 || !sid_trusted(origin)) return true;
+    bool again;
+    int k = sj_pend_add(SJ_KIND_FLAG, w->flag, origin, false, false, 1, &again);
+    if (k >= 0 && again) {
+        struct SjPending *p = &sj_pend[k];
+        p->e.items[0] = (SjItem){.name = FOUND_RUPEE_NAME, .count = amount};
+        p->e.n_items = 1;
+        p->from = (SsFrom){.origin = origin, .ended = true};
+        snprintf(p->who, sizeof p->who, "%s", sid_uid_of(origin));
+    }
+    return true;
 }
 // A copy of entry i with more items than it, from a player we trust (-1: none).
 static int sj_pend_fuller(int i) {
@@ -621,6 +642,7 @@ static bool sj_catchup_midway(void);
 static int gdt_get_bool_at(uint32_t *at, uint32_t crc, const char *name);  // (seamless_deathbag.inc)
 // (WORLDSHARE) A chest or a Korok done elsewhere: our copy of it, when it is loaded here, is done too.
 static void sj_world_applied(Cpu *c, const char *flag, bool restore) {
+    if (sw_placed_rupee(flag)) return;  // (the old actor, if loaded, was removed before setting its flag)
     uint32_t hid = sw_flag_object(flag);
     struct HashHit hit = {hid, 0};
     if (hid) walk_actors(c, share_actor_name, find_hashid, &hit);
@@ -664,7 +686,9 @@ static void sj_shrines_watch(void) {
     }
 }
 static void sj_give_items(Cpu *c, const SjEntry *e, char *list, size_t cap) {  // (an entry's reward into our pouch; list: what, for the log)
+    int rupee = sw_placed_rupee(e->flag);
     for (int k = 0; k < e->n_items; k++) {
+        if (rupee && (k || strcmp(e->items[k].name, FOUND_RUPEE_NAME) || e->items[k].count != rupee)) continue;
         if (sj_item_pooled(e->items[k].name)) continue;
         if (ss_item_single(e->items[k].name) && pouch_count_of(e->items[k].name) > 0) {
             snprintf(list + strlen(list), cap - strlen(list), " %s (ours already)", e->items[k].name);
@@ -771,8 +795,22 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
             }
             if (remove) sj_record_who(SJ_KIND_FLAG, p->e.flag, NULL, 0, p->origin, p->who);
         } else {
+            int rupee = sw_placed_rupee(p->e.flag);
+            if (rupee && (!seamless_money_on() || p->e.n_items != 1 ||
+                          strcmp(p->e.items[0].name, FOUND_RUPEE_NAME) || p->e.items[0].count != rupee)) {
+                LOG("[seamless] world rupee: %s ignored (invalid or disabled journal reward)\n", p->e.flag);
+                p->gone = any_gone = true;
+                continue;
+            }
             int v = gdt_get_bool(p->e.flag);
             if (v == 0) {
+                if (rupee) {
+                    int32_t wallet;
+                    if (!sinv_rupee_now(&wallet)) continue;
+                    struct HashHit hit = {sw_flag_object(p->e.flag), 0};
+                    walk_actors(c, world_rupee_actor, find_hashid, &hit);
+                    if (hit.a && !despawn_now(c, hit.a, ACTOR_DELETE_REASON)) continue;
+                }
                 bool ok = gdt_set_bool(c, p->e.flag, true);
                 char list[SJ_ITEMS * (SJ_ITEM_LEN + 20)] = "";
                 if (ok) {
@@ -1023,7 +1061,7 @@ static void sj_restore_frame(uint64_t now) {
     int missing = 0, items = 0;
     bool own_pouch = !shared_inv_on() && !dbag_returning();
     for (int i = 0; i < sj.n; i++) {
-        if (gdt_get_bool(sj.e[i].flag) != 0 || seamless_flag_own(sj.e[i].flag)) continue;
+        if (gdt_get_bool(sj.e[i].flag) != 0 || seamless_flag_own(sj.e[i].flag) || sw_training_reward(sj.e[i].flag)) continue;
         // (journal order: a step's earlier steps come back first)
         static int keep_c = -1;
         if (own_pouch && !sj.e[i].n_items && sj.e[i].kind == SJ_KIND_FLAG && sw_on_c(CRASHKEEP, &keep_c)) cr_bare_add(&cr_bare, sj.e[i].crc);

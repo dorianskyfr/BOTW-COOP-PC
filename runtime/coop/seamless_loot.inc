@@ -11,9 +11,9 @@
 // scene or another enemy brings).
 // SAVAGEWIND_COOP_LOOTSHARE=0: each player only what they pick up, as before (every player in the room the same).
 #include "seamless_loot.h"
+#include "../coop_pending.h"
 #define COOP_EV_SEAMLESS_LOOT 211
 #define SL_ROOM_NS 5000000000ull
-#define SL_SAY_NS 1500000000ull
 #define SL_SEND_PER_FRAME 6
 #define SL_INST 256
 #define SL_FOES 512
@@ -56,10 +56,41 @@ static struct {
     int file_slot;     // the save's register is still to be read (-1: no)
     bool ask;
     int send_i;        // next record to send (-1: nothing)
-    uint64_t next_ns, team_ns, hands_ns, say_ns, full_ns, clock, last_ns;
-    char say[120];
+    uint64_t next_ns, team_ns, hands_ns, full_ns, clock, last_ns;
 } sls = {.file_slot = -1, .send_i = -1};
 static const char *const sl_arrow[6] = {"NormalArrow", "FireArrow", "IceArrow", "ElectricArrow", "BombArrow_A", "AncientArrow"};
+static pthread_mutex_t sl_hud_lock = PTHREAD_MUTEX_INITIALIZER;
+static CoopPendingGear sl_hud[COOP_PENDING_TYPES];
+
+void coop_pending_gear(CoopPendingGear out[COOP_PENDING_TYPES]) {
+    pthread_mutex_lock(&sl_hud_lock);
+    memcpy(out, sl_hud, sizeof sl_hud);
+    pthread_mutex_unlock(&sl_hud_lock);
+}
+
+static void sl_hud_frame(bool show, uint64_t now) {
+    static uint64_t next;
+    static bool visible;
+    if (show ? now < next : !visible) return;
+    CoopPendingGear out[COOP_PENDING_TYPES] = {0};
+    if (show) for (int i = 0; i < sl.n; i++) {
+        const SlRec *r = &sl.r[i];
+        if (r->state != SL_PENDING || strncmp(r->name, "Weapon_", 7)) continue;
+        int type = !strncmp(r->name, "Weapon_Bow_", 11) ? COOP_PENDING_BOW :
+                   !strncmp(r->name, "Weapon_Shield_", 14) ? COOP_PENDING_SHIELD : COOP_PENDING_WEAPON;
+        CoopPendingGear *g = &out[type];
+        if (!g->count++) {
+            memcpy(g->actor, r->name, sizeof g->actor);
+            g->durability = r->value;
+            g->bonus = r->mod, g->bonus_value = r->modval;
+        }
+    }
+    if (pthread_mutex_trylock(&sl_hud_lock)) return;
+    memcpy(sl_hud, out, sizeof sl_hud);
+    pthread_mutex_unlock(&sl_hud_lock);
+    visible = out[0].count || out[1].count || out[2].count;
+    next = now + 250000000ull;
+}
 
 static bool sl_on(void) {
     static int on = -1;
@@ -270,10 +301,6 @@ static bool sl_give(Cpu *c, const SlRec *r) {
     return st_put(c, &t);
 }
 static void sl_give_frame(Cpu *c, uint64_t now) {
-    if (sls.say[0] && now > sls.say_ns) {
-        inv_say(now, SAY("Butin partagé : %s", "Shared loot: %s"), sls.say);
-        sls.say[0] = 0;
-    }
     if (now < sls.next_ns || sls.file_slot >= 0 || !sj_free() || sp_busy() || spawn_hold()) return;
     uint64_t mgr = LD64(A_POUCH_MGR);
     if (!in_guest(mgr) || !in_guest(mgr + 0x44800)) return;
@@ -284,7 +311,8 @@ static void sl_give_frame(Cpu *c, uint64_t now) {
         if (!sl_give(c, r)) {  // (no room: the next one may fit; all of them again in a while)
             if (now > sls.full_ns) {
                 sls.full_ns = now + 60000000000ull;
-                inv_say(now, SAY("Fais de la place : %s t'attend.", "Make room: %s is waiting for you."), st_label(item));
+                if (strncmp(r->name, "Weapon_", 7))
+                    inv_say(now, SAY("Fais de la place : %s t'attend.", "Make room: %s is waiting for you."), st_label(item));
                 LOG("[seamless] loot: no room for %s (#%d of %u): it waits\n", r->name, r->ord, r->foe);
             }
             sls.next_ns = now + SL_ROOM_NS;
@@ -299,10 +327,7 @@ static void sl_give_frame(Cpu *c, uint64_t now) {
             }
         LOG("[seamless] loot: %s x%d (#%d of %u, durability %d, bonus %x/%u) is in our bag\n", r->name, r->count, r->ord, r->foe, r->value,
             r->mod, r->modval);
-        size_t n = strlen(sls.say);
-        const char *label = st_label(item);
-        if (!strstr(sls.say, label) && n + strlen(label) + 8 < sizeof sls.say) snprintf(sls.say + n, sizeof sls.say - n, "%s%s", n ? ", " : "", label);
-        if (!n) sls.say_ns = now + SL_SAY_NS;
+        if (pickup_toast_on() && getdemo_mode() >= 0) getdemo_push_mode(item, 0);
         sls.next_ns = now + 100000000ull;
         return;
     }
@@ -313,7 +338,8 @@ static void sl_give_frame(Cpu *c, uint64_t now) {
 static bool sl_owe(const char *name, const struct WBonus *b) {
     if (!sl_on() || pouch_count_of(name) < 0) return false;
     SlRec r = {.foe = (uint32_t)(plat_now_ns() / 1000) | 1u, .life = 1, .ord = SL_OURS, .state = SL_PENDING, .count = 1, .who = {sl_tag(sid.uid)}};
-    if (b) r.mod = b->kind, r.modval = (uint32_t)b->value;
+    if (b) r.mod = b->kind, r.modval = (uint32_t)b->value,
+           r.value = b->life > 0 && b->life <= 1000000 ? b->life : 0;
     snprintf(r.name, sizeof r.name, "%s", name);
     if (!sl_ok(&r)) return false;
     while (sl_find(&sl, r.foe, 1, r.name, SL_OURS) >= 0) r.foe += 2;
@@ -515,6 +541,7 @@ static void sl_frame(Cpu *c, uint64_t now) {
     if (any) walk_actors(c, sl_want, sl_seen, NULL);
     sl_things_frame(c, now, hands);
     sl_give_frame(c, now);
+    sl_hud_frame(true, now);
 }
 static void sl_cmd(ControlReply *r) {  // coop loot (dev): the register and what lies about, to the log
     static const char *const st[4] = {"?", "known", "PENDING", "have"};

@@ -204,6 +204,8 @@ static bool story_on(void) {
 // (Demo033: the clear is shared), Demo710 (seen near enemies, unknown).
 static bool story_own(const char *flow) {
     if (onehit_own_scene(flow)) return true;  // (Seamless)
+    // Both events require local actors and a particular state of Link's own tutorial or combat.
+    if (sw_training_scene(flow) || !strcmp(flow, "Demo013_0")) return true;
     static int swordscene_c = -1;  // (Seamless, SWORDSCENE: ../coop_swordscene.h)
     if (sword_own_scene(flow) && sw_on_c(SWORDSCENE, &swordscene_c)) return true;
     // (2026-11-13, now that cutscenes called inside a talk are seen too: an inn's night (Demo007_2, Demo011_0) and a
@@ -265,7 +267,10 @@ static bool monk_share_on(void) {
     return sw_on_c(MONK, &on);
 }
 static bool story_monk(const char *flow, const char *entry) {
-    return !strcmp(flow, "Demo033_0") && !strcmp(entry, "Demo033_0") && monk_share_on();
+    if (strcmp(flow, "Demo033_0") || strcmp(entry, "Demo033_0") || !monk_share_on()) return false;
+    char area[96];
+    local_area(area, sizeof area);
+    return strcmp(area, "CDungeon/Dungeon099") != 0;  // (each player's own training must open the gate first)
 }
 static bool monk_shield_name(const char *n) { return !strncmp(n, "DgnObj_GoalShield", 17); }
 static void monk_shield_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {

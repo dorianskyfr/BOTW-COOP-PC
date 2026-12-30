@@ -58,7 +58,7 @@ Pour [signaler un problème](https://github.com/dorianskyfr/BOTW-COOP-PC/issues)
 <details>
 <summary><strong>Compiler et tester sous Windows</strong></summary>
 
-Cette branche cible **Savage Wind 0.7.2-beta.1** et le **protocole 250**. Les versions d’origine de Savage Wind Co-op ne peuvent pas rejoindre ces parties.
+Cette branche cible **Savage Wind 0.7.2-beta.1**. La candidate locale **1.0.0-rc.4.2**, au **protocole 251**, exige la même version chez tous les joueurs. Le téléchargement indiqué ci-dessus reste celui de la dernière version publique.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Co-op\build_coop.ps1 -Setup

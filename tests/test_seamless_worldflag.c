@@ -9,6 +9,15 @@ int main(void) {
     CHECK(!sw_world_flag("AocField_TBox_Field_Iron_7") && !sw_world_flag("MainField_Weapon_Sword_004_4140478773"));
     CHECK(!sw_world_flag("MainField_Enemy_Bokoblin_1") && !sw_world_flag("Clear_Dungeon038"));
     CHECK(!sw_flag_object("Clear_Dungeon") && !sw_flag_object("MainField_TBox_") && !sw_flag_object("X_99999999999"));
+    CHECK(sw_placed_rupee("MainField_PutRupee_2") == 1 && sw_placed_rupee("CDungeon_PutRupee_Blue_50") == 5);
+    CHECK(sw_placed_rupee("MainField_PutRupee_Red_4") == 20 && sw_placed_rupee("CDungeon_PutRupee_Purple_33") == 50);
+    CHECK(sw_placed_rupee("MainField_PutRupee_Silver_5") == 100 && sw_placed_rupee("CDungeon_PutRupee_Gold_6") == 300);
+    CHECK(!sw_placed_rupee("MainField_PutRupee_Red_123x") && !sw_placed_rupee("MainField_PutRupee_Red_"));
+    CHECK(!sw_placed_rupee("IsGet_PutRupee_Red") && !sw_placed_rupee("MainField_PutRupee_Fake_8"));
+    CHECK(sw_training_reward("Clear_Dungeon099") && sw_training_reward("CompleteTreasure_Dungeon099"));
+    CHECK(!sw_training_reward("Open_Dungeon099") && !sw_training_reward("Clear_Dungeon033"));
+    CHECK(sw_training_scene("Demo719_0") && !sw_training_scene("Demo026_0"));
+    CHECK(sw_training_actor("Enemy_Guardian_Mini_Practice") && !sw_training_actor("Enemy_Guardian_Mini_Middle"));
     char n[64];
     uint32_t k;
     int32_t v;

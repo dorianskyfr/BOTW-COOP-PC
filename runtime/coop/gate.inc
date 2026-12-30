@@ -1,5 +1,6 @@
 // Part of runtime/coop.c: tower proximity gate, shrine entrance and shared departure.
 // SAVAGEWIND_COOP_GATE=0 turns off the gate features.
+#include "seamless_worldflag.h"
 #define GATE_RADIUS 20.0f
 #define GATE_MAX 8
 #define EV_GATE_RIDE 3
@@ -39,6 +40,9 @@ struct WBonus;
 static void seamless_note_peer_item(const char *name, int32_t count, int origin);
 static void seamless_note_peer_bonus(const char *name, int32_t count, int origin, const struct WBonus *b);
 static bool seamless_live_hold(const EvWorld *w, int origin);
+static bool seamless_money_on(void);
+static bool seamless_money_receive(const EvWorld *w, int origin);
+static bool sinv_rupee_now(int32_t *out);
 static bool sl_owe(const char *name, const struct WBonus *b);  // (seamless_loot.inc)
 static bool seamless_live_item(const EvItem *it, int origin);
 static bool seamless_flag_private(const char *actor);  // (seamless_rewards.inc: each player's own heart container)
@@ -74,9 +78,10 @@ static bool korok_on(void) {
     return on;
 }
 static bool korok_actor_name(const char *n) { return !strncmp(n, "Npc_HiddenKorok", 15) && korok_on(); }
+static bool world_rupee_actor(const char *n) { return n[0] == 'P' && sw_rupee_actor(n, strlen(n)) != 0; }
 static bool world_actor_name(const char *n) {
     return share_actor_name(n) || gate_actor_name(n) || gate_tower_name(n) || beast_terminal_name(n) ||
-           korok_actor_name(n);
+           korok_actor_name(n) || (world_rupee_actor(n) && seamless_money_on());
 }
 struct NamedCtx { const char *prefix; uint64_t now; float me[3]; };
 static void korok_seen(Cpu *c, uint64_t a, const char *name, uint32_t hid, const char *flag, const float p[3]);
@@ -304,8 +309,27 @@ static bool acq_allows_item(const char *flag, const char *item) {
 }
 
 static void world_flag_open_acq(const char *flag, uint32_t hashid, uint64_t now, const float *me) {
+    if (sw_training_reward(flag)) return;  // (the shrine teaches each player the techniques locally)
     char area[96];
     uint32_t here = local_area(area, sizeof area);
+    int rupee = seamless_money_on() ? sw_placed_rupee(flag) : 0;
+    if (rupee && hashid && hashid == sw_flag_object(flag)) {
+        // This pickup has its own persistent game flag and a fixed denomination. Never infer it from a sale.
+        int32_t wallet;
+        if (sinv_rupee_now(&wallet)) {
+            if (rupee_prev >= 0 && wallet > rupee_prev) rupee_prev += wallet - rupee_prev < rupee ? wallet - rupee_prev : rupee;
+            if (rupee_buf_ns && wallet > rupee_buf_base) rupee_buf_base += wallet - rupee_buf_base < rupee ? wallet - rupee_buf_base : rupee;
+        }
+        EvWorld w = {.hashid = hashid, .area = here};
+        memcpy(w.pos, me, sizeof w.pos);
+        snprintf(w.flag, sizeof w.flag, "%s", flag);
+        session_flag_record(flag, hashid, here);
+        session_flag_money(flag);
+        seamless_note_local(flag, hashid, NULL, 0, rupee);
+        bool sent = coop_net_send_event(EV_WORLD, &w, sizeof w);
+        LOG("[seamless] world rupee: %s x%d %s\n", flag, rupee, sent ? "sent" : "kept in the journal");
+        return;
+    }
     if ((!hashid && flag_alone(flag)) ||
         (acq.open && !attempt_result(flag) && acq.opened_ns == now &&
          world_flag_priority(flag, hashid) < world_flag_priority(acq.w.flag, acq.w.hashid))) {
@@ -409,7 +433,6 @@ static void gate_pending_frame(Cpu *c, uint64_t now);
 struct HashHit { uint32_t hid; uint64_t a; };
 static void give_shared_item(Cpu *c, const char *name, int count);
 static void give_shared_item_bonus(Cpu *c, const char *name, int count, const struct WBonus *b, int bn);
-static bool sinv_rupee_now(int32_t *out);                       // (sharedinv.inc: our wallet)
 static bool sinv_rupee_set(Cpu *c, int32_t target, int32_t *after);
 static bool shared_rupees_on(void);
 // (FOUNDRUPEES, GitHub #131) a chest's rupee / a quest's pay shared like a chest's item. SAVAGEWIND_COOP_FOUNDRUPEES=0: off.
@@ -1016,8 +1039,10 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
         if (w.pos[0] == SP_DONE_POS) { peer_world_taken = false; sp_done_rx(&w); return; }  // (Seamless, ONEPOUCH)
         if (!sp_replaying) seamless_live_hold(NULL, seamless_ev_origin);  // (Seamless: the items to come are this flag's)
         if (ownstory_on() && ownstory_theirs(w.flag)) { peer_world_taken = false; return; }  // (Seamless: free co-op)
+        if (sw_training_reward(w.flag)) { peer_world_taken = false; return; }
         if (!w.hashid && seamless_flag_own(w.flag)) { peer_world_taken = false; return; }  // (Seamless: an older version's)
         if (seamless_placed_own(w.flag)) { peer_world_taken = false; return; }  // (Seamless: theirs, not ours)
+        if (seamless_money_receive(&w, seamless_ev_origin)) { peer_world_taken = false; return; }
         // (BEASTCATCHUP, beast.inc) the partner's boss fight is on: never set raw here, our own start is played
         if (beast_appear_from_partner(c, w.flag, w.area, w.hashid)) { peer_world_taken = false; return; }
         // (FARTRAVEL, sharedinv.inc) a travel point the partner unlocked, with Shared progression: ours too, anywhere
@@ -1080,14 +1105,18 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             for (int k = 0; k < enemy_count && !replay; k++) {
                 struct Enemy *pk = &enemies[k];
                 uint64_t pnow = plat_now_ns();
-                if (pk->hash == w.hashid && pk->actor && enemy_alive(pk) && pk->last > 0 && pk->base > 1 &&
-                    enemy_body(pk->actor) && !pk->erag_wait_ns && pk->peer_hit_ns && pnow - pk->peer_hit_ns < 5000000000ull &&
-                    !strstr(pk->name, "Stal") && sw_on_c(PEERKILL, &peerkill_c)) {
-                    pk->peer_dead_ns = pnow;
-                    LOG("[coop] enemy flag %s from the partner: died there right after their hit, alive here (life %d, "
-                        "%s): dies here too (PEERKILL)\n", w.flag, pk->last, pk->mine ? "we run it" : "we follow it");
-                    return;
-                }
+                if (pk->hash != w.hashid || !pk->actor || !enemy_alive(pk) || pk->last <= 0 || pk->base <= 1 ||
+                    !enemy_body(pk->actor) || pk->erag_wait_ns || strstr(pk->name, "Stal") || !sw_on_c(PEERKILL, &peerkill_c)) continue;
+                bool hit = pk->peer_hit_ns && pnow - pk->peer_hit_ns < 5000000000ull;
+                char flag[96];
+                snprintf(flag, sizeof flag, "MainField_%s_%u", enemy_map_name(pk), pk->hash);
+                bool placed = sk_on() && !pk->spawned && !ownstory_on() && !enemyloot_on() && !shared_inv_on() &&
+                              !strcmp(flag, w.flag);
+                if (!hit && !placed) continue;
+                if (!pk->peer_dead_ns) pk->peer_dead_ns = pnow;
+                LOG("[coop] enemy flag %s from the partner: confirms this death, alive here (life %d, %s): dies here too (PEERKILL)\n",
+                    w.flag, pk->last, pk->mine ? "we run it" : "we follow it");
+                return;
             }
             for (int k = 0; k < enemy_count && !replay; k++)
                 if (enemies[k].hash == w.hashid && enemies[k].actor && enemies[k].last > 1) {

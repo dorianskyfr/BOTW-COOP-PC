@@ -56,9 +56,11 @@ static struct {
     uint64_t sent_ns;
     struct { float speed, pos[3]; uint32_t area; uint64_t ns; } from[COOP_MAX_PLAYERS];
 } bt = {-1, false, 1, 1};
+static bool bt_enabled;
 static bool bullet_on(void) {
     static int on = -1;
-    return sw_on_c(BULLETTIME, &on);
+    // Classic Seamless leaves the game's perfect dodge, parry and bow effects local.
+    return sw_on_c(BULLETTIME, &on) && (ownstory_on() || enemyloot_on() || shared_inv_on() || shared_rupees_on());
 }
 static int bt_slot_index(void) {
     static int s = -2;
@@ -109,10 +111,18 @@ static void bt_write(uint64_t v, float speed, bool hold) {
         memcpy((void *)(uintptr_t)(p + 8), &one, 4);  // (the game eases the value back to 1 and clears active)
     }
 }
-static void bullet_frame(Cpu *c) {
-    (void)c;
+static void bullet_stop(void) {
+    if (!bt_enabled) return;
+    if (bt.applying && in_guest(g_vfr_obj)) bt_write(g_vfr_obj, 1, false);
+    bt.applying = false, bt.applied = 1, bt.sent = 1, bt.sent_ns = 0;
+    memset(bt.from, 0, sizeof bt.from);
+    bt_enabled = false;
+}
+static void bullet_frame(void) {
     uint64_t v = g_vfr_obj;
-    if (!bullet_on() || !in_guest(v)) return;
+    if (!in_guest(v)) return;
+    if (!bullet_on()) { bullet_stop(); return; }
+    bt_enabled = true;
     uint64_t now = plat_now_ns();
     bool inw = local_in_world();
     float me[3] = {0};

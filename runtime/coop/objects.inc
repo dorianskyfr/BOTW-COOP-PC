@@ -44,7 +44,13 @@ static uint64_t actor_rb(uint64_t actor) {
     return f.rb;
 }
 static uint64_t rb_mem;  // guest scratch: a Matrix34f and a Vec3 (reset on reboot)
+// A wrapper can still point back to its body after the motion accessor was detached.
+static uint64_t rb_motion(uint64_t rb) {
+    uint64_t motion = in_guest(rb) ? LD64(rb + 0xb8) : 0;
+    return in_guest(motion) && in_guest(LD64(motion)) ? motion : 0;
+}
 static void rb_set_transform(Cpu *c, uint64_t rb, const float m[12]) {
+    if (!rb_motion(rb)) return;
     if (!rb_mem) rb_mem = (uint64_t)(uintptr_t)hle_alloc(0x80);
     if (!rb_mem) return;
     memcpy((void *)(uintptr_t)rb_mem, m, 48);
@@ -54,6 +60,7 @@ static void rb_set_transform(Cpu *c, uint64_t rb, const float m[12]) {
     *c = saved;
 }
 static void rb_set_linvel(Cpu *c, uint64_t rb, const float v[3]) {
+    if (!rb_motion(rb)) return;
     if (!rb_mem) rb_mem = (uint64_t)(uintptr_t)hle_alloc(0x80);
     if (!rb_mem) return;
     memcpy((void *)(uintptr_t)(rb_mem + 0x40), v, 12);
@@ -67,7 +74,7 @@ static void rb_set_linvel(Cpu *c, uint64_t rb, const float v[3]) {
 #define A_RB_GET_ANGVEL_D 0x70012d4cc8ull  // void f(rb, float out[3])
 #define A_RB_SET_ANGVEL_D 0x70012d32a8ull  // f(rb, const float v[3])
 static bool rb_get_angvel(Cpu *c, uint64_t rb, float out[3]) {
-    if (!in_guest(rb)) return false;
+    if (!rb_motion(rb)) return false;
     if (!rb_mem) rb_mem = (uint64_t)(uintptr_t)hle_alloc(0x80);
     if (!rb_mem) return false;
     memset((void *)(uintptr_t)(rb_mem + 0x70), 0, 12);
@@ -81,7 +88,7 @@ static bool rb_get_angvel(Cpu *c, uint64_t rb, float out[3]) {
     return true;
 }
 static void rb_set_angvel(Cpu *c, uint64_t rb, const float v[3]) {
-    if (!in_guest(rb)) return;
+    if (!rb_motion(rb)) return;
     if (!rb_mem) rb_mem = (uint64_t)(uintptr_t)hle_alloc(0x80);
     if (!rb_mem) return;
     memcpy((void *)(uintptr_t)(rb_mem + 0x70), v, 12);
@@ -93,7 +100,7 @@ static void rb_set_angvel(Cpu *c, uint64_t rb, const float v[3]) {
 // (2026-11-28, THROWFIX) Read the body's real linear velocity through MotionAccessor vtable +0x58 (verified in
 // FUN_71012d4c7c, the twin of A_RB_GET_ANGVEL 0x70012d4cc8).
 static bool rb_get_linvel(Cpu *c, uint64_t rb, float out[3]) {
-    uint64_t ma = in_guest(rb) ? LD64(rb + 0xb8) : 0;
+    uint64_t ma = rb_motion(rb);
     uint64_t vt = in_guest(ma) ? LD64(ma) : 0;
     uint64_t fn = in_guest(vt) ? LD64(vt + 0x58) : 0;
     if (!in_guest(fn)) return false;
@@ -192,6 +199,7 @@ static struct Obj {
     uint8_t claim_frames;   // consecutive looks a claim condition held (hinged objects need OBJ_HINGE_FRAMES)
     uint64_t post_release_until_ns;  // (2026-11-30, SHRINE_CALM) after free_until_ns ends: releaser stays owner while rolling
     uint64_t ice_until_ns;  // (2026-12-01, ICECHEST) a chest at a Cryonis block: no passive claims / gentle following until then
+    uint64_t chest_motion_ns; // diagnostic rate limit for fast vertical motion
     bool ridden;            // (Seamless, RIDEFOLLOW) our Link stands on it, and it is theirs
     int8_t ice_side;        // (ICECHEST) 1: our own real block is at it (our rune lifts it), 2: only a copy of the partner's block
 } objs[OBJ_MAX];
@@ -2155,8 +2163,15 @@ static void objects_frame(Cpu *c) {
         else
             memset(o->vel, 0, sizeof o->vel);
         static const float zero[3] = {0, 0, 0};
+        bool chest = !strncmp(o->name, "TBox_", 5);
+        if (chest && fabsf(o->vel[1]) > ICECHEST_VEL_MAX && now >= o->chest_motion_ns) {
+            o->chest_motion_ns = now + 2000000000ull;
+            LOG("[coop] chest motion: %s %u vertical %.1f m/s (owner %d, claim %u, ice %d, float %d, runes %d)\n",
+                o->name, o->hash, o->vel[1], o->owner, o->gen, now < o->ice_until_ns ? o->ice_side : 0,
+                (int)o->river_held, (mag_holding || magnet_there || mag_there) | ((frozen || o->frozen_there) << 1));
+        }
         if (dist3(o->vel, zero) > OBJ_VEL_MAX) memset(o->vel, 0, sizeof o->vel);
-        if (icechest_on() && !strncmp(o->name, "TBox_", 5)) {  // (ICECHEST) a chest's velocity is never sent as a fling
+        if (chest && icechest_on()) {  // (ICECHEST) a chest's velocity is never sent as a fling
             float sp = dist3(o->vel, zero);
             if (sp > ICECHEST_VEL_MAX) for (int k = 0; k < 3; k++) o->vel[k] *= ICECHEST_VEL_MAX / sp;
         }

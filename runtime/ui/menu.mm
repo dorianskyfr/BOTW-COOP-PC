@@ -53,6 +53,7 @@ extern "C" {
 #include "../motion.h"
 #include "../settings.h"
 #include "../coop_net.h"  // (coop-looks: CoopNameTag)
+#include "../coop_pending.h"
 #include "../coop_voice.h"
 #include "coop_menu.h"
 bool rtr_supported(void);  // (nvn/vulkan/raytrace.h)
@@ -384,6 +385,8 @@ bool menu_handle_event(const SDL_Event *e) {
         if (e->key.scancode == SDL_SCANCODE_RETURN || e->key.scancode == SDL_SCANCODE_KP_ENTER) { g_kbd = 2; return true; }
         if (e->key.scancode == SDL_SCANCODE_ESCAPE) { g_kbd = 3; return true; }
     }
+    if ((e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e->type == SDL_EVENT_GAMEPAD_BUTTON_UP) &&
+        (input_pad_id_sensor_only(e->gbutton.which) || input_pad_id_duplicate(e->gbutton.which))) return true;
     if (g_kbd.load() == 1 && e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e->gbutton.button == SDL_GAMEPAD_BUTTON_START) {
         g_kbd = 2;
         return true;
@@ -489,8 +492,6 @@ bool menu_handle_event(const SDL_Event *e) {
         { QEvent q = {}; q.kind = QEvent::TEXT; strlcpy(q.text, e->text.text, sizeof q.text); push(q); }
         return true;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP: {
-        // (a controller behind Steam Input gives its sensors only: Steam's virtual pad has its buttons, #1406)
-        if (input_pad_id_sensor_only(e->gbutton.which)) return true;
         bool down = e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
         if (e->gbutton.button == SDL_GAMEPAD_BUTTON_BACK) back_down = down;
         if (e->gbutton.button == SDL_GAMEPAD_BUTTON_START) start_down = down;
@@ -518,7 +519,7 @@ bool menu_handle_event(const SDL_Event *e) {
         return true;
     }
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
-        if (input_pad_id_sensor_only(e->gaxis.which)) return true;  // (its sticks too: Steam's pad has them)
+        if (input_pad_id_sensor_only(e->gaxis.which) || input_pad_id_duplicate(e->gaxis.which)) return true;
         if (!capturing()) return false;
         float v = e->gaxis.value / 32767.0f;
         QEvent q = {};
@@ -2910,6 +2911,46 @@ static void coop_heart(ImDrawList *dl, float cx, float cy, float r, ImU32 col) {
     dl->AddTriangleFilled(ImVec2(cx - r * 1.03f, cy - r * 0.05f), ImVec2(cx + r * 1.03f, cy - r * 0.05f),
                           ImVec2(cx, cy + r * 0.95f), col);
 }
+static void coop_pending_draw(ImGuiIO &io, float scale) {
+    if (!g_font || !coop_net_on() || framepace_loading_ui() || framepace_title_ui()) return;
+    CoopPendingGear gear[COOP_PENDING_TYPES];
+    coop_pending_gear(gear);
+    static int index[COOP_PENDING_TYPES] = {-1, -1, -1};
+    static char actor[COOP_PENDING_TYPES][40];
+    const float s = fmaxf(scale, 0.5f);
+    const float size = 28.0f * s;
+    ImDrawList *draw = ImGui::GetBackgroundDrawList();
+    float x = 24.0f * s, y = io.DisplaySize.y * 0.21f;
+    for (int i = 0; i < COOP_PENDING_TYPES; i++) {
+        const CoopPendingGear &g = gear[i];
+        if (!g.count) continue;
+        if (strcmp(actor[i], g.actor)) {
+            memcpy(actor[i], g.actor, sizeof actor[i]);
+            index[i] = -1;
+            for (int j = 0, n = items_count(); j < n; j++) {
+                if (!strcmp(items_at(j)->actor, g.actor)) { index[i] = j; break; }
+            }
+        }
+        const ItemIcon *icon = index[i] >= 0 ? item_icon(index[i], true) : nullptr;
+        const GameItem *it = items_by_actor(g.actor);
+        ImVec2 min(x, y), max(x + size * 2.0f, y + size);
+        draw->AddRectFilled(min, max, IM_COL32(10, 12, 16, 158), 4.0f * s);
+        if (icon && icon->tex)
+            draw->AddImage((ImTextureID)icon->tex, ImVec2(x + 2.0f * s, y + 2.0f * s), ImVec2(x + size, y + size - 2.0f * s));
+        char count[16];
+        snprintf(count, sizeof count, "×%d", g.count);
+        draw->AddText(g_font, 14.0f * s, ImVec2(x + size + 2.0f * s, y + 6.0f * s), IM_COL32_WHITE, count);
+        if (it && ImGui::IsMouseHoveringRect(min, max, false)) {
+            ImGui::BeginTooltip();
+            ImGui::TextUnformatted(it->name);
+            ImGui::Text("%s %d", tr(i == COOP_PENDING_SHIELD ? "Guard" : "Attack power"), i == COOP_PENDING_SHIELD ? it->guard : it->attack);
+            if (g.durability > 0) ImGui::Text("%s %g", tr("Durability"), g.durability / 100.0);
+            if (g.bonus) ImGui::Text("%s 0x%08x (%u)", tr("Effect"), g.bonus, g.bonus_value);
+            ImGui::EndTooltip();
+        }
+        x += size * 2.0f + 4.0f * s;
+    }
+}
 static void coop_party_draw(ImGuiIO &io, float scale) {
     CoopPartyRow rows[COOP_MAX_PLAYERS];
     int n = coop_party_rows(rows, COOP_MAX_PLAYERS);
@@ -4523,7 +4564,9 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
         bg->AddText(g_font, fs, ImVec2((io.DisplaySize.x - ts.x) * .5f, io.DisplaySize.y * .5f - ts.y * .5f),
                     IM_COL32(235, 235, 235, (int)(235 * tpa)), t);
     }
-    if (!open && !kbd && !sizes && !con) coop_party_draw(io, scale), coop_pings_draw(io, scale), coop_tags_draw(io, scale);  // (first: under the other overlays)
+    if (!open && !kbd && !sizes && !con) {
+        coop_party_draw(io, scale), coop_pending_draw(io, scale), coop_pings_draw(io, scale), coop_tags_draw(io, scale);
+    }
     if (!open && !kbd && !sizes && !con) {
         coop_arrows_draw(io);  // (the other players on the map)
         if (const char *notice = coop_menu_dish_notice(true)) {

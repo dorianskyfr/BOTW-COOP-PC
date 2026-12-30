@@ -16,6 +16,10 @@ int main(void) {
     SAYS("[coop] objects: Barrel_A 123456 is the other player's now (claim 3, player 0)\n", "authority", "\"obj\":\"123456\",\"name\":\"Barrel_A\",\"to\":0,\"why\":\"theirs\"");
     SAYS("[coop] enemy Enemy_Bokoblin_Junior 42 died here\n", "object", "\"op\":\"destroy\",\"obj\":\"42\",\"name\":\"Enemy_Bokoblin_Junior\",\"why\":\"killed here\"");
     SAYS("[coop] share from the other player: got rupees x20\n", "reward", "\"op\":\"give\",\"src\":\"share\",\"item\":\"rupees\",\"count\":20");
+    SAYS("[coop] save icon: native hidden (state 12, worker 0)\n", "save", "\"op\":\"indicator\",\"state\":12,\"worker\":0,\"display\":\"hidden\"");
+    SAYS("[coop] ping: player 2's ping 24 removed (deleted from the map: sent)\n", "marker", "\"p\":2,\"id\":24,\"op\":\"removed\",\"reason\":\"deleted from the map: sent\"");
+    SAYS("[coop] chest motion: TBox_Field_Wood 123 vertical 13.2 m/s (owner 2, claim 4, ice 1, float 0, runes 3)\n", "physfix",
+         "\"name\":\"TBox_Field_Wood\",\"obj\":\"123\",\"vy\":13.2,\"owner\":2,\"claim\":4,\"ice\":1,\"float\":0,\"runes\":3");
     SAYS("[seamless] deathbag: Item_Cook_A_01 x1 got since the save: back\n", "item", "\"op\":\"add\",\"item\":\"Item_Cook_A_01\",\"count\":1,\"src\":\"restore\"");
     SAYS("[seamless] passage: Wall_Flag_1 destroyed by player 2\n", "progress", "\"flag\":\"Wall_Flag_1\",\"p\":2");
     SAYS("[seamless] passage: Wall_Flag_1 destroyed here: told\n", "progress", "\"flag\":\"Wall_Flag_1\",\"p\":1");

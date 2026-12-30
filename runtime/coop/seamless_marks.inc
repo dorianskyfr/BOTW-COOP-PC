@@ -42,7 +42,13 @@ static bool sm_event(Cpu *c, const CoopMapMark *e) {
             ok ? "placed" : "not placed yet", ok && m->here != m->no ? " in another colour (ours is in use)" : "");
         return true;
     }
-    if (!m || !m->alive) return true;
+    if (!m) {
+        // A deletion can precede an older replay of the marker, including on a fresh join.
+        m = sm_put(&sm_list, e->no, e->pos, 0);
+        m->alive = false, m->ours = false, m->changed_ns = then;
+        return true;
+    }
+    if (!m->alive) { m->changed_ns = then; return true; }
     m->alive = false, m->changed_ns = then;
     for (int i = mm_known_n - 1; i >= 0; i--)
         if (mm_known[i].no == m->here && mm_near(mm_known[i].pos, m->pos)) mm_known_del(i);
@@ -71,6 +77,7 @@ static void sm_primed(Cpu *c) {
     int gone = 0, back = 0;
     for (int i = 0; i < sm_list.n; i++) {
         SmMark *m = &sm_list.m[i];
+        if (!m->alive && !m->here) continue;  // (a deletion heard before we ever placed it)
         int at = -1;
         for (int k = 0; k < mm_known_n && at < 0; k++)
             if (mm_known[k].no == (m->here ? m->here : m->no) && mm_near(mm_known[k].pos, m->pos)) at = k;
