@@ -1488,7 +1488,9 @@ static void objects_frame(Cpu *c) {
     struct ObjNear nr;  // (59: every world player near us; two players: the partner)
     obj_in_beast = beastobj_on() && !strncmp(area, "MainFieldDungeon/Remains", 24);
     obj_near_players(&nr, here, obj_in_beast || !strncmp(area, "CDungeon", 8), overworld, me);
-    bool together = nr.n > 0 && local_in_world();
+    // (Seamless: the training shrine is each player's own, its Guardian's lift too. Shared, it went up in both games when one
+    // player began: the other's Guardian, not up yet, fell under the floor, and that player could not train any more)
+    bool together = nr.n > 0 && local_in_world() && strcmp(area, "CDungeon/Dungeon099");
     if (here != obj_area || !local_in_world()) {  // (a load: the actors are gone)
         if (obj_n) LOG("[coop] objects: %d forgotten (area change or load)\n", obj_n);
         obj_n = 0, obj_area = here, brk_n = 0, fbw_n = 0, sock_n = 0, fb_together = false;

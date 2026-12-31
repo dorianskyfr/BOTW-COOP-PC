@@ -1046,6 +1046,7 @@ static void waterpuz_frame(Cpu *c) {
         obj_near_players(&nr, here, true, false, me);
         together = nr.n > 0;
     }
+    if (!strcmp(area, "CDungeon/Dungeon099")) together = false;  // (Seamless: each player's own training, objects.inc)
     if (!together && !wp_probe && !wp_dev.list_req && !wp_dev.spin_req && !wp_dev.trig_req && !wp_dev.level_req)
         return;
     static uint64_t scan_ns;

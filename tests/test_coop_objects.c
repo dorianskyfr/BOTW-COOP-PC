@@ -311,6 +311,12 @@ static bool looks_world_ray(Cpu *c, const float from[3], const float to[3], floa
     (void)c, (void)from, (void)to, (void)hit_pos;
     return false;
 }
+// (balloons, coop_balloon.h: no Octorok here)
+static struct Enemy { char name[40]; uint64_t actor; } enemies[1];
+static int enemy_count;
+static bool enemy_alive(const struct Enemy *e) { return e->actor != 0; }
+#define ENEMY_LIFE 0x848
+static uint64_t enemy_body(uint64_t actor) { (void)actor; return 0; }
 #include "coop/objects.inc"
 // (Seamless: what the fork calls from here, out of these tests)
 static bool stasis_lock_now(Cpu *c, uint32_t hash, uint64_t actor) { (void)c, (void)hash, (void)actor; return false; }
@@ -757,6 +763,27 @@ static void test_creeping_barrel_claimed_from_afar(const char *area) {
     printf("PASS: test_creeping_barrel_claimed_from_afar (%s)\n", area);
 }
 
+// The training shrine's lift goes up in the game of the player who trains; ours stays (its Guardian would fall).
+static void test_training_lift_is_each_players_own(void) {
+    Cpu c;
+    for (int k = 0; k < 2; k++) {
+        memset(&c, 0, sizeof c);
+        float me[3] = {5, 0, 0}, partner[3] = {0, 0, 0}, p[3] = {0, 5, 0}, up[3] = {0, 11, 0};
+        reset_env(k ? "CDungeon/Dungeon099" : "CDungeon/Dungeon005", false, me, partner);
+        make_actor("DgnObj_EnemyLift_A_01", 1302697213u, p, true, 0, false, 0);
+        fake_have_ro = true;
+        memset(&fake_ro, 0, sizeof fake_ro);
+        fake_ro.hash = 1302697213u; fake_ro.gen = 1; fake_ro.flags = COOP_OBJ_OWNED; fake_ro.pid = 0;
+        memcpy(fake_ro.pos, up, 12); fake_ro.rot[3] = 1.0f; fake_ro.vel[1] = 1.0f;
+        fake_ro_age = 0.05;
+        for (int i = 0; i < 5; i++) tick(&c, 100000000ull);
+        bool theirs = false;
+        for (int i = 0; i < obj_n; i++) theirs |= objs[i].owner == 2;
+        assert(theirs == !k);
+    }
+    puts("PASS: test_training_lift_is_each_players_own");
+}
+
 static void test_farbrk_apart_lod_defer_and_natural_delete(void) {
     Cpu c;
     memset(&c, 0, sizeof c);
@@ -1048,9 +1075,12 @@ static void test_detached_motion_accessor(void) {
 int main(void) {
     bool wait = false;
     assert(!sw_local_press(0, -1.4f, true, 0, &wait) && wait);
-    assert(!sw_local_press(0, -1.4f, false, 60000000000ull, &wait));
+    assert(!sw_local_press(0, -1.4f, false, 3000000000ull, &wait) && wait);
     assert(!sw_local_press(0, 0, false, 60000000000ull, &wait) && !wait);
     assert(sw_local_press(0, -0.2f, false, 60000000000ull, &wait));
+    // held for them, let go, and still down long after: it stays by itself, told (also to who comes back)
+    assert(!sw_local_press(0, -1.4f, true, 60000000000ull, &wait) && wait);
+    assert(sw_local_press(0, -1.4f, false, 9000000000ull, &wait) && !wait);
     test_detached_motion_accessor();
     test_stasis_gear_let_go_is_said();
     test_brk_unload_vs_real_break();
@@ -1060,6 +1090,7 @@ int main(void) {
     test_shrine_stoneball_host_fast_settle_guest_calm();
     test_shrine_hazard_stale_pit_pose_rejected();
     test_socket_drop_and_recent_motion_no_pingpong();
+    test_training_lift_is_each_players_own();
     test_creeping_barrel_claimed_from_afar("CDungeon/Dungeon005");
     test_moving_socket_seating_dungeon061();
     test_hostauth_floating_chest_no_pingpong_and_guest_can_interact();

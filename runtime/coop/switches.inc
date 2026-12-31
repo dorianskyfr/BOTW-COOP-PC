@@ -455,14 +455,14 @@ static void switches_frame(Cpu *c) {
         bool theirs = false;
         for (int k = 0; k < SW_MAX; k++)
             theirs |= sw_remote[k].hash == s->hash && sw_remote[k].until > now;
-        bool hold = (together && theirs) || now < s->dev_until;
+        bool hold = together && theirs, dev = now < s->dev_until;  // (dev: as a press of our own)
         if (hold != s->holding) {
             LOG("[coop] switch %s %u: %s (plate %.2f, rest %.2f)\n", s->name, s->hash,
                 hold ? "held down for the other player" : "let go", y, s->rest_y);
             if (!hold) s->released_ns = now;
             s->holding = hold;
         }
-        if (hold) {
+        if (hold || dev) {
             if (LD32(s->rb + 0x68) & 0x80000) {  // (fixed: a velocity would be ignored)
                 Cpu saved = *c;
                 c->x[0] = s->rb; c->x[1] = 0; c->x[2] = 0;
@@ -480,7 +480,7 @@ static void switches_frame(Cpu *c) {
         else if (!pressed && s->pressed_sent && !hold) sw_send(s, false, here, now);
     }
 }
-// `coop switch` (dev): the floor switches known here, to the log; `coop switch hold <hash> <s>`: hold one down.
+// `coop switch` (dev): the floor switches known here, to the log; `coop switch hold <hash> <s>`: press one here.
 static struct { volatile int pending; uint32_t hash; float secs; } switch_dev;
 static void switch_dev_frame(void) {
     swhit_dev_frame();
