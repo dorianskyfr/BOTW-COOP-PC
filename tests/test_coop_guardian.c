@@ -162,6 +162,8 @@ static uint64_t spawn_mtx_now(Cpu *c, const char *name, const float mtx[12]) {
     return a;
 }
 
+static int guard_shots;  // (seamless_guardlegs.inc: the legs protected from a shot shown here)
+static void guardlegs_shot(uint32_t hash) { assert(hash); guard_shots++; }
 #include "../runtime/coop/beams.inc"
 
 // ---- Synthetic process ring helpers
@@ -238,6 +240,7 @@ static void reset_world(void) {
     fx_kills = 0;
     sent_ev_count = 0;
     spawned_shots = 0;
+    guard_shots = 0;
     fake_in_world = true;
     fake_now_ns = 10000000000ull;
 
@@ -332,6 +335,11 @@ static void test_follower_aim_grace(void) {
     beam_ev(&cpu, (const uint8_t *)&shot, (int)sizeof shot);
     assert(spawned_shots == 1);
     assert(!beam_guardian_aiming(2002u));
+    // at us: we may send it back into its Guardian, nothing is protected; at somebody else: its burst must not hurt it
+    assert(guard_shots == 0);
+    shot.target = 1, fake_now_ns += 2000000000ull;
+    beam_ev(&cpu, (const uint8_t *)&shot, (int)sizeof shot);
+    assert(spawned_shots == 2 && guard_shots == 1);
     printf("PASS test_follower_aim_grace\n");
 }
 
