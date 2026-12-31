@@ -2,7 +2,11 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
-## 2026-12-30 — candidate locale 1.0.0-rc.4.2
+## 2026-12-31 — candidate 1.0.0-rc.4.3 (préversion)
+
+[Relevé complet et tableau de suivi](docs/evidence/2026-12-31_rc4.3.md). Suite des deux parties réelles : rubis pour chacun, pattes des Gardiens, entraînement de Cocorico, barrières pour les retardataires, coffres sous ballons, cheval d'un ami, voyageurs, stick des menus. Trouvé en essayant : une copie de Gardien se noyait seule et mourait pour tous. Protocole 252. Reste : une partie entre deux foyers, avec les journaux des deux joueurs et du relais.
+
+## 2026-12-30 — candidate 1.0.0-rc.4.2
 
 Les journaux de l'hôte distinguent la partie de nuit et celle de l'après-midi, toutes deux en rc.4.1 via le relais. La première a révélé un appel physique sur une plaque détachée. Dans la seconde, les scènes personnelles de combat et des poules étaient partagées, et une plaque du sanctuaire 033 renvoyait des pressions. Les changements et les preuves par sujet figurent dans le [relevé](docs/evidence/2026-12-30_rc4.2.md).
 

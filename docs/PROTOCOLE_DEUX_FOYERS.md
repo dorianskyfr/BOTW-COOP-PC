@@ -1,6 +1,6 @@
 # Partie de validation entre deux maisons
 
-Ce parcours reste à jouer avec la RC 4.2. Prévoyez trois à quatre heures, chacun chez soi. A héberge, B rejoint. La connexion se vérifie d'abord avec [Test à deux sur deux PC](DEUX_PC.md). Les anomalies des deux parties précédentes sont consignées dans [le relevé RC 4.2](evidence/2026-12-30_rc4.2.md).
+Ce parcours reste à jouer avec la RC 4.3. Prévoyez trois à quatre heures, chacun chez soi. A héberge, B rejoint. La connexion se vérifie d'abord avec [Test à deux sur deux PC](DEUX_PC.md). Les anomalies des deux parties précédentes sont consignées dans [le relevé RC 4.2](evidence/2026-12-30_rc4.2.md).
 
 ## Règles
 

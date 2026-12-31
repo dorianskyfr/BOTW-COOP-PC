@@ -1,4 +1,15 @@
-Candidate 1.0 (rc.4.2). Tous les joueurs doivent utiliser la même version. Le protocole 251 refuse les clients des versions précédentes.
+Candidate 1.0 (rc.4.3). Tous les joueurs doivent installer cette version : elle ne joue pas avec les précédentes (protocole 252).
+
+Nouveau dans la rc.4.3
+- Rubis : quand l'un en ramasse sur un ennemi ou dans un coffre, chacun reçoit le même montant, même loin. Ventes et achats restent personnels.
+- Gardiens : une patte cassée par l'un est cassée chez tous. Un Gardien ne meurt plus tout seul dans l'eau peu profonde.
+- Entraînement de Cocorico : chacun a son ascenseur et son Gardien.
+- Sanctuaires : une barrière déjà ouverte l'est aussi pour celui qui arrive après.
+- Coffres sous des ballons : ils ne s'envolent plus quand un ami a crevé les ballons.
+- Le cheval d'un ami a son nom, son propriétaire et une icône sur la carte.
+- Les voyageurs ne changent plus de place sous vos yeux.
+- Menus : le stick ne saute plus deux cases d'un coup.
+- Mode Expert : une option masque l'emblème affiché en permanence à l'écran.
 
 Nouveau dans la rc.4.2
 - La suppression d'un ping est partagée et prévaut sur un ancien paquet du même ping.
@@ -7,20 +18,9 @@ Nouveau dans la rc.4.2
 - Le ralenti, l'attaque des poules et les étapes du tutoriel de combat se jouent localement.
 - Le diagnostic surveille l'indicateur de sauvegarde, les déplacements anormaux des coffres et le temps de calcul de la coop.
 
-Nouveau dans la rc.4.1
-- Un objet posé puis pris par un ami ne se dédouble plus quand l'un des deux recharge une vieille sauvegarde.
-- Sac commun : le même coffre ouvert par deux joueurs pendant une coupure ne compte qu'une fois.
-- Sac commun : le même cœur acheté deux fois rend un des deux prix.
-- Le jeu s'enregistre peu après une récompense importante ou un achat, pour ne pas les perdre en cas de plantage.
-- Cinétis sur un engrenage : la fin de l'arrêt arrive en même temps chez tous.
-
-Déjà dans la rc.4
-- Sac commun : ce que l'ami a mangé, vendu ou utilisé pendant une longue coupure ne revient plus en double.
-- Dragons au même endroit chez tout le monde.
-
 À savoir
-- Les deux parties entre foyers ont servi au diagnostic sur la rc.4.1. La rc.4.2 doit encore être jouée entre foyers.
-- Pas essayés en jeu : chevaux, appareil photo, armure achetée à deux, Lithoroks, purification de Naydra, écailles de dragon, œil du Stalhinox, pattes des Gardiens.
+- Cette version a été essayée à deux et à trois jeux sur un seul PC, pas encore entre deux maisons.
+- Pas revus en jeu : Gardiens volants et tourelles, cheval mort ou à l'écurie, vente et achat avec les nouveaux rubis, rappel des armes en attente.
 - Les cadeaux entre joueurs restent coupés.
 - Une récompense de quête obtenue par deux joueurs séparés peut encore compter deux fois dans le sac commun.
 - Un plantage dans la minute qui suit un achat ou une récompense peut encore les faire perdre.

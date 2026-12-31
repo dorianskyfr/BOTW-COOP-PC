@@ -28,7 +28,7 @@ static void fk_drown_hook(Cpu *c) {
 }
 // The ground Guardians have a drowning of their own, outside that test (their update, f_70005972a8): deeper in the water
 // (actor+0x6f4) than a limit for 300 frames counted at +0x17b8, their life is set to 0. A copy we move read a depth that
-// was not its own and died alone after ten seconds, for everybody (rc.4.3 tests, Expert, the lake shore: 6 of 10 runs;
+// was not its own and died alone after ten seconds, for everybody (rc.4.3 tests, Expert, the lake shore: 8 of 12 runs;
 // caught with a watchpoint on its life). While a copy follows, the count stays at 0: the game that runs it decides.
 #define A_GUARDIAN_UPDATE 0x70005972a8ull  // (actor)
 #define GUARDIAN_SUNK 0x17b8

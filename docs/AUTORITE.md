@@ -9,6 +9,8 @@ Chaque joueur fait tourner son propre jeu. Pour chaque chose du monde, un seul j
 | Notre personnage | Nous. Les autres affichent une copie | Jamais | `horse.inc`, `pvp.inc` |
 | Ennemis | Un seul jeu les fait bouger, l'hôte au départ. L'hôte le confie au joueur le plus proche ou qui frappe | Joueur plus proche de 6 m, au plus toutes les 3 s. Sans nouvelles pendant 1 s, ou en menu : un autre joueur reprend | `enemies.inc` |
 | Vie des ennemis | Chaque jeu compte les coups de son joueur, la vie est calculée avec le total | Un coup n'est jamais compté deux fois | `enemies.inc` |
+| Pattes d'un Gardien, hélices d'un Gardien volant | Le jeu du joueur qui frappe ; chaque dégât compte une fois | Un Gardien rechargé reprend l'état des autres | `seamless_guardlegs.inc` |
+| Noyade d'un ennemi | Le jeu qui le fait bouger, jamais une copie | Avec l'ennemi | `seamless_foekeep.inc` |
 | Réserve de vie des ennemis en mode Expert | Le jeu qui fait bouger l'ennemi ; les coups des autres la vident aussi | Avec l'ennemi, répétée chaque seconde | `seamless_pool.inc` |
 | Fléaux, Ganon, Bête | Un seul jeu pour tout le combat | Seulement s'il ne répond plus depuis 5 s ; la vie du boss est gardée | `enemies.inc` (BOSSLOCK) |
 | Petits animaux créés par le jeu (insectes, oiseaux, poissons) | Chacun les siens | Jamais (`SAVAGEWIND_COOP_FAUNALOCAL=0` : ceux de l'hôte) | `fauna.inc`, `wildlife.inc` |

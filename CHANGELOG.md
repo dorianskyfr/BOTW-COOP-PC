@@ -2,7 +2,20 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
-### 1.0.0-rc.4.2 (candidate locale, protocole 251)
+### 1.0.0-rc.4.3 (release candidate, pre-release, 2026-12-31; protocol 252: every player needs it)
+
+Record: `docs/evidence/2026-12-31_rc4.3.md`. What was not played in the game is said there.
+
+- Rupees of a foe or a chest: each player gets the same amount once, at any distance; sales and purchases stay personal (RUPEESHARE).
+- Guardians: legs broken in one game are broken in all (GUARDLEGS, event 219). A following copy no longer drowns by the game's own
+  count (FOEKEEP) nor loses a leg to the shot shown for a partner. A dead foe is no longer handed over every frame.
+- Kakariko's training shrine: each player's own lift, timers and Guardian. A plate that stays down is told to who arrives later.
+- Chests under balloons: balloons popped in one game are popped in all (BALLOONS).
+- A partner's horse has its name, owner and a map icon (HORSEMAP, event 218). Travellers keep their place while someone looks (ROADEYES).
+- Pings removed stay removed; the menus' stick filter is on by default; Expert's permanent emblem can be hidden.
+- Late story steps never go past what the player's own save allows (STORYCAP).
+
+### 1.0.0-rc.4.2 (candidate, protocole 251)
 
 - Une plaque de sanctuaire dont le corps a perdu son accesseur de mouvement n'est plus pilotée. Le journal de la première partie a permis d'identifier cet accès nul dans la pile du crash.
 - En classique, le ralenti de combat reste local. La mort signalée d'un ennemi de camp déjà chargé rattrape aussi une copie dont le dernier coup est absent.

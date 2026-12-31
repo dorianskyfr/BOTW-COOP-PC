@@ -185,3 +185,20 @@ Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'a
 | Manette doublée dans le menu du mod | C | Les menus natifs et les fréquences multiples restent à tester. |
 | Gardiens, envol de coffre, plateformes, barrières résolues, chevaux nommés et effets audiovisuels | — | [Relevé](evidence/2026-12-30_rc4.2.md). Les limitations de chaque cas restent ouvertes. |
 | Nouvelle partie de plusieurs heures entre deux foyers | — | [Parcours](PROTOCOLE_DEUX_FOYERS.md). Les deux parties réelles analysées utilisaient la RC 4.1. |
+
+## RC 4.3
+
+Tout est détaillé dans [le relevé](evidence/2026-12-31_rc4.3.md) : deux ou trois vrais jeux sur un PC, pilotés par des commandes.
+
+| Fonction | Niveau | Preuve et portée |
+|---|---|---|
+| Protocole 252, refus des versions précédentes | A | Suite réseau. |
+| Rubis d'ennemi et de coffre pour chacun | E, partiel | À deux, à 5 km, après rechargement, mort et gel. Vente et achat non joués. |
+| Gardien mobile : vie, pattes, mort, tir | E | À deux et à trois, en Expert. Volants et tourelles non rejoués. |
+| Entraînement de Cocorico personnel | E, partiel | Ascenseur, Gardien et grille. Esquives et parades non jouées. |
+| Barrière pour qui arrive après | E | Sanctuaire 033. |
+| Ballons et coffres | E | Défaut reproduit puis corrigé. |
+| Cheval d'un ami sur la carte | E, partiel | Écurie, mort et départ non joués. |
+| Voyageurs, poules, ralenti, ping, emblème Expert | E | Ping non essayé après une reconnexion. |
+| Rappel des équipements en attente | C | À voir en jeu. |
+| Partie entre deux foyers | — | [Parcours](PROTOCOLE_DEUX_FOYERS.md). |
