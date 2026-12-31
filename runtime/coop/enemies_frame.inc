@@ -1,4 +1,5 @@
 // Part of runtime/coop.c (included there, same translation unit): per-frame work of the shared enemies (uses the world and gate code above).
+static int32_t guardlegs_echo(uint32_t hash, uint64_t foe, int32_t *last, int32_t life, uint64_t now);  // (seamless_guardlegs.inc)
 #include "seamless_pool.inc"  // (BOTW Seamless Coop) Expert: the reserve of life of an enemy, one for all
 // The bool flags that turned on since the last look: one of ours opens an acquisition.
 // (FARQUEST) A scene can take Link out of "the world" for a few seconds: the baseline is dropped and a quest step that
@@ -1081,6 +1082,7 @@ static void enemies_frame(Cpu *c) {
                     ST32(brcv + 0x8c, 0);
                 }
             }
+            if (life < e->last) life += guardlegs_echo(e->hash, e->actor, &e->last, life, now);  // (Seamless, GUARDLEGS)
             // (DOWNLIFE, GitHub #95 "dark enemy": a copied knock-down went in the same frame as the partner's damage
             // write, so the game's 1-damage knock took 1 from the written life: "apart here: life 3 -> 2", and the copy
             // stayed 1 below the owner for good; the kill here then sent 2 to an owner at 3.) On a copy knocked down
@@ -1238,7 +1240,10 @@ static void enemies_frame(Cpu *c) {
             // the guest this frame, the host writes the life instead of injecting a hit (the guest's game plays the
             // reaction, enemy_kick), so the hit is not shown twice.
             if (e->spawned) e->mine = e->native;  // (the native side always runs a run-time enemy)
-            else enemy_owner(c, e, now, local_busy);
+            else if (bal_octo(e->name)) {  // (Seamless, BALLOONS: it holds a platform by a string: each game's own; hits and death are shared)
+                if (e->following) enemy_ai(e, true), e->following = false;
+                e->mine = true, e->guest_runs = false;
+            } else enemy_owner(c, e, now, local_busy);
             // (Seamless: a burn, or the knock copied from the runner's, is not our player's, as for the life above)
             pool_enemy(e, life, (our_attack_ns && now - our_attack_ns < 1500000000ull) ||
                        (!e->apart_ns && !((e->elem_native | e->elem_remote) & COOP_ENEMY_BURNING)), now);

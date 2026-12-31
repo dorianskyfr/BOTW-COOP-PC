@@ -417,6 +417,8 @@ static void walls_ev(const uint8_t *data, int len);               // (seamless_w
 static void feet_ev(const uint8_t *data, int len, int origin);    // (seamless_feet.inc)
 static void orbs_ev(const uint8_t *data, int len, int origin);  // (seamless_orbs.inc)
 static void loot_ev(Cpu *c, const uint8_t *data, int len, int origin);  // (seamless_loot.inc)
+static void guardlegs_ev(const uint8_t *data, int len, int origin);  // (seamless_guardlegs.inc)
+static void horsemap_ev(const uint8_t *data, int len, int origin);  // (seamless_horsemap.inc)
 // The network side (gate.inc world_event_from): true when the event was ours.
 static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin) {
     (void)c;
@@ -467,6 +469,14 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     }
     if (type == COOP_EV_SEAMLESS_PUSH) {  // (213: a partner struck what our Stasis held)
         push_ev(data, len);
+        return true;
+    }
+    if (type == 219) {  // (COOP_EV_SEAMLESS_LEGS: the legs of a Guardian the sender hurt or saw break)
+        guardlegs_ev(data, len, origin);
+        return true;
+    }
+    if (type == 218) {  // (COOP_EV_SEAMLESS_HORSE: the sender's horse, its name and where it is)
+        horsemap_ev(data, len, origin);
         return true;
     }
     if (type == 211) {  // (COOP_EV_SEAMLESS_LOOT: what a partner took from an enemy)

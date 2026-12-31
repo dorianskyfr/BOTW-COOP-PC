@@ -199,6 +199,7 @@ static struct Obj {
     uint8_t claim_frames;   // consecutive looks a claim condition held (hinged objects need OBJ_HINGE_FRAMES)
     uint64_t post_release_until_ns;  // (2026-11-30, SHRINE_CALM) after free_until_ns ends: releaser stays owner while rolling
     uint64_t ice_until_ns;  // (2026-12-01, ICECHEST) a chest at a Cryonis block: no passive claims / gentle following until then
+    uint64_t hung_ns;       // (Seamless, BALLOONS) when it last hung from living balloons, or stood on what does (0: never)
     uint64_t chest_motion_ns; // diagnostic rate limit for fast vertical motion
     bool ridden;            // (Seamless, RIDEFOLLOW) our Link stands on it, and it is theirs
     int8_t ice_side;        // (ICECHEST) 1: our own real block is at it (our rune lifts it), 2: only a copy of the partner's block
@@ -1434,6 +1435,47 @@ static uint64_t ride_body(Cpu *c, const float me[3]) {
 }
 static bool col_near_avatar(const float p[3], float r);
 static int rails_fill(Cpu *c, CoopObject *out, int max);  // (coop/rails.inc)
+// (Seamless, BALLOONS; Dorian's session of 2026-12-30, "a chest flew away": his adventure is in Expert) The platforms in
+// the air hang from their Octoroks by strings of the physics. Alone they rock by a few centimetres. Shared like any loose
+// thing, "it moved here" made one game the owner within two seconds, and the other put its own platform at that pose every
+// frame: the strings were stretched, threw it (one went up 100 m), and its chest flew 40 m; the balloons burst on the
+// ground. A follower's balloon, put where the other game has it, pulled at them too. While they hold it, each game keeps
+// its own, balloons and what stands on it included (enemies_frame.inc: bal_octo); it falls by itself too when the last one
+// bursts (their deaths are shared), and is shared again once it lies.
+#include "../coop_balloon.h"
+#define BAL_BOARDS 16
+static float bal_board[BAL_BOARDS][3];
+static int bal_n;
+static bool balloons_on(void) {
+    static int on = -1;
+    return sw_on_c(BALLOONS, &on);
+}
+static bool bal_octo(const char *name) { return !strncmp(name, "Enemy_AirOctarock", 17) && balloons_on(); }
+static void bal_look(void) {
+    bal_n = 0;
+    float oct[48][3];
+    int n = 0;
+    for (int i = 0; i < enemy_count && n < 48; i++) {
+        const struct Enemy *e = &enemies[i];
+        if (!e->actor || strncmp(e->name, "Enemy_AirOctarock", 17) || !enemy_alive(e)) continue;
+        // (a burst one holds on until its body is gone; one dead since before has none)
+        if ((int32_t)LD32(e->actor + ENEMY_LIFE) <= 0 && !enemy_body(e->actor)) continue;
+        const float *m = (const float *)(uintptr_t)(e->actor + ACTOR_MTX);
+        oct[n][0] = m[3], oct[n][1] = m[7], oct[n][2] = m[11], n++;
+    }
+    for (int i = 0; n && i < obj_n && bal_n < BAL_BOARDS; i++) {
+        if (!bal_board_name(objs[i].name) || !obj_alive(&objs[i])) continue;
+        float p[3];
+        memcpy(p, (void *)(uintptr_t)(objs[i].body + 0x1a0), 12);
+        for (int k = 0; k < n; k++)
+            if (bal_holds(oct[k], p)) { memcpy(bal_board[bal_n++], p, 12); break; }
+    }
+}
+static bool bal_hangs(const struct Obj *o, const float pos[3]) {
+    for (int i = 0; i < bal_n; i++)
+        if (bal_board_name(o->name) ? dist3(bal_board[i], pos) < 0.01f : bal_on(bal_board[i], pos)) return true;
+    return false;
+}
 static void objects_frame(Cpu *c) {
     if (!objects_on()) return;
     uint64_t now = plat_now_ns();
@@ -1500,6 +1542,8 @@ static void objects_frame(Cpu *c) {
     bool host = coop_net_is_host();
     uint64_t frozen_actor = stasis_target(c);  // (what our Stasis holds now, 0: nothing)
     uint64_t mag_held = shrine_calm_on() ? obj_magnesis_held() : 0;  // (what our Magnesis holds now, 0: nothing)
+    bal_n = 0;
+    if (overworld && balloons_on()) bal_look();  // (Seamless)
     if (magbeam_log()) {
         static uint64_t was[4];
         uint64_t mgr = LD64(mb_site.mgr), v[4] = {mag_held, 0, 0, 0};
@@ -1615,6 +1659,27 @@ static void objects_frame(Cpu *c) {
         bool settled = now - o->found_ns > settle_ns;
         // Our player holds it: ours at once (a newer claim; no settle/calm wait: lifting is unambiguous).
         bool holding = held && o->actor == held;
+        if ((bal_n || o->hung_ns) && !holding && o->actor != frozen_actor && !o->carried && !o->parked && !o->stasis && !o->frozen_there &&
+            !(mag_held && (mag_held == o->rb || mag_held == o->body || mag_held == o->actor)) &&
+            !(theirs && ro.flags & (COOP_OBJ_STASIS | COOP_OBJ_MAGNET | COOP_OBJ_CARRIED))) {  // (Seamless, BALLOONS)
+            bool hangs = bal_hangs(o, pos);
+            if (bal_own(bal_board_name(o->name), hangs, o->hung_ns, theirs ? dist3(ro.pos, pos) : -1, now)) {
+                if (!o->hung_ns) LOG("[seamless] balloons: %s %u hangs from Octoroks: each game keeps its own\n", o->name, o->hash);
+                if (hangs) o->hung_ns = now;
+                if (o->river_held) rb_fix(c, o->rb, false), o->river_held = false;
+                o->owner = 0, o->have_put = o->matched = false, o->drift_ns = 0, o->changed_ns = now;
+                if (theirs && (int16_t)(ro.gen - o->gen) > 0) o->gen = ro.gen;
+                memset(o->vel, 0, sizeof o->vel);
+                memcpy(o->rest, pos, 12), memcpy(o->last, pos, 12), o->last_ns = now;
+                continue;
+            }
+            if (o->hung_ns && !hangs) {
+                LOG("[seamless] balloons: %s %u is off its platform's balloons: shared again\n", o->name, o->hash);
+                o->hung_ns = 0;
+                if (host && !theirs && o->owner == 0)  // (they fell apart in the two games: both take the place it has in the host's)
+                    o->owner = 1, o->gen = (uint16_t)(o->gen + 1), o->moved_ns = o->changed_ns = now;
+            }
+        }
         if (holding) {
             if (o->owner != 1) {
                 uint16_t g = o->gen;

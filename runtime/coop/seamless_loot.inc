@@ -7,8 +7,11 @@
 // ground. The register (seamless_loot.h) makes it once each: a second pick-up, a resend and a return after a crash find it
 // there. A full bag: it waits and is tried again. What a player drops or throws is not an enemy's loot: it stays one thing.
 // The other modes keep their rules: survival has one set of loot (enemyloot.inc), free co-op each their own, a shared
-// inventory one bag. Limits: rupees and hearts are each game's own, and so is the loot of an enemy the map does not number (one a
-// scene or another enemy brings).
+// inventory one bag. Limits: hearts are each game's own, and so is the loot of an enemy the map does not number (one a scene or
+// another enemy brings).
+// (RUPEESHARE) Rupees too, each in its own wallet: an enemy's like the rest of its loot; the ones no enemy left (pots, crates,
+// rabbits: no flag of their own either, those are WORLDSHARE's) with a number of their own and the place they lay.
+// SAVAGEWIND_COOP_RUPEESHARE=0: those stay with who takes them.
 // SAVAGEWIND_COOP_LOOTSHARE=0: each player only what they pick up, as before (every player in the room the same).
 #include "seamless_loot.h"
 #include "../coop_pending.h"
@@ -28,17 +31,23 @@ typedef struct {
     char name[SL_NAME];
 } SlWire;
 // the enemy still stood; no record, "send me yours"; one told again; no record, "that was all" (modval: the question's number)
-enum { SLF_ALIVE = 1, SLF_ASK = 2, SLF_AGAIN = 4, SLF_END = 8 };
+// (TWIN: a loose rupee we were paid for by another record: to be known, not given)
+enum { SLF_ALIVE = 1, SLF_ASK = 2, SLF_AGAIN = 4, SLF_END = 8, SLF_TWIN = 16 };
 _Static_assert(sizeof(SlWire) == 96 && sizeof(SlWire) <= COOP_EVENT_DATA, "loot record");
 static SlBook sl = {.unsure = true};
 // Things of an enemy in our world: in its hands, or on the ground.
 static struct SlInst {
-    uint64_t actor, gone_ns;
+    uint64_t actor, gone_ns, near_ns;
     uint32_t id, foe;
     uint8_t life, ord;
+    bool loose;                 // a rupee no enemy left
     bool held, done;            // held: seen in the enemy's hands, not loose yet; done: taken, removed or lost
     int32_t base, arrows[6], value;
     struct WBonus wb;
+    bool claimed;               // a partner's record (cfoe, clife, cord) names it while it may be on its way into our bag
+    uint8_t clife, cord, ckind;
+    uint32_t cfoe;
+    uint64_t claim_ns;
     float pos[3];
     char name[SL_NAME];
 } sl_inst[SL_INST];
@@ -50,13 +59,19 @@ static uint32_t sl_own_drop[128];  // the actors players dropped or threw (drops
 static unsigned sl_own_drop_n;
 static struct {
     uint32_t players, area;
+    uint64_t back_ns[COOP_MAX_PLAYERS];  // since when we hear them again (0: long since, or not)
+    uint32_t met;                        // who was heard in this game
+    int32_t purse, purse_mod;  // our wallet when last looked at, and what the mod had put in it by then
+    bool purse_known;
     uint32_t ask_no, asked[COOP_MAX_PLAYERS];  // our question's number; those still to be told that this was all
     uint64_t save;     // the sum of the save being loaded
     uint64_t ask_ns;
     int file_slot;     // the save's register is still to be read (-1: no)
+    bool late_begun;   // a save was begun before that
+    int late_slot;     // its slot + 1 (0: none)
     bool ask;
     int send_i;        // next record to send (-1: nothing)
-    uint64_t next_ns, team_ns, hands_ns, full_ns, clock, last_ns;
+    uint64_t next_ns, team_ns, hands_ns, loose_ns, full_ns, clock, last_ns;
 } sls = {.file_slot = -1, .send_i = -1};
 static const char *const sl_arrow[6] = {"NormalArrow", "FireArrow", "IceArrow", "ElectricArrow", "BombArrow_A", "AncientArrow"};
 static pthread_mutex_t sl_hud_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -103,8 +118,23 @@ static bool sl_dropped(uint32_t proc_id) {
     return false;
 }
 static bool sl_is_arrow(const char *n) { return !strncmp(n, "Obj_", 4) && strstr(n, "Arrow"); }
-static bool sl_want(const char *n) { return !strncmp(n, "Weapon_", 7) || !strncmp(n, "Item_", 5) || sl_is_arrow(n); }
-static bool sl_thing(const char *n) { return (drop_name_ok(n) || sl_is_arrow(n)) && strncmp(n, "Animal_", 7) && sl_name_ok(n); }
+static bool sl_money_on(void) {
+    static int on = -1;
+    return sw_on_c(RUPEESHARE, &on) && seamless_money_on() && !shared_rupees_on();
+}
+static bool sl_want(const char *n) { return (n[0] == 'P' && sl_rupee(n) && sl_money_on()) || !strncmp(n, "Weapon_", 7) || !strncmp(n, "Item_", 5) || sl_is_arrow(n); }
+static bool sl_want_rupee(const char *n) { return n[0] == 'P' && sl_rupee(n); }
+static bool sl_thing(const char *n) { return sl_rupee(n) ? sl_money_on() : (drop_name_ok(n) || sl_is_arrow(n)) && strncmp(n, "Animal_", 7) && sl_name_ok(n); }
+// How many of it our bag holds; for a rupee, what our wallet holds. -1: not to be read now.
+static int32_t sl_count(const char *n) {
+    int32_t w;
+    return !sl_rupee(n) ? pouch_count_of(n) : sinv_rupee_now(&w) ? w : -1;
+}
+// Our wallet moved by a rupee of this register: not a chest's or a quest's gain (gate.inc).
+static void sl_wallet_moved(int32_t d) {
+    if (acq.open && acq.rupees >= d) acq.rupees -= d;
+    else wallet_moved(d);
+}
 
 // ---- the register's file, beside the save it belongs to (written by a thread of its own: no wait in the game)
 static pthread_mutex_t sl_file_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -146,13 +176,15 @@ static bool sl_path(char *out, size_t cap, int slot) {
 }
 static void sl_save_begin(void) {  // (hostsave.inc: the game starts a save: what is taken from here on is not in it)
     free(sl_begun), sl_begun = NULL;
+    sls.late_begun = sl_on() && sls.file_slot >= 0;
     if (!sl_on() || sls.file_slot >= 0 || !(sl_begun = malloc(sizeof *sl_begun))) return;
     sl_begun->b = sl;
+    uint64_t now = plat_now_ns();
+    for (int i = 0; i < SL_PAID; i++)
+        if (!sl.paid[i].cut && now - sl.paid[i].ns > SL_SAME_NS) sl_begun->b.paid[i].ns = 0;  // (nobody can still tell of the same one)
 }
-static void sl_saved(int slot) {  // (hostsave.inc: it is written)
-    struct SlFile *f = sl_begun;
-    sl_begun = NULL;
-    if (!f || !sl_path(f->path, sizeof f->path, slot)) { free(f); return; }
+static void sl_file_start(struct SlFile *f, int slot) {  // (f is the thread's from here on)
+    if (!sl_path(f->path, sizeof f->path, slot)) { free(f); return; }
     sl_save_path(f->save, sizeof f->save, slot);
     pthread_mutex_lock(&sl_file_lock);
     f->slot = slot, f->no = ++sl_file_no[slot];
@@ -161,11 +193,48 @@ static void sl_saved(int slot) {  // (hostsave.inc: it is written)
     if (pthread_create(&t, NULL, sl_file_write, f)) sl_file_write(f);
     else pthread_detach(t);
 }
+// The game often saves in the seconds after a load: our register is not read yet, or the partners have not told theirs. That
+// save would stay for ever without what it had (nothing taken since would come back with it): its register is kept, takes what
+// they tell of before it, and is written once they have told all.
+static struct SlFile *sl_late;
+static void sl_late_start(int slot) {
+    free(sl_late), sl_late = NULL;
+    struct SlFile *f = malloc(sizeof *f);
+    if (!f) return;
+    f->b = sl;
+    if (sl.unsure && (sl_late = malloc(sizeof *sl_late))) sl_late->b = sl, sl_late->slot = slot;
+    sl_file_start(f, slot);
+}
+static void sl_late_told(void) {
+    struct SlFile *f = sl_late;
+    if (!f) return;
+    sl_late = NULL, f->b.unsure = false;
+    LOG("[seamless] loot: the register of save %d, written before the partners had told: complete now (%d records)\n", f->slot, f->b.n);
+    sl_file_start(f, f->slot);
+}
+static void sl_saved(int slot) {  // (hostsave.inc: it is written)
+    struct SlFile *f = sl_begun;
+    sl_begun = NULL;
+    bool late = sls.late_begun;
+    sls.late_begun = false;
+    if (!f) {
+        if (late && slot >= 0 && slot < HS_SLOTS) {
+            if (sls.file_slot >= 0) sls.late_slot = slot + 1;
+            else sl_late_start(slot);
+        }
+        return;
+    }
+    free(sl_late), sl_late = NULL;
+    if (f->b.unsure && sl.unsure && (sl_late = malloc(sizeof *sl_late))) sl_late->b = f->b, sl_late->slot = slot;
+    sl_file_start(f, slot);
+}
 static void sl_forget(void) { memset(&sl, 0, sizeof sl), sl.unsure = true; }
 static void sl_loaded(int slot) {  // (hostsave.inc: this save is being loaded; seamless_deathbag.inc: with co-op off too)
     memset(sl_inst, 0, sizeof sl_inst), memset(sl_watch, 0, sizeof sl_watch);
     free(sl_begun), sl_begun = NULL;
+    free(sl_late), sl_late = NULL, sls.late_begun = false, sls.late_slot = 0;
     if (revive.pending && dbag.have) return;  // (after a death the bag is given back as it was: so is the register)
+    sls.purse_known = false;
     sl_forget();
     sls.file_slot = slot >= 0 && slot < HS_SLOTS ? slot : HS_SLOTS, sls.send_i = -1, sls.save = 0;
     if (slot >= 0 && slot < HS_SLOTS) {
@@ -191,7 +260,9 @@ static void sl_file_frame(void) {
         pthread_mutex_unlock(&sl_file_lock);
         free(t);
     }
+    for (int p = 0; p < COOP_MAX_PLAYERS; p++) if (sls.players >> p & 1) sls.back_ns[p] = plat_now_ns();
     sl_ask();
+    if (sls.late_slot) sl_late_start(sls.late_slot - 1), sls.late_slot = 0;
     LOG("[seamless] loot: register of save %d: %s, %d records%s\n", slot, n == -2 ? "none yet" : n < 0 ? "damaged, not used" : n ? "read" :
         "of another save: what it says was taken is kept, nothing owed", sl.n, sl.unsure ? " (the partners' older ones are only noted)" : "");
 }
@@ -210,6 +281,72 @@ static void sl_remove(Cpu *c, struct SlInst *in, const char *why) {
     LOG("[seamless] loot: %s #%d of %u on our ground: %s: %s\n", in->name, in->ord, in->foe, why, del ? "removed" : "could NOT be removed");
     in->done = true;
 }
+// Who may be taking the same things without either of us hearing of it.
+static uint32_t sl_away(void) { return sls.met ? sls.met & ~coop_net_players(3.0) : ~0u; }
+// The rupees beside us wait for our wallet to move: what moved it otherwise is taken out of that.
+static void sl_purse_frame(uint64_t now) {
+    int32_t has;
+    if (!sinv_rupee_now(&has)) return;
+    int32_t by_mod = sinv_rupee_by_mod - sls.purse_mod, near = 0;
+    for (int i = 0; i < SL_INST; i++)
+        if (sl_inst[i].actor && !sl_inst[i].done && sl_inst[i].near_ns && now - sl_inst[i].near_ns < 2000000000ull) near += sl_rupee(sl_inst[i].name);
+    int32_t fold = sls.purse_known ? sl_purse_fold(has - sls.purse, by_mod, near) : 0;
+    sls.purse = has, sls.purse_mod = sinv_rupee_by_mod, sls.purse_known = true;
+    for (int i = 0; fold && i < SL_INST; i++)
+        if (sl_inst[i].actor && !sl_inst[i].done && sl_inst[i].base >= 0 && sl_rupee(sl_inst[i].name)) sl_inst[i].base += fold;
+}
+// One of these came into our bag: the others of that name wait for their own.
+static void sl_others_wait(const struct SlInst *in, int kind, int32_t gave) {
+    bool arrow = sl_is_arrow(in->name);
+    for (int j = 0; j < SL_INST; j++) {
+        struct SlInst *o = &sl_inst[j];
+        if (o == in || !o->actor || o->done) continue;
+        if (arrow) { if (kind && sl_is_arrow(o->name)) o->arrows[kind - 1] += gave; }
+        else if (sl_rupee(in->name)) { if (sl_rupee(o->name)) o->base += sl_rupee(in->name); }
+        else if (!strcmp(o->name, in->name)) o->base += gave;
+    }
+}
+// How much of it (of that arrow) came into our bag since it was last sure to be none of this very thing.
+static int32_t sl_gain(const struct SlInst *in, int kind) {
+    int32_t has = kind ? pouch_count_of(sl_arrow[kind - 1]) : sl_count(in->name), was = kind ? in->arrows[kind - 1] : in->base;
+    int32_t worth = sl_rupee(in->name) ? sl_rupee(in->name) : 1;
+    return was >= 0 && has - was >= worth ? has - was : 0;
+}
+// A partner's record names a thing of our world: it goes from the ground, and the record is given. But we may be taking it
+// ourselves right now (the bag moves a moment before its actor goes, or after): the record then waits for sl_things_frame.
+static void sl_partner_took(Cpu *c, struct SlInst *in, const SlRec *r) {
+    uint64_t now = plat_now_ns();
+    sl_purse_frame(now);
+    uint64_t u = in_guest(in->actor) ? LD64(in->actor + PROC_UNIT) : 0;
+    bool alive = in_guest(u) && LD32(u + UNIT_ID) == in->id && LD64(u + UNIT_ACTOR) == in->actor && LD8(in->actor + PROC_STATE) != 3;
+    bool by = !in->held && in->near_ns && now - in->near_ns < 1000000000ull;
+    if (!by || (alive && !sl_gain(in, r->kind))) { sl_remove(c, in, "a partner took it for both"); return; }
+    in->claimed = true, in->claim_ns = now, in->cfoe = r->foe, in->clife = r->life, in->cord = r->ord, in->ckind = r->kind;
+}
+static bool sl_claimed(const SlRec *r) {
+    for (int i = 0; i < SL_INST; i++) {
+        const struct SlInst *in = &sl_inst[i];
+        if (in->claimed && in->actor && !in->done && in->cfoe == r->foe && in->clife == r->life && in->cord == r->ord && !strcmp(in->name, r->name)) return true;
+    }
+    return false;
+}
+// A partner took a loose rupee: is it one we were paid for, or have here?
+static void sl_loose_ev(Cpu *c, const SlRec *r, int origin) {
+    uint64_t now = plat_now_ns();
+    if (sl_paid_same(sl.paid, r, origin, now)) {
+        int k = sl_find(&sl, r->foe, r->life, r->name, r->ord);
+        if (k >= 0) sl.r[k].state = SL_KNOWN;
+        LOG("[seamless] loot: loose %s: the one of that place we have already: not paid twice\n", r->name);
+        return;
+    }
+    bool here = false;
+    for (int i = 0; i < SL_INST && !here; i++)
+        if (sl_inst[i].actor && !sl_inst[i].done && sl_inst[i].loose && sl_twin(r, sl_inst[i].name, sl_inst[i].pos, sls.area))
+            here = true, sl_partner_took(c, &sl_inst[i], r);
+    float p[3];
+    sl_where(r, p);
+    sl_paid_put(sl.paid, r->name, p, r->modval >> 16, origin, r->ord, here, proc_id_max(), sl_away(), now);
+}
 static void loot_ev(Cpu *c, const uint8_t *data, int len, int origin) {
     SlWire w;
     if (len != (int)sizeof w || !sl_on() || !sid_trusted(origin)) return;
@@ -223,6 +360,7 @@ static void loot_ev(Cpu *c, const uint8_t *data, int len, int origin) {
     if (w.flags & SLF_END) {
         if (sl.unsure && sls.file_slot < 0 && w.modval && w.modval == sls.ask_no) {
             sl.unsure = false;
+            sl_late_told();
             LOG("[seamless] loot: player %d told all they have: from now on what we lack is given\n", origin);
         }
         return;
@@ -235,15 +373,23 @@ static void loot_ev(Cpu *c, const uint8_t *data, int len, int origin) {
     memcpy(r.name, w.name, sizeof r.name);
     struct WBonus wb = {.kind = r.mod, .value = (int32_t)r.modval};
     if (!memchr(r.name, 0, sizeof r.name) || r.ord == SL_OURS || !sl_thing(r.name) || (r.kind && !sl_is_arrow(r.name)) ||
-        ((r.mod || r.modval) && !wb_ok(&wb))) return;
-    int got = sl_take(&sl, &r, sl_tag(sid.uid), again);
+        (!sl_rupee(r.name) && (r.mod || r.modval) && !wb_ok(&wb))) return;
+    if (again && sl_late) {  // (what they had before that save; one we have since is not in it)
+        int k = sl_find(&sl, r.foe, r.life, r.name, r.ord);
+        if (k < 0 || sl.r[k].state == SL_KNOWN) sl_take(&sl_late->b, &r, w.flags & SLF_TWIN ? 0 : sl_tag(sid.uid), true);
+    }
+    int got = sl_take(&sl, &r, w.flags & SLF_TWIN ? 0 : sl_tag(sid.uid), again);
     if (!got) return;
     LOG("[seamless] loot: player %d took %s x%d (#%d of %u, life %d; durability %d, bonus %x/%u): %s\n", origin, r.name, r.count, r.ord,
         r.foe, r.life, r.value, r.mod, r.modval, got == 1 ? "ours to get too" : sl.unsure && again ? "older than what we know of our bag: noted" : "from before we came");
     if (got != 1) return;
+    if (r.mod && sl_rupee(r.name)) {
+        sl_loose_ev(c, &r, origin);
+        return;
+    }
     for (int i = 0; i < SL_INST; i++)
         if (sl_inst[i].actor && !sl_inst[i].done && sl_inst[i].foe == r.foe && sl_inst[i].life == r.life && sl_inst[i].ord == r.ord &&
-            !strcmp(sl_inst[i].name, r.name)) sl_remove(c, &sl_inst[i], "a partner took it for both");
+            !strcmp(sl_inst[i].name, r.name)) sl_partner_took(c, &sl_inst[i], &r);
 }
 static void sl_net_frame(uint64_t now) {
     uint32_t players = coop_net_players(3.0);
@@ -260,6 +406,15 @@ static void sl_net_frame(uint64_t now) {
         if (coop_net_is_host()) sl_ask();  // (it may be our line that was down: they took things meanwhile)
         LOG("[seamless] loot: a player appeared (%x -> %x): sending our %d records\n", sls.players, players, sl.n);
     }
+    uint32_t back = 0;
+    sls.met |= players;
+    for (int p = 0; p < COOP_MAX_PLAYERS; p++) {
+        if (players & ~sls.players & 1u << p) sls.back_ns[p] = now;
+        if (!(players >> p & 1)) sls.back_ns[p] = 0;
+        else if (sls.back_ns[p] && now - sls.back_ns[p] > SL_BACK_NS) back |= 1u << p, sls.back_ns[p] = 0;
+    }
+    uint32_t lost = sls.players & ~players;
+    if (lost || back) sl_paid_cut(sl.paid, lost, now > 10000000000ull ? now - 10000000000ull : 0, back);  // (3 s unheard, and what was on its way)
     sls.players = players;
     if (!players || sls.file_slot >= 0) return;
     if (sl.unsure && !sls.ask && now - sls.ask_ns > 60000000000ull) sls.ask = true;  // (whoever answered left before the end)
@@ -279,13 +434,23 @@ static void sl_net_frame(uint64_t now) {
             sls.send_i = -1;
             break;
         }
-        if (sl.r[sls.send_i].ord != SL_OURS && !sl_send(&sl.r[sls.send_i], SLF_AGAIN)) break;
+        const SlRec *r = &sl.r[sls.send_i];  // (a loose rupee two of us took: the other record is the one that pays)
+        bool twice = r->mod && sl_rupee(r->name) && r->state == SL_KNOWN && sl_for(r, sl_tag(sid.uid));
+        if (r->ord != SL_OURS && !sl_send(r, SLF_AGAIN | (twice ? SLF_TWIN : 0))) break;
         sls.send_i++;
     }
 }
 
 // ---- our bag
 static bool sl_give(Cpu *c, const SlRec *r) {
+    if (sl_rupee(r->name)) {
+        int32_t before, after = -1;
+        if (coop_save_busy() || !sinv_rupee_now(&before) || before < 0) return false;
+        sinv_rupee_set(c, before + sl_rupee(r->name), &after);  // (a full wallet stays full, as in the game)
+        if (after > before) sl_wallet_moved(after - before);
+        LOG("[seamless] loot: our wallet %d -> %d\n", (int)before, (int)after);
+        return after > before || before >= 999999;
+    }
     if (strncmp(r->name, "Weapon_", 7)) {
         const char *item = r->kind ? sl_arrow[r->kind - 1] : drop_pouch_name(r->name);
         int32_t have = pouch_count_of(item);
@@ -306,9 +471,10 @@ static void sl_give_frame(Cpu *c, uint64_t now) {
     if (!in_guest(mgr) || !in_guest(mgr + 0x44800)) return;
     for (int i = 0; i < sl.n; i++) {
         SlRec *r = &sl.r[i];
-        if (r->state != SL_PENDING) continue;
+        if (r->state != SL_PENDING || (sl_rupee(r->name) && !sl_money_on()) || sl_claimed(r)) continue;
         const char *item = r->kind ? sl_arrow[r->kind - 1] : drop_pouch_name(r->name);
         if (!sl_give(c, r)) {  // (no room: the next one may fit; all of them again in a while)
+            if (sl_rupee(r->name)) continue;  // (the game is saving: the next frame)
             if (now > sls.full_ns) {
                 sls.full_ns = now + 60000000000ull;
                 if (strncmp(r->name, "Weapon_", 7))
@@ -322,6 +488,7 @@ static void sl_give_frame(Cpu *c, uint64_t now) {
         dbag_soon();
         for (int k = 0; k < SL_INST; k++)
             if (sl_inst[k].actor && !sl_inst[k].done) {
+                if (sl_rupee(r->name)) break;  // (sl_purse_frame sees to it)
                 if (r->kind && sl_is_arrow(sl_inst[k].name)) sl_inst[k].arrows[r->kind - 1] += r->count;
                 else if (!r->kind && !strcmp(sl_inst[k].name, r->name)) sl_inst[k].base += r->count;
             }
@@ -369,7 +536,7 @@ static struct SlInst *sl_inst_add(Cpu *c, uint64_t a, const char *name, uint32_t
     snprintf(in->name, sizeof in->name, "%s", name);
     drop_read_pos(a, in->pos);
     if (sl_is_arrow(name)) for (int j = 0; j < 6; j++) in->arrows[j] = pouch_count_of(sl_arrow[j]);
-    else in->base = pouch_count_of(name);
+    else in->base = sl_count(name);
     LOG("[seamless] loot: enemy %u (life %d) %s %s #%d\n", foe, life, held ? "holds" : "left", name, ord);
     int r = sl_find(&sl, foe, life, name, ord);
     if (r >= 0 && sl.r[r].state != SL_KNOWN) sl_remove(c, in, "we have it already");
@@ -423,10 +590,9 @@ static void sl_foes_frame(Cpu *c, bool hands) {
         drop_read_pos(e->actor, sl_watch[k].pos);
     }
 }
-static void sl_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
-    (void)ctx;
+static bool sl_seen_foe(Cpu *c, uint64_t a, const char *name) {
     uint32_t id = LD32(a + PROC_ID);
-    if (!sl_thing(name) || drop_by_actor(a) || a == local_held() || sl_dropped(id) || sl_inst_of(a, id)) return;
+    if (!sl_thing(name) || drop_by_actor(a) || a == local_held() || sl_dropped(id) || sl_inst_of(a, id)) return true;
     bool weapon = !strncmp(name, "Weapon_", 7);
     for (int k = 0; k < SL_WATCHES; k++) {
         struct SlWatch *w = &sl_watch[k];
@@ -437,24 +603,43 @@ static void sl_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
         if (actor_dist(a, w->pos, p) > (gear ? LOOT_WEAPON_M : w->big ? 9.0f : LOOT_NEAR_M)) continue;
         uint32_t placed = actor_hash(c, a);
         if (placed && !(gear && placed == w->foe)) continue;
-        if (weapon && (drop_bone_dist(p) < GEAR_NEAR_M || !loot_resting(a, id, p, sls.clock))) return;
+        if (weapon && (drop_bone_dist(p) < GEAR_NEAR_M || !loot_resting(a, id, p, sls.clock))) return true;
         if (w->ghost) {
             bool del = despawn_now(c, a, ACTOR_DELETE_REASON);
             LOG("[seamless] loot: enemy %u was dead already, its second %s: %s\n", w->foe, name, del ? "removed" : "could NOT be removed");
         } else sl_inst_add(c, a, name, w->foe, w->life, false);
-        return;
+        return true;
     }
+    return false;
+}
+static void sl_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
+    float p[3];
+    if (sl_seen_foe(c, a, name) || !sl_rupee(name) || actor_dist(a, ctx, p) > 12.0f || actor_hash(c, a)) return;
+    if (sl_paid_copy(sl.paid, name, p, sls.area, LD32(a + PROC_ID), plat_now_ns())) {
+        bool del = despawn_now(c, a, ACTOR_DELETE_REASON);
+        LOG("[seamless] loot: loose %s here is the one a partner took for both: %s\n", name, del ? "removed" : "could NOT be removed");
+        if (del) return;
+    }
+    struct SlInst *in = sl_inst_add(c, a, name, arc4random() | 1u, 1, false);  // (one the map placed has a number: its flag shares it)
+    in->loose = true;
 }
 static void sl_taken(struct SlInst *in, int kind, int32_t gave) {
     in->done = true;
-    struct SlFoe *f = sl_foe_of(in->foe);
-    SlRec r = {.foe = in->foe, .life = in->life, .ord = in->ord, .kind = (uint8_t)kind, .count = gave, .alive = !f->dead};
+    SlRec r = {.foe = in->foe, .life = in->life, .ord = in->ord, .kind = (uint8_t)kind, .count = gave, .alive = !in->loose && !sl_foe_of(in->foe)->dead};
     snprintf(r.name, sizeof r.name, "%s", in->name);
     if (!strncmp(in->name, "Weapon_", 7)) {
         r.count = 1, r.value = in->value > 0 && in->value <= 1000000 ? in->value : 0;
         if (in->wb.kind) r.mod = in->wb.kind, r.modval = (uint32_t)in->wb.value;
     }
     memcpy(r.who, sl.team, sizeof r.who);
+    if (sl_rupee(in->name)) sl_wallet_moved(sl_rupee(in->name));
+    if (in->loose) {
+        uint64_t now = plat_now_ns();
+        int me = coop_net_my_id(), ord = sl_paid_ord(sl.paid, in->name, in->pos, sls.area, now);
+        r.ord = (uint8_t)(ord > 99 ? 99 : ord);
+        sl_place(&r, in->pos, sls.area);
+        sl_paid_put(sl.paid, in->name, in->pos, sls.area, me >= 0 ? me & 31 : 31, r.ord, true, 0, sl_away(), now);
+    }
     bool fresh = sl_mine(&sl, &r);
     LOG("[seamless] loot: we took %s x%d (#%d of %u, life %d; durability %d, bonus %x/%u): %s\n", r.name, r.count, r.ord, r.foe, r.life,
         r.value, r.mod, r.modval, fresh ? "every player gets it" : "the others have it already");
@@ -472,7 +657,7 @@ static void sl_things_frame(Cpu *c, uint64_t now, bool hands) {
         float d = dist3(me, in->pos);
         if (in->held && alive) {
             if (!hands || ew_held(in->actor)) continue;
-            in->held = false, in->base = pouch_count_of(in->name);  // (out of its hands: knocked down, or the enemy fell)
+            in->held = false, in->base = sl_count(in->name);  // (out of its hands: knocked down, or the enemy fell)
             int r = sl_find(&sl, in->foe, in->life, in->name, in->ord);
             if (r >= 0 && sl.r[r].state != SL_KNOWN) { sl_remove(c, in, "a partner took it for both while the enemy held it here"); continue; }
         }
@@ -482,31 +667,49 @@ static void sl_things_frame(Cpu *c, uint64_t now, bool hands) {
             if (!wb_actor_get(in->actor, in->name, &in->wb)) in->wb = (struct WBonus){0};
         }
         if (alive && drop_by_actor(in->actor)) { in->done = true; continue; }  // (a player's own now)
-        if (d > 4.0f) { if (!alive) in->done = true; continue; }
+        // (2026-12-31: what a player takes at a run, or behind the "first one" card, goes from the world a moment after
+        // it is in the bag: by then we may be 4 m on. We were by it a second ago: that still counts)
+        if (alive && d <= 3.0f) in->near_ns = now;
+        bool by = in->near_ns && now - in->near_ns < 1000000000ull;
+        if (d > 4.0f && !by) {
+            if (!alive) in->done = true;
+            else if (in->claimed) sl_remove(c, in, "a partner took it for both"), in->done = true;
+            continue;
+        }
+        if (in->claimed && alive && (!sl_gain(in, in->ckind) || now - in->claim_ns > 30000000000ull)) {  // (what came was another one)
+            sl_remove(c, in, "a partner took it for both"), in->done = true;
+            continue;
+        }
         bool gone = !alive || (weapon && drop_bone_dist(in->pos) < GEAR_NEAR_M);
         int kind = 0;
         int32_t gave = 0;
         for (int k = 0; arrow && k < 6; k++) {
             int32_t has = pouch_count_of(sl_arrow[k]);
             if (gone && has > in->arrows[k] && !gave) kind = k + 1, gave = has - in->arrows[k];
-            if (has < in->arrows[k] || d > 3.0f) in->arrows[k] = has;
+            if (has < in->arrows[k] || !by) in->arrows[k] = has;
         }
         if (!arrow) {
-            int32_t has = pouch_count_of(in->name);
-            if (gone && has > in->base && in->base >= 0) gave = has - in->base;
-            else if (has < in->base || d > 3.0f) in->base = has;  // (near it, what comes in may be this very thing)
+            int32_t has = sl_count(in->name), worth = sl_rupee(in->name);
+            if (gone && has > in->base && in->base >= 0 && has - in->base >= worth) gave = has - in->base;
+            else if (has < in->base || !by) in->base = has;  // (near it, what comes in may be this very thing)
         }
         if (gave > 0) {
             if (!arrow && gave > 1) gave = 1;
-            for (int j = 0; j < SL_INST; j++)  // (the next one of that name counts its own)
-                if (j != i && sl_inst[j].actor && !sl_inst[j].done) {
-                    if (arrow && sl_is_arrow(sl_inst[j].name)) sl_inst[j].arrows[kind - 1] += gave;
-                    else if (!arrow && !strcmp(sl_inst[j].name, in->name)) sl_inst[j].base += gave;
-                }
-            sl_taken(in, kind, gave > 99 ? 99 : gave);
+            sl_others_wait(in, kind, gave);  // (the next one of that name counts its own)
+            int k = in->claimed ? sl_find(&sl, in->cfoe, in->clife, in->name, in->cord) : -1;
+            if (k >= 0 && sl.r[k].state == SL_PENDING) {
+                in->done = true, sl.r[k].state = SL_HAVE;
+                if (sl_rupee(in->name)) sl_wallet_moved(sl_rupee(in->name));
+                LOG("[seamless] loot: %s #%d of %u: just taken by us too: not given twice\n", in->name, in->ord, in->foe);
+            } else sl_taken(in, kind, gave > 99 ? 99 : gave);
         } else if (!alive) {  // (the bag may change a moment later)
             if (!in->gone_ns) in->gone_ns = now;
-            if (now - in->gone_ns > 1000000000ull) in->done = true;
+            if (now - in->gone_ns > 1000000000ull) {
+                in->done = true;
+                if (by || d < 3.0f)
+                    LOG("[seamless] loot: %s #%d of %u went beside us (%.1f m), not into our bag (has %d, had %d)\n", in->name, in->ord,
+                        in->foe, d, (int)sl_count(in->name), (int)in->base);
+            }
         } else in->gone_ns = 0;
     }
 }
@@ -523,6 +726,7 @@ static void sl_frame(Cpu *c, uint64_t now) {
     if (!here || trial_on()) return;
     if (sls.last_ns && !local_paused()) sls.clock += now - sls.last_ns < 250000000ull ? now - sls.last_ns : 250000000ull;
     sls.last_ns = now;
+    sl_purse_frame(now);
     bool hands = now >= sls.hands_ns;
     if (hands) sls.hands_ns = now + 250000000ull;
     sl_foes_frame(c, hands);
@@ -538,7 +742,12 @@ static void sl_frame(Cpu *c, uint64_t now) {
         if ((w->gone_ns && sls.clock - w->gone_ns > LOOT_AFTER_NS) || sls.clock - w->dead_ns > LOOT_MAX_NS) w->used = false;
         else any = true;
     }
-    if (any) walk_actors(c, sl_want, sl_seen, NULL);
+    float me[3];
+    drop_me(me);
+    if (any || (now >= sls.loose_ns && sl_money_on())) {
+        sls.loose_ns = now + 100000000ull;
+        walk_actors(c, any ? sl_want : sl_want_rupee, sl_seen, me);
+    }
     sl_things_frame(c, now, hands);
     sl_give_frame(c, now);
     sl_hud_frame(true, now);
@@ -556,7 +765,7 @@ static void sl_cmd(ControlReply *r) {  // coop loot (dev): the register and what
     control_field_num(r, "records", sl.n);
 }
 RT_ON_RESET(seamless_loot_reset) {
-    sl_forget(), free(sl_begun), sl_begun = NULL;
+    sl_forget(), free(sl_begun), sl_begun = NULL, free(sl_late), sl_late = NULL;
     memset(sl_own_drop, 0, sizeof sl_own_drop), sl_own_drop_n = 0;
     memset(sl_inst, 0, sizeof sl_inst), memset(sl_foe, 0, sizeof sl_foe), memset(sl_watch, 0, sizeof sl_watch);
     memset(&sls, 0, sizeof sls), sls.file_slot = sls.send_i = -1;

@@ -17,6 +17,7 @@
 // SAVAGEWIND_COOP_PING=0: off (none sent, none shown). SAVAGEWIND_COOP_PING_SECS: seconds one shows (1..600, 30).
 // SAVAGEWIND_COOP_PINGSTAMP=0: no map stamp (the world marker only).
 // Dev: `coop ping` (as ZL in the scope), `coop ping at x y z`, `coop ping clear` (ours away), `coop ping dump`.
+#include "../coop_ping_stamp.h"
 #define PING_RANGE 600.0f
 #define PING_UNDO_M 4.0f
 #define PING_STAMP_NO 35
@@ -41,6 +42,7 @@ static volatile int ping_req;  // (input thread: ZL in the scope)
 static struct { volatile int pending; int op; float pos[3]; } ping_dev;  // op 1 aim, 2 at, 3 clear, 4 dump
 static uint64_t ping_mem;
 static int ping_sent, ping_got;
+static int ping_edited = -1;  // whose stamp the map's Edit / Delete dialog is on
 
 static bool ping_on(void) {
     static int c = -1;
@@ -136,7 +138,7 @@ static int ping_clean_stamps(Cpu *c) {
     for (int i = 0; i < cap; i++) {
         uint64_t o = LD64(arr + 8 * (uint64_t)i);
         if (!in_guest(o) || !in_guest(LD64(o)) || !(LD32(o + 0x3c) & 0x10)) continue;
-        if ((int32_t)LD32(o + 0x1c) != PING_STAMP_NO || !ping_tagged_stamp(o)) continue;
+        if (!ping_tagged_stamp(o)) continue;  // (whatever its picture: the player may have changed it)
         bool live = false;
         for (int p = 0; p < COOP_MAX_PLAYERS && !live; p++) live = pings[p].on && o == pings[p].obj && ping_stamp_ours(&pings[p], p);
         if (live) continue;
@@ -199,8 +201,29 @@ static void ping_delete(Cpu *c, int owner, const char *why) {
     ping_send(COOP_PING_DEL, owner, p, 0);
     ping_clear(c, owner, why);
 }
+// The dialog left our stamp in another state: deleted, or only given another picture? (the temporary ping keeps its own)
+static PingStampFate ping_stamp_look(Cpu *c, struct PingSlot *p, int pid) {
+    static PingStampSeen seen[STAMPS_MAX];
+    uint64_t mgr = LD64(A_MAPICON_MGR), arr = in_guest(mgr) ? LD64(mgr + 0x618) : 0;
+    int cap = in_guest(mgr) ? (int)LD32(mgr + 0x610) : 0, at = -1;
+    if (!in_guest(arr) || cap <= 0 || cap > STAMPS_MAX) return PING_STAMP_SAME;  // (not to be read now: nothing concluded)
+    for (int i = 0; i < cap; i++) {
+        uint64_t o = LD64(arr + 8 * (uint64_t)i);
+        seen[i].live = in_guest(o) && in_guest(LD64(o)) && (LD32(o + 0x3c) & 0x10);
+        seen[i].own = o == p->obj;
+        if (seen[i].live) seen[i].no = (int32_t)LD32(o + 0x1c), seen[i].x = LDF32(o + 0x28), seen[i].y = LDF32(o + 0x2c), seen[i].z = LDF32(o + 0x30);
+    }
+    PingStampFate fate = ping_stamp_fate(seen, cap, PING_STAMP_NO, p->pos[0], PING_TAG_Y - (float)pid, p->pos[2], &at);
+    if (fate == PING_STAMP_SAME) p->obj = LD64(arr + 8 * (uint64_t)at), p->mgr = mgr;
+    if (fate == PING_STAMP_CHANGED) {
+        mapicon_delete_obj(c, LD64(arr + 8 * (uint64_t)at));
+        mapicon_refresh_free(c, mgr);
+        p->obj = p->mgr = 0, p->retry_ns = 0;
+    }
+    return fate;
+}
 static void ping_map_delete_frame(Cpu *c) {
-    static int owner = -1;
+    static int owner = -1, gone;
     static uint16_t id;
     static bool editing;
     if (owner >= 0) {
@@ -209,15 +232,20 @@ static void ping_map_delete_frame(Cpu *c) {
         uint64_t dlg = in_guest(screens) ? LD64(screens + 8 * 0x3e) : 0;
         editing |= in_guest(dlg) && LD8(dlg + 0xfe) == 2;
         struct PingSlot *p = &pings[owner];
-        if (editing && p->on && p->id == id && p->mgr == LD64(A_MAPICON_MGR) && !ping_stamp_ours(p, owner))
-            ping_delete(c, owner, "deleted from the map: sent");
-        if (!local_paused() || !p->on || p->id != id) owner = -1, editing = false;
+        if (editing && p->on && p->id == id && p->obj && p->mgr == LD64(A_MAPICON_MGR) && !ping_stamp_ours(p, owner)) {
+            PingStampFate fate = ping_stamp_look(c, p, owner);
+            if (fate == PING_STAMP_CHANGED) LOG("[coop] ping: player %d's ping %u only had its picture changed: it stays\n", owner, id);
+            gone = fate == PING_STAMP_GONE ? gone + 1 : 0;
+            if (gone >= 3) ping_delete(c, owner, "deleted from the map: sent");  // (not a stamp being put back between two frames)
+        } else gone = 0;
+        if (!local_paused() || !p->on || p->id != id) owner = -1, editing = false, gone = 0;
     }
-    if (maptp_cursor_ok) {
+    if (maptp_cursor_ok && !gone) {
         owner = ping_at_map_cursor();
         if (owner >= 0) id = pings[owner].id;
         editing = false;
     }
+    ping_edited = editing ? owner : -1;
 }
 // The spot in the middle of the view.
 static bool ping_aim(Cpu *c, float out[3]) {
@@ -466,6 +494,15 @@ static void ping_frame(Cpu *c) {
         if (pid != me && !(heard >> pid & 1)) { ping_clear(c, pid, "its owner is gone"); continue; }
         if (p->area != here) { ping_clear(c, pid, "another area"); continue; }
         if (!pingstamp_on() || ping_stamp_ours(p, pid)) continue;
+        if (local_paused() && p->obj && pid == ping_edited) continue;  // (deleted or not: ping_map_delete_frame is looking)
+        // Its picture was changed on the map (the picker has its own screen, so ping_map_delete_frame no longer watches):
+        // that one goes and ours is placed anew. Left there, "Erase" would take it and not the ping under it.
+        if (p->obj && p->mgr == LD64(A_MAPICON_MGR)) {
+            PingStampFate fate = ping_stamp_look(c, p, pid);
+            if (fate == PING_STAMP_SAME && ping_stamp_ours(p, pid)) continue;
+            if (fate == PING_STAMP_CHANGED)
+                LOG("[coop] ping: player %d's ping %u only had its picture changed: it stays\n", pid, p->id);
+        }
         if (p->obj && !cleaned_now) {  // (ours was replaced: a save rebuilt the icon list; its copy may be back)
             cleaned_now = true;
             int k = ping_clean_stamps(c);

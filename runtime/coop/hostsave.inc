@@ -382,17 +382,36 @@ static bool hs_is_save_state(uint32_t st, uint32_t gdt_c18) {
     return st == 2 || st == 3 || (st >= 11 && st <= 13) || ((st == 28 || st == 29) && (gdt_c18 & 0x100000u));
 }
 #define SV_FN_SAVE_ICON 0x70013f6800ull  // void (int on): what the autosave turns on in state 9 and off at its end
-static GuestFn hs_save_icon_orig;
-static void hs_save_icon_hook(Cpu *c) {
-    bool on = (c->x[0] & 1) != 0;
-    uint64_t gsm = LD64(SV_GSM_PTR), ksm = LD64(SV_KSM_PTR);
-    LOG("[coop] save icon: native %s (state %u, worker %u)\n", on ? "shown" : "hidden",
-        in_guest(gsm) ? LD32(gsm + HS_GSM_STATE) : 0, in_guest(ksm) ? LD32(ksm + HS_KSM_BUSY) : 0);
-    hs_save_icon_orig(c);
-}
-static void hs_save_icon_install(void) {
-    if ((hs_save_icon_orig = dispatch_lookup(SV_FN_SAVE_ICON)))
-        hle_override(SV_FN_SAVE_ICON, hs_save_icon_hook, "coop trace native save icon");
+// (SAVEICON, 2026-12-31) The spinning Triforce is a screen of its own (0x54 of the screen manager): +0x330 asked for,
+// +0xfe 0 when it is away. Read there: the game calls its function directly, a hook on it sees nothing. Measured: an
+// autosave shows it 3.5 s, a load over an autosave puts it away too. One still up long after the last save ended has
+// nothing left to put it away: it is told to go as the end of a save does. SAVAGEWIND_COOP_SAVEICON=0: only noted.
+#define HS_ICON_SCREEN 0x54u
+#define HS_ICON_LEFT_NS 12000000000ull
+static void hs_icon_watch(Cpu *c, uint32_t st, uint32_t kb, uint32_t scene, uint64_t now) {
+    static int on = -1;
+    static uint64_t shown_ns, idle_ns;
+    static bool told;
+    uint64_t mgr = g_site.screen_mgr ? LD64(g_site.screen_mgr) : 0;
+    uint64_t list = in_guest(mgr) && LD32(mgr + 0x28) > HS_ICON_SCREEN ? LD64(mgr + 0x30) : 0;
+    uint64_t icon = in_guest(list) ? LD64(list + 8 * HS_ICON_SCREEN) : 0;
+    bool up = in_guest(icon) && LD8(icon + 0xfe) != 0;
+    if (up != (shown_ns != 0)) {
+        LOG("[coop] save icon: native %s (state %u, worker %u)\n", up ? "shown" : "hidden", st, kb);
+        shown_ns = up ? now : 0, told = false;
+    }
+    if (!up || st || kb || scene) { idle_ns = 0; return; }
+    if (!idle_ns) idle_ns = now;
+    if (told || now - idle_ns < HS_ICON_LEFT_NS) return;
+    told = true;
+    bool put = sw_on_c(SAVEICON, &on);
+    LOG("[coop] save icon: still up %.0f s after the last save (asked %u): %s\n", (double)(now - idle_ns) / 1e9, LD8(icon + 0x330),
+        put ? "put away" : "left");
+    if (!put) return;
+    Cpu saved = *c;
+    c->x[0] = 0;
+    guest_call(c, SV_FN_SAVE_ICON);
+    *c = saved;
 }
 
 static void hs_stuck_watch(Cpu *c, uint64_t gsm, uint64_t ksm, uint32_t st, uint32_t kb, uint32_t scene, uint64_t now) {
@@ -486,6 +505,7 @@ static void hostsave_frame(Cpu *c) {
     if (!hsv.have) hsv.have = true, hsv.gsm_st = st, hsv.ksm_st = kb, hsv.scene = scene;
     bool host = coop_net_is_host();
     hs_stuck_watch(c, gsm, ksm, st, kb, scene, now);
+    hs_icon_watch(c, st, kb, scene, now);
     hs_thaw(st, kb, now);  // (Seamless, SAVETHAW: only while the save manager is idle; SAVEREC above only while it is not)
 
     // a save starts (manual: GSM 0 -> 1; autosave: 0 -> 8)

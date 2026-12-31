@@ -1700,7 +1700,7 @@ void build_items(void) {
     v.push_back(toggle(P_CONTROLS, "Right stick menu debounce",
                        "Ignore brief opposite movements when the right stick snaps back in menus and quick menus.",
                        [](const Item &) { return (int)g_settings.menu_stick_debounce; },
-                       [](const Item &, int x) { g_settings.menu_stick_debounce = x; }, 0));
+                       [](const Item &, int x) { g_settings.menu_stick_debounce = x; }, 1));
     v.push_back(toggle(P_CONTROLS, "Controller camera speed",
                        "The right stick turns the camera faster than the game allows, at the two speeds below.",
                        [](const Item &) { return (int)g_settings.stick_cam_on; },

@@ -21,7 +21,7 @@ static inline bool split_own_key(const std::string &k) {
         "button_layout", "button_icons", "dpad_move", "freecam_sticks", "quick_drop", "quick_replace", "quick_sort",
         "mouse_bow", "pc_cursor", "pc_gyro", "gyro_scene", "menu_tip_seen", "menu_remember_pos",
         "toggle_sprint", "toggle_zl", "toggle_zr", "free_sprint", "guard_crouch", "guard_scope", "camera_keep_stealth",
-        "rstick_rotation", "menu_stick_debounce", "menu_wrap", "menu_xbox_ab", "prompts_follow", "guide_menu_button",
+        "rstick_rotation", "menu_stick_rebound", "menu_wrap", "menu_xbox_ab", "prompts_follow", "guide_menu_button",
         "controller_unfocused", "disable_keyboard", "custom_cursor", "quick_replace_chests", "quick_replace_ground"};
     // (bind_ and act_: the buttons and keys set by hand, hle/bindings.c)
     static const char *const prefix[] = {"coop_voice", "mouse_", "motion_", "stick_camera_", "rumble", "left_stick_",

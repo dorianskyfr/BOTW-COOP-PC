@@ -17,6 +17,11 @@ int main(void) {
     SAYS("[coop] enemy Enemy_Bokoblin_Junior 42 died here\n", "object", "\"op\":\"destroy\",\"obj\":\"42\",\"name\":\"Enemy_Bokoblin_Junior\",\"why\":\"killed here\"");
     SAYS("[coop] share from the other player: got rupees x20\n", "reward", "\"op\":\"give\",\"src\":\"share\",\"item\":\"rupees\",\"count\":20");
     SAYS("[coop] save icon: native hidden (state 12, worker 0)\n", "save", "\"op\":\"indicator\",\"state\":12,\"worker\":0,\"display\":\"hidden\"");
+    SAYS("[coop] save icon: still up 12 s after the last save (asked 1): put away\n", "save", "\"op\":\"left up\",\"state\":1,\"result\":\"put away\"");
+    SAYS("[seamless] loot: loose PutRupee: the one of that place we have already: not paid twice\n", "reward", "\"op\":\"have\",\"src\":\"loot\",\"item\":\"PutRupee\",\"count\":1");
+    SAYS("[seamless] loot: PutRupee_Red #0 of 77 went beside us (1.3 m), not into our bag (has 0, had 0)\n", "reward", "\"op\":\"missed\",\"src\":\"loot\",\"item\":\"PutRupee_Red\",\"count\":1");
+    SAYS("[seamless] legs: player 0 hurt leg 3 of Guardian 888231907: it breaks here too (life 0)\n", "object", "\"op\":\"destroy\",\"obj\":\"888231907\",\"name\":\"Guardian leg\",\"why\":\"broken by a partner\"");
+    SAYS("[coop] road Npc_Road_018 c3d56521: JUMPED 6.4 m on our screen, 20.1 m from our player (own AI)\n", "physfix", "\"name\":\"Npc_Road_018\",\"obj\":\"c3d56521\",\"d\":6.4,\"why\":\"jumped on our screen\"");
     SAYS("[coop] ping: player 2's ping 24 removed (deleted from the map: sent)\n", "marker", "\"p\":2,\"id\":24,\"op\":\"removed\",\"reason\":\"deleted from the map: sent\"");
     SAYS("[coop] chest motion: TBox_Field_Wood 123 vertical 13.2 m/s (owner 2, claim 4, ice 1, float 0, runes 3)\n", "physfix",
          "\"name\":\"TBox_Field_Wood\",\"obj\":\"123\",\"vy\":13.2,\"owner\":2,\"claim\":4,\"ice\":1,\"float\":0,\"runes\":3");

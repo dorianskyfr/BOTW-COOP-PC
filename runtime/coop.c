@@ -732,6 +732,8 @@ extern uint64_t input_buttons_now(void);  // (runtime/hle/input.c)
 #include "coop/hostsave.inc"  // (118, HOSTSAVE) "Host saves for everyone": the guests save / load along with the host
 #include "coop/seamless_foekeep.inc"  // (BOTW Seamless Coop, FOEKEEP) a following enemy copy our game deletes by itself
 #include "coop/seamless_progress.inc"  // (BOTW Seamless Coop) collective progression journal: catch-up, steps, reload
+#include "coop/seamless_guardlegs.inc"  // (BOTW Seamless Coop, GUARDLEGS) a Guardian loses the same legs in every game
+#include "coop/seamless_horsemap.inc"  // (BOTW Seamless Coop, HORSEMAP) the partners' horses: name, owner, place on the map
 #include "coop/seamless_passage.inc"  // (BOTW Seamless Coop, PASSAGES) the ways opened and the malice eyes, for everyone
 #include "coop/seamless_rewards.inc"  // (BOTW Seamless Coop G4) each player's own Divine Beast rewards
 #include "coop/seamless_ending.inc"  // (BOTW Seamless Coop G5) one victory ends the game for everyone
@@ -950,6 +952,8 @@ void rt_coop_game_frame(void) {
         mapicon_frame(gc);  // (2026-11-15: the partner as a star on the map)
         mapmark_frame(gc);  // (2026-11-21: the partner as an arrow on the map; shared map markers)
         ping_frame(gc);  // (120, #87: pings)
+        guardlegs_frame(plat_now_ns());  // (Seamless: the legs of the Guardians)
+        horsemap_frame(plat_now_ns());  // (Seamless: the partners' horses on the map)
         trees_frame(gc);  // (2026-11-15: trees cut down in both games)
         critters_frame(gc);  // (2026-11-16: placed critters caught / killed in both games)
         fire_frame(gc);  // (2026-11-19: campfires / cooking pots lit or put out in both games)

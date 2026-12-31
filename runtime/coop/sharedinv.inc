@@ -240,9 +240,12 @@ static bool sinv_rupee_now(int32_t *out) {
     }
     return gdt_get_s32("CurrentRupee", out);
 }
+static int32_t sinv_rupee_by_mod;  // what the mod itself put in or took out of the wallet, all told (seamless_loot.inc)
 static bool sinv_rupee_set(Cpu *c, int32_t target, int32_t *after) {
     if (target < 0) target = 0;
     if (target > 999999) target = 999999;
+    int32_t was;
+    if (sinv_rupee_now(&was)) sinv_rupee_by_mod += target - was;
     if (sinv_rupeefix_on()) {
         // Both buffers written directly, as the Infinite rupees cheat does (runtime/rupees.c). NOT 0x7000d36080:
         // measured 2026-12-02 with sharing off, a call with T left the wallet at (read value + T) a frame later

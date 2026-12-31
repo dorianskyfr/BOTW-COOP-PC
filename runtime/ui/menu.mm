@@ -54,6 +54,7 @@ extern "C" {
 #include "../settings.h"
 #include "../coop_net.h"  // (coop-looks: CoopNameTag)
 #include "../coop_pending.h"
+#include "../coop_horse_mark.h"
 #include "../coop_voice.h"
 #include "coop_menu.h"
 bool rtr_supported(void);  // (nvn/vulkan/raytrace.h)
@@ -2940,6 +2941,17 @@ static void coop_pending_draw(ImGuiIO &io, float scale) {
         char count[16];
         snprintf(count, sizeof count, "×%d", g.count);
         draw->AddText(g_font, 14.0f * s, ImVec2(x + size + 2.0f * s, y + 6.0f * s), IM_COL32_WHITE, count);
+        // with the inventory open: what it is, without a mouse
+        if (it && framepace_menu_ui() && !framepace_map_ui()) {
+            char what[160];
+            int k = snprintf(what, sizeof what, "%s  %s %d", it->name, tr(i == COOP_PENDING_SHIELD ? "Guard" : "Attack power"),
+                             i == COOP_PENDING_SHIELD ? it->guard : it->attack);
+            if (g.durability > 0 && k > 0 && k < (int)sizeof what)
+                snprintf(what + k, sizeof what - (size_t)k, "  %s %g", tr("Durability"), g.durability / 100.0);
+            float ty = y + size + (4.0f + 17.0f * i) * s;
+            draw->AddText(g_font, 14.0f * s, ImVec2(25.0f * s, ty + s), IM_COL32(0, 0, 0, 200), what);
+            draw->AddText(g_font, 14.0f * s, ImVec2(24.0f * s, ty), IM_COL32_WHITE, what);
+        }
         if (it && ImGui::IsMouseHoveringRect(min, max, false)) {
             ImGui::BeginTooltip();
             ImGui::TextUnformatted(it->name);
@@ -3137,8 +3149,13 @@ static void coop_pings_draw(ImGuiIO &io, float scale) {
         dl->AddText(g_font, fs, ImVec2(lx, ly), col, lbl);
     }
 }
+static bool coop_gear_waits(void) {
+    CoopPendingGear g[COOP_PENDING_TYPES];
+    coop_pending_gear(g);
+    return g[0].count || g[1].count || g[2].count;
+}
 static bool coop_tags_pending(void) {
-    return coop_ping_marks(NULL, 0) > 0 || coop_name_tags(NULL, 0) > 0 || coop_revive_huds(NULL, 0) > 0 || coop_party_rows(NULL, 0) > 0 ||
+    return coop_gear_waits() || coop_horse_marks(NULL, 0) > 0 || coop_ping_marks(NULL, 0) > 0 || coop_name_tags(NULL, 0) > 0 || coop_revive_huds(NULL, 0) > 0 || coop_party_rows(NULL, 0) > 0 ||
            coop_partner_arrows(NULL, 0) > 0 || coop_rest_hud(NULL) || coop_voice_local_talking();
 }
 // ------------------------------------------------------------------ co-op map arrows (runtime/coop/mapmark.inc)
@@ -3223,6 +3240,69 @@ static void coop_arrows_draw(ImGuiIO &io) {
                 }
                 dl->AddText(g_font, fs, p, col, lines[L]);
             }
+        }
+    }
+}
+// ------------------------------------------------------------------ the partners' horses (runtime/coop/seamless_horsemap.inc)
+static void coop_text_outlined(ImDrawList *dl, float fs, ImVec2 p, ImU32 col, const char *text) {
+    int a = (int)(col >> IM_COL32_A_SHIFT);
+    for (int k = 0; k < 8; k++) {
+        static const float d[8][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+        dl->AddText(g_font, fs, ImVec2(p.x + d[k][0] * 1.4f, p.y + d[k][1] * 1.4f), IM_COL32(0, 0, 0, a * 3 / 4), text);
+    }
+    dl->AddText(g_font, fs, p, col, text);
+}
+// A horse's head on a dark disc ringed in its owner's colour.
+static void coop_horse_icon(ImDrawList *dl, float cx, float cy, float r, ImU32 ring) {
+    static const ImVec2 head[] = {{.32f, -.66f}, {.45f, -.55f}, {.72f, .1f}, {.80f, .95f}, {-.20f, .95f}, {-.02f, .38f}, {-.28f, .32f},
+                                  {-.62f, .55f}, {-.85f, .32f}, {-.62f, 0}, {-.1f, -.62f}, {.15f, -1.f}};
+    dl->AddCircleFilled(ImVec2(cx, cy), r, IM_COL32(14, 16, 20, 225), 28);
+    dl->AddCircle(ImVec2(cx, cy), r, ring, 28, fmaxf(1.6f, r * .14f));
+    ImVec2 p[IM_ARRAYSIZE(head)];
+    for (int i = 0; i < IM_ARRAYSIZE(head); i++) p[i] = ImVec2(cx + head[i].x * r * .66f, cy + head[i].y * r * .66f);
+    dl->AddConcavePolyFilled(p, IM_ARRAYSIZE(head), IM_COL32(245, 243, 232, 255));
+}
+static void coop_horses_draw(ImGuiIO &io, float scale) {
+    CoopHorseMark m[COOP_MAX_PLAYERS];
+    int n = coop_horse_marks(m, COOP_MAX_PLAYERS);
+    if (n <= 0 || !g_font) return;
+    static const ImU32 tint_rgb[COOP_TINT_COUNT] = {
+        IM_COL32(110, 215, 255, 255), IM_COL32(255, 120, 110, 255), IM_COL32(130, 170, 255, 255), IM_COL32(130, 240, 140, 255),
+        IM_COL32(255, 230, 100, 255), IM_COL32(205, 150, 255, 255), IM_COL32(190, 190, 190, 255), IM_COL32(255, 255, 255, 255)};
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    float W = io.DisplaySize.x, H = io.DisplaySize.y, us = fmaxf(scale, .5f);
+    CollectMapView v;
+    bool map = game_map_view(&v);
+    for (int i = 0; i < n; i++) {
+        const CoopHorseMark &g = m[i];
+        ImU32 col = tint_rgb[g.tint >= 0 && g.tint < COOP_TINT_COUNT ? g.tint : 0];
+        if (map) {
+            float s = fminf(W / 1280.f, H / (720.f + 2 * output_ui_extra_y()));
+            float lx = g.pos[0] * v.scale[0] * v.zoom + v.translate[0], ly = -g.pos[2] * v.scale[1] * v.zoom + v.translate[1];
+            if (fabsf(lx) > v.half[0] - 16 || fabsf(ly) > v.half[1] - 16) continue;
+            float r = 13.f * s, cx = W * .5f + (lx + (g.ridden ? 20.f : 0)) * s, cy = H * .5f - ly * s;  // (ridden: beside its rider's arrow)
+            coop_horse_icon(dl, cx, cy, r, col);
+            float fs = fmaxf(13.f, 17.f * s);
+            ImVec2 a = g_font->CalcTextSizeA(fs, FLT_MAX, 0, g.name), b = g_font->CalcTextSizeA(fs * .8f, FLT_MAX, 0, g.owner);
+            coop_text_outlined(dl, fs, ImVec2(cx - a.x * .5f, cy + r + 2 * s), IM_COL32_WHITE, g.name);
+            coop_text_outlined(dl, fs * .8f, ImVec2(cx - b.x * .5f, cy + r + 2 * s + fs), col, g.owner);
+        } else if (g.label) {
+            float aspect = g.aspect > .1f ? g.aspect : W / H, iw = W, ih = H;
+            if (W / H > aspect) iw = H * aspect; else ih = W / aspect;
+            float cx = (W - iw) * .5f + g.sx * iw, cy = (H - ih) * .5f + g.sy * ih;
+            float near_f = g.dist <= 8 ? 1.f : g.dist >= 45 ? .7f : 1.f - .3f * (g.dist - 8) / 37;
+            float fs = fmaxf(g_font->FontSize * us * .72f * near_f, 11.f);
+            char lab[112];
+            snprintf(lab, sizeof lab, "%s (%s)", g.name, g.owner);
+            ImVec2 t = g_font->CalcTextSizeA(fs, FLT_MAX, 0, lab);
+            CoopNameTag tags[COOP_MAX_PLAYERS];  // (a player's name standing in the same place goes first: ours under it)
+            int nt = coop_name_tags(tags, COOP_MAX_PLAYERS);
+            for (int k = 0; k < nt; k++) {
+                float tx = (W - iw) * .5f + tags[k].x * iw, ty = (H - ih) * .5f + tags[k].y * ih;  // (its bottom centre)
+                if (tags[k].show_name && fabsf(tx - cx) < t.x && cy > ty - 2.2f * fs && cy < ty + fs) cy = ty + fs;
+            }
+            coop_horse_icon(dl, cx - t.x * .5f - fs * .75f, cy, fs * .6f, col);
+            coop_text_outlined(dl, fs, ImVec2(cx - t.x * .5f, cy - t.y * .5f), IM_COL32_WHITE, lab);
         }
     }
 }
@@ -4566,6 +4646,7 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     }
     if (!open && !kbd && !sizes && !con) {
         coop_party_draw(io, scale), coop_pending_draw(io, scale), coop_pings_draw(io, scale), coop_tags_draw(io, scale);
+        coop_horses_draw(io, scale);
     }
     if (!open && !kbd && !sizes && !con) {
         coop_arrows_draw(io);  // (the other players on the map)

@@ -124,6 +124,7 @@ Settings g_settings = {
     .stick_cam_y = STICK_CAM_DEFAULT,
     .stick_deadzone = {STICK_DEADZONE_DEFAULT, STICK_DEADZONE_DEFAULT},
     .rstick_rotation = RSTICK_ROT_0,
+    .menu_stick_debounce = true,  // (Seamless, 2026-12-31: a right stick that springs back past center turned the pouch's page back)
     .fps_limit = FPS_DEFAULT,
     .precompile_shaders = true,
     .dlss_download = true,
@@ -678,7 +679,8 @@ void settings_load(void) {
                 if (v >= 0 && v < RSTICK_ROT_COUNT) g_settings.rstick_rotation = v;
             }
         }
-        else if (!strcmp(key, "menu_stick_debounce")) g_settings.menu_stick_debounce = atoi(val) != 0;
+        else if (!strcmp(key, "menu_stick_rebound")) g_settings.menu_stick_debounce = atoi(val) != 0;
+        // (the old key, "menu_stick_debounce", was off by default and written so in every file: it is not read any more)
         else if (!strcmp(key, "mouse_bow")) g_settings.pc_bow = atoi(val) != 0;
         else if (!strcmp(key, "mouse_camera")) g_settings.mouse_camera = atoi(val) != 0;
         else if (!strcmp(key, "pc_cursor")) g_settings.pc_cursor = atoi(val) != 0;
@@ -1294,7 +1296,7 @@ bool settings_save_to(const char *path) {
     fprintf(f, "rstick_rotation = %s\n",
             k_rstick_rot[g_settings.rstick_rotation >= 0 && g_settings.rstick_rotation < RSTICK_ROT_COUNT
                              ? g_settings.rstick_rotation : RSTICK_ROT_0]);
-    fprintf(f, "menu_stick_debounce = %d\n", g_settings.menu_stick_debounce ? 1 : 0);
+    fprintf(f, "menu_stick_rebound = %d\n", g_settings.menu_stick_debounce ? 1 : 0);
     fprintf(f, "mouse_camera = %d\n", g_settings.mouse_camera);
     fprintf(f, "mouse_bow = %d\n", g_settings.pc_bow);
     fprintf(f, "pc_cursor = %d\n", g_settings.pc_cursor);

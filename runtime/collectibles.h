@@ -49,6 +49,7 @@ int collectibles_missing(CollectPoint *out, int max);
 // it or it is in Hero's Path mode (game 1.9.0 only).
 typedef struct { float translate[2], zoom, scale[2], half[2], cursor[2], bar[4]; char bar_text[96]; } CollectMapView;
 bool collectibles_map_view(CollectMapView *v);
+bool game_map_view(CollectMapView *v);  // the same whatever the option (co-op: the partners' horses)
 
 // The ground under the hints (runtime/collectibles_map.c): a small copy of the game image (without the overlay), which
 // the presenter takes when the hints ask, so that a hint on light ground (Eldin's rock, snow) can be drawn stronger.

@@ -144,8 +144,10 @@ static bool prompt_bar(float box[4], char *text, size_t size) {
     return true;
 }
 
-bool collectibles_map_view(CollectMapView *v) {
-    if (!settings_collectibles_map() || strcmp(g_game_version, "1.9.0") || !framepace_map_ui()) return false;
+bool collectibles_map_view(CollectMapView *v) { return settings_collectibles_map() && game_map_view(v); }
+
+bool game_map_view(CollectMapView *v) {
+    if (strcmp(g_game_version, "1.9.0") || !framepace_map_ui()) return false;
     uint64_t screen = screen_at(MAP_SCREEN);
     if (!guest(screen, 0x3630) || rd64(screen) != MAP_CLASS) return false;
     if (screen_active(0x39) || screen_active(0x3e) || sensor_panel(screen)) return false;

@@ -96,6 +96,16 @@ static bool road_seam(uint64_t actor, const float to[3]) {
     if (dx * dx + dy * dy + dz * dz < ROAD_SEAM_M * ROAD_SEAM_M) return false;
     return npc_on_screen(at) || npc_on_screen(to);
 }
+// (ROADEYES, 2026-12-31, two real sessions: "road NPCs keep teleporting") What was still done in full view: a copy with its
+// own AI brought back to the owner's (6-25 m, again every 4 s), a copy removed as soon as the other game no longer had
+// it (even 5 m from our player), and the copy our player looks at deleted because our own game made that traveller
+// again elsewhere. All three now wait until nobody here can see it. SAVAGEWIND_COOP_ROADEYES=0: at once, as before.
+#define ROAD_EYES_M 70.0f  // m: further than this one going is not noticed
+static int roadeyes_c = -1;
+static uint32_t road_jumps;  // (tests: a traveller moved over ROAD_SEAM_M in one frame on our screen)
+static bool road_eyes(const float at[3], float dist) {
+    return sw_on_c(ROADEYES, &roadeyes_c) && dist < ROAD_EYES_M && npc_on_screen(at);
+}
 static bool roadlog_on(void) {  // SAVAGEWIND_COOP_ROADLOG=1: the table once a second (dev)
     static int on = -1;
     if (on < 0) on = sw_on(ROADLOG);
@@ -127,6 +137,9 @@ static struct Road {
     float rel[3];           // adopted: where it got its own AI back, and when (a jump from there: replaced)
     uint64_t rel_ns;
     bool seam;              // waits to be off our screen before it moves to the other game's place (ROADSEAM)
+    bool linger;            // copy: the owner no longer has it; it stands here until it is off our screen (ROADEYES)
+    float was[3];           // where it stood last frame, and which actor that was (road_jumps)
+    uint64_t was_actor;
     uint64_t sync_ns, sync_next_ns;  // copy: brought back to the owner's until then; not again before (ROADHOLD)
 } roads[ROAD_MAX];
 static int road_count;
@@ -457,6 +470,14 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
                         continue;
                     }
                     if (e == ROAD_MAX) continue;
+                    if (e < road_count) {  // (ROADEYES) the copy our player sees stays: the new one goes, or waits
+                        float ep[3];
+                        float ed = actor_dist(roads[e].actor, me, ep);
+                        if (road_eyes(ep, ed)) {
+                            if (!road_eyes(p, d)) despawn_now(c, a, ACTOR_DELETE_REASON);
+                            continue;
+                        }
+                    }
                     if (e < road_count) despawn_now(c, roads[e].actor, ACTOR_DELETE_REASON);
                     else road_count++;
                     struct Road *r = &roads[e];
@@ -514,6 +535,11 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
                     road_drop(i--);
                     continue;
                 }
+                {
+                    float ep[3];
+                    float ed = actor_dist(r->actor, me, ep);
+                    if (road_eyes(ep, ed)) continue;  // (goes once our player looks elsewhere)
+                }
                 if (road_removed < 20 || road_removed % 20 == 0) LOG("[coop] road %s: ours (run-time, %.1f m from our player), the host is %.0f m away: removed (the "
                     "host's are shown)\n", r->name, d, sqrtf(hd2));
                 despawn_now(c, r->actor, ACTOR_DELETE_REASON);
@@ -538,8 +564,20 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
                              (fl & COOP_ENEMY_LOADED) && (fl & COOP_ENEMY_SPAWNED);
                 float q[3];
                 bool far = actor_dist(r->actor, me, q) > road_near(r->name) + (road_animal(r->name) ? 15.0f : 40.0f);
-                if (there && !far) continue;
+                if (there && !far) {
+                    if (r->linger) LOG("[coop] road %s %08x: the owner has it again\n", r->name, r->id);
+                    r->linger = false;
+                    continue;
+                }
                 if (r->lock && (there || in_event)) continue;  // (never remove a conversation's actor on a short network gap)
+                if (!there && ready && road_eyes(q, actor_dist(r->actor, me, q))) {
+                    if (!r->linger)
+                        LOG("[coop] road %s %08x: the owner no longer has it, on our screen (%.1f m): it stays for now\n",
+                            r->name, r->id, r->dist);
+                    if (!r->linger && r->following) play_anim(c, r->actor, "Wait", 0), snprintf(r->playing, sizeof r->playing, "Wait");
+                    r->linger = true;
+                    continue;
+                }
                 LOG("[coop] road %s %08x: copy removed (%s)\n", r->name, r->id,
                     there ? "far away" : "the host no longer has it");
                 road_release(r, "removed");
@@ -587,6 +625,8 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
                     break;
                 }
                 if (k < road_count || road_count == ROAD_MAX) continue;
+                for (k = 0; k < road_count && !(roads[k].linger && !strcmp(roads[k].name, name)); k++) {}
+                if (k < road_count) continue;  // (the one before it is still in view: never two of them)
                 uint64_t a = spawn_now(c, name, p);
                 if (!a) {
                     road_retry[road_retry_w % 32].id = e->hash, road_retry[road_retry_w++ % 32].ns = now + 5000000000ull;
@@ -653,7 +693,8 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
                 actor_dist(r->actor, me, cp);
                 float ox = op[0] - cp[0], oz = op[2] - cp[2];
                 float od = sqrtf(ox * ox + oz * oz);
-                bool too_far = sw_on_c(ROADSEAM, &roadseam_c) && (r->seam || od > ROAD_BACK_MAX);  // (never across the view)
+                bool too_far = sw_on_c(ROADSEAM, &roadseam_c) && (r->seam || od > ROAD_BACK_MAX ||  // (never across the view)
+                    (sw_on_c(ROADEYES, &roadeyes_c) && road_seam(r->actor, op)));
                 if (od > ROAD_DRIFT && !too_far && r->dist > 4.0f && now >= r->sync_next_ns) {
                     r->sync_ns = now + 700000000ull, r->sync_next_ns = now + 4000000000ull;
                     LOG("[coop] road %s %08x: %.1f m from the owner's: brought back\n", r->name, r->id, od);
@@ -751,6 +792,21 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
         }
         for (int k = pub; k < ROAD_MAX; k++) road_pub_actor[k] = 0;
     }
+    for (int i = 0; i < road_count; i++) {  // (tests and the journal: did one jump before our eyes?)
+        struct Road *r = &roads[i];
+        const float *mt = (const float *)(uintptr_t)(r->actor + ACTOR_MTX);
+        float at[3] = {mt[3], mt[7], mt[11]};
+        float jx = at[0] - r->was[0], jz = at[2] - r->was[2], jump = sqrtf(jx * jx + jz * jz);
+        if (r->was_actor == r->actor && jump > ROAD_SEAM_M) {
+            float dx = at[0] - me[0], dz = at[2] - me[2], dist = sqrtf(dx * dx + dz * dz);
+            if (dist < ROAD_EYES_M && (npc_on_screen(at) || npc_on_screen(r->was))) {
+                road_jumps++;
+                LOG("[coop] road %s %08x: JUMPED %.1f m on our screen, %.1f m from our player (%s)\n", r->name, r->id, jump, dist,
+                    r->native ? "ours" : r->following ? "following" : "own AI");
+            }
+        }
+        memcpy(r->was, at, 12), r->was_actor = r->actor;
+    }
     // ---- packet entries for our travellers, nearest to the other player first
     int m = 0;
     uint64_t talk_actor = 0;  // (ROADHOLD) the traveller our player talks to
@@ -838,9 +894,9 @@ static int road_frame(Cpu *c, uint64_t now, CoopEnemyDamage *out, int max) {
                     mt[11], cur[0] ? cur : "-", r->native ? "ours" : r->following ? "follows" : "own-ai",
                     r->lock ? " (close)" : "", r->dist, r->speed, (unsigned long long)r->actor);
             }
-            LOG("[coop] road: %d tracked, %s, host %s%.0f m, removed %u, copies made %u\n", road_count,
+            LOG("[coop] road: %d tracked, %s, host %s%.0f m, removed %u, copies made %u, jumps seen %u\n", road_count,
                 host ? "host" : "guest", peer_here ? "" : "away ", peer_here ? sqrtf(hd2) : 0.0f, road_removed,
-                road_copies);
+                road_copies, road_jumps);
             road_report = 0;
         }
     }

@@ -398,6 +398,16 @@ static void storyreq_ev(const uint8_t *data, int len) {
 // SAVAGEWIND_COOP_STORYWAIT=0 turns the wait off (the partner then starts the cutscene late, as before).
 #define EV_STORY_ACK 13
 #define STORY_HOLD_NS 120000000000ull
+// (STORYCAP, real game of 2026-12-29: 5.1 s of a still picture at a shrine's Demo033_0, "it will not start there") While we
+// wait nothing moves on our screen. A shrine's scenes are short and each player's own: 1.5 s. Elsewhere 30 s: a partner may be
+// ending a talk; past that ours starts and theirs follows. SAVAGEWIND_COOP_STORYCAP=0: 120 s everywhere, as before.
+static uint64_t story_hold_max(void) {
+    static int on = -1;
+    char area[96] = "";
+    if (!sw_on_c(STORYCAP, &on)) return STORY_HOLD_NS;
+    local_area(area, sizeof area);
+    return strncmp(area, "CDungeon", 8) ? 30000000000ull : 1500000000ull;
+}
 typedef struct EvStoryAck { char flow[48], entry[48]; uint32_t started; } EvStoryAck;
 _Static_assert(sizeof(EvStoryAck) <= COOP_EVENT_DATA && sizeof(EvStory) <= COOP_EVENT_DATA, "story events fit an event");
 static bool story_wait_on(void) {
@@ -419,12 +429,12 @@ static void story_ack_ev(const uint8_t *data, int len) {  // (an answer that cam
     LOG("[coop] story: late answer for %s / %s (%s there)\n", a.flow, a.entry, a.started ? "started" : "not started");
 }
 static void story_hold(Cpu *c, const char *flow, const char *entry) {
-    uint64_t t0 = plat_now_ns();
+    uint64_t t0 = plat_now_ns(), most = story_hold_max();
     const char *why = "no answer in time";
     LOG("[coop] story: waiting for the other player before %s / %s\n", flow, entry);
     for (bool done = false; !done;) {
         plat_sleep_until_ns(plat_now_ns() + 5000000ull);
-        if (plat_now_ns() - t0 > STORY_HOLD_NS) break;
+        if (plat_now_ns() - t0 > most) break;
         CoopState rs;
         double age = 99;
         if (!coop_net_get_remote(&rs, &age) || age > 5.0) { why = "the other player is gone"; break; }

@@ -30,7 +30,7 @@ if (-not $Exe) {
     $built = Join-Path $PSScriptRoot "..\..\build\coop-dist\Co-op\savagewind.exe"
     $Exe = if (Test-Path $built) { (Resolve-Path $built).Path } else { "$coop\savagewind.exe" }
 }
-$saveList = if ($Saves) { $Saves.Split(';') } else { @() }
+$saveList = @(if ($Saves) { $Saves.Split(';') })
 "program: $Exe"
 
 function Start-Instance([int]$i, [bool]$reuse) {

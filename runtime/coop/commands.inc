@@ -83,6 +83,7 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
     if (argc >= 3 && !strcmp(argv[1], "rest")) { rest_cmd(argc, argv, r); return; }
     if (argc >= 2 && !strcmp(argv[1], "trade")) { st_trade_cmd(argc, argv, r); return; }
     if (argc >= 2 && (!strcmp(argv[1], "fights") || !strcmp(argv[1], "fight"))) { invite_cmd(argc, argv, r); return; }
+    if (argc == 2 && !strcmp(argv[1], "horsemap")) { horsemap_cmd(r); return; }  // (Seamless, seamless_horsemap.inc)
     if (argc == 2 && !strcmp(argv[1], "loot")) { sl_cmd(r); return; }  // (Seamless, seamless_loot.inc)
     if (argc >= 2 && !strcmp(argv[1], "given")) { cr_cmd(argc, argv, r); return; }  // (Seamless, seamless_given.inc)
     if (argc >= 2 && !strcmp(argv[1], "talk")) { talk_cmd(argc, argv, r); return; }  // (Seamless, seamless_talk.inc)

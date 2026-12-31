@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "seamless_worldflag.h"  // (a rupee's value)
 
 #define SL_MAX 4096     // (the oldest go first)
 #define SL_OLD 4096     // enemies whose oldest records went: up to which life
@@ -28,25 +29,103 @@ typedef struct {
     uint32_t who[SL_WHO];            // the players it is for (a tag of their durable id, 0: none)
     char name[SL_NAME];
 } SlRec;
+// The loose rupees we were paid for, by our own hand or by a partner's record. Two games that both made one may both see it
+// taken before either hears of the other: the same place and name, from another player, is that same rupee when both were taken
+// at the same moment (and it was its taker's ord-th there), or while the two of us could not hear each other (cut).
+// Our game's own copy of one a partner took goes when we get to see it (here).
+#define SL_PAID 64
+#define SL_SAME_NS 15000000000ull  // both took theirs "at the same moment"
+#define SL_BACK_NS 60000000000ull  // what was taken apart is told this long after the line is back
+typedef struct { uint64_t ns; float pos[3]; uint32_t area, by, cut, id_max; uint8_t ord; bool here; char name[SL_NAME]; } SlPaid;  // by, cut: players
 typedef struct {
     SlRec r[SL_MAX];
     int n;
     struct { uint32_t foe; uint8_t life; } old[SL_OLD];
     int old_n;
     uint32_t team[SL_WHO];  // everybody met in this game: what is taken while they are away is theirs too
+    SlPaid paid[SL_PAID];
     bool unsure;
 } SlBook;
 
+// A rupee: what it is worth, 0: something else. It goes in each player's own wallet, never in a common one.
+static int sl_rupee(const char *s) { return sw_rupee_actor(s, strlen(s)); }
+// A rupee no enemy of the map left (a broken pot or crate, a rabbit): its number is drawn by whoever takes it and its record
+// says where, so that a partner whose game made the same one is not paid twice. Packed in mod (never 0) and modval.
+#define SL_TWIN_M 8.0f
+static void sl_place(SlRec *r, const float p[3], uint32_t area) {
+    float x = p[0] < -8000 ? -8000 : p[0] > 8000 ? 8000 : p[0], z = p[2] < -8000 ? -8000 : p[2] > 8000 ? 8000 : p[2];
+    float y = p[1] < -4000 ? -4000 : p[1] > 8000 ? 8000 : p[1];
+    r->mod = 0x80000000u | (uint32_t)(x + 8192.5f) << 14 | (uint32_t)(z + 8192.5f);
+    r->modval = area << 16 | (uint32_t)(y + 4096.5f);
+}
+static bool sl_twin(const SlRec *r, const char *name, const float p[3], uint32_t area) {
+    if (!r->mod || !sl_rupee(r->name) || strcmp(r->name, name) || r->modval >> 16 != (area & 0xffff)) return false;
+    float x = (float)(r->mod >> 14 & 0x3fff) - 8192 - p[0], z = (float)(r->mod & 0x3fff) - 8192 - p[2];
+    float y = (float)(r->modval & 0xffff) - 4096 - p[1];
+    return x * x + y * y + z * z <= SL_TWIN_M * SL_TWIN_M;
+}
+static void sl_where(const SlRec *r, float p[3]) {
+    p[0] = (float)(r->mod >> 14 & 0x3fff) - 8192, p[1] = (float)(r->modval & 0xffff) - 4096, p[2] = (float)(r->mod & 0x3fff) - 8192;
+}
+static bool sl_paid_at(const SlPaid *e, const char *name, const float p[3], uint32_t area) {
+    float x = e->pos[0] - p[0], y = e->pos[1] - p[1], z = e->pos[2] - p[2];
+    return e->ns && !((e->area ^ area) & 0xffff) && !strcmp(e->name, name) && x * x + y * y + z * z <= SL_TWIN_M * SL_TWIN_M;
+}
+static int sl_paid_ord(const SlPaid *l, const char *name, const float p[3], uint32_t area, uint64_t now) {
+    int n = 0;
+    for (int i = 0; i < SL_PAID; i++) n += sl_paid_at(&l[i], name, p, area) && now - l[i].ns < SL_SAME_NS;
+    return n;
+}
+// away: the players we do not hear now.
+static SlPaid *sl_paid_put(SlPaid *l, const char *name, const float p[3], uint32_t area, int by, int ord, bool here, uint32_t id_max,
+                           uint32_t away, uint64_t now) {
+    int o = 0;
+    for (int i = 1; i < SL_PAID; i++) if (l[i].ns < l[o].ns) o = i;
+    l[o] = (SlPaid){.ns = now, .pos = {p[0], p[1], p[2]}, .area = area, .by = 1u << by, .cut = away, .ord = (uint8_t)ord, .here = here, .id_max = id_max};
+    snprintf(l[o].name, sizeof l[o].name, "%s", name);
+    return &l[o];
+}
+// Players we no longer hear since `since`: what was paid from then on may be told to them, and by them, late. Players back for
+// good: what they take now is of now.
+static void sl_paid_cut(SlPaid *l, uint32_t lost, uint64_t since, uint32_t back) {
+    for (int i = 0; i < SL_PAID; i++) {
+        if (l[i].ns >= since) l[i].cut |= lost;
+        l[i].cut &= ~back;
+    }
+}
+// A partner's record: a rupee we were paid for already? Each of ours stands for one of his.
+static bool sl_paid_same(SlPaid *l, const SlRec *r, int by, uint64_t now) {
+    float p[3];
+    sl_where(r, p);
+    for (int cut = 0; cut < 2; cut++)
+        for (int i = 0; i < SL_PAID; i++)
+            if (sl_paid_at(&l[i], r->name, p, r->modval >> 16) && !(l[i].by >> by & 1) &&
+                (cut ? (l[i].cut >> by & 1) != 0 : l[i].ord == r->ord && now - l[i].ns < SL_SAME_NS)) { l[i].by |= 1u << by; return true; }
+    return false;
+}
+// A rupee our game shows: the copy of one a partner's record paid? id_max: the newest actor when that record came.
+static bool sl_paid_copy(SlPaid *l, const char *name, const float p[3], uint32_t area, uint32_t id, uint64_t now) {
+    for (int i = 0; i < SL_PAID; i++)
+        if (!l[i].here && sl_paid_at(&l[i], name, p, area) && (id <= l[i].id_max || now - l[i].ns < SL_SAME_NS)) return l[i].here = true;
+    return false;
+}
+// Our wallet moved by step, by_mod of it our own doing. near: what the rupees beside us are worth together. What of it cannot be
+// one of them (a sale, a purchase, a partner's share): never to be taken for a pick-up.
+static int32_t sl_purse_fold(int32_t step, int32_t by_mod, int32_t near) {
+    step -= by_mod;
+    return by_mod + (step < 0 || step > near ? step : 0);
+}
 static bool sl_name_ok(const char *s) {
     size_t n = 0;
     for (; n < SL_NAME && s[n]; n++)
         if (!((s[n] >= 'a' && s[n] <= 'z') || (s[n] >= 'A' && s[n] <= 'Z') || (s[n] >= '0' && s[n] <= '9') || s[n] == '_')) return false;
     return n > 0 && n < SL_NAME && (!strncmp(s, "Item_", 5) || !strncmp(s, "Weapon_", 7) || !strncmp(s, "Obj_", 4) ||
-                                    !strncmp(s, "Animal_Insect_", 14) || !strcmp(s, "BeeHome"));
+                                    !strncmp(s, "Animal_Insect_", 14) || !strcmp(s, "BeeHome") || sl_rupee(s));
 }
 static bool sl_ok(const SlRec *r) {
     return r->foe && r->life && r->kind <= 6 && r->count > 0 && r->count <= 99 && r->value >= 0 && r->value <= 1000000 && sl_name_ok(r->name) &&
-           (strncmp(r->name, "Weapon_", 7) ? !r->mod && !r->modval && !r->value : r->count == 1 && !r->kind);
+           (sl_rupee(r->name) ? r->count == 1 && !r->kind && !r->value :
+            strncmp(r->name, "Weapon_", 7) ? !r->mod && !r->modval && !r->value : r->count == 1 && !r->kind);
 }
 static int sl_find(const SlBook *b, uint32_t foe, int life, const char *name, int ord) {
     for (int i = b->n - 1; i >= 0; i--)
@@ -162,14 +241,18 @@ static uint64_t sl_sum(uint64_t h, const unsigned char *p, size_t n) {
     return h ? h : 1;
 }
 // The whole register as text, for the save of that sum. cap: SL_TEXT.
-#define SL_TEXT ((size_t)SL_MAX * 220 + (size_t)SL_OLD * 24 + 256)
+#define SL_TEXT ((size_t)SL_MAX * 220 + (size_t)SL_OLD * 24 + (size_t)SL_PAID * 120 + 256)
 static size_t sl_write(const SlBook *b, uint64_t save, char *out, size_t cap) {
     size_t n = (size_t)snprintf(out, cap, "save %016llx %d\nteam", (unsigned long long)save, b->unsure);
     for (int k = 0; k < SL_WHO; k++) n += (size_t)snprintf(out + n, cap - n, " %x", b->team[k]);
     n += (size_t)snprintf(out + n, cap - n, "\n");
     for (int i = 0; i < b->old_n; i++) n += (size_t)snprintf(out + n, cap - n, "old %x %u\n", b->old[i].foe, b->old[i].life);
     for (int i = 0; i < b->n; i++) n += (size_t)sl_line(&b->r[i], out + n, cap - n);
-    return n + (size_t)snprintf(out + n, cap - n, "end %d\n", b->n + b->old_n + 2);
+    int paid = 0;  // (the loose rupees a player we could not hear may have taken too)
+    for (int i = 0; i < SL_PAID; i++)
+        if (b->paid[i].ns) paid++, n += (size_t)snprintf(out + n, cap - n, "paid %x %.1f %.1f %.1f %s\n", b->paid[i].area, b->paid[i].pos[0],
+                                                         b->paid[i].pos[1], b->paid[i].pos[2], b->paid[i].name);
+    return n + (size_t)snprintf(out + n, cap - n, "end %d\n", b->n + b->old_n + paid + 2);
 }
 // Adds the register found beside the save of that sum to b: what the save has is in our bag, whatever a partner's record said
 // meanwhile. How many lines; 0: it goes with another save (what it owed us may have been given since); -1: not whole.
@@ -188,6 +271,11 @@ static int sl_read(SlBook *b, const char *text, uint64_t save) {
             static const uint32_t none[SL_WHO];
             int got = sscanf(p, "team %x %x %x %x %x %x %x %x", &w[0], &w[1], &w[2], &w[3], &w[4], &w[5], &w[6], &w[7]);
             for (int k = 0; k < got; k++) sl_met(b, w[k], none);
+            continue;
+        }
+        SlPaid e = {0};
+        if (sscanf(p, "paid %x %f %f %f %39s", &e.area, &e.pos[0], &e.pos[1], &e.pos[2], e.name) == 5) {
+            if (same && sl_rupee(e.name)) sl_paid_put(b->paid, e.name, e.pos, e.area, 31, 0, true, 0, ~0u, 1);  // (1: older than any)
             continue;
         }
         if (sscanf(p, "old %x %u", &foe, &life) == 2) { if (foe && life && life < 256) sl_old_put(b, foe, (int)life); continue; }
