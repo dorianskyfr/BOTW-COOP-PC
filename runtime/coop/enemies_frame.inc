@@ -1,4 +1,5 @@
 // Part of runtime/coop.c (included there, same translation unit): per-frame work of the shared enemies (uses the world and gate code above).
+static uint64_t our_attack_ns;  // our player last struck, shot or threw
 static int32_t guardlegs_echo(uint32_t hash, uint64_t foe, int32_t *last, int32_t life, uint64_t now);  // (seamless_guardlegs.inc)
 #include "seamless_pool.inc"  // (BOTW Seamless Coop) Expert: the reserve of life of an enemy, one for all
 // The bool flags that turned on since the last look: one of ours opens an acquisition.
@@ -1027,7 +1028,6 @@ static void enemies_frame(Cpu *c) {
             // the runner's to count (its game burns it too, or gets the burn sent); our own hit (an attack or a shot
             // in the last 1.5 s) still counts. SAVAGEWIND_COOP_FIREONCE=0: off.
             static int fireonce_c = -1;
-            static uint64_t our_attack_ns;
             if (pvp_attack_anim(look_sent.anim) || look_sent.anim == COOP_ANIM_BOW_SHOOT ||
                 look_sent.anim_upper == COOP_ANIM_UPPER_BOW_SHOOT || look_sent.anim_upper == COOP_ANIM_UPPER_THROW)
                 our_attack_ns = now;

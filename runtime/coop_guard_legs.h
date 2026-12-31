@@ -53,7 +53,7 @@ static inline uint8_t coop_legs_take(CoopLegs *s, int pid, const CoopLegTag *t, 
     if (pid < 0 || pid >= COOP_LEGS_PLAYERS || t->n != s->n) return 0;
     for (int k = 0; k < s->n; k++) {
         uint8_t bit = (uint8_t)(1u << k);
-        int32_t harm = t->own[k] > s->took[pid][k] ? t->own[k] - s->took[pid][k] : 0;
+        int32_t was = s->took[pid][k], harm = t->own[k] >= was ? t->own[k] - was : t->own[k];  // (less: he loaded a save, from 0 again)
         if (!(s->seen & bit)) continue;  // (not set up here yet: told again)
         s->took[pid][k] = t->own[k];
         if (s->off & bit) continue;
@@ -76,4 +76,14 @@ static inline int32_t coop_legs_echo(int *waiting, int32_t was, int32_t life) {
     if (n > *waiting) n = *waiting;
     *waiting -= n;
     return n * COOP_LEGS_BODY;
+}
+// The shot we show for a partner's Guardian has no shooter here: its burst broke a leg of the very Guardian that "fired" it,
+// for everybody, as a blow of ours. While such a shot flies, the legs are lent COOP_LEGS_LENT life. What a leg has once that
+// is taken back: whole again, or with the blows our player really gave it.
+#define COOP_LEGS_LENT 1000000
+static inline bool coop_legs_lent(int32_t life) { return life > COOP_LEGS_LENT / 2; }
+static inline int32_t coop_legs_real(int32_t life, int32_t was, bool ours) {
+    int32_t left = life - COOP_LEGS_LENT;
+    if (!ours || left > was) return was;
+    return left > 0 ? left : 0;
 }

@@ -129,6 +129,23 @@ int main(void) {
           sl_sum(sl_sum(0, (const unsigned char *)"a", 1), (const unsigned char *)"b", 1) == sl_sum(0, (const unsigned char *)"ab", 2));
     t[at / 2] = 0;
     CHECK(sl_read(&C, t, 79) == -1);  // a file cut short is not a register
+    // a loose rupee: only noted (we came later), it is told on as it is; the twin of one that paid, as a twin, also from the file
+    {
+        const float spot[3] = {120, 5, -40};
+        SlRec lr = {.foe = 777, .life = 1, .count = 1, .who = {1, 2, 3}, .name = "PutRupee_Blue"};
+        sl_place(&lr, spot, 0x1234);
+        memset(&A, 0, sizeof A), A.unsure = true;
+        CHECK(sl_take(&A, &lr, 1, true) == 2); sl_twin_mark(&A, &lr, false);
+        CHECK(!sl_twin_marked(&A.r[0]) && sl_take(&A, &lr, 1, true) == 0);
+        sl_twin_mark(&A, &lr, true);
+        CHECK(sl_twin_marked(&A.r[0]));
+        sl_write(&A, 6, t, SL_TEXT);
+        memset(&B, 0, sizeof B);
+        CHECK(sl_read(&B, t, 6) > 0 && sl_twin_marked(&B.r[0]));
+        memset(&A, 0, sizeof A);
+        CHECK(sl_take(&A, &lr, 1, false) == 1); sl_twin_mark(&A, &lr, true);
+        CHECK(!sl_twin_marked(&A.r[0]));  // (still owed to us: it pays)
+    }
     // more than eight friends: one who is not here gives his place, never one who plays
     memset(&C, 0, sizeof C);
     for (uint32_t p = 1; p <= SL_WHO; p++) sl_met(&C, p, both);

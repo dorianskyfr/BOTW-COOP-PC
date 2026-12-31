@@ -4068,7 +4068,7 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
             else if (h_recent) want = 0;
             if (want >= 0 && now - e->owner_ns > AGGRO_HOLD_NS && (bool)want != e->guest_runs && (!want || body))
                 e->guest_runs = want, e->aggro_handoff = want;
-        } else if (!stal_lock && want < 0 && alertswap_on() && !e->animal && now - e->owner_ns > AGGRO_HOLD_NS) {
+        } else if (!stal_lock && want < 0 && alertswap_on() && !e->animal && e->last > 0 && now - e->owner_ns > AGGRO_HOLD_NS) {
             // (ALERTSWAP) the other player hit it just now, the runner's player not for AGGRO_NS: the other's now
             uint64_t run_hit = e->guest_runs ? e->peer_hit_ns : e->hurt_ns;
             uint64_t oth_hit = e->guest_runs ? e->hurt_ns : e->peer_hit_ns;

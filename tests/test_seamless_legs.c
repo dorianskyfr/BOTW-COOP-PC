@@ -51,6 +51,9 @@ int main(void) {
     t0.own[1] = 50; CHECK(coop_legs_take(&a, 1, &t0, life) == 2 && life[1] == 50);
     t0.own[1] = 0;  CHECK(coop_legs_take(&a, 1, &t0, life) == 0 && a.life[1] == 50);
     t0.own[1] = 20; CHECK(coop_legs_take(&a, 1, &t0, life) == 2 && life[1] == 30);
+    // he loaded a save and his first blow is told before anything else: it counts, once
+    t0.own[1] = 60; a = fresh(); coop_legs_take(&a, 1, &t0, life);
+    t0.own[1] = 10; CHECK(coop_legs_take(&a, 1, &t0, life) == 2 && life[1] == 30 && coop_legs_take(&a, 1, &t0, life) == 0);
     // the body pays for a leg once: the echo of a partner's break is given back, a blow is not
     int w = 1;
     CHECK(coop_legs_echo(&w, 1400, 1380) == 0 && w == 1);
@@ -67,6 +70,10 @@ int main(void) {
     t0.n = 2, t0.off = 4; CHECK(!coop_leg_tag_ok(&t0));
     t0 = (CoopLegTag){.hash = 7, .n = 3}; CHECK(coop_legs_take(&a, 1, &t0, life) == 0);
     CHECK(coop_legs_take(&a, 99, &tb, life) == 0 && coop_legs_take(&a, -1, &tb, life) == 0);
+    // a partner's shot, shown here, bursts against a leg: whole again; our own blow meanwhile is kept
+    CHECK(coop_legs_lent(100 + COOP_LEGS_LENT) && !coop_legs_lent(100));
+    CHECK(coop_legs_real(100 + COOP_LEGS_LENT, 100, false) == 100 && coop_legs_real(COOP_LEGS_LENT - 60, 100, false) == 100);
+    CHECK(coop_legs_real(COOP_LEGS_LENT + 70, 100, true) == 70 && coop_legs_real(COOP_LEGS_LENT - 60, 100, true) == 0);
     puts(bad ? "guardian legs: FAILED" : "guardian legs: ok");
     return bad;
 }

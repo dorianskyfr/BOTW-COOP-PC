@@ -269,7 +269,8 @@ static void sl_file_frame(void) {
 
 // ---- the network
 static bool sl_send(const SlRec *r, int flags) {
-    SlWire w = {.foe = r->foe, .life = r->life, .ord = r->ord, .kind = r->kind, .flags = (uint8_t)(flags | (r->alive ? SLF_ALIVE : 0)),
+    SlWire w = {.foe = r->foe, .life = r->life, .ord = r->ord, .kind = sl_twin_marked(r) ? 0 : r->kind,
+                .flags = (uint8_t)(flags | (r->alive ? SLF_ALIVE : 0) | (sl_twin_marked(r) ? SLF_TWIN : 0)),
                 .count = (int16_t)r->count, .value = r->value, .mod = r->mod, .modval = r->modval};
     memcpy(w.who, r->who, sizeof w.who);
     memcpy(w.name, r->name, sizeof w.name);
@@ -335,7 +336,7 @@ static void sl_loose_ev(Cpu *c, const SlRec *r, int origin) {
     uint64_t now = plat_now_ns();
     if (sl_paid_same(sl.paid, r, origin, now)) {
         int k = sl_find(&sl, r->foe, r->life, r->name, r->ord);
-        if (k >= 0) sl.r[k].state = SL_KNOWN;
+        if (k >= 0) sl.r[k].state = SL_KNOWN, sl_twin_mark(&sl, r, true);
         LOG("[seamless] loot: loose %s: the one of that place we have already: not paid twice\n", r->name);
         return;
     }
@@ -360,6 +361,7 @@ static void loot_ev(Cpu *c, const uint8_t *data, int len, int origin) {
     if (w.flags & SLF_END) {
         if (sl.unsure && sls.file_slot < 0 && w.modval && w.modval == sls.ask_no) {
             sl.unsure = false;
+            if (sl_begun) sl_begun->b.unsure = false;  // (a save is being written: it has all they told, below)
             sl_late_told();
             LOG("[seamless] loot: player %d told all they have: from now on what we lack is given\n", origin);
         }
@@ -374,11 +376,16 @@ static void loot_ev(Cpu *c, const uint8_t *data, int len, int origin) {
     struct WBonus wb = {.kind = r.mod, .value = (int32_t)r.modval};
     if (!memchr(r.name, 0, sizeof r.name) || r.ord == SL_OURS || !sl_thing(r.name) || (r.kind && !sl_is_arrow(r.name)) ||
         (!sl_rupee(r.name) && (r.mod || r.modval) && !wb_ok(&wb))) return;
-    if (again && sl_late) {  // (what they had before that save; one we have since is not in it)
+    bool twin = w.flags & SLF_TWIN && r.mod && sl_rupee(r.name);
+    // what they had before that save (written already, or being written now); one we have since is not in it
+    SlBook *before[2] = {sl_late ? &sl_late->b : NULL, sl_begun && sl_begun->b.unsure ? &sl_begun->b : NULL};
+    for (int i = 0; i < 2; i++) {
+        if (!again || !before[i]) continue;
         int k = sl_find(&sl, r.foe, r.life, r.name, r.ord);
-        if (k < 0 || sl.r[k].state == SL_KNOWN) sl_take(&sl_late->b, &r, w.flags & SLF_TWIN ? 0 : sl_tag(sid.uid), true);
+        if (k < 0 || sl.r[k].state == SL_KNOWN) sl_take(before[i], &r, twin ? 0 : sl_tag(sid.uid), true), sl_twin_mark(before[i], &r, twin);
     }
-    int got = sl_take(&sl, &r, w.flags & SLF_TWIN ? 0 : sl_tag(sid.uid), again);
+    int got = sl_take(&sl, &r, twin ? 0 : sl_tag(sid.uid), again);
+    if (got) sl_twin_mark(&sl, &r, twin);
     if (!got) return;
     LOG("[seamless] loot: player %d took %s x%d (#%d of %u, life %d; durability %d, bonus %x/%u): %s\n", origin, r.name, r.count, r.ord,
         r.foe, r.life, r.value, r.mod, r.modval, got == 1 ? "ours to get too" : sl.unsure && again ? "older than what we know of our bag: noted" : "from before we came");
@@ -435,8 +442,7 @@ static void sl_net_frame(uint64_t now) {
             break;
         }
         const SlRec *r = &sl.r[sls.send_i];  // (a loose rupee two of us took: the other record is the one that pays)
-        bool twice = r->mod && sl_rupee(r->name) && r->state == SL_KNOWN && sl_for(r, sl_tag(sid.uid));
-        if (r->ord != SL_OURS && !sl_send(r, SLF_AGAIN | (twice ? SLF_TWIN : 0))) break;
+        if (r->ord != SL_OURS && !sl_send(r, SLF_AGAIN)) break;
         sls.send_i++;
     }
 }

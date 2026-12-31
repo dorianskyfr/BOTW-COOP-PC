@@ -778,6 +778,7 @@ static void beam_copies_quiet(Cpu *c, const float me[3], uint64_t now) {
 
 #include "seamless_beam.inc"  // (Seamless, BEAMSTUCK)
 // ======== followers: a beam shot created here
+static void guardlegs_shot(uint32_t hash);  // (Seamless, seamless_guardlegs.inc)
 static void beam_shot_show(Cpu *c, const CoopBeam *e) {
     float tgt[3];
     if (!beam_resolve(e, tgt)) {
@@ -813,6 +814,7 @@ static void beam_shot_show(Cpu *c, const CoopBeam *e) {
         beam_seen_ids[beam_seen_n++ % 32] = LD32(a + PROC_ID);
         beam_shots_shown++;
         beam_stuck_add(a);  // (Seamless, BEAMSTUCK)
+        if (e->target != coop_net_my_id()) guardlegs_shot(e->hash);
     }
     static unsigned said;
     if (said++ < 80)

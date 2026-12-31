@@ -17,7 +17,7 @@
 #define GL_AGAIN_NS 2000000000ull   // told again this often while a leg is hurt or off
 #define GL_SETTLE_NS 1500000000ull  // a Guardian just set up here: its legs are left alone this long
 _Static_assert(sizeof(CoopLegTag) == 24 && sizeof(CoopLegTag) <= COOP_EVENT_DATA, "leg tag");
-static struct GuardLegs { uint32_t hash, id; uint64_t actor, since_ns, told_ns; bool tell; int echo, ahead; uint64_t echo_ns; CoopLegs s; } gl[GL_MAX];
+static struct GuardLegs { uint32_t hash, id; uint64_t actor, since_ns, told_ns; bool tell; int echo, ahead; uint64_t echo_ns, lent_ns; int32_t was[COOP_LEGS]; CoopLegs s; } gl[GL_MAX];
 static bool guardlegs_on(void) {
     static int on = -1;
     return sw_on_c(GUARDLEGS, &on);
@@ -37,6 +37,36 @@ static bool gl_awake(uint64_t foe) { return (int32_t)LD32(foe + ENEMY_LIFE) > 1;
 static struct GuardLegs *gl_of(uint32_t hash) {
     for (int i = 0; i < GL_MAX; i++) if (gl[i].actor && gl[i].hash == hash) return &gl[i];
     return NULL;
+}
+#define GL_LENT_NS 1500000000ull  // a shown shot flies and bursts well within this
+// (beams.inc) A partner's shot is shown here, at somebody else than us: its burst is not to hurt its own Guardian.
+static void guardlegs_shot(uint32_t hash) {
+    struct GuardLegs *g = guardlegs_on() ? gl_of(hash) : NULL;
+    if (!g || !gl_awake(g->actor)) return;
+    for (int k = 0; k < g->s.n; k++) {
+        uint64_t a = gl_leg(g->actor, k);
+        int32_t life = a ? (int32_t)LD32(a + ENEMY_LIFE) : 0;
+        if (life <= 0 || coop_legs_lent(life)) continue;
+        if (coop_legs_see(&g->s, k, true, true, life)) g->tell = true;
+        g->was[k] = life;
+        ST32(a + ENEMY_LIFE, (uint32_t)(life + COOP_LEGS_LENT));
+    }
+    g->lent_ns = plat_now_ns();
+}
+static void gl_take_back(struct GuardLegs *g, uint64_t now, bool all) {
+    if (!g->lent_ns) return;
+    bool over = all || now - g->lent_ns > GL_LENT_NS, ours = our_attack_ns && now - our_attack_ns < GL_LENT_NS;
+    for (int k = 0; k < g->s.n; k++) {
+        uint64_t a = gl_leg(g->actor, k);
+        int32_t life = a ? (int32_t)LD32(a + ENEMY_LIFE) : 0;
+        if (!coop_legs_lent(life)) continue;  // (a partner's word was written meanwhile, or it is gone)
+        bool hurt = life < g->was[k] + COOP_LEGS_LENT;
+        if (!over && !(hurt && ours)) continue;
+        ST32(a + ENEMY_LIFE, (uint32_t)coop_legs_real(life, g->was[k], ours));
+        if (hurt) LOG("[seamless] legs: leg %d of Guardian %u hurt while a partner's shot was shown: %s\n", k, g->hash,
+                      ours ? "by us, kept" : "by that shot, given back");
+    }
+    if (over) g->lent_ns = 0;
 }
 static void guardlegs_ev(const uint8_t *data, int len, int origin) {
     CoopLegTag t;
@@ -96,8 +126,10 @@ static void guardlegs_frame(uint64_t now) {
         if (!g->actor) continue;
         const struct Enemy *e = NULL;
         for (int k = 0; k < enemy_count && !e; k++) if (enemies[k].hash == g->hash) e = &enemies[k];
-        if (!e || e->actor != g->actor || e->unit_id != g->id || !enemy_alive(e) || !gl_awake(g->actor))
+        if (!e || e->actor != g->actor || e->unit_id != g->id || !enemy_alive(e) || !gl_awake(g->actor)) {
+            if (e && e->actor == g->actor) gl_take_back(g, now, true);
             memset(g, 0, sizeof *g);
+        } else gl_take_back(g, now, false);
     }
     for (int i = 0; i < enemy_count; i++) {
         const struct Enemy *e = &enemies[i];

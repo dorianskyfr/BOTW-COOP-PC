@@ -124,7 +124,7 @@ static bool sl_name_ok(const char *s) {
 }
 static bool sl_ok(const SlRec *r) {
     return r->foe && r->life && r->kind <= 6 && r->count > 0 && r->count <= 99 && r->value >= 0 && r->value <= 1000000 && sl_name_ok(r->name) &&
-           (sl_rupee(r->name) ? r->count == 1 && !r->kind && !r->value :
+           (sl_rupee(r->name) ? r->count == 1 && r->kind <= (r->mod != 0) && !r->value :  // (kind 1: sl_twin_mark)
             strncmp(r->name, "Weapon_", 7) ? !r->mod && !r->modval && !r->value : r->count == 1 && !r->kind);
 }
 static int sl_find(const SlBook *b, uint32_t foe, int life, const char *name, int ord) {
@@ -193,6 +193,13 @@ static int sl_take(SlBook *b, const SlRec *in, uint32_t me, bool again) {
     r.state = sl_for(in, me) && !(again && b->unsure) ? SL_PENDING : SL_KNOWN;
     sl_put(b, &r);
     return r.state == SL_PENDING ? 1 : 2;
+}
+// Of a loose rupee two players' records tell of, one pays: the other, told as that rupee's twin or found to be it here (kind
+// 1), is told on as a twin. One that is only noted (we came later) is no twin: it is still owed to the others it names.
+static bool sl_twin_marked(const SlRec *r) { return r->mod && r->kind == 1 && r->state == SL_KNOWN && sl_rupee(r->name); }
+static void sl_twin_mark(SlBook *b, const SlRec *in, bool twin) {
+    int i = twin ? sl_find(b, in->foe, in->life, in->name, in->ord) : -1;
+    if (i >= 0 && b->r[i].state == SL_KNOWN) b->r[i].kind = 1;
 }
 // What we took ourselves. false: the register had it already (its copy for us, if still on its way, is this one).
 static bool sl_mine(SlBook *b, const SlRec *in) {
