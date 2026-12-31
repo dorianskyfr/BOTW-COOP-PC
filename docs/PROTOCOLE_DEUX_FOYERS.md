@@ -1,6 +1,6 @@
 # Partie de validation entre deux maisons
 
-Ce parcours reste à jouer avec la RC 4.3. Prévoyez trois à quatre heures, chacun chez soi. A héberge, B rejoint. La connexion se vérifie d'abord avec [Test à deux sur deux PC](DEUX_PC.md). Les anomalies des deux parties précédentes sont consignées dans [le relevé RC 4.2](evidence/2026-12-30_rc4.2.md).
+Ce parcours reste à jouer avec la RC 4.4. Prévoyez trois à quatre heures, chacun chez soi. A héberge, B rejoint. La connexion se vérifie d'abord avec [Test à deux sur deux PC](DEUX_PC.md). Les anomalies des deux parties précédentes sont consignées dans [le relevé RC 4.2](evidence/2026-12-30_rc4.2.md).
 
 ## Règles
 
@@ -14,6 +14,19 @@ Ce parcours reste à jouer avec la RC 4.3. Prévoyez trois à quatre heures, cha
 1. Même version du lanceur et du mod chez les deux.
 2. Notez le mode (classique, survie, coopération libre) et si le sac commun est activé.
 3. Notez « direct » ou « par le relais », et le nombre de ms.
+
+## Essai court de la RC 4.4 (30 minutes)
+
+À faire en premier, en LAN, par VPN ou entre deux maisons. Notez laquelle des trois.
+
+| Étape | Qui | Attendu |
+|---|---|---|
+| 1. Nettoyer un camp à deux, puis attendre la Lune de sang et tuer de nouveau deux ennemis | A et B, un chacun | Les ennemis reviennent chez les deux. Les deux nouveaux morts le sont chez les deux |
+| 2. Couper le Wi-Fi ou le câble 20 secondes pendant que A ouvre un coffre, puis le remettre | B | B revient tout seul et reçoit le contenu, une fois |
+| 3. Remplir le sac d'armes, laisser A ramasser une arme d'ennemi, sauvegarder, puis fermer le jeu par le gestionnaire des tâches | B | Au retour, B fait de la place et reçoit l'arme, une fois |
+| 4. Activer « L'hôte sauvegarde pour tous », sauvegarder, puis recharger | A | Les deux rechargent la même étape, sac et rubis corrects |
+| 5. Marcher deux minutes près d'un octorok volant, puis d'un voyageur | A et B | Ni tremblement, ni changement de place sous vos yeux |
+| 6. Exporter les journaux | A **et** B | Deux fichiers ZIP, le jour même |
 
 ## Première heure : jouer ensemble
 

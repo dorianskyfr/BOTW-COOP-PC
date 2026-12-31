@@ -5,6 +5,10 @@ Objectif final : BOTW complet, DLC et mode Expert compris, jusqu'à 8 joueurs.
 
 L'état réel de chaque point se trouve dans [docs/MATRICE_VALIDATION.md](docs/MATRICE_VALIDATION.md). Ici figurent l'ordre et les priorités. Les « G » renvoient aux manques de [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
 
+## Point du 31 décembre
+
+La [RC 4.4](docs/evidence/2026-12-31_rc4.4.md) ferme l'audit du code. Avant la 1.0, il reste surtout ce qu'un seul PC ne peut pas montrer : [une partie de plusieurs heures entre deux maisons](docs/PROTOCOLE_DEUX_FOYERS.md), reprise le lendemain, avec les journaux des deux joueurs. Ensuite : cause des `Enemy_*_Dark` attachés et relâchés sans fin, passage au moteur Savage Wind 0.7.3, cadeaux entre joueurs.
+
 ## Riju à distance
 
 [Essai à 1 692 m réussi](docs/evidence/2026-12-21_riju-distance.md), y compris le retour à une ancienne sauvegarde. Restent l’ouverture du coffre en direct sur PC et la coupure de connexion pendant la remise.

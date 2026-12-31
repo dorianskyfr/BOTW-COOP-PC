@@ -374,6 +374,7 @@ static void environment_publish(Cpu *c, CoopState *s) {
 // SAVAGEWIND_COOP_REGIONSKY=0: the host's weather near the host, as Savage Wind does (WEATHERNEAR).
 #include "seamless_sky.h"
 #define COOP_EV_SEAMLESS_SKY 214
+_Static_assert(COOP_EV_SEAMLESS_SKY == 214, "named by its number in seamless_evqueue.h");
 #define SKY_SEND_NS 5000000000ull
 #define SKY_OLD_NS 16000000000ull
 static struct { SkyWire w; uint64_t at_ns, session; } sky_of[SKY_PLAYERS];
@@ -565,11 +566,13 @@ static uint64_t bloodmoon_time_mgr(void) {
 
 static void bloodmoon_enemy_generation(uint16_t serial) {
     if (!coop_net_set_enemy_generation(serial)) return;
+    edeath_now++;
     // Placed enemies may return with the same HashId. Carrying the old damage total into that actor kills it again.
     for (int i = 0; i < enemy_count; i++) {
         struct Enemy *e = &enemies[i];
         if (e->spawned) continue;
         e->own = e->applied_remote = 0;
+        e->own_base = e->remote_base = 0;  // (Seamless: what a load had set aside belongs to the old totals; kept, the new enemy came with a life already spent)
         e->remote_known = false;
         e->inject_ns = e->hurt_ns = e->peer_hit_ns = 0;
         int32_t life = enemy_alive(e) ? (int32_t)LD32(e->actor + ENEMY_LIFE) : 0;

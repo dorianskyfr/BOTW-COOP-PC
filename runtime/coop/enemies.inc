@@ -173,6 +173,7 @@ static struct Enemy {
     uint64_t no_handoff_until;  // host: a hand-over to the guest failed (no position came back): not before this
     bool aggro_handoff;         // host: the guest got it because its player hit it (aggro rule)
     int8_t fail_pid;            // (HANDFAIL, host) the guest a hand-over last failed with (sent no position)
+    uint64_t kept_until;        // (Seamless, host) a hand-over was undone (a dead copy, a copied death): not asked again before this
     uint64_t fail_until;        // (HANDFAIL, host) that guest is not handed this enemy before this
     uint64_t swaphold_log_ns;   // (SWAPHOLD) last "last pose kept" log line
     bool dormant_said;          // (DORMANT) "not set up here yet" logged
@@ -384,6 +385,11 @@ static bool ganon_beaten(void) {
 static bool boss_keeps(const char *name, bool beaten) {
     return shared_boss_name(name) && !(beaten && (!strncmp(name, "Enemy_Ganon", 11) || strstr(name, "_Castle")));
 }
+#define EDEATH_TOLD 256
+static uint32_t edeath_sent[EDEATH_TOLD];  // (enemies_frame.inc enemy_death_share: whose death was told)
+// (Seamless) After a load or a blood moon they stand again: a new kill is told again. A copy that only our save says is dead
+// (DEADSAVE) is not: a save from before the moon would kill it again for everyone.
+static uint32_t edeath_age[EDEATH_TOLD], edeath_now;
 static void enemies_save_loaded(void) {
     static int kills_c = -1;
     // (Seamless: a Game Over's load comes here too since #135, and it is that player's alone, HSDEATH: the session's kills
@@ -422,6 +428,7 @@ static void enemies_save_loaded(void) {
         if (e->own != e->own_base) n++;
         e->own_base = e->own, e->remote_base = 0, e->applied_remote = 0, e->hitfx_remote = 0;
     }
+    edeath_now++;  // (Seamless: they stand again)
     LOG("[coop] reload: damage dealt before the load is forgotten here (ours on %d enemies, the others' on %d)\n", n, nr);
 }
 static volatile int enemy_report;  // `coop enemies`: log the table on the game thread
@@ -895,7 +902,7 @@ static bool enemy_set_up(uint64_t a) {  // (LYNELTWIN) past the game's dormant f
     return l > 1 || enemy_body(a) != 0;
 }
 
-static void enemy_death_share(Cpu *c, struct Enemy *e);  // (DEADSAVE: enemies_frame.inc)
+static void enemy_death_share(Cpu *c, struct Enemy *e, bool killed);  // (DEADSAVE: enemies_frame.inc)
 #include "seamless_mapname.inc"
 static const char *enemy_map_name(const struct Enemy *e) { return e->map_name[0] ? e->map_name : e->name; }
 static bool erag_thrown(uint32_t hash);  // (ENEMYRAG: enemyrag.inc)
@@ -1036,7 +1043,7 @@ static void enemy_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     if (!e->spawned && !twin && !enemy_set_up(a) && sw_on_c(DEADSAVE, &deadsave_c) &&
         snprintf(dsflag, sizeof dsflag, "MainField_%s_%u", enemy_map_name(e), e->hash) > 0 && gdt_get_bool(dsflag) == 1) {
         LOG("[coop] enemy %s %u: dead in our save (dormant here): told to the partners\n", e->name, e->hash);
-        enemy_death_share(c, e);
+        enemy_death_share(c, e, false);
     }
 }
 
@@ -4146,7 +4153,7 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
         }
         // (LOOKOUT) a calm enemy near a lookout in alarm goes to the game that runs the lookout (see lookout_of)
         bool alarmed = false;
-        if (!stal_lock && want < 0 && !fighting && !e->animal && body && lookout_on()) {
+        if (!stal_lock && want < 0 && !fighting && !e->animal && body && now >= e->kept_until && lookout_on()) {
             const struct Enemy *o = lookout_of(e, now);
             if (o) {
                 alarmed = true;
@@ -4157,7 +4164,7 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
                 }
             }
         }
-        if (!stal_lock && want < 0 && !fighting && !alarmed && now - e->owner_ns > OWNER_HOLD_NS) {
+        if (!stal_lock && want < 0 && !fighting && !alarmed && now - e->owner_ns > OWNER_HOLD_NS && now >= e->kept_until) {
             // (CHUCHU/STALNIGHT) If our copy is still underground while the guest walked into its trigger radius,
             // hand it to the guest so the guest sends its awake position and chuchu_rise/stal_rise can wake ours.
             bool chuchu_buried_guest = chuchu_on() && chuchu_name(e->name) && !body && dg < 16.0f;
@@ -4187,7 +4194,7 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
         // second for 4 s once the guest came: DORMANTHAND above gave them to the guest, this rule took them back in
         // the same frame. A copy with no body here cannot run anything, and a change made above this frame stands.)
         if (!stal_lock && want < 0 && !fighting && !alarmed && !e->alert_ns && !e->animal && campmates_on() && body &&
-            e->guest_runs == was && now - e->owner_ns > OWNER_HOLD_NS) {
+            e->guest_runs == was && now - e->owner_ns > OWNER_HOLD_NS && now >= e->kept_until) {
             const struct Enemy *l = camp_leader(e);
             if (l && l->guest_runs != e->guest_runs) {
                 e->guest_runs = l->guest_runs, e->aggro_handoff = false;
@@ -4200,7 +4207,7 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
     // and no new try for 30 s.
     float gp[3], gr[4];
     double gage = 99;
-    if (!yield_busy && !guest_busy && was && e->guest_runs && now - e->owner_ns > 2000000000ull &&  // (was: owner_ns is this hand-over's time)
+    if (!yield_busy && !guest_busy && was && e->guest_runs && now >= e->kept_until && now - e->owner_ns > 2000000000ull &&  // (was: owner_ns is this hand-over's time)
         !(coop_net_remote_enemy_pos(e->hash, gp, gr, &gage, NULL, 0) && gage < ENEMY_FOLLOW_MAX_AGE)) {
         int failed = multi ? e->owner_pid : gid;
         e->guest_runs = false;
@@ -4237,7 +4244,7 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
         if (now - esaid_ns > 1000000000ull)
             esaid_ns = now, LOG("[coop] enemy %s %u: not handed to the %s during its copied death throw (ENEMYRAG)\n",
                                 e->name, e->hash, e->guest_runs ? "guest" : "host");
-        e->guest_runs = was;
+        e->guest_runs = was, e->kept_until = now + 1000000000ull;
     }
     static int deadkeep_c = -1;
     if (e->guest_runs != was && !strstr(e->name, "Stal") && sw_on_c(DEADKEEP, &deadkeep_c)) {
@@ -4257,7 +4264,7 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
             if (now - said_ns > 1000000000ull)
                 said_ns = now, LOG("[coop] enemy %s %u: not handed to the %s: its copy there is dead (DEADKEEP)\n",
                                    e->name, e->hash, e->guest_runs ? "guest" : "host");
-            e->guest_runs = was;
+            e->guest_runs = was, e->kept_until = now + 1000000000ull;
         }
     }
     if (e->guest_runs && !was) e->owner_pid = (int8_t)gid;

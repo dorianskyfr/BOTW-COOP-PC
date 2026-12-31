@@ -103,7 +103,7 @@ public static class SelfUpdate
             while (t.ElapsedMilliseconds < HealthMs)
             {
                 if (File.Exists(Alive)) return true;
-                if (p.HasExited) return false;
+                if (p.HasExited) return File.Exists(Alive);  // (une autre instance était ouverte : elle répond et se ferme)
                 Thread.Sleep(200);
             }
             try { p.Kill(); p.WaitForExit(5000); } catch (InvalidOperationException) { }

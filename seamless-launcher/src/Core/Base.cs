@@ -114,7 +114,7 @@ public static class Log
                     File.Delete(old);
                     f.MoveTo(old);
                 }
-                File.AppendAllText(AppPaths.LogFile, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {text}{Environment.NewLine}", new UTF8Encoding(false));
+                File.AppendAllText(AppPaths.LogFile, $"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}Z {text}{Environment.NewLine}", new UTF8Encoding(false));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }

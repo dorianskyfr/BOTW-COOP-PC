@@ -141,6 +141,7 @@ public static class GameRunner
     {
         GameInstall.RequireClosed();
         string log = Path.Combine(game.PlayDir, "savagewind.log"), prev = Path.Combine(game.PlayDir, "savagewind.prev.log");
+        GameLogs.Keep(prev, Path.Combine(game.PlayDir, "logs"));
         if (File.Exists(log)) { File.Delete(prev); File.Move(log, prev); }
         var sa = new SecurityAttributes { Length = Marshal.SizeOf<SecurityAttributes>(), Inherit = 1 };
         using var err = CreateFile(log, 0x40000000, 3, ref sa, 2, 0x80, IntPtr.Zero);

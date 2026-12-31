@@ -52,6 +52,8 @@ public static class Program
             _single = new Mutex(true, @"Local\BOTW-Seamless-Coop-Launcher", out var first);
             if (!first)
             {
+                // (relancé par la mise à jour alors qu'une fenêtre est déjà ouverte : la nouvelle version marche, il ne faut pas la défaire)
+                if (args.Contains("--after-update")) { SelfUpdate.ReportAlive(); return 0; }
                 MessageBox.Show(Lang.T("Le lanceur est déjà ouvert."), AppPaths.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 1;
             }

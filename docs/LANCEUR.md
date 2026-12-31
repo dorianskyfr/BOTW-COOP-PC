@@ -28,6 +28,7 @@ Windows Defender, ni SmartScreen.
 | Mod | `<Savage Wind>\BOTW-Seamless-Coop` |
 | Réglages du jeu en co-op, anciens profils des bêtas 1 et 2 | `<Savage Wind>\BOTW-Seamless-Coop\play` |
 | Aventures (monde et personnages, chez l'hôte) | `Adventures\` dans les données du lanceur |
+| Journaux des dernières parties (dix au plus, 200 Mio en tout) | `<Savage Wind>\BOTW-Seamless-Coop\play\logs` |
 | Réglages, journaux, copies de profil | `%LOCALAPPDATA%\BOTW-Seamless-Coop`, ou `data\` à côté de l'EXE en portable |
 
 Savage Wind lui-même et un éventuel dossier `Co-op` d'origine ne sont jamais modifiés. Une mise à jour, une réparation
@@ -60,7 +61,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File seamless-launcher\build.ps1 
 
 Le compilateur vient de nuget.org, avec version et SHA-256 fixés ; aucun SDK n'est nécessaire. `-Package` demande un
 mod déjà compilé (`Co-op/build_coop.sh`). Résultats dans `build\launcher-dist` : EXE, installateur, ZIP portable, paquet
-du mod, `release.json` et sa signature, `SHA256SUMS.txt`. `-Rendezvous hôte:port` ajoute l'adresse du serveur au manifeste signé.
+du mod, `release.json` et sa signature, `SHA256SUMS.txt`. `-Rendezvous hôte:port` ajoute l'adresse du serveur au manifeste signé ; avec `-KeyFile`, il est obligatoire.
 
 **Publier** (seulement avec l'accord du responsable) : une version GitHub nommée `v<version>`, avec tous ces fichiers.
 La clé privée (`new-release-key.ps1`) reste hors du dépôt. Sans elle, les lanceurs déjà installés refuseront

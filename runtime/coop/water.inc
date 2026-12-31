@@ -77,8 +77,11 @@ static bool wp_ensure_mem(void) {
     return wp_mem != 0;
 }
 
+static uint64_t rb_motion(uint64_t rb);  // (objects.inc)
+// (Seamless: a body being taken out of the physics world, as on leaving a shrine, has no motion any more: the game's own
+// functions read through it without looking, the crash of shrine 040)
 static bool wp_get_angvel(Cpu *c, uint64_t rb, float out[3]) {
-    if (!in_guest(rb) || !wp_ensure_mem()) { out[0] = out[1] = out[2] = 0; return false; }
+    if (!rb_motion(rb) || !wp_ensure_mem()) { out[0] = out[1] = out[2] = 0; return false; }
     memset((void *)(uintptr_t)(wp_mem + 0x40), 0, 12);
     Cpu saved = *c;
     c->x[0] = rb; c->x[1] = wp_mem + 0x40;
@@ -91,7 +94,7 @@ static bool wp_get_angvel(Cpu *c, uint64_t rb, float out[3]) {
 }
 
 static void wp_unfix_rb(Cpu *c, uint64_t rb) {
-    if (!in_guest(rb)) return;
+    if (!rb_motion(rb)) return;
     if (LD32(rb + 0x68) & 0x80000u) {
         Cpu saved = *c;
         c->x[0] = rb; c->x[1] = 0; c->x[2] = 0;
@@ -101,7 +104,7 @@ static void wp_unfix_rb(Cpu *c, uint64_t rb) {
 }
 
 static bool wp_set_angvel(Cpu *c, uint64_t rb, const float v[3]) {
-    if (!in_guest(rb) || !in_guest(LD64(rb + 0xb8)) || !wp_ensure_mem()) return false;
+    if (!rb_motion(rb) || !wp_ensure_mem()) return false;
     for (int i = 0; i < 3; i++)
         if (!isfinite(v[i]) || fabsf(v[i]) > 50.0f) return false;
     wp_unfix_rb(c, rb);
@@ -114,7 +117,7 @@ static bool wp_set_angvel(Cpu *c, uint64_t rb, const float v[3]) {
 }
 
 static void wp_move_keyframed(Cpu *c, uint64_t rb, const float m[12]) {
-    if (!in_guest(rb) || !wp_ensure_mem()) return;
+    if (!rb_motion(rb) || !wp_ensure_mem()) return;
     memcpy((void *)(uintptr_t)wp_mem, m, 48);
     Cpu saved = *c;
     c->x[0] = rb; c->x[1] = wp_mem;

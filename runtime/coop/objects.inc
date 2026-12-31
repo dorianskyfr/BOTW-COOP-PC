@@ -648,6 +648,7 @@ static uint64_t local_held(void) {  // what our Link holds overhead, or 0
     return in_guest(h) && LD8(h + PROC_STATE) != 3 ? h : 0;
 }
 static void rb_fix(Cpu *c, uint64_t rb, bool fixed) {
+    if (!rb_motion(rb)) return;  // (Seamless: taken out of the physics world)
     Cpu saved = *c;
     c->x[0] = rb; c->x[1] = fixed; c->x[2] = 0;
     guest_call(c, A_RB_SET_FIXED);
@@ -1511,6 +1512,16 @@ static void objects_frame(Cpu *c) {
         // connection dropped, or the area differs now).
         for (int i = 0; i < obj_n; i++) {
             struct Obj *o = &objs[i];
+            // (Seamless) A copy held still at the other player's pose (Stasis, a drifting chest) is the game's again: the
+            // frames below that let it go do not run any more, and it stayed fixed in the air until the area was loaded again.
+            if ((o->river_held || o->frozen_there || o->fake_fixed) && obj_alive(o)) {
+                rb_fix(c, o->rb, false);
+                if (o->frozen_there) stasis_fx(c, o->actor, false);
+                LOG("[coop] objects: %s %u let go (not together any more)\n", o->name, o->hash);
+                o->owner = 0, o->changed_ns = now, o->drift_ns = 0, o->fly_ns = 0;
+                o->matched = o->have_put = false;
+            }
+            o->river_held = o->frozen_there = o->fake_fixed = false;
             if (!o->parked || !obj_alive(o)) continue;
             CoopObject ro;
             double age;
@@ -1533,8 +1544,10 @@ static void objects_frame(Cpu *c) {
         look_ns = now + (f.budget > 0 ? 1000000000ull : 50000000ull);
         // (2026-11-21: one object found and dropped again every look logged this 15000 times in a session: only a
         // new high since the area's list was empty is logged)
+        // (Seamless: since we came to this area. Five found and dropped by turns emptied the list each time: 5000 lines in 27 min)
         static int obj_logged_max;
-        if (before == 0) obj_logged_max = 0;
+        static uint32_t obj_logged_area;
+        if (obj_logged_area != here) obj_logged_area = here, obj_logged_max = 0;
         if (obj_n > before && obj_n > obj_logged_max) {
             LOG("[coop] objects: %d shared objects known (+%d)\n", obj_n, obj_n - before);
             obj_logged_max = obj_n;

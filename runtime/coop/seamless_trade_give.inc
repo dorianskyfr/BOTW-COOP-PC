@@ -409,6 +409,7 @@ static void st_give_frame(Cpu *c, uint64_t now) {
 
 // Every frame co-op is not running (hostsave.inc hostsave_idle): the saves made alone get their receipts, and what a save
 // loaded alone lacks or has in excess is put right. Nothing is done for a playthrough that never had a ledger.
+static void sl_solo_saved(int slot);  // (seamless_loot.inc)
 static void st_solo_frame(Cpu *c) {
     static bool seen;
     static uint64_t next, calm;
@@ -425,6 +426,7 @@ static void st_solo_frame(Cpu *c) {
     if (hsv.kind && (kb == 2 || st == 2 || st == 11 || st == 28 || st == 29)) hsv.wrote = true;
     if (hsv.kind && st == 0 && hsv.gsm_st != 0 && hsv.wrote) {
         st_game_finish((int)LD32(gsm + HS_GSM_SLOT));
+        sl_solo_saved((int)LD32(gsm + HS_GSM_SLOT));
         hsv.kind = 0, hsv.cur_id = 0, hsv.wrote = false;
     }
     if (hsv.kind && st == 0 && kb == 0 && now - hsv.kind_ns > 30000000000ull) hsv.kind = 0, hsv.cur_id = 0, st_game_drop();

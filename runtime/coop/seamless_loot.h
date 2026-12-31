@@ -261,6 +261,23 @@ static size_t sl_write(const SlBook *b, uint64_t save, char *out, size_t cap) {
                                                          b->paid[i].pos[1], b->paid[i].pos[2], b->paid[i].name);
     return n + (size_t)snprintf(out + n, cap - n, "end %d\n", b->n + b->old_n + paid + 2);
 }
+// The sum of the save a register was written for (0: it is not whole). A save has bytes: its sum is never SL_AHEAD, written in
+// the register kept ahead of a save, whose sum is not known yet.
+#define SL_AHEAD 1u
+static uint64_t sl_of(const char *text) {
+    int n = 0, end = -1, unsure;
+    unsigned long long of = 0;
+    for (const char *p = text; *p; p += strcspn(p, "\n"), p += *p == '\n')
+        if (!strncmp(p, "end ", 4)) sscanf(p, "end %d", &end); else n++;
+    return end == n && sscanf(text, "save %llx %d", &of, &unsure) == 2 ? of : 0;
+}
+// Which register goes with a save of that sum: its own (0), the one written ahead of it (1: the game stopped, or the disk
+// refused, between the save and its register) or its own as far as it goes (-1: what it owed may have been given since).
+// ahead_older: the save was written after the register ahead was.
+static int sl_which(uint64_t own, uint64_t ahead, uint64_t save, bool ahead_older) {
+    if (save && own == save) return 0;
+    return save && ahead == SL_AHEAD && ahead_older ? 1 : -1;
+}
 // Adds the register found beside the save of that sum to b: what the save has is in our bag, whatever a partner's record said
 // meanwhile. How many lines; 0: it goes with another save (what it owed us may have been given since); -1: not whole.
 static int sl_read(SlBook *b, const char *text, uint64_t save) {

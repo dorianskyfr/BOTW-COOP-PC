@@ -202,3 +202,19 @@ Tout est détaillé dans [le relevé](evidence/2026-12-31_rc4.3.md) : deux ou tr
 | Voyageurs, poules, ralenti, ping, emblème Expert | E | Ping non essayé après une reconnexion. |
 | Rappel des équipements en attente | C | À voir en jeu. |
 | Partie entre deux foyers | — | [Parcours](PROTOCOLE_DEUX_FOYERS.md). |
+
+## RC 4.4
+
+Corrections de l'audit, détaillées dans [le relevé](evidence/2026-12-31_rc4.4.md). Vrais jeux sur un PC, pilotés par des commandes ; la mauvaise ligne est simulée.
+
+| Fonction | Niveau | Preuve et portée |
+|---|---|---|
+| File d'un joueur muet gardée à son retour | A | Le test échoue sans la correction. |
+| Registre du butin écrit avant la sauvegarde | A, E partiel | État d'un plantage reproduit sur le disque, registre sans objet dû. |
+| Morts partagées après une Lune de sang | E | À deux, 100 ms et 5 % de pertes. |
+| Corps physiques sans mouvement protégés | C | Le plantage d'origine n'a jamais été reproduit. |
+| Sauvegarde de l'hôte pour tous | E, partiel | À deux : sauvegarde et rechargement. Pas pendant un retour de sac. |
+| Endurance | S, E | Trois jeux, 27 min, coupures et pertes simulées, un jeu tué et relancé. |
+| Objets relâchés, arbre recoupé, octoroks volants, personnages | C | À voir en jeu. |
+| Journaux rangés et export | A | Lanceur. |
+| Partie entre deux foyers | — | [Parcours](PROTOCOLE_DEUX_FOYERS.md). |

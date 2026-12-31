@@ -175,7 +175,7 @@ static void shrine_count_frame(Cpu *c) {
     if (event_running() || coop_save_busy()) return;
     uint64_t now = plat_now_ns();
     if (now < next_ns) return;
-    next_ns = now + 1000000000ull;
+    next_ns = now + 5000000000ull;
     if (!ncrc) {
         char nm[32];
         // Only the 120 base-game shrines (Dungeon000..Dungeon119) increment DungeonClearCounter;

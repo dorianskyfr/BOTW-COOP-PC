@@ -1,26 +1,25 @@
-Candidate 1.0 (rc.4.3). Tous les joueurs doivent installer cette version : elle ne joue pas avec les précédentes (protocole 252).
+Candidate 1.0 (rc.4.4). Corrections seulement, après une relecture complète du code. Mettez tous les joueurs à jour : elle parle le même protocole que la rc.4.3, mais chacun a besoin des corrections chez lui.
 
-Nouveau dans la rc.4.3
-- Rubis : quand l'un en ramasse sur un ennemi ou dans un coffre, chacun reçoit le même montant, même loin. Ventes et achats restent personnels.
-- Gardiens : une patte cassée par l'un est cassée chez tous. Un Gardien ne meurt plus tout seul dans l'eau peu profonde.
-- Entraînement de Cocorico : chacun a son ascenseur et son Gardien.
-- Sanctuaires : une barrière déjà ouverte l'est aussi pour celui qui arrive après.
-- Coffres sous des ballons : ils ne s'envolent plus quand un ami a crevé les ballons.
-- Le cheval d'un ami a son nom, son propriétaire et une icône sur la carte.
-- Les voyageurs ne changent plus de place sous vos yeux.
-- Menus : le stick ne saute plus deux cases d'un coup.
-- Mode Expert : une option masque l'emblème affiché en permanence à l'écran.
+Sauvegardes
+- Un plantage juste après une sauvegarde ne fait plus perdre un butin partagé encore dû.
+- La sauvegarde de l'hôte pour tous est écrite d'un seul bloc, et attend la fin du retour du sac après une mort.
+- Une partie enregistrée coop coupée garde ses objets en attente.
 
-Nouveau dans la rc.4.2
-- La suppression d'un ping est partagée et prévaut sur un ancien paquet du même ping.
-- Le butin partagé utilise la fenêtre de ramassage du jeu. Les armes en attente ont une indication dans le HUD.
-- Les rubis posés identifiés par le jeu sont attribués une fois dans le portefeuille de chaque joueur en mode classique.
-- Le ralenti, l'attaque des poules et les étapes du tutoriel de combat se jouent localement.
-- Le diagnostic surveille l'indicateur de sauvegarde, les déplacements anormaux des coffres et le temps de calcul de la coop.
+En jeu
+- Un ennemi tué après une Lune de sang, ou après un rechargement, meurt de nouveau chez tous.
+- Les octoroks volants ne changent plus de joueur à chaque image.
+- Un joueur resté muet quelques secondes retrouve les événements qui l'attendaient.
+- Sanctuaires : d'autres accès du même genre que le plantage de la rc.4.1 sont protégés.
+- Un arbre coupé une deuxième fois partage de nouveau son tronc.
+- Moins de saccades quand un camp d'ennemis apparaît, et chargements allégés.
+
+Lanceur
+- Les journaux des dix dernières parties sont gardés sur votre PC et joints à l'export, nettoyés.
+- Une mise à jour n'est plus annulée quand un autre lanceur est ouvert.
 
 À savoir
 - Cette version a été essayée à deux et à trois jeux sur un seul PC, pas encore entre deux maisons.
-- Pas revus en jeu : Gardiens volants et tourelles, cheval mort ou à l'écurie, vente et achat avec les nouveaux rubis, rappel des armes en attente.
+- Pas revus en jeu : Gardiens volants et tourelles, cheval mort ou à l'écurie, vente et achat avec les nouveaux rubis, rappel des armes en attente, arbre recoupé.
 - Les cadeaux entre joueurs restent coupés.
 - Une récompense de quête obtenue par deux joueurs séparés peut encore compter deux fois dans le sac commun.
 - Un plantage dans la minute qui suit un achat ou une récompense peut encore les faire perdre.

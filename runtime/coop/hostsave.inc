@@ -35,6 +35,7 @@
 #define HS_KSM_BUSY 0x38
 #define HS_KSM_SLOT 0x148
 #define HS_SLOTS 8
+#include "seamless_store.h"
 #include "seamless_trade_runtime.inc" // Seamless G6
 #define HS_PAUSE_MENU 0x02u                 // (pause bits: the pause menu / map)
 #define HS_WAIT_NS 60000000000ull           // a guest's save / load waits this long for a good moment
@@ -93,6 +94,7 @@ static struct {
     uint32_t cur_id;           // its id (0: not a co-op save)
     uint64_t kind_ns;
     bool wrote;                // the save in progress reached its writing states
+    bool froze;                // (Seamless) what it writes has been copied
     bool load_seen;            // this scene load's save read was seen
     uint32_t last_id;          // (host) the last id made
     // guest
@@ -153,10 +155,10 @@ static void hs_file_read(void) {
 static void hs_file_write(void) {
     char p[1024];
     hs_file_path(p, sizeof p);
-    FILE *f = fopen(p, "w");
-    if (!f) { LOG("[coop] hostsave: can't write %s\n", p); return; }
-    for (int s = 0; s < HS_SLOTS; s++) fprintf(f, "%d %u %lld\n", s, hsv.slot_id[s], (long long)hsv.slot_time[s]);
-    fclose(f);
+    char t[HS_SLOTS * 48];
+    size_t n = 0;
+    for (int s = 0; s < HS_SLOTS; s++) n += (size_t)snprintf(t + n, sizeof t - n, "%d %u %lld\n", s, hsv.slot_id[s], (long long)hsv.slot_time[s]);
+    if (!ss_write_file(p, t, n)) LOG("[coop] hostsave: can't write %s\n", p);  // (Seamless: whole or not at all)
 }
 // The id of what slot holds now (0: not a co-op save, or saved again since without us).
 static uint32_t hs_slot_id(int slot) {
@@ -215,9 +217,11 @@ static bool hs_prohib_set(Cpu *c, bool on) {
 }
 
 // Why we can't save / load at this moment ("" = we can).
+static bool dbag_returning(void);  // (seamless_deathbag.inc)
 static const char *hs_busy(uint64_t gsm, uint64_t ksm) {
     if (!in_guest(gsm) || !in_guest(ksm)) return "no save manager";
     if (LD32(HS_SCENE_STATE)) return "a stage is loading";
+    if (dbag_returning()) return "the pouch is on its way back after a death";  // (Seamless: a save now keeps the chests open and their things lost)
     if (!local_in_world()) return "not in the world";
     if (framepace_in_event()) return "an event runs";
     if (LD32(gsm + HS_GSM_STATE) || LD32(ksm + HS_KSM_BUSY)) return "the game is saving / loading";
@@ -316,6 +320,7 @@ static void hs_guest_frame(Cpu *c, uint64_t gsm, uint64_t ksm, uint64_t now) {
                 *c = saved;
                 if (ok) {
                     st_game_begin();  // (Seamless G6: hostsave_frame opens the receipt only for a save it sees start)
+                    sl_save_begin(), cr_save_begin(), hsv.froze = false;  // (Seamless: the registers of the loot and of what is to be saved too)
                     LOG("[coop] hostsave: our %s started for the host's id %u\n", hs_kind_name(hsv.req_kind), hsv.req_id);
                     hsv.kind = hsv.req_kind, hsv.cur_id = hsv.req_id, hsv.kind_ns = now, hsv.wrote = false;
                     hsv.saving = true, hsv.saving_ns = now, hsv.req_kind = 0;
@@ -512,11 +517,17 @@ static void hostsave_frame(Cpu *c) {
     if (st != hsv.gsm_st && hsv.gsm_st == 0 && (st == 1 || st == 8) && !hsv.kind) {
         st_game_begin(); // Seamless G6
         sl_save_begin(), cr_save_begin(); // Seamless LOOTSHARE, SAVEAFTER
-        hsv.kind = st == 1 ? COOP_HOSTSAVE_MANUAL : COOP_HOSTSAVE_AUTO, hsv.kind_ns = now, hsv.cur_id = 0, hsv.wrote = false;
+        hsv.kind = st == 1 ? COOP_HOSTSAVE_MANUAL : COOP_HOSTSAVE_AUTO, hsv.kind_ns = now, hsv.cur_id = 0, hsv.wrote = hsv.froze = false;
         if (host && hostsave_on()) {
             hsv.cur_id = hs_new_id();
             hs_send(hsv.kind, hsv.cur_id);
         }
+    }
+    // (Seamless) The flags and the pouch are copied for the save some frames after it was asked: what came into the bag in
+    // between is in the save, so it has to be in the register beside it, or it would be given again after a load.
+    if (hsv.kind && !hsv.froze && in_guest(LD64(A_GDT_MGR)) && LD32(LD64(A_GDT_MGR) + HS_GDT_STATE) & HS_GDT_FROZEN) {
+        hsv.froze = true;
+        if (now != hsv.kind_ns) sl_save_begin(), cr_save_begin();
     }
     // a save is written, then the GSM is idle again: the slot (GSM +0x30) gets the save's id. (The KSM write can start
     // and end inside one frame, seen live: so the GSM's writing states 2 / 11 / 28 / 29 count too.)

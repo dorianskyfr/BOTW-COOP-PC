@@ -127,6 +127,7 @@ static bool tree_was_sent(uint32_t h) {
 // play log: what the scan found and why trees were left out; a stump that appears near us is logged, it proves a cut.)
 static struct { int names, far, noai, nohash; char noai_name[48]; } tree_diag;
 static void trunk_forget(uint32_t hash);  // (trunks below)
+static void trunk_felled_forget(uint32_t hash);
 static bool tree_or_stump(const char *n) { return tree_name(n) || (!strncmp(n, "Obj_Tree", 8) && strstr(n, "_Stump")); }
 static void tree_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     (void)ctx;
@@ -172,6 +173,7 @@ static void tree_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
             for (int i = 0; i < 64; i++)
                 if (tree_applied[i] == t.hash) tree_applied[i] = 0;
             trunk_forget(t.hash);
+            trunk_felled_forget(t.hash);  // (cut again, its new trunk is looked for again)
         }
     }
     t.x = LDF32(a + ACTOR_MTX + 12), t.z = LDF32(a + ACTOR_MTX + 44);
@@ -1210,14 +1212,25 @@ static void rb_enable(Cpu *c, uint64_t rb) {
 }
 // Trees that fell near us lately (where they stood): a new <tree>_Trunk there is that tree's trunk. (The tree's cut
 // state only holds the trunk for the one frame it places it: L+0x48 is 0 again after.)
-static struct { uint32_t hash; float x, z; uint64_t ns; } trunk_felled[32];
+#define TRUNK_FELLED 128
+#define TRUNK_FELLED_NS 30000000000ull  // its trunk is looked for this long
+static struct { uint32_t hash; float x, z; uint64_t ns; } trunk_felled[TRUNK_FELLED];
 static void trunk_tree_fell(uint32_t hash, float x, float z) {
     int slot = 0;
-    for (int i = 0; i < 32; i++) {
+    for (int i = 0; i < TRUNK_FELLED; i++) {
         if (trunk_felled[i].hash == hash) { slot = i; break; }
         if (trunk_felled[i].ns < trunk_felled[slot].ns) slot = i;
     }
     trunk_felled[slot].hash = hash, trunk_felled[slot].x = x, trunk_felled[slot].z = z, trunk_felled[slot].ns = plat_now_ns();
+}
+// (Seamless) A tree that is down stays in the list of trees near us: it was told as "just fell" again every four frames, and
+// every actor of the world was looked at for its trunk 15 times a second for as long as we stayed near it.
+static bool trunk_felled_known(uint32_t hash) {
+    for (int i = 0; i < TRUNK_FELLED; i++) if (trunk_felled[i].hash == hash) return true;
+    return false;
+}
+static void trunk_felled_forget(uint32_t hash) {
+    for (int i = 0; i < TRUNK_FELLED; i++) if (trunk_felled[i].hash == hash) trunk_felled[i].hash = 0, trunk_felled[i].ns = 0;
 }
 static bool trunk_alive(const struct Trunk *t) {
     if (!in_guest(t->actor) || !in_guest(t->unit) || LD32(t->unit + UNIT_ID) != t->unit_id ||
@@ -1444,8 +1457,8 @@ static void trunk_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     const float *m = (const float *)(uintptr_t)(a + ACTOR_MTX);
     int best = -1;
     float bd = 1.5f * 1.5f;  // (a new trunk is made standing where its tree stood)
-    for (int i = 0; i < 32; i++) {
-        if (!trunk_felled[i].hash) continue;
+    for (int i = 0; i < TRUNK_FELLED; i++) {
+        if (!trunk_felled[i].hash || trunk_felled[i].ns + TRUNK_FELLED_NS < *(const uint64_t *)ctx) continue;
         float dx = m[3] - trunk_felled[i].x, dz = m[11] - trunk_felled[i].z;
         if (dx * dx + dz * dz < bd) bd = dx * dx + dz * dz, best = i;
     }
@@ -1562,11 +1575,19 @@ static void trunks_frame(Cpu *c) {
     if (++frame % 4 == 0) {  // new trunks (of the trees that fell near us)
         bool any = false;
         for (int i = 0; i < tree_n; i++)
-            if (trees[i].fell) trunk_tree_fell(trees[i].hash, trees[i].x, trees[i].z);
-        for (int i = 0; i < 32; i++) {
-            if (trunk_felled[i].hash && trunk_felled[i].ns + 30000000000ull < now) trunk_felled[i].hash = 0;
-            if (trunk_felled[i].hash) any = true;
+            if (trees[i].fell && !trunk_felled_known(trees[i].hash)) trunk_tree_fell(trees[i].hash, trees[i].x, trees[i].z);
+        static uint64_t again_ns;
+        if (now >= again_ns) {  // (every 5 s, one short look for the trunks still missing: no place for it, or no body yet, then)
+            again_ns = now + 5000000000ull;
+            for (int i = 0; i < TRUNK_FELLED; i++) {
+                if (!trunk_felled[i].hash || trunk_felled[i].ns + TRUNK_FELLED_NS >= now) continue;
+                bool listed = false, have = false;
+                for (int k = 0; k < tree_n && !listed; k++) listed = trees[k].fell && trees[k].hash == trunk_felled[i].hash;
+                for (int k = 0; k < TRUNK_MAX && !have; k++) have = trunks[k].hash == trunk_felled[i].hash;
+                if (listed && !have) trunk_felled[i].ns = now - TRUNK_FELLED_NS + 100000000ull;
+            }
         }
+        for (int i = 0; i < TRUNK_FELLED; i++) any |= trunk_felled[i].hash && trunk_felled[i].ns + TRUNK_FELLED_NS >= now;
         if (any) walk_actors(c, trunk_name, trunk_seen, &now);
     }
     for (int i = 0; i < TRUNK_MAX; i++) {
@@ -1858,7 +1879,7 @@ static void tree_moon_start(Cpu *c) {
     memset(tree_live_ours, 0, sizeof tree_live_ours), memset(tree_live_theirs, 0, sizeof tree_live_theirs);
     for (int i = 0; i < TRUNK_MAX; i++) trunk_early[i].hash = 0;  // (no trunk lies on after it)
     for (int g = 0; g < ng; g++) {
-        for (int i = 0; i < 32; i++)  // (not taken up again as a new trunk while it goes)
+        for (int i = 0; i < TRUNK_FELLED; i++)  // (not taken up again as a new trunk while it goes)
             if (trunk_felled[i].hash == gone[g]) trunk_felled[i].hash = 0;
         for (int i = 0; i < TRUNK_MAX; i++) {
             if (trunks[i].hash != gone[g]) continue;

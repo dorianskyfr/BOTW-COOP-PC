@@ -14,6 +14,7 @@ $ProgressPreference = 'SilentlyContinue'
 $here = $PSScriptRoot
 $repo = (Resolve-Path (Join-Path $here '..')).Path
 if (!$Version) { $Version = [IO.File]::ReadAllText((Join-Path $here 'VERSION')).Trim() }
+if ($KeyFile -and $Rendezvous -notmatch '^[A-Za-z0-9.-]{3,120}:[0-9]{2,5}$') { throw 'a signed release needs -Rendezvous host:port: without it nobody can join by code (rc.4.2)' }
 if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "bad version: $Version" }
 if (!$Out) { $Out = Join-Path $repo 'build\launcher-dist' }
 if (!$ModDir) { $ModDir = Join-Path $repo 'build\coop-dist\Co-op' }

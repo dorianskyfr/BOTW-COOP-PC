@@ -681,12 +681,13 @@ static void sj_shrine_applied(Cpu *c, int kind, int num) {
     if (gdt_get_s32(f, &seen) && seen == 0) place = gdt_set_s32(c, f, 1);
     LOG("[seamless] shrine %03d: %s%s\n", num, kind == SW_SHRINE_OPEN || open ? "we can travel there" : "its travel point was here", place ? ", on our map now" : "");
 }
-// Our doors opened (also those of our save): in the journal, which takes them to everyone. Four a frame.
+// Our doors opened (also those of our save): in the journal, which takes them to everyone. One a frame:
+// all of them every two seconds or so.
 static void sj_shrines_watch(void) {
     static int at;
     static uint32_t idx[SW_SHRINES], crc[SW_SHRINES];
     if (!local_in_world() || reload_guard() || !sj_restore_checked() || sj_catchup_midway()) return;
-    for (int k = 0; k < 4; k++, at = (at + 1) % SW_SHRINES) {
+    for (int k = 0; k < 1; k++, at = (at + 1) % SW_SHRINES) {
         char f[32];
         snprintf(f, sizeof f, "Open_Dungeon%03d", at);
         if (!seamless_shrine_flag(f, NULL)) return;

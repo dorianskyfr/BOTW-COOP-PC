@@ -375,6 +375,34 @@ static class ReportsTests
         Check("export : contenu, sans accord ni serveur", journal != null && Read("savagewind.log") == "peer <ip> <nom>\n" && Read("versions.json").Contains("\"launcher\"") && Read("lanceur.log").Contains("essai <ip> <secret>"));
         Check("export : journal nettoyé, lignes complètes", journal != null && !Read(journal).Contains("203.0.113.9") && !Read(journal).Contains("\"net\""));
         Check("export : les absents sont signalés", Read("LISEZMOI.txt").Contains("Absent sur ce PC") && Read("LISEZMOI.txt").Contains("savagewind.prev.log"));
+        // les journaux d'avant : rangés avant d'être effacés, dix au plus, joints à l'export et nettoyés
+        var logs = Path.Combine(game.PlayDir, "logs");
+        var prev = Path.Combine(game.PlayDir, "savagewind.prev.log");
+        for (int i = 0; i < GameLogs.Kept + 3; i++)
+        {
+            File.WriteAllText(prev, "partie " + i + " peer 203.0.113.9 Zelie\n");
+            File.SetLastWriteTimeUtc(prev, DateTime.UtcNow.AddMinutes(i - 60));
+            GameLogs.Keep(prev, logs);
+            GameLogs.Keep(prev, logs);
+        }
+        var kept = GameLogs.Archived(logs);
+        Check("journaux rangés : les dix derniers", kept.Count == GameLogs.Kept && Directory.GetFiles(logs).Length == GameLogs.Kept);
+        GameLogs.Keep(Path.Combine(game.PlayDir, "absent.log"), logs);
+        File.WriteAllText(AppPaths.LogFile + ".old", "avant 198.51.100.4\n");
+        using (var y = ZipFile.OpenRead(JournalExport.Create(Path.Combine(pc.Data, "export", "k.zip"), game, Scrubber.For(pc.S))))
+        {
+            string Text(string name) { var e = y.GetEntry(name); if (e == null) return ""; using var s = new StreamReader(e.Open()); return s.ReadToEnd(); }
+            var last = Text("logs/" + Path.GetFileNameWithoutExtension(kept[0].Name));
+            Check("journaux rangés : joints à l'export, nettoyés", last == "partie " + (GameLogs.Kept + 2) + " peer <ip> <nom>\n" && Text("lanceur.log.old") == "avant <ip>\n");
+        }
+        File.Delete(AppPaths.LogFile + ".old");
+        // une copie rangée abîmée (coupure de courant) : signalée, et le reste part quand même
+        File.WriteAllBytes(Path.Combine(logs, kept[0].Name), new byte[64]);
+        using (var y = ZipFile.OpenRead(JournalExport.Create(Path.Combine(pc.Data, "export", "m.zip"), game, Scrubber.For(pc.S))))
+        {
+            string Text(string name) { var e = y.GetEntry(name); if (e == null) return ""; using var s = new StreamReader(e.Open()); return s.ReadToEnd(); }
+            Check("journaux rangés : un fichier abîmé n'empêche pas l'export", Text("LISEZMOI.txt").Contains("(illisible)") && Text("savagewind.log") != "");
+        }
         var none = JournalExport.Create(Path.Combine(pc.Data, "vide.zip"), null, Scrubber.For(pc.S));
         Check("export : sans jeu installé", File.Exists(none));
     }

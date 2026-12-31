@@ -217,6 +217,7 @@ static void dback_loaded(void) {  // (the older save's pouch, before anything is
     int n = dbag_read(raw), dn = sinv_dish_read(d);
     if (n >= 0 && dn >= 0) dback.dn = dback_list(dback.loaded, raw, n, d, dn);
 }
+static void cr_want(void);  // (seamless_given.inc)
 static void dbag_restore(Cpu *c) {
     static BagItem cur[BAG_MAX], add[BAG_MAX], del[BAG_MAX];
     int an = 0, dn = 0, bad = 0;
@@ -300,6 +301,7 @@ static void dbag_restore(Cpu *c) {
     }
     dback.an = dback.ln = 0, dback.dn = -1, dback.seq = eat_tx.seq;
     st_owed_back();
+    if (an || dn || dbag.dn > 0) cr_want();  // (what is back is in no save yet)
     LOG("[seamless] deathbag: back from a death: %d kinds back, %d taken, %d failed\n", an, dn, bad);
 }
 static bool dbag_owed(void) {  // (G6 puts the loaded save right itself first; what it cannot yet does not hold us up)

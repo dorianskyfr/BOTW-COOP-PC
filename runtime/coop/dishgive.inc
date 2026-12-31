@@ -321,7 +321,23 @@ static void dish_event(uint16_t type, const uint8_t *data, int len, int origin) 
     }
 }
 
+// (Seamless: the names of the game's items are read from its files once, 20 to 26 ms. Read ahead by a thread, while the
+// title or a loading screen is up, not three seconds after the first arrival in the world)
+static void *dish_names_thread(void *arg) {
+    (void)arg;
+    for (int i = 0; i < 60 && items_count() <= 0; i++) plat_sleep_until_ns(plat_now_ns() + 2000000000ull);
+    return NULL;
+}
+static void dish_names_ahead(void) {
+    static bool asked;
+    pthread_t t;
+    if (asked) return;
+    asked = true;
+    if (!pthread_create(&t, NULL, dish_names_thread, NULL)) pthread_detach(t);
+}
+
 static void dish_frame(Cpu *c) {
+    dish_names_ahead();
     if (!local_in_world()) {
         dish_list_n = 0;
         __atomic_store_n(&dish_can_give, 0, __ATOMIC_RELEASE);

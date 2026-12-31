@@ -75,10 +75,9 @@ static void world_flags(uint64_t now, const float *me) {
 // our table dies here, its flag goes to every partner (EV_WORLD, no protocol change); world_event sets it there at any
 // distance and in any area (an older partner keeps its distance rule). Placed enemies only: a flag must exist (random
 // spawns have none); not Stal (they get up again at night). SAVAGEWIND_COOP_FARDEATH=0: off.
-static void enemy_death_share(Cpu *c, struct Enemy *e) {
+static void enemy_death_share(Cpu *c, struct Enemy *e, bool killed) {  // (killed: here and now; else our save says so)
     (void)c;
-    static uint32_t sent[64];
-    static int sent_next;
+    static int sent_next;  // (Seamless: a kill after a load or a blood moon was told to nobody: edeath_age)
     if (!fardeath_on() || !e->hash || !coop_net_on() || strstr(e->name, "Stal") || strncmp(e->name, "Enemy_", 6)) return;
     // (BOTW-COOP-PC, s9-ganon3) Ganon, the Dark Beast and the castle's Blights die by their scenes and story flags, shared
     // by castle.inc. As ordinary kills of the session they were set dead again in the starred save, and for a player who
@@ -87,7 +86,12 @@ static void enemy_death_share(Cpu *c, struct Enemy *e) {
     char area[96];
     uint32_t here = local_area(area, sizeof area);
     if (strcmp(area, "MainField")) return;
-    for (int k = 0; k < 64; k++) if (sent[k] == e->hash) return;
+    int slot = -1;
+    for (int k = 0; k < EDEATH_TOLD; k++)
+        if (edeath_sent[k] == e->hash) {
+            if (!killed || edeath_age[k] == edeath_now) return;
+            slot = k;
+        }
     EvWorld w;
     memset(&w, 0, sizeof w);
     snprintf(w.flag, sizeof w.flag, "MainField_%s_%u", enemy_map_name(e), e->hash);  // (Seamless: MAPNAME)
@@ -98,7 +102,8 @@ static void enemy_death_share(Cpu *c, struct Enemy *e) {
         w.pos[2] = LDF32(e->actor + ACTOR_MTX + 44);
     w.hashid = e->hash, w.area = here;
     if (!coop_net_send_event(EV_WORLD, &w, sizeof w)) return;
-    sent[sent_next] = e->hash, sent_next = (sent_next + 1) % 64;
+    if (slot < 0) slot = sent_next, sent_next = (sent_next + 1) % EDEATH_TOLD;
+    edeath_sent[slot] = e->hash, edeath_age[slot] = edeath_now;
     LOG("[coop] enemy %s %u died here: its flag %s goes to the partners (any distance)\n", e->name, e->hash, w.flag);
 }
 static bool enemy_local_in_event(void) {
@@ -1149,7 +1154,7 @@ static void enemies_frame(Cpu *c) {
                     continue;
                 }
             }
-            if (life <= 0 && prev_life > 0 && !stal_keep) enemy_death_share(c, e);
+            if (life <= 0 && prev_life > 0 && !stal_keep) enemy_death_share(c, e, true);
             if (stal_keep) {
                 ST32(e->actor + ENEMY_LIFE, (uint32_t)prev_life);
                 life = prev_life;

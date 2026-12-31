@@ -129,6 +129,20 @@ int main(void) {
           sl_sum(sl_sum(0, (const unsigned char *)"a", 1), (const unsigned char *)"b", 1) == sl_sum(0, (const unsigned char *)"ab", 2));
     t[at / 2] = 0;
     CHECK(sl_read(&C, t, 79) == -1);  // a file cut short is not a register
+    CHECK(sl_of(t) == 0);
+    // which register goes with a save: its own; the one kept ahead of it when the game stopped in between; else what is known
+    CHECK(sl_which(79, 0, 79, false) == 0 && sl_which(79, SL_AHEAD, 79, true) == 0);
+    CHECK(sl_which(77, SL_AHEAD, 79, true) == 1 && sl_which(0, SL_AHEAD, 79, true) == 1);
+    CHECK(sl_which(77, SL_AHEAD, 79, false) == -1 && sl_which(77, 0, 79, true) == -1 && sl_which(77, SL_AHEAD, 0, true) == -1);
+    {   // the register ahead gives back what we are owed, once
+        static SlBook D, E;
+        SlRec owed = rec(77, 1, "Weapon_Sword_044", SL_OURS, 1, 0);
+        owed.state = SL_PENDING;
+        sl_put(&D, &owed);
+        sl_write(&D, SL_AHEAD, t, SL_TEXT);
+        CHECK(sl_of(t) == SL_AHEAD && sl_read(&E, t, SL_AHEAD) > 0 && E.n == 1 && E.r[0].state == SL_PENDING);
+        CHECK(sl_read(&E, t, SL_AHEAD) > 0 && E.n == 1);
+    }
     // a loose rupee: only noted (we came later), it is told on as it is; the twin of one that paid, as a twin, also from the file
     {
         const float spot[3] = {120, 5, -40};

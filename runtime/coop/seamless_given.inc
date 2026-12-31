@@ -125,6 +125,7 @@ static void cr_notes_frame(uint64_t now) {
 
 // ---- the autosave
 static void cr_save_begin(void) { cr_save_begun(&cr_save, plat_now_ns()); }  // (hostsave.inc: a save, whoever asked for it)
+static void cr_want(void) { cr_save_want(&cr_save, plat_now_ns()); }
 static void cr_saved(void) { cr_save_done(&cr_save); }
 static void cr_save_frame(Cpu *c, uint64_t now) {
     static int on = -1;

@@ -31,6 +31,7 @@ static bool evq_effect(uint16_t type) {
     case COOP_EV_AREAFX: case COOP_EV_BEAM: case COOP_EV_ARROW_FLY: case COOP_EV_BULLET: case COOP_EV_CRITTER:
     case COOP_EV_FIRE: case COOP_EV_GRASSFIRE: case COOP_EV_LIGHTNING: case COOP_EV_DROPBOLT: case COOP_EV_TREE_LIVE:
     case COOP_EV_PING: case COOP_EV_VITALS:
+    case 214: case 216: case 218:  // (Seamless SKY, DRAGON, HORSE: where things are now, told again all the time)
         return true;
     }
     return false;

@@ -18,6 +18,56 @@ public static class GameLogs
 {
     public static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
 
+    public const int Kept = 10;
+    const long KeptBytes = 200L << 20;
+    /// <summary>
+    /// Range un journal que la partie suivante va effacer : compressé, sur ce PC seulement, les dix derniers. Une partie
+    /// coupée puis relancée deux fois perdait le sien. Un échec n'empêche jamais de jouer.
+    /// </summary>
+    public static void Keep(string log, string dir)
+    {
+        string tmp = null;
+        try
+        {
+            var f = new FileInfo(log);
+            if (!f.Exists || f.Length == 0) return;
+            Directory.CreateDirectory(dir);
+            var to = Path.Combine(dir, $"savagewind-{f.LastWriteTimeUtc:yyyyMMdd-HHmmss}Z.log.gz");
+            if (!File.Exists(to))
+            {
+                tmp = to + ".tmp";
+                using (var from = Open(log))
+                using (var z = new System.IO.Compression.GZipStream(new FileStream(tmp, FileMode.Create, FileAccess.Write), System.IO.Compression.CompressionLevel.Fastest))
+                    from.CopyTo(z, 1 << 16);
+                File.Move(tmp, to);
+            }
+            long all = 0;
+            int n = 0;
+            foreach (var old in Archived(dir))
+                if (++n > Kept || (all += old.Length) > KeptBytes && n > 1) old.Delete();
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Log.Write("ancien journal du jeu non rangé"); }
+        finally { try { if (tmp != null && File.Exists(tmp)) File.Delete(tmp); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } }
+    }
+
+    /// <summary>Les journaux rangés, le plus récent d'abord.</summary>
+    public static List<FileInfo> Archived(string dir) => !Directory.Exists(dir) ? new List<FileInfo>()
+        : new DirectoryInfo(dir).GetFiles("savagewind-*.log.gz").OrderByDescending(f => f.Name, StringComparer.Ordinal).ToList();
+
+    /// <summary>Un journal rangé, décompressé dans un fichier effacé dès qu'on le ferme.</summary>
+    public static FileStream OpenArchived(string file, long most)
+    {
+        var s = new FileStream(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
+        try
+        {
+            using var z = new System.IO.Compression.GZipStream(Open(file), System.IO.Compression.CompressionMode.Decompress);
+            var b = new byte[1 << 16];
+            for (int n; s.Length < most && (n = z.Read(b, 0, b.Length)) > 0;) s.Write(b, 0, n);
+            return s;
+        }
+        catch { s.Dispose(); throw; }
+    }
+
     /// <summary>Nombre d'octets jusqu'à la fin de la dernière ligne complète.</summary>
     public static long Complete(Stream s)
     {

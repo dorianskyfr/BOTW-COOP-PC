@@ -326,6 +326,8 @@ static void npc_follow(Cpu *c, struct Npc *n) {
     if (npcfar_on()) {
         float cur[3] = {am[3], am[7], am[11]}, g2 = 0;
         for (int k = 0; k < 3; k++) g2 += (p[k] - cur[k]) * (p[k] - cur[k]);
+        // (Seamless: at its place all the same: counted anew. It was let go and taken back every frame: 27000 lines of log)
+        if (g2 < NPC_NEAR_M * NPC_NEAR_M && n->back - n->back0 >= NPC_BACK_MAX) n->back0 = n->back;
         if (n->following && !n->stuck && n->back - n->back0 >= NPC_BACK_MAX) {
             n->stuck = n->far = true;
             LOG("[coop] npc %s %u: the game sets it back (%.1f m): runs its own AI until they are close (NPCFAR)\n", n->name,

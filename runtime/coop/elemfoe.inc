@@ -52,15 +52,15 @@ static void elemfoe_ice_look(Cpu *c, struct Enemy *e, bool show, bool native) {
 }
 
 static uint64_t elemfoe_status(uint64_t actor) {
-    uint64_t field = actor + ELEMFOE_STATUS, lo, hi;
-    if (!in_guest(field + 8) || !plat_committed_range(field, field + 8, &lo, &hi) || lo != field || hi != field + 8)
-        return 0;
-    uint64_t status = LD64(field);
+    // (Seamless: read under the crash guard. plat_committed_range took ~9 ms for each enemy that appeared: a camp of six
+    // was a 55 ms hitch)
+    uint64_t field = actor + ELEMFOE_STATUS, status, seen[3];
+    if (!in_guest(field) || !in_guest(field + 8) || !control_mem_peek(field, &status, sizeof status)) return 0;
     // The short controller used by some actor types has a different vtable.
     if ((status & 7) || !in_guest(status) || !in_guest(status + 0x18) ||
-        !plat_committed_range(status, status + 0x18, &lo, &hi) || lo != status || hi != status + 0x18)
+        !control_mem_peek(status, seen, sizeof seen))
         return 0;
-    return LD64(status) == ELEMFOE_STATUS_VT && LD64(status + 0x10) == actor ? status : 0;
+    return seen[0] == ELEMFOE_STATUS_VT && seen[2] == actor ? status : 0;
 }
 
 static void elemfoe_visual(Cpu *c, struct Enemy *e, uint32_t show) {

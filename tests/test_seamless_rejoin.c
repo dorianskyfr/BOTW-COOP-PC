@@ -189,6 +189,29 @@ static int run(const char *exe, const char *mode) {
     printf("%s\n", bad ? "FAIL" : "PASS"), fflush(stdout);
     return bad != 0;
 }
+// Three players: one starts its game again while another says nothing (a loading screen, a bad line). What waits for the silent
+// one must still wait for it: its link was cleared too, and it came back without the chests and kills of that time.
+static int silent_kept(void) {
+    set_env("SAVAGEWIND_COOP_MULTIWORLD", "1");
+    host_mode = true, my_id = 0, partner_pid = 1;
+    uint64_t now = plat_now_ns();
+    for (int g = 1; g <= 2; g++) conn[g].used = true, conn[g].session = 100u + (unsigned)g;
+    conn[1].last_ns = now, conn[2].last_ns = now - (now > 60000000000ull ? 60000000000ull : now - 1);
+    Load e = {0, 7};
+    bool put = link_push(2, 1, &e, sizeof e, 0);
+    int before = wl[2].out_count;
+    conn[1].session = 201;
+    link_new_session(1);
+    bool ok = put && before == 1 && wl[2].out_count == 1 && !wl[1].out_count;
+    // alone with the one that starts again: everything starts again, as with two players
+    conn[2] = (typeof(conn[2])){0};
+    link_new_session(1);
+    ok = ok && wl[2].out_count == 0;
+    printf("== a silent third player\n%s\n", ok ? "PASS" : "FAIL"), fflush(stdout);
+    link_reset(1), link_reset(2), host_mode = false, partner_pid = -1;
+    memset(conn, 0, sizeof conn);
+    return !ok;
+}
 int main(int argc, char **argv) {
     if (argc == 4) return player(argv[1], argv[2], atoi(argv[3]));
     char exe[512];
@@ -199,7 +222,7 @@ int main(int argc, char **argv) {
     if (len <= 0) return 2;
     exe[len] = 0;
 #endif
-    int bad = 0;
+    int bad = silent_kept();
     bad += run(exe, "full");
     bad += run(exe, "queue");
     bad += run(exe, "old");

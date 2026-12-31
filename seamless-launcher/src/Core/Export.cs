@@ -37,13 +37,13 @@ public static class JournalExport
                     try
                     {
                         if (file == null || !File.Exists(file)) { missing.Add(name); return; }
-                        using var s = GameLogs.Open(file);
+                        using var s = file.EndsWith(".gz", StringComparison.Ordinal) ? GameLogs.OpenArchived(file, PerFile) : GameLogs.Open(file);
                         long length = Math.Min(GameLogs.Complete(s), PerFile);
                         using var w = new StreamWriter(z.CreateEntry(name, CompressionLevel.Optimal).Open(), Files.Utf8, 1 << 16) { NewLine = "\n" };
                         foreach (var line in GameLogs.Lines(s, length)) w.WriteLine(clean(line));
                         added.Add(name);
                     }
-                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { missing.Add(name + " (illisible)"); }
+                    catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { missing.Add(name + " (illisible)"); }
                 }
                 string In(string name) => game == null ? null : Path.Combine(game.PlayDir, name);
 
@@ -57,7 +57,11 @@ public static class JournalExport
                 if (runs.Count == 0) missing.Add("diag/run-*.jsonl");
                 AddFile("savagewind.log", In("savagewind.log"), scrub.Line);
                 AddFile("savagewind.prev.log", In("savagewind.prev.log"), scrub.Line);
+                if (game != null)
+                    foreach (var f in GameLogs.Archived(In("logs")).Where(f => f.LastWriteTimeUtc >= since).Take(4))
+                        AddFile("logs/" + Path.GetFileNameWithoutExtension(f.Name), f.FullName, scrub.Line);
                 AddFile("lanceur.log", AppPaths.LogFile, scrub.Line);
+                if (File.Exists(AppPaths.LogFile + ".old")) AddFile("lanceur.log.old", AppPaths.LogFile + ".old", scrub.Line);
                 AddText("versions.json", Versions(game));
                 added.Add("versions.json");
                 var b = new StringBuilder("Journaux de BOTW Seamless Coop, créés sur ce PC le " + DateTime.Now.ToString("dd/MM/yyyy à HH:mm") + ".\r\n");

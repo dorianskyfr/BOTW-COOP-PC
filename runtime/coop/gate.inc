@@ -1972,6 +1972,7 @@ static void world_frame(Cpu *c) {
         LOG("[coop] pouch: %d kinds, %d shown\n", n, shown);
     }
     static uint32_t area_was;
+    static bool waiting;  // (nothing was added to named[] since it was made)
     if (!share_on()) {
         uint16_t type;
         int len, origin;
@@ -1992,11 +1993,11 @@ static void world_frame(Cpu *c) {
         acq_send();
         world_reset();
         gate_release_all();
-        named_n = 0;
-        named_story();
-        area_was = here;
+        if (!(waiting && here == area_was)) named_n = 0, named_story();  // (Seamless: once, not in every frame of a loading screen: 1 ms each)
+        area_was = here, waiting = !placed;
         if (!placed) return;
     }
+    waiting = false;
     if (local_in_world()) {  // (ORBOWN: seed shrine entry baseline before handling peer events, avoiding 250 ms race)
         if (strncmp(area, "CDungeon/", 9)) orb_enter.area = 0;
         else if (orb_enter.area != here) {
@@ -2368,10 +2369,14 @@ static void shrine_door_watch(uint64_t now) {
             LOG("[coop] shrine: Open_Dungeon%03d never sent: not back in the world within 20 s\n", door_retry.d);
             door_retry.until_ns = 0;
         } else if (local_in_world() && player_info_ptr()) {
-            char flag[24];
+            char flag[24], area[96];
+            local_area(area, sizeof area);
+            if (strcmp(area, "MainField")) door_retry.until_ns = now + 20000000000ull;  // (Seamless: in the shrine it opened: once we are out)
+            else {
             snprintf(flag, sizeof flag, "Open_Dungeon%03d", door_retry.d);
             door_retry.until_ns = 0;
             shrine_door_send(flag, (const float *)(uintptr_t)(player_info_ptr() + 0x88));
+            }
         }
     }
     uint64_t mgr = LD64(A_GDT_MGR), tp = in_guest(mgr) ? LD64(mgr + 0xc00) : 0;

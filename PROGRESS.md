@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2026-12-31 — candidate 1.0.0-rc.4.4 (préversion)
+
+[Audit complet et relevé](docs/evidence/2026-12-31_rc4.4.md). Corrections seulement, protocole 252 inchangé : file d'un joueur muet gardée, registre du butin écrit avant chaque sauvegarde, morts redites après une Lune de sang, boucles des deux parties réelles arrêtées, saccade de 9 ms par ennemi supprimée, journaux des dix dernières parties gardés. Reste : une partie entre deux foyers, avec les journaux des deux joueurs.
+
 ## 2026-12-31 — candidate 1.0.0-rc.4.3 (préversion)
 
 [Relevé complet et tableau de suivi](docs/evidence/2026-12-31_rc4.3.md). Suite des deux parties réelles : rubis pour chacun, pattes des Gardiens, entraînement de Cocorico, barrières pour les retardataires, coffres sous ballons, cheval d'un ami, voyageurs, stick des menus. Trouvé en essayant : une copie de Gardien se noyait seule et mourait pour tous. Protocole 252. Reste : une partie entre deux foyers, avec les journaux des deux joueurs et du relais.

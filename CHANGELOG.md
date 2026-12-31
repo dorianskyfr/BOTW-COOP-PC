@@ -2,6 +2,21 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### 1.0.0-rc.4.4 (release candidate, pre-release, 2026-12-31; protocol 252, unchanged)
+
+Record: `docs/evidence/2026-12-31_rc4.4.md`. A full audit of the code: no new feature, fixes only.
+
+- Saves: a crash right after a save no longer loses what was owed from the shared loot (a register is written ahead of each save).
+  The host's save for all is written in one piece and waits for a bag that is coming back after a death. A save made with co-op
+  off keeps the register.
+- Network: a silent player who starts talking again keeps the events that waited for them.
+- Shrine crash family: no more calls on physics bodies that lost their motion (water wheels, plates, fixed objects).
+- Enemies: a kill after a blood moon or a reload is told to the others again. Three endless hand-over loops stopped (flying Octoroks).
+- Objects held by the current or by Stasis are let go when the players part. A tree cut a second time shares its trunk.
+- Hitches: about 9 ms less for each enemy that appears, item names read ahead, 1 ms less per frame in loading screens.
+- Launcher: the logs of the last ten games are kept and join the export, a damaged one no longer stops it; times in UTC; an update is
+  no longer undone because another launcher was open. A signed build without the rendezvous address is refused.
+
 ### 1.0.0-rc.4.3 (release candidate, pre-release, 2026-12-31; protocol 252: every player needs it)
 
 Record: `docs/evidence/2026-12-31_rc4.3.md`. What was not played in the game is said there.

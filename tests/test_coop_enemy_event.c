@@ -158,7 +158,7 @@ static uint64_t ew_weapon(uint64_t a, int k, char *name, size_t cap) {
 }
 struct Enemy;
 static void stal_head_settle(Cpu *c, struct Enemy *e, const char *why) { (void)c, (void)e, (void)why; }
-static void enemy_death_share(Cpu *c, struct Enemy *e) { (void)c, (void)e; }
+static void enemy_death_share(Cpu *c, struct Enemy *e, bool killed) { (void)c, (void)e, (void)killed; }
 static bool extraenemies_on(void) { return false; }
 static int extraenemies_mult(void) { return 1; }
 static void elemfoe_apply_hit(Cpu *c, uint64_t a, uint32_t k) { (void)c, (void)a, (void)k; }
