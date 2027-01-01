@@ -18,12 +18,15 @@ static bool gw_moves(const char *name) {
     if (strncmp(name, "Enemy_Guardian_", 15)) return false;
     return (name[15] == 'A' || name[15] == 'C') && (!name[16] || name[16] == '_') && !strstr(name, "Fixed");
 }
+// Stalkers alone aim at the other player too (GUARDIANPICK); a Skywatcher sees only the Link of the game that runs it.
+static bool gw_aims_at_all(const char *name) { return gw_moves(name) && name[15] == 'A'; }
 static float gw_radius(const char *name, float def) { return gw_moves(name) && def < GW_RADIUS ? GW_RADIUS : def; }
 static bool gw_recent(uint64_t hit_ns, uint64_t now) { return hit_ns && (now < hit_ns || now - hit_ns < GW_FIGHT_NS); }
-// In a fight its runner keeps it: it aims at the other player as well (GUARDIANPICK), nothing is gained by moving it.
+// In a fight a Stalker's runner keeps it: nothing is gained by moving it.
 static bool gw_keeps(uint64_t own_hit_ns, uint64_t peer_hit_ns, uint64_t aim_ns, float runner_m, uint64_t now) {
     return runner_m < GW_FIGHT_M && (gw_recent(own_hit_ns, now) || gw_recent(peer_hit_ns, now) || gw_recent(aim_ns, now));
 }
+#define GW_RETRY_NS 10000000000ull  // handed over asleep and no position came: tried again so soon (the other copy sleeps too)
 static float gw_margin(const char *name, float a_m, float b_m, float def) {
     return gw_moves(name) && a_m > GW_FAR_M && b_m > GW_FAR_M ? GW_FAR_MARGIN : def;
 }

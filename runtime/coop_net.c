@@ -1236,6 +1236,13 @@ static bool link_push(int L, uint16_t type, const void *data, int len, int origi
     return true;
 }
 
+// (host, lock held) (Seamless, SILENTFX; session of 31 December: 20,481 in 90 s) A player not heard for 30 s keeps its place and
+// the events that count; a short-lived effect would only be old news on its return.
+static bool fx_silent(int g, uint16_t type) {
+    static int c = -1;
+    return host_mode && evq_effect(type) && !conn_recent(g, plat_now_ns()) && sw_on_c(SILENTFX, &c);
+}
+
 static bool lightning_payload_ok(const void *data, int len) {
     CoopLightning e;
     if (len != sizeof e) return false;
@@ -1409,10 +1416,7 @@ bool coop_net_send_event(uint16_t type, const void *data, int len) {
         for (int g = 1; g < COOP_MAX_PLAYERS; g++) {
             if (!link_kept(g) || (pair && g != partner_pid)) continue;
             if (g == partner_pid && !(have_peer && peer_session)) continue;
-            // (Seamless, SILENTFX; session of 31 December: 20,481 in 90 s) A player not heard for 30 s keeps its place and the
-            // events that count; a short-lived effect would only be old news on its return.
-            static int silentfx_c = -1;
-            if (evq_effect(type) && !conn_recent(g, plat_now_ns()) && sw_on_c(SILENTFX, &silentfx_c)) continue;
+            if (fx_silent(g, type)) continue;
             if (link_push(g, type, data, len, 0)) ok = true;
             else evq_full_player(g, type);
         }
@@ -1438,8 +1442,8 @@ bool coop_net_send_event_to(int pid, uint16_t type, const void *data, int len) {
     if (!host_mode) {
         ok = pid != my_id && have_peer && peer_session && guest_partner && link_push(0, type, data, len, pid);
     } else if (pid > 0 && link_kept(pid) && (pid != partner_pid || (have_peer && peer_session))) {
-        ok = link_push(pid, type, data, len, 0);
-        if (!ok) evq_full_player(pid, type);
+        ok = !fx_silent(pid, type) && link_push(pid, type, data, len, 0);
+        if (!ok && !fx_silent(pid, type)) evq_full_player(pid, type);
     }
     pthread_mutex_unlock(&lock);
     return ok;
@@ -1480,7 +1484,7 @@ static bool take_event(int L, const CoopEvent *e) {  // the next event in order;
         return true;
     if (shrine_type(type) && !shrine_payload_ok(type, e->data, e->len)) return true;
     if (target) {
-        if (target < COOP_MAX_PLAYERS && target != L && link_kept(target) && !link_push(target, type, payload, e->len, L))
+        if (target < COOP_MAX_PLAYERS && target != L && link_kept(target) && !fx_silent(target, type) && !link_push(target, type, payload, e->len, L))
             evq_full_player(target, type);
         return true;
     }
@@ -1491,7 +1495,7 @@ static bool take_event(int L, const CoopEvent *e) {  // the next event in order;
     in_events[in_count++].type = (uint16_t)(type | (origin << 8));
     if (host_mode && !ev_pairwise(type, e->data, e->len))
         for (int g = 1; g < COOP_MAX_PLAYERS; g++)
-            if (g != L && link_kept(g) && !link_push(g, type, e->data, e->len, L)) evq_full_player(g, type);
+            if (g != L && link_kept(g) && !fx_silent(g, type) && !link_push(g, type, e->data, e->len, L)) evq_full_player(g, type);
     return true;
 }
 static void take_events(int L, const CoopEventPacket *p) {

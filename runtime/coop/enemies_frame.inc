@@ -988,6 +988,7 @@ static void enemies_frame(Cpu *c) {
             // A just-created enemy can still read life 1 until the game sets its real life: the full life is the
             // highest seen, so a late initialisation only raises it (it once cut a fresh Bokoblin from 13 to 1).
             if (life > e->base && life <= 100000) {
+                e->churn = 0;
                 if (e->base) LOG("[coop] enemy %s %u full life %d -> %d\n", e->name, e->hash, e->base, life);
                 e->base = life;
                 e->last = life;
@@ -1931,7 +1932,7 @@ static void enemies_frame(Cpu *c) {
             dist[i] = actor_dist(enemies[i].actor, me, p) - (enemies[i].elem_native ? 200000.0f : 0.0f) -
                       (in_fight ? 50000.0f : 0.0f) +
                       (enemies[i].mine ? 0.0f : 100000.0f) +
-                      (dormantlast && !enemies[i].animal && !enemy_set_up(enemies[i].actor) ? 400000.0f : 0.0f) +
+                      (dormantlast && enemy_dormant(&enemies[i]) ? 400000.0f : 0.0f) +
                       (enemies[i].animal ? 1000.0f : 0.0f);  // (animals after the enemies)
             int k = n++;  // insertion sort by distance (a few dozen at most)
             while (k > 0 && dist[order[k - 1]] > dist[i]) order[k] = order[k - 1], k--;
@@ -1950,7 +1951,7 @@ static void enemies_frame(Cpu *c) {
             for (int j = 0; j < n; j++) {
                 const struct Enemy *e = &enemies[order[j]];
                 if (e->animal || !e->mine) continue;
-                if (!enemy_set_up(e->actor)) asleep += sent[order[j]];
+                if (enemy_dormant(e)) asleep += sent[order[j]];
                 else if (!sent[order[j]]) left++;
             }
             next_ns = now + (left ? 20000000000ull : 1000000000ull);

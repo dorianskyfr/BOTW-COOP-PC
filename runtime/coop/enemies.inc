@@ -905,6 +905,11 @@ static bool enemy_set_up(uint64_t a) {  // (LYNELTWIN) past the game's dormant f
     int32_t l = (int32_t)LD32(a + ENEMY_LIFE);
     return l > 1 || enemy_body(a) != 0;
 }
+// (Seamless, DORMANTLAST) a placed enemy the game keeps asleep. Not a Keese (one life, its body is not found), a Chuchu or a Stal.
+static bool enemy_dormant(const struct Enemy *e) {
+    return !e->animal && !e->spawned && LD32(e->actor + ENEMY_LIFE) == 1 && !strstr(e->name, "Keese") && !strstr(e->name, "Chuchu") &&
+           !strstr(e->name, "Stal") && !enemy_body(e->actor);
+}
 
 static void enemy_death_share(Cpu *c, struct Enemy *e, bool killed);  // (DEADSAVE: enemies_frame.inc)
 #include "seamless_mapname.inc"
@@ -3762,7 +3767,7 @@ static bool hand_failed(const struct Enemy *e, int g, uint64_t now) {
 }
 static int guardlock_c = -1;
 static bool guardlock_active(const struct Enemy *e, float runner_m, uint64_t now) {
-    if (guardwalk_on() && gw_moves(e->name) && e->last > 0 && gw_keeps(e->hurt_ns, e->peer_hit_ns, e->fight_ns, runner_m, now)) return true;
+    if (guardwalk_on() && gw_aims_at_all(e->name) && e->last > 0 && gw_keeps(e->hurt_ns, e->peer_hit_ns, e->fight_ns, runner_m, now)) return true;
     return !strncmp(e->name, "Enemy_Guardian", 14) && beam_guardian_aiming(e->hash) &&
            sw_on_c(GUARDLOCK, &guardlock_c);
 }
@@ -3830,7 +3835,8 @@ static int enemy_pick_guest(struct Enemy *e, uint32_t worlds, uint64_t now) {
     if (!cur_ok) want = best;
     // (ENEMYEVENT: a free guest takes a busy one's enemy; Seamless, BOSSLOCK: not a locked boss)
     else if (best != cur && cur_busy && !(e->guest_runs && !e->spawned && shared_boss_name(e->name) && bosslock_on())) want = best;
-    else if (best != cur && !fighting && !locked && now - e->cand_ns > OWNER_HOLD_NS && bd + OWNER_MARGIN < cd) want = best;
+    else if (best != cur && !fighting && !locked && now - e->cand_ns > OWNER_HOLD_NS &&
+             bd + (guardwalk_on() ? gw_margin(e->name, bd, cd, OWNER_MARGIN) : OWNER_MARGIN) < cd) want = best;
     if (want != cur) {
         e->cand_ns = now;
         if (e->guest_runs) {
@@ -4197,13 +4203,13 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
                                  sw_on_c(DORMANTHAND, &dhand_c);
             // (Seamless, GUARDWALK; the guest back after a cut) the same for a Guardian, seen walking from much farther: asleep in
             // the host's game at 231 m, it walked in the guest's alone, and would have jumped there once the host's woke up.
-            if (!body && guardwalk_on() && gw_moves(e->name) && (int32_t)LD32(e->actor + ENEMY_LIFE) <= 1 && dg < GW_RADIUS)
+            if (!body && guardwalk_on() && gw_moves(e->name) && !e->spawned && LD32(e->actor + ENEMY_LIFE) == 1 && dg < GW_RADIUS)
                 dormant_guest = true;
             float margin = guardwalk_on() ? gw_margin(e->name, dg, dh, OWNER_MARGIN) : OWNER_MARGIN;
             bool to_guest = !e->guest_runs && dg + margin < dh &&
                             (body || chuchu_buried_guest || stal_buried_guest || dormant_guest ||
                              (e->busy_take && e->actor && in_guest(e->actor) && dg < 40.0f));
-            bool to_host = e->guest_runs && dh + margin < dg;
+            bool to_host = e->guest_runs && dh + margin < dg && (body || !guardwalk_on() || !gw_moves(e->name));
             if (to_guest) e->guest_runs = true, e->aggro_handoff = false;
             else if (to_host) e->guest_runs = false;
             if ((to_guest || to_host) && body)  // (split play-test 2026-12-05: the one hand-over with no reason logged)
@@ -4232,8 +4238,9 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
         !(coop_net_remote_enemy_pos(e->hash, gp, gr, &gage, NULL, 0) && gage < ENEMY_FOLLOW_MAX_AGE)) {
         int failed = multi ? e->owner_pid : gid;
         e->guest_runs = false;
-        e->no_handoff_until = now + 30000000000ull;
-        if (handfail_on() && failed > 0) {
+        bool gw = guardwalk_on() && gw_moves(e->name) && enemy_body(e->actor) == 0;  // (asleep in both games: no ban)
+        e->no_handoff_until = now + (gw ? GW_RETRY_NS : 30000000000ull);
+        if (handfail_on() && failed > 0 && !gw) {
             e->fail_pid = (int8_t)failed, e->fail_until = now + HANDFAIL_NS;
             LOG("[coop] enemy %s %u: player %d sent no position after the hand-over: not handed to it again for %d s\n",
                 e->name, e->hash, failed, (int)(HANDFAIL_NS / 1000000000ull));

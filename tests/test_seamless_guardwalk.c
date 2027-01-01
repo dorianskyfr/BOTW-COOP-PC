@@ -8,6 +8,7 @@ int main(void) {
     CHECK(gw_moves("Enemy_Guardian_A") && gw_moves("Enemy_Guardian_C") && gw_moves("Enemy_Guardian_A_Moving"));
     CHECK(!gw_moves("Enemy_Guardian_A_Fixed_Moss") && !gw_moves("Enemy_Guardian_B") && !gw_moves("Enemy_Guardian_Mini_Baby"));
     CHECK(!gw_moves("Enemy_Bokoblin_Dark") && !gw_moves("Enemy_Guardian_"));
+    CHECK(gw_aims_at_all("Enemy_Guardian_A") && !gw_aims_at_all("Enemy_Guardian_C") && !gw_aims_at_all("Enemy_Guardian_A_Fixed_Moss"));
     CHECK(gw_radius("Enemy_Guardian_A", 120) == GW_RADIUS && gw_radius("Enemy_Guardian_A", 700) == 700);
     CHECK(gw_radius("Enemy_Lynel_Dark", 120) == 120);
     CHECK(!gw_keeps(0, 0, 0, 10, 100 * S));

@@ -20,6 +20,7 @@
 #define TP_FAR_TIMEOUT_NS 150000000000ull
 
 static int tp_req_pending, tp_req_pid = -1;   // menu / dev thread -> game thread
+static uint64_t tp_req_ns;  // (Seamless) when it was asked
 static int tp_notice;
 static uint64_t tp_notice_until, tp_cool_until;
 static int tp_stage;                          // TP_ST_*
@@ -56,6 +57,7 @@ bool coop_tpbuddy_can_request(void) {
 bool coop_tpbuddy_request(int pid) {
     if (!coop_tpbuddy_can_request()) return false;
     __atomic_store_n(&tp_req_pid, pid, __ATOMIC_RELAXED);
+    __atomic_store_n(&tp_req_ns, plat_now_ns(), __ATOMIC_RELAXED);
     __atomic_store_n(&tp_req_pending, 1, __ATOMIC_RELEASE);
     tp_set_notice(TP_QUEUED);
     return true;
@@ -107,6 +109,7 @@ static int tp_pick(int want, CoopState *out, int *why) {
 // he may leave; for anything else that passes, the request waits up to TP_PATIENT_NS instead of a refusal.
 // SAVAGEWIND_COOP_TPPATIENT=0: refused at once, as before.
 #define TP_PATIENT_NS 8000000000ull
+#define TP_GIVEUP_NS 20000000000ull
 static bool tp_patient(void) {
     static int on = -1;
     return sw_on_c(TPPATIENT, &on);
@@ -494,19 +497,26 @@ static void tpbuddy_frame(Cpu *c) {
         }
     }
     if (__atomic_load_n(&tp_req_pending, __ATOMIC_ACQUIRE)) {
-        if (local_paused() || spawn_hold()) return;  // (the menu is open: it goes when it closes)
+        static uint64_t paused_ns;
+        if (local_paused()) { paused_ns = now; return; }  // (the menu is open: it goes when it closes)
+        uint64_t since_ns = __atomic_load_n(&tp_req_ns, __ATOMIC_RELAXED);
+        if (since_ns < paused_ns) since_ns = paused_ns;
+        uint64_t waited = now > since_ns ? now - since_ns : 0;
+        if (tp_patient() && waited > TP_GIVEUP_NS) {  // (never long after it was asked)
+            __atomic_store_n(&tp_req_pending, 0, __ATOMIC_RELEASE);
+            tp_set_notice(TP_BUSY);
+            LOG("[coop] tpbuddy: refused (still busy after %.0f s)\n", waited / 1e9);
+            return;
+        }
+        if (spawn_hold()) return;
         int want = __atomic_load_n(&tp_req_pid, __ATOMIC_RELAXED);
-        static uint64_t since_ns, looked_ns;
-        if (now - looked_ns > 1000000000ull) since_ns = now;  // (a new request)
-        looked_ns = now;
-        if (tp_patient() && now >= tp_cool_until && now - since_ns < TP_PATIENT_NS && downed_is_alive()) {
+        if (tp_patient() && now >= tp_cool_until && waited < TP_PATIENT_NS && downed_is_alive()) {
             CoopState rs;
             int why = 0;
             bool ready = !framepace_in_event() && tp_local_anim_ok();
             if (!ready || (tp_pick(want, &rs, &why) < 0 && (why == TP_NOT_GROUND || why == TP_LOADING))) return;
         }
-        if (now - since_ns > 500000000ull) LOG("[coop] tpbuddy: the request waited %.1f s\n", (now - since_ns) / 1e9);
-        looked_ns = 0;
+        if (waited > 500000000ull) LOG("[coop] tpbuddy: the request waited %.1f s\n", waited / 1e9);
         __atomic_store_n(&tp_req_pending, 0, __ATOMIC_RELEASE);
         tp_start(c, want, now, false);
     }
