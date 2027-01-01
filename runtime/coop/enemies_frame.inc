@@ -876,7 +876,7 @@ static void enemies_frame(Cpu *c) {
     for (int i = 0; i < enemy_count; i++) {
         struct Enemy *e = &enemies[i];
         if (e->actor && !enemy_alive(e)) {
-            LOG("[coop] enemy %s %u gone (own damage %u)\n", e->name, e->hash, e->own);
+            if (e->churn < CHURN_SAID) LOG("[coop] enemy %s %u gone (own damage %u)\n", e->name, e->hash, e->own);
             e->ran_there = false;
             // (issue #5, STALRESET; fight test sk_fate3: P1 killed one Stal body, which was wearing the OTHER body's
             // head there; the game removed both bodies and that head, and made both again buried at their spawn spots,
@@ -1909,6 +1909,11 @@ static void enemies_frame(Cpu *c) {
     // (2026-12-04) The unloaded hurt ones filled every slot the animals left: the travellers, last in line, got none.
     int slots = COOP_ENEMY_MAX - road_keep;
     int loaded_max = slots - (unloaded_hurt < ENEMY_KEEP_SLOTS ? unloaded_hurt : ENEMY_KEEP_SLOTS);
+    // (Seamless, DORMANTLAST; session of 31 December, Coliseum) Each spot there holds four enemies, one per weapon set; the
+    // game sets one up and makes and removes the others over and over, also alone. Those dormant ones, as near as the real
+    // one, took up to 12 of the 16 slots: the partner had no position for most of the real enemies. They go last.
+    static int dormantlast_c = -1;
+    bool dormantlast = sw_on_c(DORMANTLAST, &dormantlast_c);
     const float *me = (const float *)(uintptr_t)(player_info_ptr() + 0x88);
     for (int i = 0; i < enemy_count; i++)
         if (enemies[i].actor && !sent[i]) {
@@ -1926,6 +1931,7 @@ static void enemies_frame(Cpu *c) {
             dist[i] = actor_dist(enemies[i].actor, me, p) - (enemies[i].elem_native ? 200000.0f : 0.0f) -
                       (in_fight ? 50000.0f : 0.0f) +
                       (enemies[i].mine ? 0.0f : 100000.0f) +
+                      (dormantlast && !enemies[i].animal && !enemy_set_up(enemies[i].actor) ? 400000.0f : 0.0f) +
                       (enemies[i].animal ? 1000.0f : 0.0f);  // (animals after the enemies)
             int k = n++;  // insertion sort by distance (a few dozen at most)
             while (k > 0 && dist[order[k - 1]] > dist[i]) order[k] = order[k - 1], k--;
@@ -1936,6 +1942,21 @@ static void enemies_frame(Cpu *c) {
         if (enemies[order[j]].animal && picked >= animal_max) continue;
         enemy_entry(c, &enemies[order[j]], &out[picked++]);
         sent[order[j]] = true;
+    }
+    {  // (Seamless, DORMANTLAST) the log tells when there are more real enemies here than a message holds
+        static uint64_t next_ns;
+        int left = 0, asleep = 0;
+        if (now >= next_ns) {
+            for (int j = 0; j < n; j++) {
+                const struct Enemy *e = &enemies[order[j]];
+                if (e->animal || !e->mine) continue;
+                if (!enemy_set_up(e->actor)) asleep += sent[order[j]];
+                else if (!sent[order[j]]) left++;
+            }
+            next_ns = now + (left ? 20000000000ull : 1000000000ull);
+            if (left) LOG("[coop] enemies: %d we run have no place in our message (%d loaded here, %d places taken by dormant ones)\n",
+                          left, n, asleep);
+        }
     }
     for (int j = 0; j < enemy_count && picked < slots; j++) {
         rotate = (rotate + 1) % enemy_count;

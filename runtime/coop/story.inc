@@ -399,14 +399,15 @@ static void storyreq_ev(const uint8_t *data, int len) {
 #define EV_STORY_ACK 13
 #define STORY_HOLD_NS 120000000000ull
 // (STORYCAP, real game of 2026-12-29: 5.1 s of a still picture at a shrine's Demo033_0, "it will not start there") While we
-// wait nothing moves on our screen. A shrine's scenes are short and each player's own: 1.5 s. Elsewhere 30 s: a partner may be
+// wait nothing moves on our screen. A shrine's scenes are short and each player's own: 0.6 s
+// (it was 1.5; of 381 scenes started in both games, 9 answers in 10 came within 0.2 to 0.7 s). Elsewhere 30 s: a partner may be
 // ending a talk; past that ours starts and theirs follows. SAVAGEWIND_COOP_STORYCAP=0: 120 s everywhere, as before.
 static uint64_t story_hold_max(void) {
     static int on = -1;
     char area[96] = "";
     if (!sw_on_c(STORYCAP, &on)) return STORY_HOLD_NS;
     local_area(area, sizeof area);
-    return strncmp(area, "CDungeon", 8) ? 30000000000ull : 1500000000ull;
+    return strncmp(area, "CDungeon", 8) ? 30000000000ull : 600000000ull;
 }
 typedef struct EvStoryAck { char flow[48], entry[48]; uint32_t started; } EvStoryAck;
 _Static_assert(sizeof(EvStoryAck) <= COOP_EVENT_DATA && sizeof(EvStory) <= COOP_EVENT_DATA, "story events fit an event");

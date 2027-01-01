@@ -1409,6 +1409,10 @@ bool coop_net_send_event(uint16_t type, const void *data, int len) {
         for (int g = 1; g < COOP_MAX_PLAYERS; g++) {
             if (!link_kept(g) || (pair && g != partner_pid)) continue;
             if (g == partner_pid && !(have_peer && peer_session)) continue;
+            // (Seamless, SILENTFX; session of 31 December: 20,481 in 90 s) A player not heard for 30 s keeps its place and the
+            // events that count; a short-lived effect would only be old news on its return.
+            static int silentfx_c = -1;
+            if (evq_effect(type) && !conn_recent(g, plat_now_ns()) && sw_on_c(SILENTFX, &silentfx_c)) continue;
             if (link_push(g, type, data, len, 0)) ok = true;
             else evq_full_player(g, type);
         }

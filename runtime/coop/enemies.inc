@@ -142,7 +142,10 @@ static bool fardead_take(uint32_t h) {
 #include "../coop_mapname.h"  // (Seamless: MAPNAME)
 #include "../coop_pool.h"  // (Seamless)
 #include "seamless_owndeath.h"  // (Seamless)
+// A dormant enemy the game makes and removes over and over (the Coliseum: 6,840 times in an evening) is said so often.
+#define CHURN_SAID 4
 static struct Enemy {
+    uint8_t churn;  // (Seamless) times it came dormant
     uint32_t hash;
     uint64_t actor, unit;  // 0: not loaded here now (dead, unloaded, or not seen yet since a load)
     uint32_t unit_id;
@@ -912,10 +915,17 @@ static bool eragdie_on(void);  // (ERAGDIE: enemyrag.inc)
 static bool erag_sending(uint32_t hash);  // (ENEMYRAG: enemyrag.inc)
 static bool beam_guardian_aiming(uint32_t hash);  // (issue #34: beams.inc)
 static int gdt_get_bool(const char *name);
+#include "seamless_guardwalk.h"
+// (Seamless, GUARDWALK) SAVAGEWIND_COOP_GUARDWALK=0: as every other enemy.
+static bool guardwalk_on(void) {
+    static int on = -1;
+    return sw_on_c(GUARDWALK, &on);
+}
 static void enemy_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     (void)ctx;
     float p[3];
-    if (actor_dist(a, (const float *)(uintptr_t)(player_info_ptr() + 0x88), p) > castle_enemy_radius(name, ENEMY_RADIUS)) return;
+    if (actor_dist(a, (const float *)(uintptr_t)(player_info_ptr() + 0x88), p) >
+        castle_enemy_radius(name, guardwalk_on() ? gw_radius(name, ENEMY_RADIUS) : ENEMY_RADIUS)) return;
     int32_t life = (int32_t)LD32(a + ENEMY_LIFE);
     if (stal_body_name(name)) life = stal_unpad(life);  // (STALPAD)
     if (life <= 0 || life > 100000) return;
@@ -1033,7 +1043,9 @@ static void enemy_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
             e->name, e->hash);
     }
     e->gone_ns = 0;
-    LOG("[coop] enemy %s %u attached: life %d/%d, own damage %u\n", e->name, e->hash, life, e->base, e->own);
+    if (enemy_set_up(a)) e->churn = 0;
+    else if (e->churn < CHURN_SAID) e->churn++;
+    if (e->churn < CHURN_SAID) LOG("[coop] enemy %s %u attached: life %d/%d, own damage %u\n", e->name, e->hash, life, e->base, e->own);
     // (2026-12-03, DEADSAVE; split play: "when P2 teleported he saw enemies P1 didn't have") P1's save had 8 Bokoblins
     // killed in an earlier session (MainField_<name>_<hash> = 1: the game keeps them dormant, life 1, no body); P2's
     // save never killed them, so P2's game placed them alive. A placed enemy our save says is dead now goes out as a
@@ -2988,6 +3000,7 @@ static void enemy_wake_check(Cpu *c, struct Enemy *e, uint64_t now) {
     player_as_name(c, e->actor, cur, sizeof cur);
     // (108, BUG #4) a Stal body assembling / catching its arm is awake: replayed hits must not repeat
     bool busy = stalsync2_on() && stal_body_name(e->name) && stal_busy_as(cur);
+    if (!cur[0] && guardwalk_on() && gw_moves(e->name)) busy = true;  // (it never shows one: no more hits "to wake it")
     if ((!asleep_as(cur) && !(e->wake_battle && !battle_as(cur))) || busy) {
         LOG("[coop] enemy %s %u wake: awake (AS %s) after %d extra hit(s)\n", e->name, e->hash, cur, e->wake_tries);
         e->wake_ns = 0, e->wake_battle = false;
@@ -3748,7 +3761,8 @@ static bool hand_failed(const struct Enemy *e, int g, uint64_t now) {
     return handfail_on() && g > 0 && e->fail_pid == g && now < e->fail_until;
 }
 static int guardlock_c = -1;
-static bool guardlock_active(const struct Enemy *e) {
+static bool guardlock_active(const struct Enemy *e, float runner_m, uint64_t now) {
+    if (guardwalk_on() && gw_moves(e->name) && e->last > 0 && gw_keeps(e->hurt_ns, e->peer_hit_ns, e->fight_ns, runner_m, now)) return true;
     return !strncmp(e->name, "Enemy_Guardian", 14) && beam_guardian_aiming(e->hash) &&
            sw_on_c(GUARDLOCK, &guardlock_c);
 }
@@ -3812,7 +3826,7 @@ static int enemy_pick_guest(struct Enemy *e, uint32_t worlds, uint64_t now) {
     int want = cur;
     bool cur_ok = cur > 0 && cd < 1e29f;
     bool fighting = e->guest_runs && e->fight_ns && now - e->fight_ns < FIGHT_NS && cd < OWNER_FAR;
-    bool locked = e->guest_runs && (guardlock_active(e) || boss_hold(e, cd));
+    bool locked = e->guest_runs && (guardlock_active(e, cd, now) || boss_hold(e, cd));
     if (!cur_ok) want = best;
     // (ENEMYEVENT: a free guest takes a busy one's enemy; Seamless, BOSSLOCK: not a locked boss)
     else if (best != cur && cur_busy && !(e->guest_runs && !e->spawned && shared_boss_name(e->name) && bosslock_on())) want = best;
@@ -4026,7 +4040,8 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
         // (issue #34, PR 57 by ryanharbaoui24-svg, GUARDLOCK) Lock Guardian ownership while its targeting laser is
         // charging (and through its brief pre-shot wind-up) so hand-over never aborts the shot.
         // SAVAGEWIND_COOP_GUARDLOCK=0: off.
-        if (!stal_lock && guardlock_active(e))
+        if (guardwalk_on() && gw_moves(e->name) && beam_guardian_aiming(e->hash)) e->fight_ns = now;  // (no AS tells it)
+        if (!stal_lock && guardlock_active(e, e->guest_runs ? dg : dh, now))
             stal_lock = true;
         // (#194, DOWNEDHAND) If the player running this enemy/boss is downed (revive window) and the other player is
         // standing, release BOSSHOLD/STALWAIT and hand over to the standing player so bosses keep fighting instead of
@@ -4180,10 +4195,11 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
                                  !stal_body_name(e->name) && !stal_head_name(e->name) &&
                                  e->base <= 1 && (int32_t)LD32(e->actor + ENEMY_LIFE) <= 1 && dg < 40.0f &&
                                  sw_on_c(DORMANTHAND, &dhand_c);
-            bool to_guest = !e->guest_runs && dg + OWNER_MARGIN < dh &&
+            float margin = guardwalk_on() ? gw_margin(e->name, dg, dh, OWNER_MARGIN) : OWNER_MARGIN;
+            bool to_guest = !e->guest_runs && dg + margin < dh &&
                             (body || chuchu_buried_guest || stal_buried_guest || dormant_guest ||
                              (e->busy_take && e->actor && in_guest(e->actor) && dg < 40.0f));
-            bool to_host = e->guest_runs && dh + OWNER_MARGIN < dg;
+            bool to_host = e->guest_runs && dh + margin < dg;
             if (to_guest) e->guest_runs = true, e->aggro_handoff = false;
             else if (to_host) e->guest_runs = false;
             if ((to_guest || to_host) && body)  // (split play-test 2026-12-05: the one hand-over with no reason logged)
