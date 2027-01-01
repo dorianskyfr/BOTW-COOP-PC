@@ -13,6 +13,19 @@ Niveaux, dans l'ordre :
 
 « — » : pas encore atteint.
 
+## Niveau exigé pour la 1.0
+
+L'état de chaque problème est dans le [registre](REGISTRE_1.0.md). Cette matrice donne le niveau de preuve de chaque fonction.
+
+| Domaine | Niveau exigé |
+|---|---|
+| Sauvegardes, achats, récompenses, butin, rubis | A, avec arrêts forcés, et partie réelle entre deux foyers |
+| Ennemis, Gardiens, mort et retour | E à deux, et partie réelle entre deux foyers |
+| Sanctuaires, Korogus, téléportation, rattrapage | A et E, et partie réelle entre deux foyers |
+| Coupure, retour, longue partie | S et E, trois heures, et partie réelle entre deux foyers |
+| Lanceur et installation neuve | A, et installation par une personne qui n'a jamais eu le mod |
+| Contenu rare (dragons, DLC, appareil photo…) | M à deux, sinon écrit comme limite dans les notes de version |
+
 Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'aucun essai ne l'a montrée. Les essais L, V et multi-PC sont réservés à Dorian.
 
 ## Base Savage Wind Co-op 0.6.9.5 (sans modification)

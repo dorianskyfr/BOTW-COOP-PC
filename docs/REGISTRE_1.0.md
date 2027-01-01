@@ -1,0 +1,100 @@
+# Registre des problèmes avant la 1.0
+
+Ouvert le 1er janvier 2027, à partir de la rc.4.4 (commit `ddefe7b`, protocole 252). Ce fichier est la seule liste de référence. Un problème n'est clos que si sa preuve atteint le niveau exigé.
+
+## Comment lire
+
+- **Gravité** : P0 bloque la 1.0 ; P1 majeur ; P2 mineur.
+- **État** : *corrigé prouvé* ; *corrigé non prouvé* (la correction existe, l'essai exigé manque) ; *ouvert* ; *non testé*.
+- **Preuve**, du plus faible au plus fort : *code* (écrit et compilé), *auto* (test automatique), *simulé* (joueurs ou ligne simulés), *assisté* (vrais jeux sur un PC, pilotés par des commandes), *réel 1 PC* (joué à la main sur un PC), *réel 2 foyers*.
+- **Sessions**, jamais mélangées : **S1** nuit du 29 au 30 décembre et **S2** après-midi du 30 décembre (rc.4.1, deux foyers) ; **S3** nuit du 31 décembre au 1er janvier (rc.4.4, par le relais). Pour les trois, **seul le journal de l'hôte existe**.
+
+Le détail de S3 est dans [son relevé](evidence/2027-01-01_session-rc4.4.md).
+
+## Session du 1er janvier 2027 (S3)
+
+| N° | Sujet | Gravité | État | Ce que disent les journaux | Phase |
+|---|---|---|---|---|---|
+| B1 | Épines brûlées | P1 | ouvert | Rien : le mod ne note pas les épines brûlées. Le journal ne confirme ni n'infirme. À reproduire | 2 |
+| B2 | Icône de sauvegarde permanente | P0 | ouvert | **Non confirmé chez l'hôte** : 127 apparitions, 127 disparitions, 16 s au plus. L'emblème du mode Expert, permanent et voulu par le jeu, avait été reconnu comme « la Triforce » en S1. À départager par une image de l'écran | 1 |
+| B3 | Gardiens mobiles | P0 | ouvert | Deux Gardiens changent de jeu 21 fois entre 0:33:03 et 0:37:16, selon le joueur le plus proche ou un menu ouvert | 2 |
+| B4 | Korogus différents | P0 | ouvert, cause trouvée | Les 6 Korogus trouvés par l'ami pendant S3 ont tous été crédités, jusqu'à 611 m. L'écart vient d'avant : le journal commun de l'hôte contient 13 Korogus, son compteur en affiche 17. Ceux d'avant le journal ne sont jamais envoyés | 2 |
+| B5 | Ballon de Korogu invisible | P1 | ouvert | La réussite passe (3 cibles à 1:08:02), pas l'apparition des cibles | 2 |
+| B6 | Sanctuaire de l'ami non compté | P0 | ouvert, cause trouvée | Les sanctuaires finis par l'ami pendant S3 (023, 039, 044) ont été comptés. L'entraînement de Cocorico (099) est refusé exprès, car personnel. Ceux d'avant le journal commun ne partent jamais, comme B4 | 2 |
+| B7 | Rappel des armes en attente trop petit | P2 | ouvert | 179 « pas de place » dans le journal | 2 |
+| B8 | Ennemis vus d'un seul côté | P0 | ouvert, piste forte | Colisée, 3:28 à 3:45 : 36 ennemis argentés créés et supprimés sans arrêt, 6 840 fois. Ce sont les `Enemy_*_Dark` déjà vus en S1, alors inexpliqués | 2 |
+| B9 | Téléportation de sanctuaire différente | P0 | ouvert, cause trouvée | Même cause que B6 | 2 |
+| B10 | Ami invisible dans le labyrinthe | P0 | ouvert, cause trouvée | Sanctuaire 039. L'hôte tient le mécanisme de 2:23:31 à 2:26:31. L'ami arrive pendant ce temps. Son personnage n'est créé qu'à 2:26:31, quand l'hôte lâche : le mod ne crée rien tant que Link est « pris par un événement » | 2 |
+| B11 | Ennemis différents après une mort | P0 | ouvert, **hypothèse confirmée** | 23 rechargements de l'hôte après une mort sont restés chez lui. Deux autres (3:41:10 et 3:41:42) ont été pris pour un rechargement volontaire et **envoyés à tout le groupe** : morts de 25 ennemis et 28 étapes de la partie oubliées. Cela arrive quand on meurt de nouveau juste après être revenu | 2 |
+
+## Trouvé dans S3, non signalé
+
+| N° | Sujet | Gravité | État | Preuve | Phase |
+|---|---|---|---|---|---|
+| N1 | Jeu figé pendant une sauvegarde automatique | P0 | ouvert | 759 ms à 0:35:21 et 283 ms à 2:57:34, dans le code du mod, juste après une sauvegarde | 1 |
+| N2 | Jeu figé 1,5 s avant une scène commune | P1 | ouvert | 1 501 ms à 2:27:03, en attendant l'ami avant `Demo033_0` | 2 |
+| N3 | Ami disparu en entrant dans une autre zone | P0 | ouvert | 4:02:28, puis plus rien. Plantage, fermeture ou coupure : **impossible à savoir sans son journal** | 3 |
+| N4 | Messages encore préparés pour un joueur parti | P1 | ouvert | 20 481 messages jetés en 90 s, compteur du relais de 1 282 à 16 628 | 3 |
+| N5 | Coupure de 1,9 s, 69 % de pertes | P2 | corrigé prouvé | 2:34:43 : retour tout seul, rien de perdu dans le journal | — |
+| N6 | « Rejoindre » refusé 27 fois sur 35 | P2 | ouvert | 17 fois « occupé », 10 fois « l'ami n'est pas au sol » : le refus n'est pas assez clair pour le joueur | 3 |
+| N7 | Mort en boucle au même endroit | P1 | ouvert | 17 morts notées chez l'hôte entre 3:29 et 3:45 ; il revient à côté du Lynel et meurt aussitôt | 2 |
+
+## Sessions rc.4.1 (S1 et S2)
+
+Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 » veut dire que la situation n'a pas été signalée, pas qu'elle est validée.
+
+| N° | Sujet | Gravité | État | Meilleure preuve | Ce qui manque | Phase |
+|---|---|---|---|---|---|---|
+| B12 | Ping qui ne se supprime pas | P1 | corrigé non prouvé | assisté | Après une reconnexion | 3 |
+| B13 | Fenêtre de butin partagé | P1 | corrigé non prouvé | assisté ; S3 montre la fenêtre pour les noix Korogu | Quantité, son, plusieurs à la fois | 1 |
+| B14 | Rubis pour chacun | P0 | corrigé non prouvé | assisté | Vente, achat, rubis libres | 1 |
+| B15 | Ralentis personnels | P1 | corrigé non prouvé | assisté | Deux esquives à la fois, arc, parade | 2 |
+| B16 | Coffres qui s'envolent | P1 | corrigé non prouvé | assisté ; S3 : ballons d'octoroks rendus propres à chacun à 3:16 et 3:27 | Essai réel | 2 |
+| B17 | Physique des sanctuaires | P0 | corrigé non prouvé | assisté (033, 099) | Boule, plateformes, rotations, Polaris | 2 |
+| B18 | Joystick double | P1 | corrigé non prouvé | auto, assisté | Manette réelle, Steam Input | 4 |
+| B19 | Plantages et saccades | P0 | ouvert | S3 : 4 h 05 sans plantage de l'hôte, mais N1 et N2 | N1, N2, N3 | 1 à 3 |
+| B20 | Voyageurs qui se téléportent | P1 | corrigé non prouvé | assisté | À cheval, marchands, villages | 4 |
+| B21 | Chevaux des amis | P1 | corrigé non prouvé | assisté | Écurie, mort, autre région, propriétaire parti | 4 |
+| B22 | Entraînement de Cocorico | P1 | corrigé non prouvé | assisté ; S3 : refus du partage confirmé | Esquives et parades à la manette | 4 |
+| B23 | Attaque de poules | P1 | corrigé non prouvé | assisté | Arrivée pendant l'attaque | 4 |
+| B24 | Barrière pour qui arrive après | P0 | corrigé non prouvé | assisté (033) | Après mort, reconnexion, validation complète | 2 |
+| B25 | Sons et effets | P1 | non testé | code | Écoute comparée à deux | 4 |
+| B26 | Diagnostic | P1 | corrigé non prouvé | S3 : journal complet et exploitable de 4 h chez l'hôte | Journal de l'invité ; épines, cibles Korogu, scènes trop longues | 1 |
+
+## Limites connues des rc.4.2 à rc.4.4
+
+| N° | Sujet | Gravité | État | Phase |
+|---|---|---|---|---|
+| L1 | Récompense de quête comptée deux fois dans le sac commun | P0 | ouvert | 1 |
+| L2 | Plantage dans la minute après un achat ou une récompense | P0 | ouvert | 1 |
+| L3 | Coop coupée, plantage pendant une sauvegarde : butin dû perdu | P1 | ouvert | 1 |
+| L4 | Registre d'avance laissé par un arrêt brutal, utilisé par une autre sauvegarde | P1 | ouvert, rare | 1 |
+| L5 | Sauvegarde automatique bloquée 25 s, vue une fois | P1 | ouvert | 1 |
+| L6 | Plantage du sanctuaire 040 | P0 | corrigé non prouvé, jamais reproduit | 2 |
+| L7 | Saccade de 40 à 150 ms à l'arrivée d'un ami | P2 | ouvert | 2 |
+| L8 | Coût du mod : 0,45 ms par image en médiane en S3, objectif 0,3 | P2 | ouvert | toutes |
+| L9 | Arrivée d'une sauvegarde abîmée ou incompatible | P0 | non testé | 1 |
+| L10 | Départ ou plantage de l'hôte | P0 | ouvert, **décision de Dorian** | 3 |
+| L11 | Joueurs derrière un CGNAT | P1 | le relais existe et a porté S1 à S3 ; **décision de Dorian** sur sa capacité | 3 |
+| L12 | Messages d'erreur du lanceur | P1 | non testé cas par cas | 3 |
+| L13 | Cadeaux entre joueurs, coupés | P2 | **décision de Dorian** | 4 |
+
+## Jamais joué
+
+Phase 4. Chaque ligne finit jouée à plusieurs, ou écrite comme limite de la 1.0 : Gardiens volants et tourelles ; cheval mort ou à l'écurie ; vente et achat ; arbre recoupé ; appareil photo ; Lithoroks ; purification de Naydra ; écailles de dragon ; œil de Stalhinox ; armure achetée à deux ; fin de l'Épreuve de l'épée ; suite de l'Ode aux Prodiges ; régénération en Expert sur plusieurs ennemis ; un sanctuaire entier de chaque type, proches et éloignés ; huit vrais joueurs.
+
+## Ordre des corrections
+
+1. **Phase 1, données** : N1 et L5 d'abord, car toutes les transactions passent par la sauvegarde ; puis L2, L1, L3, L4, L9, B2.
+2. **Phase 2, session S3** : B11 d'abord, car une mort mal reconnue fausse tous les essais d'ennemis ; puis B8 et B3. B4, B6 et B9 ensemble, par le même rattrapage ; puis B10, B5, B1, N2, N7, B7.
+3. **Phase 3, réseau** : N4, N3, puis les dossiers L10 et L11, avec arrêt pour décision.
+4. **Phase 4** : contenu, puis dossier L13, avec arrêt pour décision.
+5. **Phase 5** : gel, campagne, rapport GO / NO-GO. La 1.0 n'est pas publiée sans l'accord de Dorian.
+
+Versions prévues : rc.4.5 « données et sanctuaires », rc.4.6 « ennemis et réseau ».
+
+## Ce que seul Dorian peut apporter
+
+- Le journal de l'invité pour S3 (lanceur de l'ami, « Exporter »). Il conditionne N3 et la moitié « chez lui » de B1, B5 et B8.
+- Une photo de l'icône du problème B2.
+- Les parties entre deux foyers, la manette réelle et l'installation neuve par quelqu'un d'autre.
