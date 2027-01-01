@@ -102,8 +102,18 @@ static int tp_pick(int want, CoopState *out, int *why) {
 }
 
 // Our own anim: ground, swimming, climbing, falling, gliding are fine to leave; riding, events and the like are not.
+// (Seamless, TPPATIENT; session of 31 December: 27 requests out of 35 refused. 14 times our Link was only out of breath after a
+// run, 3 times sliding on a slope, 10 times the other player was not on the ground at that very moment.) Out of breath or sliding,
+// he may leave; for anything else that passes, the request waits up to TP_PATIENT_NS instead of a refusal.
+// SAVAGEWIND_COOP_TPPATIENT=0: refused at once, as before.
+#define TP_PATIENT_NS 8000000000ull
+static bool tp_patient(void) {
+    static int on = -1;
+    return sw_on_c(TPPATIENT, &on);
+}
 static bool tp_local_anim_ok(void) {
     int a = local_anim_now;
+    if ((a == COOP_ANIM_TIRED || a == COOP_ANIM_BRAKE || a == COOP_ANIM_SLIDE) && tp_patient()) return true;
     return revive_ground_anim(a) || a == COOP_ANIM_FALL || a == COOP_ANIM_GLIDE || a == COOP_ANIM_JUMP ||
            (a >= COOP_ANIM_SWIM_WAIT && a <= COOP_ANIM_CLIMB) || a == COOP_ANIM_CLIMB_DOWN ||
            a == COOP_ANIM_CLIMB_LEFT || a == COOP_ANIM_CLIMB_RIGHT;
@@ -486,6 +496,17 @@ static void tpbuddy_frame(Cpu *c) {
     if (__atomic_load_n(&tp_req_pending, __ATOMIC_ACQUIRE)) {
         if (local_paused() || spawn_hold()) return;  // (the menu is open: it goes when it closes)
         int want = __atomic_load_n(&tp_req_pid, __ATOMIC_RELAXED);
+        static uint64_t since_ns, looked_ns;
+        if (now - looked_ns > 1000000000ull) since_ns = now;  // (a new request)
+        looked_ns = now;
+        if (tp_patient() && now >= tp_cool_until && now - since_ns < TP_PATIENT_NS && downed_is_alive()) {
+            CoopState rs;
+            int why = 0;
+            bool ready = !framepace_in_event() && tp_local_anim_ok();
+            if (!ready || (tp_pick(want, &rs, &why) < 0 && (why == TP_NOT_GROUND || why == TP_LOADING))) return;
+        }
+        if (now - since_ns > 500000000ull) LOG("[coop] tpbuddy: the request waited %.1f s\n", (now - since_ns) / 1e9);
+        looked_ns = 0;
         __atomic_store_n(&tp_req_pending, 0, __ATOMIC_RELEASE);
         tp_start(c, want, now, false);
     }
