@@ -11,6 +11,7 @@ Journal des étapes, de la plus récente à la plus ancienne. Le détail des niv
 - B11, N7 : seconde mort pendant l'arrivée gardée, Link protégé derrière l'écran noir. Règle testée à part, jamais essayée en jeu.
 - B10 : partenaire créé pendant le labyrinthe à bille. Compilé, jamais essayé en jeu.
 - B27, B28, B29 (signalés le 1er janvier) : dialogue de Pru'ha, lanternes bleues, encyclopédie. [Relevé](docs/evidence/2027-01-01_session-s4.md). Essais assistés s315 à s321, revue indépendante appliquée (pas encore sur la seconde cause des lanternes, trouvée après). Manque : deux foyers.
+- En pause le 1er janvier. Reprise : essai en jeu de B11 (seconde mort juste après le retour), **pas encore obtenu**. s322 et s323 n'ont tué personne (`life 0` refusé, `goto` repose Link au sol), s324 n'a pas démarré. Méthode prête, non vérifiée : `life 1`, `fly on`, monter, `fly off`. Puis N1, B10, et une revue de la seconde correction des lanternes.
 - Mesure : une ligne `[coop] slow:` nomme la partie du mod qui dépasse 40 ms. Reste 54 ms une fois, juste après un chargement (75 à 84 avant l'index des drapeaux).
 
 Reprise : essais en jeu de N1, B11, B10 ; puis reste de la phase 1 (audit des transactions, arrêts forcés, B2, compatibilité des sauvegardes) et de la phase 2 (B1, B3, B5, B7, B8).
