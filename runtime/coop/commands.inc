@@ -1108,6 +1108,7 @@ static void cmd_coop(int argc, char **argv, ControlReply *r) {
         return;
     }
     if (argc >= 3 && !strcmp(argv[1], "sv")) {  // coop sv watch 0|1 | save | auto | load <slot> [flag] (dev, RE)
+        if (!strcmp(argv[2], "slow")) { __atomic_store_n(&st_slow_ms, argc > 3 ? atoi(argv[3]) : 0, __ATOMIC_RELAXED); control_field_int(r, "slow_ms", st_slow_ms); return; }
         if (!strcmp(argv[2], "watch")) sv_dev.watch = argc > 3 ? atoi(argv[3]) : 1;
         else {
             sv_dev.op = !strcmp(argv[2], "save") ? 1 : !strcmp(argv[2], "auto") ? 2 : !strcmp(argv[2], "load") ? 3 : 0;

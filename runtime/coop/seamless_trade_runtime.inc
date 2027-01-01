@@ -7,6 +7,7 @@ static StStore st_store;
 // back, hashed and written through to the disk. That is done on threads of their own, under st_lock: while one works, what runs
 // every frame passes its turn (st_enter) instead of waiting for the disk, and what must come after it waits (st_disk_wait).
 static int st_disk;  // (atomic) threads at work
+static int st_slow_ms;  // (dev: `coop sv slow <ms>`, a disk this slow)
 static bool st_enter(void) {  // false: busy, this frame does without
     if (__atomic_load_n(&st_disk, __ATOMIC_ACQUIRE)) return false;
     return !pthread_mutex_trylock(&st_lock);  // (a thread may have begun just now)
@@ -87,8 +88,9 @@ static void st_game_drop(void) {  // the save that was asked wrote nothing
 }
 
 static void *st_finish_run(void *p) {
-    int slot = (int)(intptr_t)p;
+    int slot = (int)(intptr_t)p, slow = __atomic_load_n(&st_slow_ms, __ATOMIC_RELAXED);
     pthread_mutex_lock(&st_lock);
+    if (slow) plat_sleep_until_ns(plat_now_ns() + (uint64_t)slow * 1000000ull);
     if (st_store.epoch) {
         bool ok = slot >= 0 && slot < HS_SLOTS && st_store.closed && st_store.slot == slot;
         if (!ok || !st_publish(&st_store, slot, st_paths[slot], st_written_hash)) {

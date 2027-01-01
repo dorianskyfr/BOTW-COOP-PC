@@ -13,6 +13,11 @@ enum { SR_KEEP, SR_DARK, SR_LIGHT };
 // death is another one: its own load comes next, and it must still be known as a death then.
 // away_ns: when the world of the first death was gone, 0: it is still there. (Also before the screen is dark: nobody to join yet.)
 static bool sr_died_again(uint64_t away_ns, uint64_t died_ns, bool alive) { return away_ns && died_ns > away_ns && !alive; }
+// The world Link died in is gone: a load began after that death. (Not "Link cannot be played": that is the Game Over screen too. The
+// dark screen then started over the world he lay dead in, ran out after 8 s and forgot the death before its load came.)
+static bool sr_world_gone(bool pending, bool loading, uint64_t load_ns, uint64_t died_ns) { return pending && loading && load_ns >= died_ns; }
+// Is this load the one after a death? back_ns: when Link was up again in the world, 0: not yet.
+static inline bool sr_death_load(bool pending, uint64_t back_ns, uint64_t died_ns, uint64_t now) { return pending && (!back_ns || now - died_ns < 180000000000ull); }
 // pending: the move is still to come; will: it is going to happen; stands: Link stands on ground that is loaded.
 static int sr_fade_step(SrFade *f, uint64_t now, bool pending, bool will, bool stands) {
     if (!f->dark) {

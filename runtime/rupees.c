@@ -219,8 +219,8 @@ static void cmd_hearts(int argc, char **argv, ControlReply *r) {
 
 // life <quarters>: Link's current life, in quarter hearts (testing the HUD's partial hearts)
 static void cmd_life(int argc, char **argv, ControlReply *r) {
-    long n = argc == 2 ? strtol(argv[1], NULL, 10) : 0;
-    if (n < 1 || n > HEARTS_MAX * 4) { control_fail(r, "life: a count of quarter hearts from 1 to %d", HEARTS_MAX * 4); return; }
+    long n = argc == 2 ? strtol(argv[1], NULL, 10) : -1;
+    if (n < 0 || n > HEARTS_MAX * 4) { control_fail(r, "life: a count of quarter hearts from 0 (dead) to %d", HEARTS_MAX * 4); return; }
     __atomic_store_n(&want_life_tick, (int32_t)n, __ATOMIC_RELAXED);
     control_field_int(r, "set", n);
 }
@@ -269,7 +269,7 @@ void rt_hearts_tick(Cpu *c) {
         }
     }
     int32_t life = __atomic_load_n(&want_life_tick, __ATOMIC_RELAXED);
-    if (life > 0 && c && c->x[1] >= GUEST_LO && c->x[1] + 4 <= GUEST_HI) {
+    if (life >= 0 && c && c->x[1] >= GUEST_LO && c->x[1] + 4 <= GUEST_HI) {
         *(volatile int32_t *)(uintptr_t)c->x[1] = life;
         __atomic_store_n(&want_life_tick, -1, __ATOMIC_RELAXED);
         LOG("[cheats] life: %d quarter hearts\n", (int)life);

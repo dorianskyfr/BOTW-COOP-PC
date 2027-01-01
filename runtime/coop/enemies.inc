@@ -305,6 +305,7 @@ static int enemy_count;
 // loaded yet: the host's reloaded enemy then followed the guest's old, provoked one. After our load the host keeps
 // every enemy until each guest's world went away and came back (its load), +3 s, or 30 s at most.
 // SAVAGEWIND_COOP_LOADHOLD=0: off.
+#include "seamless_respawn.h"
 static bool hostsave_on(void);
 static void sk_clear(const char *why);
 #define LOADHOLD_SETTLE_NS 3000000000ull
@@ -394,7 +395,7 @@ static void enemies_save_loaded(void) {
     static int kills_c = -1;
     // (Seamless: a Game Over's load comes here too since #135, and it is that player's alone, HSDEATH: the session's kills
     // stay known, or its enemies would stand again in that game only)
-    bool alone = revive.pending && plat_now_ns() - revive.died_ns < 180000000000ull && (!coop_net_is_host() || sw_on(HSDEATH));
+    bool alone = sr_death_load(revive.pending, revive.since_ns, revive.died_ns, plat_now_ns()) && (!coop_net_is_host() || sw_on(HSDEATH));
     if (hostsave_on() && !alone && sw_on_c(LOADKILLS, &kills_c)) sk_clear("everyone loads the host's save");
     if (coop_net_is_host() && sw_on_c(LOADHOLD, &loadhold_c)) {
         memset(&eload, 0, sizeof eload);

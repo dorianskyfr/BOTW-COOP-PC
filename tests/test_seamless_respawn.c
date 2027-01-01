@@ -34,5 +34,11 @@ int main(void) {
     assert(!sr_died_again(0, t, false));
     assert(!sr_died_again(t, t - 500 * MS, false) && !sr_died_again(t, t + 4000 * MS, true));
     assert(sr_died_again(t, t + 4000 * MS, false));
+    // the Game Over screen of a second death, no load begun since: the world he lies dead in is still there
+    assert(!sr_world_gone(true, false, 50, 90) && !sr_world_gone(true, true, 50, 90));
+    assert(sr_world_gone(true, true, 95, 90) && !sr_world_gone(false, true, 95, 90));
+    // however long he stays on that screen, its load is a death's; back in the world, for three minutes at most
+    assert(sr_death_load(true, 0, 10 * MS, 600000 * MS) && !sr_death_load(false, 0, 10 * MS, 20 * MS));
+    assert(sr_death_load(true, 20 * MS, 10 * MS, 1000 * MS) && !sr_death_load(true, 20 * MS, 10 * MS, 600000 * MS));
     puts("test_seamless_respawn: ok");
 }

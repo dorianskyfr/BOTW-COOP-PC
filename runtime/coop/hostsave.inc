@@ -584,7 +584,7 @@ static void hostsave_frame(Cpu *c) {
         // SAVAGEWIND_COOP_HSDEATH=0: a Game Over load is sent too, as before.
         else if (host && hostsave_on()) {
             static int hsdeath_c = -1;
-            bool death = revive.pending && now - revive.died_ns < 180000000000ull && coop_net_players(5.0) &&
+            bool death = sr_death_load(revive.pending, revive.since_ns, revive.died_ns, now) && coop_net_players(5.0) &&
                          sw_on_c(HSDEATH, &hsdeath_c);
             if (death) LOG("[coop] hostsave: the host's Game Over reload after a death: not sent (the host only)\n");
             else hs_send(COOP_HOSTSAVE_LOAD, id);

@@ -234,7 +234,7 @@ static void heaps_init(void) {}
 static void newgame_init(void) {}
 static void foekeep_hooks_init(void) {}
 static void hs_save_icon_install(void) {}
-static struct { bool pending; uint64_t died_ns; } revive;  // (Seamless: avatar.inc, read by enemies_save_loaded)
+static struct { bool pending; uint64_t died_ns, since_ns; } revive;  // (Seamless: avatar.inc, read by enemies_save_loaded)
 static bool fake_host_down, fake_guest_down;
 static bool downed_active(void) { return fake_host_down; }
 static bool downed_peer_is_down(int pid) { return pid > 0 && fake_guest_down; }
