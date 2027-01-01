@@ -164,8 +164,11 @@ static void sj_journal_open(void) {
     }
 }
 
+static int sj_held[1100], sj_held_n;  // (sj_seed_frame: lines written together at its end, in one go)
+static bool sj_hold;
 static void sj_file_append(int k) {
     if (!sj_path[0] || k < 0 || k >= sj.n) return;
+    if (sj_hold && sj_held_n < (int)(sizeof sj_held / sizeof *sj_held)) { sj_held[sj_held_n++] = k; return; }
     if (!sj_unsaved && ss_journal_append(sj_path, &sj.e[k], sj_crc)) {
         sj_flush.owed = true;
         return;
@@ -669,6 +672,7 @@ static void sj_world_applied(Cpu *c, const char *flag, bool restore) {
             gdt_set_s32(c, "HiddenKorok_Number", kn + 1);
             if (kn + 1 > session_korok_max) session_korok_max = kn + 1;
         }
+        korok_recount_ns = plat_now_ns();
     }
 }
 // (SHRINESHARE) A shrine finished or opened elsewhere: a finished one is open to travel to as well, and both are on the map.
@@ -716,11 +720,35 @@ static void sj_seed_scan(void) {
     }
     int32_t kn = -1;
     gdt_get_s32("HiddenKorok_Number", &kn);
+    if (kn != sj_seed.koroks) korok_recount_ns = plat_now_ns();
     LOG("[seamless] save: %d Koroks found by its flags, %d by its count; %d flags to compare with the journal\n", sj_seed.koroks, kn, sj_seed.left);
 }
-static void sj_seed_forget(void) { sj_seed.left = 0; }  // (another playthrough's journal)
+// The Koroks found are counted by the game beside their flags (HiddenKorok_Number), one more for each flag: in every save
+// looked at (127) the two are the same. A count we raise is only read back a moment later, so several Koroks that came
+// together from a partner counted for one or two: 4 flags, a count of 2 (test s312), and the players' counts never met
+// again. So once they have come and nothing else is going on, the count is made what the flags say.
+static void korok_count_frame(Cpu *c) {
+    uint64_t now = plat_now_ns();  // (not the frame's: what came in this very frame is later than that)
+    if (!korok_recount_ns || now - korok_recount_ns < 1500000000ull || !sj_calm() || gdtq_n || !sj_restore_checked()) return;
+    korok_recount_ns = 0;
+    uint64_t mgr = LD64(A_GDT_MGR), tp = in_guest(mgr) ? LD64(mgr + 0xc00) : 0;
+    uint32_t count = in_guest(tp) ? LD32(tp + 0x08) : 0;
+    if (!count || count > FLAG_MAX || !sj_seed.ready) return;
+    int on = 0, known = 0;
+    for (int i = 0; i < SSD_COUNT; i++) {
+        if (!ssd_korok(sj_seed.key[i].what)) continue;
+        uint64_t f = gdt_flag_find(&gdt_idx[0], LD64(tp + 0x10), count, 0xc, sj_seed.key[i].crc);
+        if (f) known++, on += LD8(f + 0xb) & 1;
+    }
+    int32_t kn = 0;
+    if (known != SKI_COUNT || !gdt_get_s32("HiddenKorok_Number", &kn) || kn == on) return;
+    bool ok = gdt_set_s32(c, "HiddenKorok_Number", on);
+    session_korok_max = on;
+    LOG("[seamless] Koroks found: our count said %d, our flags say %d: %s\n", kn, on, ok ? "set right" : "could NOT be set");
+}
+static void sj_seed_forget(void) { sj_seed.left = 0, sj_held_n = 0; }  // (another playthrough's journal)
 static void sj_seed_frame(void) {
-    if (sj_seed.left <= 0 || !local_in_world() || reload_guard() || !sj_restore_checked() || sj_catchup_midway()) return;
+    if ((sj_seed.left <= 0 && !sj_held_n) || !local_in_world() || reload_guard() || !sj_restore_checked() || sj_catchup_midway()) return;
     char f[48];
     const char *item;
     for (int k = 0, w; k < 8 && (w = ssd_next(&sj_seed, f, &item)) >= 0; k++) {
@@ -728,8 +756,15 @@ static void sj_seed_frame(void) {
         if (sj_find(&sj, f, sj_crc) >= 0) continue;
         SjItem it = {.count = 1};
         snprintf(it.name, sizeof it.name, "%s", item);
+        sj_hold = true;
         if (sj_record(SJ_KIND_FLAG, f, &it, 1, coop_net_my_id()) >= 0) sj_seeded[!ssd_korok(w)]++;
+        sj_hold = false;
         break;
+    }
+    if (!sj_seed.left && sj_held_n) {  // (the game stopped before this: found again at the next load)
+        if (!sj_unsaved && ss_journal_append_many(sj_path, &sj, sj_held, sj_held_n, sj_crc)) sj_flush.owed = true;
+        else sj_unsaved = true;
+        sj_held_n = 0;
     }
     if (!sj_seed.left && sj_seeded[0] + sj_seeded[1])
         LOG("[seamless] journal: %d Koroks and %d finished shrines (in our save, not in the journal yet)\n", sj_seeded[0], sj_seeded[1]);
@@ -995,10 +1030,11 @@ static void sj_catchup_frame(uint64_t now) {
 // ---- a save loaded: the journal's steps it lacks are set again (same playthrough only)
 static int sj_on_flag(const char *flag, void *ctx) {
     (void)ctx;
-    // (own flags may be off here for good; a wall or a rock broken after that save is no other story; a tower or a shrine seeded from our own save says nothing of whose
+    // (own flags may be off here for good; a wall or a rock broken after that save is no other story; a tower, a shrine or a Korok seeded from our own save says nothing of whose
     // playthrough it is)
     return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) || piece_flag(flag) ||
-           pass_flag(flag, NULL, NULL) != PASS_NONE || sw_shrine_flag(flag, NULL) == SW_SHRINE_OPEN ? -1 : gdt_get_bool(flag);
+           pass_flag(flag, NULL, NULL) != PASS_NONE || sw_korok_flag(flag) ||
+           sw_shrine_flag(flag, NULL) == SW_SHRINE_OPEN || sw_shrine_flag(flag, NULL) == SW_SHRINE_CLEAR ? -1 : gdt_get_bool(flag);
 }
 // (2026-12-20, reconnect test nab-helm3: a caught-up quest flag made the game set a step's trigger by itself before
 // this check ran, so the step's other flags were never set again.) Nothing received is applied and no step of ours
@@ -1262,6 +1298,7 @@ static void seamless_frame(Cpu *c) {
     sj_steps_watch(c, now);
     sj_shrines_watch();
     sj_seed_frame();
+    korok_count_frame(c);
     sj_catchup_frame(now);
     sr_frame(c, now);
     own_flags_frame(c, now);

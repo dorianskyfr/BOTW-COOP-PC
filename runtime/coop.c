@@ -442,7 +442,7 @@ static void spawn_hold_frame(uint64_t now) {
     // (real game of 2027-01-01, B10) At a shrine's motion-control pedestal the event only holds Link there, for minutes: a
     // partner who came into the shrine meanwhile had no body on the maze until he let go. Its start still holds as usual.
     static uint64_t pedestal_ns;
-    if (!ev || !pc_gyro_scene_held()) pedestal_ns = 0;
+    if (!ev || shold.event_since_ns == now || !pc_gyro_scene_held()) pedestal_ns = 0;  // (another event: from its own start)
     else if (!pedestal_ns) pedestal_ns = now;
     bool pedestal = pedestal_ns && now - pedestal_ns > SPAWN_HOLD_AFTER_NS;
     if ((ev && !pedestal && (now - shold.event_since_ns < SPAWN_HOLD_EVENT_MAX_NS || demo_as)) || load) {

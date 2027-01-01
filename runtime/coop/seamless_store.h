@@ -134,6 +134,17 @@ static SsRead ss_journal_read(SjJournal *j, const char *path, SjCrcFn crc) {
     fclose(f);
     return r;
 }
+static bool ss_journal_append_many(const char *path, const SjJournal *j, const int *at, int count, SjCrcFn crc) {
+    FILE *f = fopen(path, "ab");
+    if (!f) return false;
+    bool ok = true;
+    for (int i = 0; i < count && ok; i++) {
+        char line[SS_LINE];
+        int n = ss_format(&j->e[at[i]], line, sizeof line, crc);
+        ok = n > 0 && fwrite(line, 1, (size_t)n, f) == (size_t)n;
+    }
+    return !fclose(f) && ok;
+}
 static bool ss_journal_append(const char *path, const SjEntry *e, SjCrcFn crc) {
     char line[SS_LINE];
     int n = ss_format(e, line, sizeof line, crc);

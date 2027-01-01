@@ -13,6 +13,7 @@
 #   -Keep                 an instance folder that exists is reused as it is (save, journal)
 #   -RestartAt S -RestartWho I [-RestartAfter D]  instance I is stopped at S seconds and started again D seconds later
 #                         (default 20), same folder: a reconnect test
+#   -Port P             the port the host listens on (47000; another one while a launcher is open on this PC)
 #   -PeerPort P           the others join over port P: pilot/udp_lag.py there is a slow, lossy line to the host
 #   -Ini "key=value;..."  settings of every instance (coop_share_inv=1)
 param([string]$Name = "duo1", [int]$Count = 2, [int]$Seconds = 300, [string]$Warp = "plateau",
@@ -21,8 +22,9 @@ param([string]$Name = "duo1", [int]$Count = 2, [int]$Seconds = 300, [string]$War
       [int]$RestartAt = 0, [int]$RestartWho = 1, [int]$RestartAfter = 20,
       [string]$Langs = "", [string]$Overlay = "", [switch]$Audio, [int]$Only = -1,
       [ValidateRange(0,65528)][int]$ControlBase = 0,
-      [int]$PeerPort = 47000, [string]$Ini = "")
+      [int]$Port = 47000, [int]$PeerPort = 0, [string]$Ini = "")
 $ErrorActionPreference = "Stop"
+if (-not $PeerPort) { $PeerPort = $Port }
 $sw   = $(if ($env:SEAMLESS_SW_DIR) { $env:SEAMLESS_SW_DIR } else { Join-Path $PSScriptRoot "..\..\..\sw071\Savage Wind" })
 $coop = "$sw\Co-op"
 $root = "$(Join-Path $PSScriptRoot "..\..\..\runs")\$Name"
@@ -75,7 +77,7 @@ function Start-Instance([int]$i, [bool]$reuse) {
     $env:SAVAGEWIND_WINDOW_SHOT_AT   = $ShotAt
     $env:SAVAGEWIND_COOP_CODE        = $Code
     $env:SAVAGEWIND_COOP_NAME        = "Test$i"
-    if ($i -eq 0) { $env:SAVAGEWIND_COOP_PORT = "47000"; $env:SAVAGEWIND_COOP_PEER = "" }
+    if ($i -eq 0) { $env:SAVAGEWIND_COOP_PORT = "$Port"; $env:SAVAGEWIND_COOP_PEER = "" }
     else          { $env:SAVAGEWIND_COOP_PORT = "";      $env:SAVAGEWIND_COOP_PEER = "127.0.0.1:$PeerPort" }
     if (-not $env:PATH.StartsWith("$sw;")) { $env:PATH = "$sw;$env:PATH" }
     Start-Process -FilePath $Exe -ArgumentList "`"$sw\extracted`"", "--play" -WorkingDirectory $run -PassThru `

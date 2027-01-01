@@ -41,7 +41,7 @@ static void st_receive(int origin, const uint8_t *data, int len) {
         !st_peer_owner(origin, &peer)) return;
     StWire reply;
     bool send = false;
-    pthread_mutex_lock(&st_lock);
+    if (!st_enter()) return;  // (the disk is at work: they send it again every few seconds)
     StStore *s = &st_store;
     StLog *l = &s->log;
     if (l->file && !s->frozen && !strcmp(l->owner.uid, sid.uid) &&

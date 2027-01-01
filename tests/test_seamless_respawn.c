@@ -30,10 +30,9 @@ int main(void) {
     assert(sr_fade_step(&f, t, true, true, false) == SR_DARK && sr_fade_step(&f, t + MS, false, false, false) == SR_KEEP);
     assert(sr_fade_step(&f, t + 6100 * MS, false, false, false) == SR_LIGHT);
     // (B11) killed again behind the dark screen: that death is kept; the first one, and a Link who is up, are not one
-    f = (SrFade){0};
-    assert(!sr_died_again(&f, t, false));
-    assert(sr_fade_step(&f, t, true, true, false) == SR_DARK);
-    assert(!sr_died_again(&f, t - 500 * MS, false) && !sr_died_again(&f, t + 4000 * MS, true));
-    assert(sr_died_again(&f, t + 4000 * MS, false));
+    // (the same when the screen is not dark yet, the partner still loading)
+    assert(!sr_died_again(0, t, false));
+    assert(!sr_died_again(t, t - 500 * MS, false) && !sr_died_again(t, t + 4000 * MS, true));
+    assert(sr_died_again(t, t + 4000 * MS, false));
     puts("test_seamless_respawn: ok");
 }

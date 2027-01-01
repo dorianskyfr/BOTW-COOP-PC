@@ -37,6 +37,14 @@ int main(void) {
     bad += looked > 3;  // (then remembered, also that the list has no such flag: that one empties what an older list left)
     fi_put(&x, 0, 0, 1, N);  // (crc 0, place 0)
     bad += fi_get(&x, 0, 1, N) != 0;
+    // read whole once: every name is then known at once, and what it has not is still told apart
+    bad += !fi_whole(&x, 77, N) || fi_whole(&x, 77, N);
+    for (uint32_t i = 0; i < N; i++) fi_put(&x, list[1][i], i, 77, N);
+    int miss = 0;
+    for (uint32_t i = 0; i < N; i++) miss += fi_get(&x, list[1][i], 77, N) == FI_NONE;
+    bad += miss > N / 20;
+    fi_put(&x, 5, FI_ABSENT, 77, N);
+    bad += fi_get(&x, 5, 77, N) != FI_ABSENT || fi_get(&x, list[1][N - 1], 77, N) != N - 1;
     printf("test_seamless_flagidx: %s\n", bad ? "FAILED" : "ok");
     return bad != 0;
 }

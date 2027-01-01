@@ -10,7 +10,7 @@
 #include "seamless_respawn.h"
 bool control_tp_busy(void);  // (control_tp.c)
 static bool last_event_flow(char flow[48]);  // (story.inc)
-static struct { SrFade f; bool away; } srf;
+static struct { SrFade f; bool away; uint64_t away_ns; } srf;
 static bool respawn_fade_on(void) {
     static int on = -1;
     return sw_on_c(RESPAWNFADE, &on);
@@ -43,18 +43,18 @@ static bool srf_will_move(void) {
 void rt_link_safe_until(uint64_t until_ns);  // (assists.c)
 static void respawn_fade_frame(Cpu *c, uint64_t now) {
     if (!respawn_fade_on()) return;
-    if (sr_died_again(&srf.f, revive.died_ns, downed_is_alive())) {
+    if (sr_died_again(srf.away ? srf.away_ns : 0, revive.died_ns, downed_is_alive())) {
         // (B11: the end of the dark screen took this second death for the first one's: its load was then sent to everyone as
         // one the host had chosen, and the session's kills were forgotten)
-        LOG("[seamless] respawn: our player died again behind the dark screen: that death counts\n");
+        LOG("[seamless] respawn: our player died again %s: that death counts\n", srf.f.dark ? "behind the dark screen" : "on arrival");
         revive.pending = true, revive.since_ns = 0;
+        if (srf.f.dark) tp_cover_stop(now);
         srf.away = false, srf.f = (SrFade){0};
-        tp_cover_stop(now);
         return;
     }
     bool in = local_in_world();
     if (!revive.pending && !srf.f.dark) { srf.away = false; return; }
-    if (revive.pending && !in) srf.away = true;  // (the world of our death is gone: what comes next is the save's)
+    if (revive.pending && !in && !srf.away) srf.away = true, srf.away_ns = now;  // (the world of our death is gone: what comes next is the save's)
     if (!srf.away) return;
     // (the save's world already shows while the game's own arrival scene runs, two seconds before local_in_world)
     char flow[48] = "";

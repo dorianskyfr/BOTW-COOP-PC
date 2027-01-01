@@ -204,6 +204,7 @@ static struct SessionFlag {
 } *session_world_flags;
 static int session_world_flag_n, session_world_flag_cap;
 static int32_t session_korok_max = -1;
+static uint64_t korok_recount_ns;  // (seamless_progress.inc korok_count_frame)
 static uint8_t session_beast_loc;  // (#114: bit b = Location_Remains<beast_tab[b]> restored on death reload)
 static bool reloadsync_on(void) {
     static int on = -1;
@@ -1353,6 +1354,7 @@ static void world_event(Cpu *c, uint16_t type, const uint8_t *data, int len) {
             gdt_get_s32("HiddenKorok_Number", &kn) && kn >= 0 && kn < 900) {
             bool ok = gdt_set_s32(c, "HiddenKorok_Number", kn + 1);  // (reads back the new value from the next frame)
             if (ok && kn + 1 > session_korok_max) session_korok_max = kn + 1;
+            korok_recount_ns = plat_now_ns();
             LOG("[coop] korok: Koroks found %d -> %d%s\n", kn, kn + 1, ok ? "" : " (set refused)");
         }
         LOG("[coop] share from the other player: %s (%.0f m away): flag set%s\n", w.flag, d,

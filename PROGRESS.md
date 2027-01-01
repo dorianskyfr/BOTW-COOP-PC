@@ -2,6 +2,18 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2027-01-01 — préparation de la 1.0 : phase 0 finie, phases 1 et 2 commencées (en pause)
+
+[Registre unique](docs/REGISTRE_1.0.md) et [analyse de la partie du 31 décembre](docs/evidence/2027-01-01_session-rc4.4.md). Rien n'est publié ; protocole 252. Suite du mod : 94 réussis, 0 échec (suite du lanceur non relancée). Aucun de ces points n'est déclaré corrigé : il manque au moins un essai réel.
+
+- B4, B6, B9 : Koroks et sanctuaires d'avant le journal rattrapés, récompense une seule fois. Essais assistés à deux jeux sur un PC, dans les deux sens (s312, s313, s314). Cause trouvée en plus : des Koroks reçus ensemble n'en comptaient qu'un ou deux ; compteur remis d'accord avec ses drapeaux, 2 → 4 constaté (s313 sans la correction effective, s314 avec).
+- N1 : reçus d'autosauvegarde écrits hors du fil du jeu. Compilé, revue indépendante faite, ses remarques appliquées (sauf : deux sauvegardes très proches sur un disque lent attendent encore ; les cadeaux écrivent encore sur le fil du jeu). À essayer avec un disque ralenti et des arrêts forcés.
+- B11, N7 : seconde mort pendant l'arrivée gardée, Link protégé derrière l'écran noir. Règle testée à part, jamais essayée en jeu.
+- B10 : partenaire créé pendant le labyrinthe à bille. Compilé, jamais essayé en jeu.
+- Mesure : une ligne `[coop] slow:` nomme la partie du mod qui dépasse 40 ms. Reste 54 ms une fois, juste après un chargement (75 à 84 avant l'index des drapeaux).
+
+Reprise : essais en jeu de N1, B11, B10 ; puis reste de la phase 1 (audit des transactions, arrêts forcés, B2, compatibilité des sauvegardes) et de la phase 2 (B1, B3, B5, B7, B8).
+
 ## 2026-12-31 — candidate 1.0.0-rc.4.4 (préversion)
 
 [Audit complet et relevé](docs/evidence/2026-12-31_rc4.4.md). Corrections seulement, protocole 252 inchangé : file d'un joueur muet gardée, registre du butin écrit avant chaque sauvegarde, morts redites après une Lune de sang, boucles des deux parties réelles arrêtées, saccade de 9 ms par ennemi supprimée, journaux des dix dernières parties gardés. Reste : une partie entre deux foyers, avec les journaux des deux joueurs.

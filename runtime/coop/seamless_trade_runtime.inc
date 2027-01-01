@@ -5,12 +5,11 @@ static pthread_mutex_t st_lock = PTHREAD_MUTEX_INITIALIZER;
 static StStore st_store;
 // (real game of 2027-01-01, N1: 759 ms and 283 ms of a still picture right after an autosave) The ledger's receipt is read
 // back, hashed and written through to the disk. That is done on threads of their own, under st_lock: while one works, what runs
-// every frame passes its turn (st_enter) instead of waiting for the disk, and what must come after it waits (st_settle).
+// every frame passes its turn (st_enter) instead of waiting for the disk, and what must come after it waits (st_disk_wait).
 static int st_disk;  // (atomic) threads at work
 static bool st_enter(void) {  // false: busy, this frame does without
     if (__atomic_load_n(&st_disk, __ATOMIC_ACQUIRE)) return false;
-    pthread_mutex_lock(&st_lock);
-    return true;
+    return !pthread_mutex_trylock(&st_lock);  // (a thread may have begun just now)
 }
 static void st_disk_wait(void) {
     while (__atomic_load_n(&st_disk, __ATOMIC_ACQUIRE)) plat_sleep_until_ns(plat_now_ns() + 1000000ull);

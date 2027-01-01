@@ -70,6 +70,11 @@ static uint64_t gdt_flag_find(struct FlagIdx *x, uint64_t ptrs, uint32_t count, 
     static int on = -1;
     bool known = sw_on_c(FLAGIDX, &on);
     if (!in_guest(ptrs)) return 0;
+    if (known && fi_whole(x, ptrs, count))
+        for (uint32_t i = 0; i < count; i++) {
+            uint64_t o = LD64(ptrs + 8ull * i);
+            if (in_guest(o)) fi_put(x, LD32(o + crc_at), i, ptrs, count);
+        }
     uint32_t at = known ? fi_get(x, crc, ptrs, count) : FI_NONE;
     if (at == FI_ABSENT) return 0;
     uint64_t f = at != FI_NONE ? LD64(ptrs + 8ull * at) : 0;

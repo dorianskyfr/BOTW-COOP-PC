@@ -306,7 +306,7 @@ static void st_give_frame(Cpu *c, uint64_t now) {
     static uint64_t saving_ns;  // (what is noted while a save is written, or right after, may be in it or not)
     if (__atomic_load_n(&st_disk, __ATOMIC_ACQUIRE)) { saving_ns = now; return; }
     bool pouch = sj_free() && !spawn_hold() && sj_restore_checked() && in_guest(mgr) && in_guest(mgr + 0x44800);
-    pthread_mutex_lock(&st_lock);
+    if (!st_enter()) { saving_ns = now; return; }
     StStore *s = &st_store;
     StLog *l = &s->log;
     bool ready = l->file && !s->frozen && !s->epoch && !strcmp(l->owner.uid, sid.uid) && !strcmp(l->owner.play, splay.id) &&
