@@ -28,6 +28,19 @@ L'état de chaque problème est dans le [registre](REGISTRE_1.0.md). Cette matri
 
 Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'aucun essai ne l'a montrée. Les essais L, V et multi-PC sont réservés à Dorian.
 
+## Candidate rc.4.6 (1er janvier 2027)
+
+Deux jeux sur un PC, mode Normal. Détail : [relevé](evidence/2027-01-01_rc4.6.md).
+
+| Fonction | Niveau | Ce qui manque |
+|---|---|---|
+| Marche des Gardiens, même joueur en combat | A, E | Pattes, parade, Expert, deux foyers |
+| Gardiens volants | A | Tout essai en jeu |
+| Ennemis du Colisée | E | Combat à la main, Expert, deux foyers |
+| Rejoindre un ami essoufflé ou en l'air | E | Deux foyers |
+| Messages pour un joueur absent | E | Trois joueurs, deux foyers |
+| Ligne lente, coupures, endurance d'1 h | S, E | Endurance de 3 h, deux foyers |
+
 ## Candidate rc.4.5 (1er janvier 2027)
 
 Deux jeux sur un PC, mode Normal. Détail : [relevé](evidence/2027-01-01_rc4.5.md).

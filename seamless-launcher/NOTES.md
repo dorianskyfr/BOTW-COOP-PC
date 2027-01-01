@@ -1,21 +1,20 @@
-Candidate 1.0 (rc.4.5) : données, sanctuaires et dialogues. Corrections seulement. Mettez tous les joueurs à jour : elle parle le même protocole que la rc.4.4, mais chacun a besoin des corrections chez lui.
+Candidate 1.0 (rc.4.6) : ennemis et réseau. Corrections seulement. Mettez tous les joueurs à jour : elle parle le même protocole que la rc.4.5, mais chacun a besoin des corrections chez lui.
 
-Vu dans vos parties
-- Élimith : les lanternes à flamme bleue restent allumées chez tous, même allumées en arrivant en courant.
-- Pru'ha : la conversation ne se bloque plus. Avoir rencontré un personnage compte pour tous.
-- Encyclopédie : la fiche d'un joueur va chez tous, avec l'image du jeu. La photo reste à celui qui l'a prise.
-- Korogus et sanctuaires trouvés avant la partie commune : rattrapés, récompense une seule fois. Le compteur de Korogus suit ce qui a vraiment été trouvé.
-- Labyrinthe à bille : un ami qui arrive pendant que l'on tient le mécanisme est visible tout de suite.
+Ennemis
+- Gardiens qui marchent : partagés de bien plus loin. Ils ne se promènent plus chacun de leur côté et ne « sautent » plus quand on s'approche.
+- En combat, un Gardien ne change plus de joueur entre deux tirs et ne reçoit plus de coups fantômes.
+- Colisée : les vrais ennemis ont de nouveau tous leur place. Des ennemis endormis, invisibles, prenaient celle des autres.
 
-Morts, plantages, sauvegardes
-- Mourir de nouveau juste après être revenu ne fait plus recharger la partie des autres, et les ennemis tués ne reviennent plus à cause de cela.
-- Si le jeu de l'hôte s'arrête et revient, les invités restés en jeu gardent ce qu'ils ont ramassé. Un chargement choisi par l'hôte reste commun.
-- L'image ne se fige plus après une sauvegarde automatique, même avec un disque lent.
+Réseau
+- « Rejoindre » un ami : la demande attend quelques secondes au lieu d'être refusée quand vous êtes essoufflé ou qu'il est en l'air.
+- Un joueur absent n'accumule plus de messages inutiles.
+- Scènes de sanctuaire : l'image reste figée 0,8 s au plus en attendant l'ami, au lieu de 1,5 s.
 
 À savoir
 - Essayée avec deux jeux sur un seul PC, par commandes d'essai, pas encore entre deux maisons.
-- Si votre propre jeu plante, ce que vous avez ramassé par terre depuis la dernière sauvegarde est perdu. Les récompenses de quêtes et de coffres déjà partagées reviennent.
-- Pas encore corrigé : Gardiens qui changent de joueur, ennemis du Colisée, épines brûlées, cibles à ballons des Korogus, scène du four d'Élimith jouée deux fois.
+- Gardiens volants, et pattes ou parade contre un Gardien : pas rejoués avec cette version.
+- Pas encore corrigé : épines brûlées, cibles à ballons des Korogus, scène du four d'Élimith jouée deux fois, ami qui disparaît en changeant de zone (il nous faut les deux journaux).
+- Si votre propre jeu plante, ce que vous avez ramassé par terre depuis la dernière sauvegarde est perdu.
 - Avec l'option « sac commun », une récompense de quête obtenue par deux joueurs séparés peut encore compter deux fois.
 - Les cadeaux entre joueurs restent coupés.
 

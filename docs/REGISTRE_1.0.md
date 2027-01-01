@@ -17,12 +17,12 @@ Le détail de S3 est dans [son relevé](evidence/2027-01-01_session-rc4.4.md).
 |---|---|---|---|---|---|
 | B1 | Épines brûlées | P1 | ouvert | Rien : le mod ne note pas les épines brûlées. Le journal ne confirme ni n'infirme. À reproduire | 2 |
 | B2 | Icône de sauvegarde permanente | P0 | ouvert | **Non confirmé chez l'hôte** : 127 apparitions, 127 disparitions, 16 s au plus. L'emblème du mode Expert, permanent et voulu par le jeu, avait été reconnu comme « la Triforce » en S1. À départager par une image de l'écran | 1 |
-| B3 | Gardiens mobiles | P0 | ouvert | Deux Gardiens changent de jeu 21 fois entre 0:33:03 et 0:37:16, selon le joueur le plus proche ou un menu ouvert | 2 |
+| B3 | Gardiens mobiles | P0 | partiel, assisté | Cause : rien de partagé au-delà de 120 m, et un Gardien passait pour calme en plein combat. Écart de 41 m ramené à 0,6 m en moyenne, aucun changement de joueur en combat (s342, s352, s362). Restent : pattes, parade, volants, Expert | 2 |
 | B4 | Korogus différents | P0 | corrigé non prouvé (assisté s312 à s314) | Les 6 Korogus trouvés par l'ami pendant S3 ont tous été crédités, jusqu'à 611 m. L'écart vient d'avant : le journal commun de l'hôte contient 13 Korogus, son compteur en affiche 17. Ceux d'avant le journal ne sont jamais envoyés | 2 |
 | B5 | Ballon de Korogu invisible | P1 | ouvert | La réussite passe (3 cibles à 1:08:02), pas l'apparition des cibles | 2 |
 | B6 | Sanctuaire de l'ami non compté | P0 | corrigé non prouvé (assisté s312 à s314) | Les sanctuaires finis par l'ami pendant S3 (023, 039, 044) ont été comptés. L'entraînement de Cocorico (099) est refusé exprès, car personnel. Ceux d'avant le journal commun ne partent jamais, comme B4 | 2 |
 | B7 | Rappel des armes en attente trop petit | P2 | ouvert | 179 « pas de place » dans le journal | 2 |
-| B8 | Ennemis vus d'un seul côté | P0 | ouvert, piste forte | Colisée, 3:28 à 3:45 : 36 ennemis argentés créés et supprimés sans arrêt, 6 840 fois. Ce sont les `Enemy_*_Dark` déjà vus en S1, alors inexpliqués | 2 |
+| B8 | Ennemis vus d'un seul côté | P0 | corrigé non prouvé (assisté s350, s351) | Colisée : le jeu crée et supprime lui-même quatre variantes par emplacement, aussi sans coop. Les endormies prenaient les places des vrais ennemis dans le message : 5 oubliés avant, 0 après | 2 |
 | B9 | Téléportation de sanctuaire différente | P0 | corrigé non prouvé (avec B6) | Même cause que B6 | 2 |
 | B10 | Ami invisible dans le labyrinthe | P0 | corrigé non prouvé (assisté s331) | Sanctuaire 039. L'hôte tient le mécanisme de 2:23:31 à 2:26:31. L'ami arrive pendant ce temps. Son personnage n'est créé qu'à 2:26:31, quand l'hôte lâche : le mod ne crée rien tant que Link est « pris par un événement » | 2 |
 | B11 | Ennemis différents après une mort | P0 | corrigé non prouvé (assisté s328 : bug reproduit ; s329 : 4 morts, 0 envoi) | 23 rechargements de l'hôte après une mort sont restés chez lui. Deux autres (3:41:10 et 3:41:42) ont été pris pour un rechargement volontaire et **envoyés à tout le groupe** : morts de 25 ennemis et 28 étapes de la partie oubliées. Cela arrive quand on meurt de nouveau juste après être revenu | 2 |
@@ -32,11 +32,11 @@ Le détail de S3 est dans [son relevé](evidence/2027-01-01_session-rc4.4.md).
 | N° | Sujet | Gravité | État | Preuve | Phase |
 |---|---|---|---|---|---|
 | N1 | Jeu figé pendant une sauvegarde automatique | P0 | corrigé non prouvé (assisté s330 : disque ralenti à 1,5 s, arrêt forcé) | 759 ms à 0:35:21 et 283 ms à 2:57:34, dans le code du mod, juste après une sauvegarde | 1 |
-| N2 | Jeu figé 1,5 s avant une scène commune | P1 | ouvert | 1 501 ms à 2:27:03, en attendant l'ami avant `Demo033_0` | 2 |
+| N2 | Jeu figé 1,5 s avant une scène commune | P1 | réduit, non rejoué | Attente de l'ami ramenée de 1,5 à 0,8 s en sanctuaire ; 9 réponses sur 10 arrivent en 0,7 s ou moins | 2 |
 | N3 | Ami disparu en entrant dans une autre zone | P0 | ouvert | 4:02:28, puis plus rien. Plantage, fermeture ou coupure : **impossible à savoir sans son journal** | 3 |
-| N4 | Messages encore préparés pour un joueur parti | P1 | ouvert | 20 481 messages jetés en 90 s, compteur du relais de 1 282 à 16 628 | 3 |
+| N4 | Messages encore préparés pour un joueur parti | P1 | corrigé non prouvé (assisté s353, s354) | Plus d'effet bref préparé pour un joueur muet depuis 30 s : plus de 1 000 messages perdus en 75 s avant, 0 après | 3 |
 | N5 | Coupure de 1,9 s, 69 % de pertes | P2 | corrigé prouvé | 2:34:43 : retour tout seul, rien de perdu dans le journal | — |
-| N6 | « Rejoindre » refusé 27 fois sur 35 | P2 | ouvert | 17 fois « occupé », 10 fois « l'ami n'est pas au sol » : le refus n'est pas assez clair pour le joueur | 3 |
+| N6 | « Rejoindre » refusé 27 fois sur 35 | P2 | corrigé non prouvé (assisté s359, s360) | La demande attend 8 s au lieu d'être refusée ; être essoufflé ne bloque plus | 3 |
 | N7 | Mort en boucle au même endroit | P1 | ouvert | 17 morts notées chez l'hôte entre 3:29 et 3:45 ; il revient à côté du Lynel et meurt aussitôt | 2 |
 
 ## Partie du 1er janvier, 11 h 28 à 12 h 01 (S4), signalé par Dorian
@@ -85,10 +85,10 @@ Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 »
 | L7 | Saccade de 40 à 150 ms à l'arrivée d'un ami | P2 | ouvert | 2 |
 | L8 | Coût du mod : 0,45 ms par image en médiane en S3, objectif 0,3 | P2 | ouvert | toutes |
 | L9 | Arrivée d'une sauvegarde abîmée ou incompatible | P0 | non testé | 1 |
-| L10 | Départ ou plantage de l'hôte | P0 | ouvert, **décision de Dorian** | 3 |
-| L11 | Joueurs derrière un CGNAT | P1 | le relais existe et a porté S1 à S3 ; **décision de Dorian** sur sa capacité | 3 |
+| L10 | Départ ou plantage de l'hôte | P0 | décidé : comportement actuel gardé pour la 1.0, reprise par un invité après | 3 |
+| L11 | Joueurs derrière un CGNAT | P1 | le relais existe et a porté S1 à S3 ; décidé : gardé tel quel | 3 |
 | L12 | Messages d'erreur du lanceur | P1 | non testé cas par cas | 3 |
-| L13 | Cadeaux entre joueurs, coupés | P2 | **décision de Dorian** | 4 |
+| L13 | Cadeaux entre joueurs, coupés | P2 | décidé : restent coupés pour la 1.0 | 4 |
 
 ## Jamais joué
 

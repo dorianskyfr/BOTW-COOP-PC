@@ -2,6 +2,17 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### 1.0.0-rc.4.6 (release candidate, pre-release, 2027-01-01; protocol 252, unchanged)
+
+Tried with two games on one PC only. Record: `docs/evidence/2027-01-01_rc4.6.md`.
+
+- Guardians that walk or fly are shared from 260 m, not 120 (`GUARDWALK`): they no longer walk apart and jump when a player comes near.
+  In a fight a Stalker stays in the game that runs it, and is no longer hit twice "to wake it".
+- Crowded places (the Coliseum): enemies the game keeps asleep no longer take the places of the real ones in the message (`DORMANTLAST`).
+- Joining a friend waits up to 8 s for them to land, or for us to be free, instead of a refusal; being out of breath no longer counts (`TPPATIENT`).
+- Nothing short-lived is queued for a player not heard for 30 s (`SILENTFX`).
+- Shrine scenes wait 0.8 s for the partner at most, not 1.5.
+
 ### 1.0.0-rc.4.5 (release candidate, pre-release, 2027-01-01; protocol 252, unchanged)
 
 Tried with two games on one PC only. Record: `docs/evidence/2027-01-01_rc4.5.md`.
