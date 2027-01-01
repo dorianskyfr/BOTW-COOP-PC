@@ -102,7 +102,7 @@ static void pass_watch(Cpu *c, uint64_t now) {
     for (int i = 0; i < pass_act_n; i++) {
         struct PassAct *p = &pass_act[i];
         // (seen 2026-12-29: the flag alone, set for a partner's lantern, did not light it when it was made: lit once, 3 s after)
-        if (p->kind == PASS_LAMP && !p->lit && now - p->first_ns > 3000000000ull && pass_alive(p)) {
+        if (p->kind == PASS_LAMP && !p->lit && now - p->first_ns > 700000000ull && pass_alive(p)) {
             p->lit = true;
             if (gdt_get_bool_at(&p->at, p->crc, p->flag) == 1 && !fire_burning(fire_chem(c, p->actor)))
                 fire_want(p->hash, pass_area, p->pos, true, true);

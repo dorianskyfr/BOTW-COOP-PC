@@ -39,6 +39,16 @@ static bool fk_newer(uint64_t mine_ns, uint16_t age_s, uint64_t now) {
     uint64_t age = (uint64_t)age_s * 1000000000ull;
     return !age_s || !mine_ns || (now > age && now - age > mine_ns + 1000000000ull);
 }
+// A fire that no longer burns. The game makes a fire's object anew as a player walks (a Hateno lantern 8 m away, 2027-01-01),
+// and the new one is out: seen in that instant it looked put out, it was told, and the partner's went out for good. So it is
+// only believed when the same object is still there, out, at the next look. A lantern whose flag in the save says lit is never
+// out: nothing puts one out in the game (rain, blows: tried), it is lit again here and nothing is told.
+enum { FK_LOOK_AGAIN, FK_OUT, FK_RELIGHT };
+#define FK_RELIGHTS 20  // (for one object: after that the game wins)
+static int fk_out(bool seen_before, bool lantern_lit, int relit) {
+    if (lantern_lit) return relit < FK_RELIGHTS ? FK_RELIGHT : FK_LOOK_AGAIN;
+    return seen_before ? FK_OUT : FK_LOOK_AGAIN;
+}
 // A fire that changes in the 15 s after its load is taken for the game's own (campfires light themselves then) and was never
 // told: a pot lit by a player who has just come back from a death stayed out for the partner. Our Link right beside it and the
 // first seconds over: it is ours.

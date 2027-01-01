@@ -104,7 +104,13 @@ static bool seamless_passage_flag(const char *f) {
     int kind = pass_flag(f, NULL, NULL);
     return (kind == PASS_KEEP || kind == PASS_LAMP) && seamless_prog_on() && passages_on();
 }
+// (PICSHARE) An entry of the Hyrule Compendium: everyone's (seamless_meet.h). SAVAGEWIND_COOP_PICSHARE=0: each their own.
+static bool seamless_picture_flag(const char *f) {
+    static int on = -1;
+    return !strncmp(f, SPB_FLAG, sizeof SPB_FLAG - 1) && sw_on_c(PICSHARE, &on) && seamless_prog_on() && !ownstory_on() && spb_find(f) >= 0;
+}
 static bool seamless_story_flag(const char *f) {
+    if (seamless_picture_flag(f)) return true;
     if (sw_training_reward(f)) return false;
     if (seamless_passage_flag(f)) return true;
     if (seamless_world_flag(f) || seamless_shrine_flag(f, NULL)) return true;
@@ -418,6 +424,7 @@ static void sj_restores_forget(void) {
 static void zelda_ev(const uint8_t *data, int len, int origin);  // (zelda.inc)
 static void talk_ev(const uint8_t *data, int len, int origin);   // (seamless_talk.inc)
 static void page_ev(const uint8_t *data, int len, int origin);   // (seamless_pages.inc)
+static void page_label_ev(const uint8_t *data, int len, int origin);
 static void walls_ev(const uint8_t *data, int len);               // (seamless_walls.inc)
 static void feet_ev(const uint8_t *data, int len, int origin);    // (seamless_feet.inc)
 static void orbs_ev(const uint8_t *data, int len, int origin);  // (seamless_orbs.inc)
@@ -470,6 +477,10 @@ static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, 
     }
     if (type == 212) {  // (COOP_EV_SEAMLESS_PAGE: where the sender is in the words of a scene)
         page_ev(data, len, origin);
+        return true;
+    }
+    if (type == 220) {  // (COOP_EV_SEAMLESS_PAGE_LABEL: the message the sender just confirmed there)
+        page_label_ev(data, len, origin);
         return true;
     }
     if (type == COOP_EV_SEAMLESS_PUSH) {  // (213: a partner struck what our Stasis held)
@@ -746,7 +757,40 @@ static void korok_count_frame(Cpu *c) {
     session_korok_max = on;
     LOG("[seamless] Koroks found: our count said %d, our flags say %d: %s\n", kn, on, ok ? "set right" : "could NOT be set");
 }
-static void sj_seed_forget(void) { sj_seed.left = 0, sj_held_n = 0; }  // (another playthrough's journal)
+// The entries of our Compendium the journal lacks (taken or bought a moment ago, or those of our save). The game tells nobody
+// when one is registered: four are looked at a frame, all of them in two seconds. The journal's lines go together at the end of
+// a round: a full Compendium is not 394 writes.
+static bool sj_pics_on;
+static void sj_pictures_watch(void) {
+    static int at;
+    static uint32_t idx[SPB_COUNT], crc[SPB_COUNT];
+    static int found;
+    if (!local_in_world() || reload_guard() || !sj_restore_checked() || sj_catchup_midway()) return;
+    for (int k = 0; k < 4; k++) {
+        char f[96];
+        spb_flag(at, SPB_FLAG, f, sizeof f);
+        if (!seamless_picture_flag(f)) return;
+        if (!crc[at]) crc[at] = crc_of(f);
+        if (gdt_get_bool_at(&idx[at], crc[at], f) == 1 && sj_find(&sj, f, sj_crc) < 0) {
+            sj_hold = true;
+            if (sj_record(SJ_KIND_FLAG, f, NULL, 0, coop_net_my_id()) >= 0) sj_pics_on = true, found++ ? (void)0 : LOG("[seamless] journal: %s (in our Compendium)\n", f);
+            sj_hold = false;
+        }
+        if (++at < SPB_COUNT) continue;
+        if (found > 1) LOG("[seamless] journal: %d entries of our Compendium in all\n", found);
+        at = found = 0, sj_pics_on = false;
+        return;
+    }
+}
+// An entry that came from a partner is marked new, as the game marks its own.
+static void sj_picture_applied(Cpu *c, const char *flag) {
+    char f[96];
+    int i = spb_find(flag);
+    if (i < 0) return;
+    spb_flag(i, SPB_NEW, f, sizeof f);
+    if (gdt_get_bool(f) == 0) gdt_set_bool(c, f, true);
+}
+static void sj_seed_forget(void) { sj_seed.left = 0, sj_held_n = 0, sj_pics_on = false; }  // (another playthrough's journal)
 static void sj_seed_frame(void) {
     if ((sj_seed.left <= 0 && !sj_held_n) || !local_in_world() || reload_guard() || !sj_restore_checked() || sj_catchup_midway()) return;
     char f[48];
@@ -761,7 +805,7 @@ static void sj_seed_frame(void) {
         sj_hold = false;
         break;
     }
-    if (!sj_seed.left && sj_held_n) {  // (the game stopped before this: found again at the next load)
+    if (!sj_seed.left && sj_held_n && !sj_pics_on) {  // (the game stopped before this: found again at the next load)
         if (!sj_unsaved && ss_journal_append_many(sj_path, &sj, sj_held, sj_held_n, sj_crc)) sj_flush.owed = true;
         else sj_unsaved = true;
         sj_held_n = 0;
@@ -902,6 +946,7 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                     quest_take_note(p->e.flag);  // (QUESTTAKE: an item the step consumes)
                     if (seamless_world_flag(p->e.flag)) sj_world_applied(c, p->e.flag, p->restore);
                     if (shrine) sj_shrine_applied(c, shrine, shrine_n);
+                    if (seamless_picture_flag(p->e.flag)) sj_picture_applied(c, p->e.flag);
                     sj_give_items(c, &p->e, list, sizeof list);
                     if (p->e.n_items) cr_bare_drop(&cr_bare, p->e.crc);  // (CRASHKEEP)
                     int k = sj_record_who(SJ_KIND_FLAG, p->e.flag, p->e.items, p->e.n_items, p->origin, p->who);
@@ -1032,7 +1077,7 @@ static int sj_on_flag(const char *flag, void *ctx) {
     (void)ctx;
     // (own flags may be off here for good; a wall or a rock broken after that save is no other story; a tower, a shrine or a Korok seeded from our own save says nothing of whose
     // playthrough it is)
-    return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) || piece_flag(flag) ||
+    return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) || piece_flag(flag) || meet_flag(flag) || spb_find(flag) >= 0 ||
            pass_flag(flag, NULL, NULL) != PASS_NONE || sw_korok_flag(flag) ||
            sw_shrine_flag(flag, NULL) == SW_SHRINE_OPEN || sw_shrine_flag(flag, NULL) == SW_SHRINE_CLEAR ? -1 : gdt_get_bool(flag);
 }
@@ -1083,6 +1128,10 @@ static void sj_seed_story(void) {
             const char *f = piece_sets[s].piece[i];
             if (piece_flag(f) && gdt_get_bool(f) == 1 && sj_find(&sj, f, sj_crc) < 0) sj_record(SJ_KIND_FLAG, f, NULL, 0, coop_net_my_id());
         }
+    for (int i = 0; i < SM_MEETS; i++) {  // (MEETSHARE: met before this rule)
+        const char *f = sm_meets[i].flag;
+        if (meet_flag(f) && gdt_get_bool(f) == 1 && sj_find(&sj, f, sj_crc) < 0) sj_record(SJ_KIND_FLAG, f, NULL, 0, coop_net_my_id());
+    }
     if (rises) LOG("[seamless] journal: %d risen shrines (in our save, not in the journal yet)\n", rises);
     sj_seed_scan();
 }
@@ -1297,6 +1346,7 @@ static void seamless_frame(Cpu *c) {
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
     sj_shrines_watch();
+    sj_pictures_watch();
     sj_seed_frame();
     korok_count_frame(c);
     sj_catchup_frame(now);

@@ -24,6 +24,9 @@ int main(void) {
     CHECK(fk_newer(out, 0, now) && fk_age(now, now) == 1 && fk_age(0, 90000 * s) == 65535 && !fk_newer(out, fk_age(out, now), now));
     float me[3] = {3, 2, 5}, far[3] = {9, 2, 3};
     CHECK(fk_ours_early(p, me, 6 * s) && !fk_ours_early(p, me, 3 * s) && !fk_ours_early(p, far, 6 * s));
+    // out for one look only: the game making it anew; out twice: put out; a lantern lit in the save: never out
+    CHECK(fk_out(false, false, 0) == FK_LOOK_AGAIN && fk_out(true, false, 0) == FK_OUT);
+    CHECK(fk_out(false, true, 0) == FK_RELIGHT && fk_out(true, true, 3) == FK_RELIGHT && fk_out(true, true, FK_RELIGHTS) != FK_OUT);
     printf("test_seamless_firestate: %s\n", bad ? "FAILED" : "ok");
     return bad;
 }

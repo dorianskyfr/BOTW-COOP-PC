@@ -37,6 +37,7 @@ static GuestFn tk_call_orig;
 static TkConv tkc;                 // the conversation lived together now
 static void tk_choice_hooks(void);
 static void pages_hook(void);  // (seamless_pages.inc)
+static bool pg_apart(int who);
 static struct {
     volatile bool pass;          // our own event_start is calling
     volatile uint64_t a_ns;      // A last seen pressed
@@ -95,6 +96,13 @@ static const char *tk_person(int row) {  // (after "parler" / "talk to")
             return say_fr() ? who[i][1] : who[i][2] ? who[i][2] : "this person";
     return !strcmp(tk_tab[row].flow, "RememberTag") ? SAY("de ce souvenir", "about this memory") : SAY("à ce personnage", "this person");
 }
+// (MEETSHARE) Whom we met counts in the situation: Purah after her assistant is another conversation for the same step. Before,
+// it was not asked again: the one who spoke to her had her introduction alone (real game of 2027-01-01).
+static const char *tk_now(int row, uint32_t *mark) {
+    const char *why = tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, mark);
+    if (meet_flag(sm_meets[0].flag)) *mark = sm_mark(*mark, tk_tab[row].flow, tk_flag, NULL);
+    return why;
+}
 static void tk_name(int pid, char *out, size_t cap) {
     if (!coop_net_player_name(pid, out, cap) || !out[0]) snprintf(out, cap, SAY("Joueur %d", "Player %d"), pid + 1);
 }
@@ -150,7 +158,7 @@ static bool tk_catch(uint64_t req) {
     // (the one-hit challenge is each player's own: a partner far away held the sword on its altar for ever, 2026-12-27)
     if (onehit_altar(flow)) return false;
     uint32_t mark;
-    const char *why = tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark);
+    const char *why = tk_now(row, &mark);
     // (a visit: its flag is set as it begins, so a game cut in the middle had it noted as lived and everyone's next one
     //  started without asking, seen 2026-12-24. The game asks for it only while it is still to come: that decides.)
     if (tk_comes(row)) why = tk_tab[row].flag;
@@ -299,6 +307,7 @@ static uint32_t tk_wait_key;      // the question our player tried to answer fir
 static uint64_t tk_wait_win, tk_wait_btn;  // its window and button
 static uint64_t tk_wait_say;
 static uint64_t tk_wait_since, tk_wait_hold;  // since when our player waits for that answer; Down held since
+static bool tk_part;             // their conversation went another way: our player answers for our game only
 static bool tk_take;              // our player chooses for everyone: the initiator says nothing (tk_conv_silent)
 static uint32_t tk_text_mark(uint64_t p, char *out, size_t cap) {
     out[0] = 0;
@@ -327,7 +336,9 @@ static void tk_confirm_hook(Cpu *c) {
     bool take = tk_take;
     tk_take = false;
     value = tk_conv_value(&tkc, key);  // (the initiator too: somebody may have chosen for them)
-    bool wait = tkc.initiator != me && value < 0 && !tkc.over && !take;
+    bool passed = tkc.initiator != me && !tkc.over && !take && (tk_conv_passed(&tkc, key) || tk_part);
+    tk_part = false;
+    bool wait = tkc.initiator != me && value < 0 && !tkc.over && !take && !passed;
     if (wait) tk_wait_key = key, tk_wait_say = 0, tk_wait_win = w, tk_wait_btn = btn, tk_wait_since = plat_now_ns(), tk_wait_hold = 0;
     pthread_mutex_unlock(&tk_lock);
     if (wait) return;  // (the answers stay on screen)
@@ -340,7 +351,7 @@ static void tk_confirm_hook(Cpu *c) {
     if (tkc.initiator == me || (take && value < 0)) tk_send_conv(TK_OP_PICK, key, nth, got);
     pthread_mutex_unlock(&tk_lock);
     LOG("[coop] talk: answer %d to question %08x (turn %d, %s)\n", got, key, nth,
-        value >= 0 ? "already chosen" : tkc.initiator == me ? "ours, told the others" : take ? "ours, the initiator said nothing" : "ours, the initiator is done");
+        value >= 0 ? "already chosen" : tkc.initiator == me ? "ours, told the others" : take ? "ours, the initiator said nothing" : passed ? "ours, theirs went another way" : "ours, the initiator is done");
 }
 static void tk_draw(Cpu *c, int i) {
     if (!tkc.on) { tk_draw_orig[i](c); return; }
@@ -384,12 +395,13 @@ static void tk_conv_frame(Cpu *c, uint64_t now, bool event, uint32_t others) {
     if (!silent || !(input_buttons_now() & TK_BTN_DOWN)) tk_wait_hold = 0;
     else if (!tk_wait_hold) tk_wait_hold = now;
     else if (now - tk_wait_hold >= TK_HOLD_NS) tk_take = true;
-    if (tk_conv_value(&tkc, tk_wait_key) >= 0 || tkc.over || tk_take) {
+    if (pg_apart(tkc.initiator) && now > tk_wait_since && now - tk_wait_since >= TK_APART_NS) tk_part = true;
+    if (tk_conv_value(&tkc, tk_wait_key) >= 0 || tkc.over || tk_take || tk_part || tk_conv_passed(&tkc, tk_wait_key)) {
         // our player pressed A before the answer was known: their press counts now
         uint64_t w = tk_wait_win, b = tk_wait_btn;
         tk_wait_key = 0;
         tk.say_until = 0;
-        if (!event || !in_guest(w) || !in_guest(b) || LD32(w + MSG_STATE) != 3) { tk_take = false; return; }
+        if (!event || !in_guest(w) || !in_guest(b) || LD32(w + MSG_STATE) != 3) { tk_take = tk_part = false; return; }
         Cpu saved = *c;
         c->x[0] = w, c->x[1] = b;
         tk_confirm_hook(c);
@@ -481,7 +493,7 @@ static void tk_actor_name(int row, char out[64]) {
 // Starts it here; false: not possible yet (the person ends a greeting, a scene closes), to try again.
 static bool tk_start_here(Cpu *c, int row, const float pos[3], uint64_t now, bool last) {
     uint32_t mark;
-    const char *why = tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark);
+    const char *why = tk_now(row, &mark);
     const char *flow = tk_tab[row].flow, *entry = tk_tab[row].entry;
     if (!why && !tk_comes(row)) {
         tk_say(now, SAY("Vous avez déjà vécu ce dialogue : il se joue chez votre partenaire.", "You already lived this conversation: it plays in your partner's game."));
@@ -524,7 +536,7 @@ static void tk_auto_frame(Cpu *c, uint64_t ev, uint64_t now) {
     int row = tk.auto_row - 1;
     uint32_t mark;
     const char *flow = tk_tab[row].flow, *entry = tk_tab[row].entry;
-    if (tk_playing(flow, entry) || !tk_important(tk_tab, TK_ROWS, row, tk_flag, NULL, &mark) || now - tk.auto_ns > 60000000000ull) {
+    if (tk_playing(flow, entry) || !tk_now(row, &mark) || now - tk.auto_ns > 60000000000ull) {
         tk.auto_row = 0;
         return;
     }

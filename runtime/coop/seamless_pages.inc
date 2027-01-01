@@ -10,6 +10,7 @@
 // SAVAGEWIND_COOP_PAGESYNC=0: each at their own pace. Not in free co-op, nor with the host's "Shared cutscenes" off.
 #include "../coop_pages.h"
 #define COOP_EV_SEAMLESS_PAGE 212
+#define COOP_EV_SEAMLESS_PAGE_LABEL 220
 #define A_MSG_CALC 0x70013f4584ull
 #define MSG_PAD 0x60
 static GuestFn pg_calc_orig;
@@ -31,6 +32,26 @@ static void page_ev(const uint8_t *data, int len, int origin) {
     pg_heard(&pgs, origin, &w, plat_now_ns());
     pthread_mutex_unlock(&tk_lock);
 }
+static void page_label_ev(const uint8_t *data, int len, int origin) {
+    PgLabel w;
+    if (len != (int)sizeof w || origin == (inv_me() & 7)) return;
+    memcpy(&w, data, sizeof w);
+    pthread_mutex_lock(&tk_lock);
+    bool was = pgs.p[origin & 7].apart;
+    pg_label_heard(&pgs, origin, &w);
+    bool now = pgs.p[origin & 7].apart;
+    pthread_mutex_unlock(&tk_lock);
+    if (now && !was) LOG("[seamless] pages: player %d reads another message %d than ours: each at their own pace\n", origin, w.nth);
+}
+// Our player confirmed a page (tk_lock held): a new message is told by its mark.
+static void pg_confirm(uint32_t label, uint64_t now) {
+    uint16_t was = pgs.nth;
+    pg_press(&pgs, label, now);
+    if (pgs.nth == was) return;
+    PgLabel w = {.scene = pgs.scene, .label = label, .nth = pgs.nth};
+    coop_net_send_event(COOP_EV_SEAMLESS_PAGE_LABEL, &w, sizeof w);
+}
+static bool pg_apart(int who) { return pgs.scene && pgs.p[who & 7].apart; }
 static uint32_t pg_label(uint64_t w, char *b, size_t cap) {
     char a[96];
     return (tk_text_mark(LD64(w + MSG_TEXT_A), a, sizeof a) * 31u ^ tk_text_mark(LD64(w + MSG_TEXT_B), b, cap)) | 1u;
@@ -47,7 +68,7 @@ static void pg_calc_hook(Cpu *c) {
         bool pressed = (btn & 3) && !pgs.held;
         if (pressed) {
             uint32_t label = pg_label(w, b, sizeof b);
-            pg_press(&pgs, label, now);
+            pg_confirm(label, now);
             pgw.told = false, pgw.say_ns = now + 700000000ull;
         }
         uint32_t wait = pg_waiting(&pgs, pgw.there, now);
@@ -67,7 +88,7 @@ static void pg_calc_hook(Cpu *c) {
     pg_calc_orig(c);
     if (st == 3 && LD32(w + MSG_STATE) != 3) {  // (an answer is a page read too)
         pthread_mutex_lock(&tk_lock);
-        pg_press(&pgs, label, now), pgs.held = false, pgw.told = false;
+        pg_confirm(label, now), pgs.held = false, pgw.told = false;
         pthread_mutex_unlock(&tk_lock);
     }
 }

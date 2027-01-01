@@ -212,6 +212,16 @@ static inline int tk_conv_value(const TkConv *v, uint32_t key) {
         if (v->pick[i].key == key && v->pick[i].nth == nth) return v->pick[i].value;
     return -1;
 }
+// Our game asks something the initiator was never asked: they already answered a question this game has not come to. The two
+// conversations went different ways (one of us had met that person, the other not): no answer will come for this one.
+static inline bool tk_conv_passed(const TkConv *v, uint32_t key) {
+    if (tk_conv_value(v, key) >= 0) return false;
+    for (int i = 0; i < v->known; i++)
+        if (v->pick[i].nth >= tk_conv_nth(v, v->pick[i].key)) return true;
+    return false;
+}
+// The same, known from the pages already (coop_pages.h): a little time in case the two ways meet again at this question.
+#define TK_APART_NS 15000000000ull
 // The initiator says nothing for a long time (away from the pad, or their scene is stuck): a player who already pressed A
 // may choose for everyone, by holding Down. Never by itself: nobody's answer is given in their name.
 #define TK_SILENT_NS 45000000000ull

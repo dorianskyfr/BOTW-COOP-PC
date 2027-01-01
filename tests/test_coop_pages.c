@@ -38,5 +38,23 @@ int main(void) {
     assert(!pg_waiting(&a, 3, t + 51 * S));
     pg_enter(&a, 8), pg_enter(&b, 8), tell(&a, 1, &b, t + 60 * S), pg_press(&a, 1, t + 60 * S);
     assert(pg_waiting(&a, 3, t + 60 * S) == 2);
+    // Purah, 2027-01-01: the same scene, but one of them had met her: another message at the same place. Nobody waits any more.
+    PgState h = {0}, g = {0};
+    pg_enter(&h, 20), pg_enter(&g, 20), pg_press(&h, 69, t), pg_press(&g, 33, t), tell(&h, 1, &g, t), tell(&g, 0, &h, t);
+    h.held = g.held = false, pg_press(&h, 70, t), tell(&g, 0, &h, t);
+    assert(pg_waiting(&h, 3, t) == 2);
+    PgLabel l = {20, 33, 1, 0}, m = {20, 69, 1, 0};
+    pg_label_heard(&h, 1, &l), pg_label_heard(&g, 0, &m);
+    assert(h.p[1].apart && g.p[0].apart && !pg_waiting(&h, 3, t));
+    // the scene again, the same words this time: together again; what was heard before we come in counts too
+    PgWire gone = {.scene = 20, .over = 1};
+    pg_heard(&h, 1, &gone, t), pg_enter(&h, 0), l.label = 69;
+    pg_label_heard(&h, 1, &l), pg_enter(&h, 20), pg_press(&h, 69, t);
+    assert(!h.p[1].apart);
+    l.nth = 2, l.label = 5, pg_label_heard(&h, 1, &l);
+    assert(!h.p[1].apart);
+    h.held = false, pg_press(&h, 6, t);
+    assert(h.p[1].apart);
+    l.nth = PG_LABELS, pg_label_heard(&h, 1, &l), l.nth = 0, pg_label_heard(&h, 1, &l), pg_label_heard(&h, 9, &l);
     puts("test_coop_pages: ok");
 }

@@ -264,9 +264,15 @@ static bool piece_flag(const char *f) {  // (Seamless, PIECES: seamless_pieces.i
     return sw_on_c(PIECES, &on) && piece_name(f);
 }
 
+#include "seamless_meet.h"
+static bool meet_flag(const char *f) {  // (Seamless, MEETSHARE: seamless_meet.h)
+    static int on = -1;
+    return sw_on_c(MEETSHARE, &on) && sm_meet(f);
+}
+
 // (Seamless) Set by the map a moment after something else gave the reward (a hunt's chest, a shrine's puzzle): never the
 // flag an item came with. Taken for it, the chest's content went to a partner at any distance, who still had the chest.
-static bool flag_alone(const char *f) { return !strncmp(f, "TreasureHunt", 12) || !strncmp(f, "bf2_collabo_", 12) || rise_flag(f) || piece_flag(f); }
+static bool flag_alone(const char *f) { return !strncmp(f, "TreasureHunt", 12) || !strncmp(f, "bf2_collabo_", 12) || rise_flag(f) || piece_flag(f) || meet_flag(f); }
 
 // (Seamless, SLATESHARE) all that Purah's one scene gives beside the camera
 static const char *const slate_flags[] = {
@@ -439,6 +445,8 @@ static void named_story(void) {
         for (int i = 0; i < 3; i++) named_add(lab_flags[i], 0, UINT64_MAX), far_quest_add(lab_flags[i]);
     for (size_t i = 0; i < sizeof rise_flags / sizeof *rise_flags; i++)
         if (rise_flag(rise_flags[i])) named_add(rise_flags[i], 0, UINT64_MAX), far_quest_add(rise_flags[i]);
+    for (int i = 0; i < SM_MEETS; i++)
+        if (meet_flag(sm_meets[i].flag)) named_add(sm_meets[i].flag, 0, UINT64_MAX), far_quest_add(sm_meets[i].flag);
     for (int s = 0; s < PIECE_SETS; s++)
         for (int i = 0; i < PIECE_MAX && piece_sets[s].piece[i]; i++)
             if (piece_flag(piece_sets[s].piece[i])) named_add(piece_sets[s].piece[i], 0, UINT64_MAX), far_quest_add(piece_sets[s].piece[i]);

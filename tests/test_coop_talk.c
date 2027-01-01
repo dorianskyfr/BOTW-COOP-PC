@@ -149,6 +149,14 @@ int main(void) {
     OK(tk_away(true, true, false, 33, 1e9f, 40) == 0 && tk_away(true, false, false, 33, 4, 40) == 4);
     OK(tk_away(true, true, true, 60, 1e9f, 40) == 60 && tk_away(true, false, true, 60, 4, 40) == 60);
     OK(tk_away(true, false, false, 3, 30, 40) == 3 && tk_away(false, true, false, 20, 0, 40) == 20);
+    // the two conversations went different ways (2027-01-01, Purah): theirs answers what we were not asked yet
+    TkConv way;
+    tk_conv_open(&way, 1, 77, 0, S);
+    OK(!tk_conv_passed(&way, 70));
+    OK(tk_conv_learn(&way, 77, 70, 0, 1) && !tk_conv_passed(&way, 70));  // (the answer to this very question)
+    tk_conv_done(&way, 70);
+    OK(!tk_conv_passed(&way, 70) && !tk_conv_passed(&way, 71));          // (nothing ahead of us: they think it over)
+    OK(tk_conv_learn(&way, 77, 31, 0, 0) && tk_conv_passed(&way, 71) && !tk_conv_passed(&way, 31));
     printf(bad ? "FAILED %d\n" : "talk rules ok\n", bad);
     return bad != 0;
 }

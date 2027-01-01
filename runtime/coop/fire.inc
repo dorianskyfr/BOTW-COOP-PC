@@ -57,6 +57,8 @@ struct Fire {
     bool checked;  // (Seamless, FIRESTATE)
     bool on, seen, blue;  // (blue: a blue flame, sent with it since protocol 112)
     uint64_t found_ns, injected_ns;
+    bool out_once;  // (Seamless: not burning any more at the last look)
+    uint8_t relit;
 };
 static struct Fire fires[FIRE_MAX];
 static int fire_n;
@@ -129,6 +131,13 @@ static void fire_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     }
 }
 #include "seamless_firestate.h"
+// (Seamless) A Hateno lantern that the save says is lit.
+static bool fire_lantern_lit(const char *name, uint32_t hash) {
+    char flag[80];
+    if (!hash || (name && !strstr(name, "AncientCandlePole"))) return false;
+    snprintf(flag, sizeof flag, "MainField_TwnObj_AncientCandlePoleRoofOff_A_01_%u", hash);
+    return gdt_get_bool(flag) == 1;
+}
 static FkList fk_list;
 static void fk_forget(void) { fk_list.n = 0; }  // (a save loaded with co-op off: another game)
 static bool fk_on(void) { static int on = -1; return sw_on_c(FIRESTATE, &on); }
@@ -239,7 +248,7 @@ static void fk_frame(uint32_t here, uint64_t now) {
         FkFire *k = f->found_ns ? fk_find(&fk_list, f->hash, here, now) : NULL;
         if (!k) continue;
         if (f->on == k->on) { k->at_ns = now; continue; }  // (still watched: a camp's pot lights itself 3 s after its load)
-        if (f->checked || now < f->found_ns + 1000000000ull) continue;  // (found_ns is later than `now` the first time)
+        if (f->checked || now < f->found_ns + (k->on && fire_lantern_lit(f->name, f->hash) ? 0 : 1000000000ull)) continue;  // (found_ns is later than `now` the first time)
         f->checked = true;
         if (now - f->found_ns > FIRE_SETTLE_NS) continue;  // (here for long: its own event puts it right)
         f->injected_ns = now;
@@ -285,7 +294,19 @@ static void fire_frame(Cpu *c) {
         uint64_t chm = fire_chem(c, f->actor);
         if (!chm) continue;
         bool cur = fire_burning(chm), blue = cur && fire_chem_blue(chm);
+        if (cur) f->out_once = false;
         if (cur == f->on && blue == f->blue) continue;
+        if (!cur && fk_on()) {  // (Seamless: seamless_firestate.h)
+            int what = fk_out(f->out_once, !ownstory_on() && fire_lantern_lit(f->name, f->hash), f->relit);
+            f->out_once = true;
+            if (what == FK_LOOK_AGAIN) continue;
+            if (what == FK_RELIGHT) {
+                f->relit++, f->on = f->blue = false, f->injected_ns = now;
+                LOG("[seamless] fire: lantern %u went out with its flag lit: lit again here, nobody is told\n", f->hash);
+                fire_want(f->hash, here, f->pos, true, true);
+                continue;
+            }
+        }
         f->on = cur, f->blue = blue;
         bool ours = now - f->injected_ns > FIRE_ECHO_NS && (now - f->found_ns > FIRE_SETTLE_NS ||
             (fk_on() && fk_ours_early(f->pos, (const float *)(uintptr_t)(player_info_ptr() + 0x88), now - f->found_ns)));  // (Seamless)
@@ -443,6 +464,7 @@ static void fire_ev(Cpu *c, const uint8_t *data, int len) {
     CoopFire e;
     memcpy(&e, data, sizeof e);
     if (!coop_fire_ok(&e)) { LOG("[coop] fire: bad event dropped\n"); return; }
+    if (!e.on && fk_on() && !ownstory_on() && fire_lantern_lit(NULL, e.hash)) return;  // (Seamless: a lit lantern stays lit)
     if (fk_on()) {  // (Seamless)
         uint64_t now = plat_now_ns();
         FkFire *k = fk_find(&fk_list, e.hash, e.area, now);
