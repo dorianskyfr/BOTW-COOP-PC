@@ -263,9 +263,32 @@ static int hs_pick_slot(uint64_t gsm, uint32_t id, const char **why) {
     return best;
 }
 
+// (Seamless, HOSTBACK) The host's first load after their game stopped: seamless_hostback.h. SAVAGEWIND_COOP_HOSTBACK=0: obeyed, as before.
+#include "seamless_hostback.h"
+static const char *sid_uid_of(int slot);  // (seamless_identity.inc)
+static HostBack hs_hb;
+static void hs_back_frame(uint64_t now) {
+    static uint64_t last_ns;
+    if (!local_in_world()) return;
+    CoopState rs;
+    double age = 99;
+    coop_net_view(0);
+    bool there = coop_net_get_remote(&rs, &age) && age < 2.0 && (rs.flags & COOP_FLAG_IN_WORLD);
+    coop_net_view(-1);
+    if (!there) return;
+    hb_together(&hs_hb, sid_uid_of(0), coop_net_player_session(0), now - last_ns > 5000000000ull, now);
+    last_ns = now;
+}
+static bool hs_only_back(uint32_t id) {
+    static int on = -1;
+    bool line = false;
+    for (int s = 0; id && s < HS_SLOTS; s++) line |= hs_slot_id(s) == id;
+    return sw_on_c(HOSTBACK, &on) && local_in_world() && hb_only_back(&hs_hb, sid_uid_of(0), coop_net_player_session(0), line);
+}
 static bool hostsave_prohib_ours(void) { return hsv.we_set && hostsave_guest(); }  // (Seamless: gate.inc)
 static void hs_guest_frame(Cpu *c, uint64_t gsm, uint64_t ksm, uint64_t now) {
     bool on = hostsave_guest();
+    hs_back_frame(now);
     // SaveProhibition: ours while the option is on (a load puts the save's value back: set again)
     if (on && !hsv.saving && !(hsv.req_kind && hsv.req_kind != COOP_HOSTSAVE_LOAD && hsv.req_step == 1) && local_in_world() &&
         !LD32(HS_SCENE_STATE) && now >= hsv.prohib_ns) {
@@ -310,6 +333,9 @@ static void hs_guest_frame(Cpu *c, uint64_t gsm, uint64_t ksm, uint64_t now) {
             if (busy[0]) {
                 static uint64_t said_ns;
                 if (now - said_ns > 5000000000ull) said_ns = now, LOG("[coop] hostsave: the host's %s waits: %s\n", hs_kind_name(hsv.req_kind), busy);
+            } else if (hsv.req_kind == COOP_HOSTSAVE_LOAD && hs_only_back(hsv.req_id)) {
+                LOG("[seamless] hostsave: the host's game had stopped and is back (id %u): we keep playing, nothing is loaded here\n", hsv.req_id);
+                hsv.req_kind = 0;
             } else if (hsv.req_kind == COOP_HOSTSAVE_LOAD) {
                 const char *why = "";
                 int slot = hs_pick_slot(gsm, hsv.req_id, &why);
@@ -578,6 +604,7 @@ static void hostsave_frame(Cpu *c) {
         sl_loaded(kslot); // Seamless LOOTSHARE
         uint32_t id = hs_slot_id(kslot);
         LOG("[coop] hostsave: this game loads slot %d (id %u)\n", kslot, id);
+        if (!host && !hostsave_guest() && !sr_death_load(revive.pending, revive.since_ns, revive.died_ns, now)) hb_forget(&hs_hb);  // (our own choice)
         if (kslot < 0 || kslot >= HS_SLOTS) LOG("[coop] hostsave: not a save slot: nothing sent\n");
         // (HSDEATH, GitHub #85) The Game Over reload after the host's own death is the host's alone, like a guest's
         // (otherwise every guest reloads whenever the host dies): the revive puts the host back next to the others. Only a load the host chose (pause menu Load) is sent.
