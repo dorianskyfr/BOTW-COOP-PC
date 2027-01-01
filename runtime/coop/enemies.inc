@@ -4195,6 +4195,10 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
                                  !stal_body_name(e->name) && !stal_head_name(e->name) &&
                                  e->base <= 1 && (int32_t)LD32(e->actor + ENEMY_LIFE) <= 1 && dg < 40.0f &&
                                  sw_on_c(DORMANTHAND, &dhand_c);
+            // (Seamless, GUARDWALK; the guest back after a cut) the same for a Guardian, seen walking from much farther: asleep in
+            // the host's game at 231 m, it walked in the guest's alone, and would have jumped there once the host's woke up.
+            if (!body && guardwalk_on() && gw_moves(e->name) && (int32_t)LD32(e->actor + ENEMY_LIFE) <= 1 && dg < GW_RADIUS)
+                dormant_guest = true;
             float margin = guardwalk_on() ? gw_margin(e->name, dg, dh, OWNER_MARGIN) : OWNER_MARGIN;
             bool to_guest = !e->guest_runs && dg + margin < dh &&
                             (body || chuchu_buried_guest || stal_buried_guest || dormant_guest ||
