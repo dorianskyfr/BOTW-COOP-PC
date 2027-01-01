@@ -336,8 +336,8 @@ static void tk_confirm_hook(Cpu *c) {
     bool take = tk_take;
     tk_take = false;
     value = tk_conv_value(&tkc, key);  // (the initiator too: somebody may have chosen for them)
-    bool passed = tkc.initiator != me && !tkc.over && !take && (tk_conv_passed(&tkc, key) || tk_part);
-    tk_part = false;
+    bool passed = tkc.initiator != me && !tkc.over && !take && tk_part && value < 0;
+    tk_part = false, tkc.parted |= passed;
     bool wait = tkc.initiator != me && value < 0 && !tkc.over && !take && !passed;
     if (wait) tk_wait_key = key, tk_wait_say = 0, tk_wait_win = w, tk_wait_btn = btn, tk_wait_since = plat_now_ns(), tk_wait_hold = 0;
     pthread_mutex_unlock(&tk_lock);
@@ -387,6 +387,8 @@ static void tk_conv_frame(Cpu *c, uint64_t now, bool event, uint32_t others) {
         LOG("[coop] talk: the shared conversation is over (%d answers)\n", tkc.asked);
         if (tkc.initiator == me) tk_send_conv(TK_OP_END, 0, 0, 0);
         if (tkc.seen && tkc.talk >= 0 && tkc.talk < TK_ROWS && tk_comes(tkc.talk)) tk.done[tkc.talk] = true;
+        uint32_t mark;  // (whom we met in it counts as lived with it)
+        if (tkc.seen && tkc.talk >= 0 && tkc.talk < TK_ROWS && tk.lived[tkc.talk]) tk_now(tkc.talk, &mark), tk.lived[tkc.talk] = mark;
         tkc.on = false, tk_wait_key = 0;
         return;
     }
@@ -395,8 +397,8 @@ static void tk_conv_frame(Cpu *c, uint64_t now, bool event, uint32_t others) {
     if (!silent || !(input_buttons_now() & TK_BTN_DOWN)) tk_wait_hold = 0;
     else if (!tk_wait_hold) tk_wait_hold = now;
     else if (now - tk_wait_hold >= TK_HOLD_NS) tk_take = true;
-    if (pg_apart(tkc.initiator) && now > tk_wait_since && now - tk_wait_since >= TK_APART_NS) tk_part = true;
-    if (tk_conv_value(&tkc, tk_wait_key) >= 0 || tkc.over || tk_take || tk_part || tk_conv_passed(&tkc, tk_wait_key)) {
+    if (now > tk_wait_since && tk_conv_part(&tkc, tk_wait_key, pg_apart(tkc.initiator), now - tk_wait_since)) tk_part = true;
+    if (tk_conv_value(&tkc, tk_wait_key) >= 0 || tkc.over || tk_take || tk_part) {
         // our player pressed A before the answer was known: their press counts now
         uint64_t w = tk_wait_win, b = tk_wait_btn;
         tk_wait_key = 0;

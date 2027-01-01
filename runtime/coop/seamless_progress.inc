@@ -170,7 +170,7 @@ static void sj_journal_open(void) {
     }
 }
 
-static int sj_held[1100], sj_held_n;  // (sj_seed_frame: lines written together at its end, in one go)
+static int sj_held[1600], sj_held_n;  // (sj_seed_frame: lines written together at its end, in one go)
 static bool sj_hold;
 static void sj_file_append(int k) {
     if (!sj_path[0] || k < 0 || k >= sj.n) return;
@@ -582,9 +582,9 @@ static bool seamless_live_hold(const EvWorld *w, int origin) {
     for (int i = 0; i < sj_pend_n; i++) behind |= sj_pend[i].live && sj_pend[i].origin == origin;
     if (!seamless_prog_on() || !seamless_story_flag(w->flag) || !sid_trusted(origin) || gdt_get_bool(w->flag) != 0 ||
         !(behind || local_paused() || save_forbidden_by_game() || !sj_restore_checked() ||
-          ((shrine || rise_flag(w->flag)) && event_running()) || onehit_waits(w->flag)))
+          ((shrine || rise_flag(w->flag) || meet_flag(w->flag)) && event_running()) || onehit_waits(w->flag)))
         // (right after a load our journal is not open yet, the step would not be in it. A shrine's flag during our own scene
-        // of it would take that scene's actor away)
+        // of it would take that scene's actor away. Whom they met, in the middle of our own talk with that person, would turn it into another one)
         return false;
     bool again;
     int k = sj_pend_add(SJ_KIND_FLAG, w->flag, origin, false, false, 0, &again);
@@ -769,7 +769,7 @@ static void sj_pictures_watch(void) {
     for (int k = 0; k < 4; k++) {
         char f[96];
         spb_flag(at, SPB_FLAG, f, sizeof f);
-        if (!seamless_picture_flag(f)) return;
+        if (!seamless_picture_flag(f)) { sj_pics_on = false; return; }
         if (!crc[at]) crc[at] = crc_of(f);
         if (gdt_get_bool_at(&idx[at], crc[at], f) == 1 && sj_find(&sj, f, sj_crc) < 0) {
             sj_hold = true;
@@ -1077,7 +1077,7 @@ static int sj_on_flag(const char *flag, void *ctx) {
     (void)ctx;
     // (own flags may be off here for good; a wall or a rock broken after that save is no other story; a tower, a shrine or a Korok seeded from our own save says nothing of whose
     // playthrough it is)
-    return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) || piece_flag(flag) || meet_flag(flag) || spb_find(flag) >= 0 ||
+    return seamless_flag_own(flag) || own_tower_flag(flag) || rise_flag(flag) || piece_flag(flag) || sm_meet(flag) || spb_find(flag) >= 0 ||
            pass_flag(flag, NULL, NULL) != PASS_NONE || sw_korok_flag(flag) ||
            sw_shrine_flag(flag, NULL) == SW_SHRINE_OPEN || sw_shrine_flag(flag, NULL) == SW_SHRINE_CLEAR ? -1 : gdt_get_bool(flag);
 }
@@ -1186,6 +1186,7 @@ static void sj_restore_frame(uint64_t now) {
         splay_select();
         memset(&sj, 0, sizeof sj);
         passages_forget();
+        sj_seed_forget();
         sj_catchup_restart();
         sj_hello_all();
         sj_seed_story();

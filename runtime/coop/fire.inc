@@ -210,7 +210,7 @@ static void fire_pending_frame(Cpu *c, uint32_t here, uint64_t now) {
         LOG("[coop] fire: %s %u: the other player's fire %s here%s\n", f->name, f->hash,
             fire_pend[k].want ? (fire_pend[k].blue ? "lit (blue)" : "lit") : "put out",
             ok ? "" : " (FAILED: no burnable chemical)");
-        if (!ok) fire_pend[k].until_ns = 0;
+        if (!ok && fire_pend[k].tries >= 4) fire_pend[k].until_ns = 0;  // (just made: not ready to burn yet)
     }
 }
 static void fire_held_dev_run(Cpu *c);
@@ -285,7 +285,13 @@ static void fire_frame(Cpu *c) {
     walk_actors(c, fire_name, fire_seen, NULL);
     for (int i = 0; i < fire_n; i++) {
         struct Fire *f = &fires[i];
-        if (!f->seen || !fire_alive(f)) { fires[i--] = fires[--fire_n]; continue; }
+        if (!f->seen || !fire_alive(f)) {
+            // (Seamless: a bundle's fire goes away as it goes out, and is never made anew: near us, that was the end of it)
+            if (f->out_once && !f->hash && f->found_ns && dist3(f->pos, (const float *)(uintptr_t)(player_info_ptr() + 0x88)) < 40.0f &&
+                now - f->injected_ns > FIRE_ECHO_NS) f->on = f->blue = false, fire_send(f, here);
+            fires[i--] = fires[--fire_n];
+            continue;
+        }
         if (!f->found_ns) {  // (a run-time fire lit here: fire_seen)
             f->found_ns = now;
             fire_send(f, here);

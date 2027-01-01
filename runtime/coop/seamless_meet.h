@@ -23,6 +23,8 @@ static const SmMeet sm_meets[] = {
     {"AncientLabo_AncientDoctor001_NoCheckIt", "CarryingBlueFireEXMini"},
     {"Artist_FirstFirstTalk", "NPC_artist_009"},
     {"Artist_FirstTalk", "NPC_artist_009"},
+    {"Artist_FirstFirstTalk", "FairyFountain"},
+    {"Artist_FirstTalk", "FairyFountain"},
     {"Fire_Relic_Ready_NPC006_First", "Fire_Relic"},
     {"Musician_Relief_First", "BalladOfHero"},
     {"Npc_Musician_First", "BalladOfHero"},

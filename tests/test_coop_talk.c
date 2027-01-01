@@ -156,7 +156,12 @@ int main(void) {
     OK(tk_conv_learn(&way, 77, 70, 0, 1) && !tk_conv_passed(&way, 70));  // (the answer to this very question)
     tk_conv_done(&way, 70);
     OK(!tk_conv_passed(&way, 70) && !tk_conv_passed(&way, 71));          // (nothing ahead of us: they think it over)
+    OK(!tk_conv_part(&way, 71, false, 60 * S) && !tk_conv_part(&way, 71, true, 7 * S) && tk_conv_part(&way, 71, true, 8 * S));
     OK(tk_conv_learn(&way, 77, 31, 0, 0) && tk_conv_passed(&way, 71) && !tk_conv_passed(&way, 31));
+    OK(!tk_conv_part(&way, 71, false, 7 * S) && tk_conv_part(&way, 71, false, 8 * S));
+    way.parted = true;
+    OK(!tk_conv_part(&way, 71, false, S) && tk_conv_part(&way, 71, false, 2 * S));
+    OK(tk_conv_value(&way, 31) == 0);  // (where the two ways meet again, theirs is still the answer)
     printf(bad ? "FAILED %d\n" : "talk rules ok\n", bad);
     return bad != 0;
 }

@@ -180,6 +180,7 @@ static inline bool tk_go(const TkSession *s, int from, const TkWire *w, int me) 
 #define TK_PICKS 64
 typedef struct TkPick { uint32_t key; uint8_t nth, value; } TkPick;
 typedef struct TkConv {
+    bool parted;              // a question was answered for our game alone: the initiator went another way
     bool on, over, seen;      // over: the initiator is done or gone, what is left is answered freely
     int initiator, talk;
     uint32_t id, drawn;
@@ -220,8 +221,11 @@ static inline bool tk_conv_passed(const TkConv *v, uint32_t key) {
         if (v->pick[i].nth >= tk_conv_nth(v, v->pick[i].key)) return true;
     return false;
 }
-// The same, known from the pages already (coop_pages.h): a little time in case the two ways meet again at this question.
-#define TK_APART_NS 15000000000ull
+// That, or the pages already told it (coop_pages.h): which of the two has the longer way is not known here, and the two may
+// meet again at this very question, so the answer is given some time to come. Once is enough: then only a moment.
+static inline bool tk_conv_part(const TkConv *v, uint32_t key, bool apart, uint64_t waited) {
+    return (apart || tk_conv_passed(v, key)) && waited >= (v->parted ? 2000000000ull : 8000000000ull);
+}
 // The initiator says nothing for a long time (away from the pad, or their scene is stuck): a player who already pressed A
 // may choose for everyone, by holding Down. Never by itself: nobody's answer is given in their name.
 #define TK_SILENT_NS 45000000000ull

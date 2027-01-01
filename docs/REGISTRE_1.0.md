@@ -39,6 +39,17 @@ Le détail de S3 est dans [son relevé](evidence/2027-01-01_session-rc4.4.md).
 | N6 | « Rejoindre » refusé 27 fois sur 35 | P2 | ouvert | 17 fois « occupé », 10 fois « l'ami n'est pas au sol » : le refus n'est pas assez clair pour le joueur | 3 |
 | N7 | Mort en boucle au même endroit | P1 | ouvert | 17 morts notées chez l'hôte entre 3:29 et 3:45 ; il revient à côté du Lynel et meurt aussitôt | 2 |
 
+## Partie du 1er janvier, 11 h 28 à 12 h 01 (S4), signalé par Dorian
+
+Journal de l'hôte seulement, rc.4.4 des deux côtés. Détail : [relevé](evidence/2027-01-01_session-s4.md).
+
+| N° | Problème | Priorité | État | Preuve et cause | Phase |
+|---|---|---|---|---|---|
+| B27 | Dialogue de Pru'ha bloqué | P0 | corrigé non prouvé | L'invité l'avait rencontrée seul, l'hôte non : deux branches de la même conversation, l'hôte attendait des réponses qui ne viendraient jamais. Cas reproduit (s317), puis conversation commune de bout en bout (s318). Manque : deux foyers | 2 |
+| B28 | Lanternes bleues d'Élimith pas synchronisées | P0 | corrigé non prouvé | Le jeu recrée les lanternes éteintes quand on marche ; pris pour une extinction et envoyé à l'ami, deux fois en S4. L'extinction elle-même n'a pas été reproduite, la recréation oui (s315, s316). Manque : deux foyers | 2 |
+| B29 | Encyclopédie non partagée | P1 | corrigé non prouvé | Rien ne la partageait. Fiches partagées, image officielle chez celui qui n'a pas pris la photo, vu à l'écran (s316). Manque : sauvegarde puis retour, deux foyers | 2 |
+| N8 | Scène du four d'Élimith jouée deux fois chez l'hôte | P2 | ouvert | S4, 783 s : `Demo363_0` rejouée pour l'ami, puis lancée par le jeu lui-même | 2 |
+
 ## Sessions rc.4.1 (S1 et S2)
 
 Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 » veut dire que la situation n'a pas été signalée, pas qu'elle est validée.

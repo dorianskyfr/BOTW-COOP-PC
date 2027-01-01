@@ -2,6 +2,15 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### Unreleased (protocol 252, unchanged)
+
+Tried with two games on one PC only. Record: `docs/evidence/2027-01-01_session-s4.md`.
+
+- Story conversations: having met someone counts for everyone (`MEETSHARE`), so a shared talk takes the same way in both games. Purah's
+  talk after the furnace no longer waits for answers that never come; if two games still differ, each goes on after a few seconds.
+- Hateno's blue lanterns: one the game makes anew is lit again and no longer put out in the partner's game.
+- Hyrule Compendium: an entry one player has is in everyone's, with the game's own picture (`PICSHARE`).
+
 ### 1.0.0-rc.4.4 (release candidate, pre-release, 2026-12-31; protocol 252, unchanged)
 
 Record: `docs/evidence/2026-12-31_rc4.4.md`. A full audit of the code: no new feature, fixes only.
