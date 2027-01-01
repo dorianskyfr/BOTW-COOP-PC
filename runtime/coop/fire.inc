@@ -36,6 +36,7 @@ static bool fire_on(void) {
     return on;
 }
 static bool fire_name(const char *n) {
+    if (th_name(n)) return thorns_on();  // (Seamless, THORNS)
     if (sw_is_torch(n) || !strncmp(n, "Dm_", 3) || !strncmp(n, "Weapon_", 7) || strstr(n, "Die") ||
         strstr(n, "AreaTag") || strstr(n, "_Far"))  // (PR #47: a far-LOD copy is never the real fire)
         return false;
@@ -59,6 +60,7 @@ struct Fire {
     uint64_t found_ns, injected_ns;
     bool out_once;  // (Seamless: not burning any more at the last look)
     uint8_t relit;
+    uint64_t mo, burn_ns, retry_ns;  // (THORNS: its map object, last seen on fire, next try to remove it)
     bool dark, red_once;  // (Seamless: a lantern, not blue and its flag out at the last look; burning but not blue yet)
 };
 static struct Fire fires[FIRE_MAX];
@@ -131,6 +133,7 @@ static void fire_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     f->dark = fk_on() && fire_lantern_flag(f->name, f->hash) == 0;
     if (f->dark) f->on = f->blue = false;  // (burning at first sight, its flag dark: just lit here, fire_frame tells it)
     f->found_ns = plat_now_ns();
+    if (th_name(name)) f->mo = LD64(a + ACTOR_MAPOBJ);
     // A run-time fire (no HashId) already burning when it appears is a bundle that was just lit here (it becomes
     // FireWoodFromBundle) - unless we lit it for the other player (an event near it is pending / just applied).
     if (f->on && !f->hash && strstr(name, "FromBundle") && plat_now_ns() - fire_area_since > 5000000000ull) {
@@ -144,9 +147,21 @@ static void fire_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     }
 }
 static FkList fk_list;
-static void fk_forget(void) { fk_list.n = 0; }  // (a save loaded with co-op off: another game)
+// (THORNS, seamless_thorns.h)
+static uint32_t korok_mo_hash(Cpu *c, uint64_t mo);
+static ThornSet thorns;
+static void thorns_forget(const char *why) {
+    if (thorns.n) LOG("[seamless] thorns: %d burnt away forgotten (%s)\n", thorns.n, why);
+    memset(&thorns, 0, sizeof thorns);
+}
+static bool thorn_send(const Thorn *t) {
+    CoopFire e = {.hash = t->hash, .area = t->area, .flags = COOP_FIRE_GONE};
+    memcpy(e.pos, t->pos, 12);
+    return coop_fire_ok(&e) && coop_net_send_event(COOP_EV_FIRE, &e, sizeof e);
+}
+static void fk_forget(void) { fk_list.n = 0, thorns_forget("another game"); }  // (a save loaded with co-op off: another game)
 static void fire_send(struct Fire *f, uint32_t area) {
-    if (fk_on()) fk_note(&fk_list, f->hash, area, f->pos, f->on, f->blue, plat_now_ns()), f->checked = true;  // (Seamless)
+    if (fk_on() && !th_name(f->name)) fk_note(&fk_list, f->hash, area, f->pos, f->on, f->blue, plat_now_ns()), f->checked = true;  // (Seamless)
     CoopFire e;
     memset(&e, 0, sizeof e);
     e.hash = f->hash, e.area = area, e.on = f->on;
@@ -271,6 +286,37 @@ static void fk_frame(uint32_t here, uint64_t now) {
     }
     if (send_i >= fk_list.n) send_i = -1;
 }
+// One of our brambles at each look. false: it is gone from the list.
+static bool thorn_look(Cpu *c, struct Fire *f, uint32_t here, uint64_t now) {
+    if (!f->seen || !fire_alive(f)) {
+        bool dead = in_guest(f->mo) && korok_mo_hash(c, f->mo) == f->hash && (LD32(f->mo) & 0x100000u);
+        float m = dist3(f->pos, (const float *)(uintptr_t)(player_info_ptr() + 0x88));
+        bool burnt = !reload_guard() && th_burnt(dead, f->burn_ns && now - f->burn_ns < 3000000000ull, m);
+        if (burnt && th_add(&thorns, f->hash, here, f->pos))
+            LOG("[seamless] thorns: %s %u burnt away here (%.0f m from us%s): %s\n", f->name, f->hash, m, dead ? "" : ", was on fire",
+                thorn_send(&thorns.t[thorns.n - 1]) ? "sent" : "nobody to tell now");
+        return false;
+    }
+    bool fire = fire_burning(fire_chem(c, f->actor));
+    if (fire) { f->burn_ns = now; return true; }
+    if (now < f->retry_ns || !th_has(&thorns, f->hash, here)) return true;
+    bool later = false;
+    if (brk_despawn(c, f->actor, true, &later)) {
+        LOG("[seamless] thorns: %s %u was burnt away: removed here\n", f->name, f->hash);
+        return false;
+    }
+    f->retry_ns = now + 1000000000ull;
+    return true;
+}
+static void thorns_join(void) {  // (told to whoever comes, as fk_frame does)
+    static uint32_t was;
+    static int at = -1;
+    uint32_t players = coop_net_players(10.0);
+    if (players & ~was && thorns.n) at = 0, LOG("[seamless] thorns: %d burnt away told to who came\n", thorns.n);
+    was = players;
+    for (int k = 0; k < 8 && at >= 0 && at < thorns.n; k++, at++) if (!thorn_send(&thorns.t[at])) break;
+    if (at >= thorns.n) at = -1;
+}
 static void fire_frame(Cpu *c) {
     static uint64_t next_ns;
     static uint32_t last_area;
@@ -289,6 +335,7 @@ static void fire_frame(Cpu *c) {
     walk_actors(c, fire_name, fire_seen, NULL);
     for (int i = 0; i < fire_n; i++) {
         struct Fire *f = &fires[i];
+        if (th_name(f->name) && !thorn_look(c, f, here, now)) { fires[i--] = fires[--fire_n]; continue; }
         if (!f->seen || !fire_alive(f)) {
             // (Seamless: a bundle's fire goes away as it goes out, and is never made anew: near us, that was the end of it)
             if (f->out_once && !f->hash && f->found_ns && dist3(f->pos, (const float *)(uintptr_t)(player_info_ptr() + 0x88)) < 40.0f &&
@@ -330,6 +377,7 @@ static void fire_frame(Cpu *c) {
         if (ours) fire_send(f, here);
     }
     fk_frame(here, now);  // (Seamless)
+    if (thorns_on()) thorns_join();
     fire_pending_frame(c, here, now);
     fire_dev_run(c);
 }
@@ -479,8 +527,17 @@ static void fire_ev(Cpu *c, const uint8_t *data, int len) {
     CoopFire e;
     memcpy(&e, data, sizeof e);
     if (!coop_fire_ok(&e)) { LOG("[coop] fire: bad event dropped\n"); return; }
+    if (e.flags & COOP_FIRE_GONE) {  // (THORNS)
+        if (!thorns_on()) return;
+        for (int i = 0; i < FIRE_PEND; i++) if (fire_pend[i].until_ns && fire_pend[i].hash == e.hash) fire_pend[i].until_ns = 0;
+        for (int i = 0; i < fk_list.n; i++) if (fk_list.f[i].hash == e.hash) fk_list.f[i--] = fk_list.f[--fk_list.n];
+        if (th_add(&thorns, e.hash, e.area, e.pos)) LOG("[seamless] thorns: %u burnt away in the other game (%d known)\n", e.hash, thorns.n);
+        return;
+    }
     if (!e.on && fk_on() && !ownstory_on() && fire_lantern_lit(NULL, e.hash)) return;  // (Seamless: a lit lantern stays lit)
-    if (fk_on()) {  // (Seamless)
+    bool thorn = false;
+    for (int i = 0; i < fire_n; i++) thorn |= fires[i].hash == e.hash && th_name(fires[i].name);
+    if (fk_on() && !thorn) {  // (Seamless)
         uint64_t now = plat_now_ns();
         FkFire *k = fk_find(&fk_list, e.hash, e.area, now);
         if (k && !fk_newer(k->changed_ns, e.age_s, now)) return;  // (told again, and older than what we know)

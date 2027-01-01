@@ -2096,7 +2096,8 @@ bool coop_fauna_gone_ok(const CoopFaunaGone *e) {
     return true;
 }
 bool coop_fire_ok(const CoopFire *e) {
-    if (!e->area || e->on > 1 || (e->flags & ~COOP_FIRE_BLUE)) return false;
+    if (!e->area || e->on > 1 || (e->flags & ~(COOP_FIRE_BLUE | COOP_FIRE_GONE))) return false;
+    if ((e->flags & COOP_FIRE_GONE) && (e->on || !e->hash || e->flags != COOP_FIRE_GONE)) return false;
     for (int k = 0; k < 3; k++)
         if (!isfinite(e->pos[k]) || fabsf(e->pos[k]) > 100000.0f) return false;
     return true;
@@ -2252,7 +2253,7 @@ bool coop_rest_ok(const CoopRest *e) {
 }
 _Static_assert(sizeof(CoopKorok) == 24 && sizeof(CoopKorok) <= COOP_EVENT_DATA, "co-op korok layout (110)");
 bool coop_korok_ok(const CoopKorok *e) {
-    if (!e->hashid || !e->area || e->kind != COOP_KOROK_APPEAR || e->pad[0] || e->pad[1] || e->pad[2]) return false;
+    if (!e->hashid || !e->area || e->kind < COOP_KOROK_APPEAR || e->kind > COOP_KOROK_POP || e->pad[0] || e->pad[1] || e->pad[2]) return false;
     for (int k = 0; k < 3; k++)
         if (!isfinite(e->pos[k]) || fabsf(e->pos[k]) > 10000.0f) return false;
     return true;

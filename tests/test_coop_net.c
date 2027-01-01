@@ -608,7 +608,7 @@ static int events_main(void) {
       b=f; b.area=0; assert(!coop_fire_ok(&b));
       b=f; b.on=2; assert(!coop_fire_ok(&b));
       b=f; b.flags=COOP_FIRE_BLUE; assert(coop_fire_ok(&b));  // (protocol 112: blue flame)
-      b=f; b.flags=2; assert(!coop_fire_ok(&b));
+      b=f; b.flags=COOP_FIRE_GONE; assert(!coop_fire_ok(&b)); b.on=0; assert(coop_fire_ok(&b)); b.hash=0; assert(!coop_fire_ok(&b));  // (burnt thorns)
       b=f; b.age_s=300; assert(coop_fire_ok(&b));
       b=f; b.pos[2]=NAN; assert(!coop_fire_ok(&b));
       b=f; b.pos[0]=-200000; assert(!coop_fire_ok(&b)); }
@@ -1194,7 +1194,8 @@ static int events_main(void) {
       kk.kind=COOP_KOROK_APPEAR; assert(sizeof kk==24 && COOP_EV_KOROK==43 && coop_korok_ok(&kk));
       CoopKorok kb=kk; kb.hashid=0; assert(!coop_korok_ok(&kb));
       kb=kk; kb.area=0; assert(!coop_korok_ok(&kb));
-      kb=kk; kb.kind=2; assert(!coop_korok_ok(&kb));
+      kb=kk; kb.kind=COOP_KOROK_SHOW; assert(coop_korok_ok(&kb)); kb.kind=COOP_KOROK_POP; assert(coop_korok_ok(&kb));
+      kb.kind=4; assert(!coop_korok_ok(&kb));
       kb=kk; kb.pad[1]=1; assert(!coop_korok_ok(&kb));
       kb=kk; kb.pos[1]=NAN; assert(!coop_korok_ok(&kb));
       kb=kk; kb.pos[2]=20000; assert(!coop_korok_ok(&kb));

@@ -564,8 +564,10 @@ static uint64_t bloodmoon_time_mgr(void) {
     return in_guest(tm + MOON_DAY_CACHED) ? tm : 0;
 }
 
+static void thorns_forget(const char *why);  // (Seamless, THORNS: fire.inc)
 static void bloodmoon_enemy_generation(uint16_t serial) {
     if (!coop_net_set_enemy_generation(serial)) return;
+    thorns_forget("blood moon");
     edeath_now++;
     // Placed enemies may return with the same HashId. Carrying the old damage total into that actor kills it again.
     for (int i = 0; i < enemy_count; i++) {

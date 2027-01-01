@@ -845,6 +845,7 @@ typedef struct {
     uint8_t flags;   // COOP_FIRE_BLUE or 0 (protocol 112; was reserved 0)
     uint16_t age_s;  // (Seamless; was 0) 0: just now; else told again to one who came, it changed that many seconds ago
 } CoopFire;
+#define COOP_FIRE_GONE 0x02  // (Seamless, THORNS) a bramble burnt away (on = 0)
 #define COOP_FIRE_BLUE 0x01  // (protocol 112, #37) lit with a blue flame (the Hateno lanterns)
 bool coop_fire_ok(const CoopFire *e);  // (the receiver's validation; tests)
 // (protocol 83, coop-grassfire) Grass caught fire in the sender's game away from any fire it already had (a new fire,
@@ -1266,7 +1267,7 @@ bool coop_shared_dish_ok(const CoopSharedDish *e);  // (the receiver's validatio
 // (110, KOROKAPPEAR) A hidden Korok appeared for this player (its puzzle solved here): a partner close by makes it
 // appear too (runtime/coop/korok.inc).
 #define COOP_EV_KOROK 43
-enum { COOP_KOROK_APPEAR = 1 };
+enum { COOP_KOROK_APPEAR = 1, COOP_KOROK_SHOW = 2, COOP_KOROK_POP = 3 };  // (2, 3: Seamless, KOROKTARGET: a balloon target out / popped)
 typedef struct {
     uint32_t hashid;  // the Korok's map HashId (non-zero)
     uint32_t area;    // the sender's area (non-zero)

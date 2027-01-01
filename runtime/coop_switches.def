@@ -1096,3 +1096,7 @@ SW_VAL(WEATHERNEAR_M)
 // coop/objects.inc (#197)
 SW_ON(RAFTSAIL)
 SW_ON(RAFTDRIVE)
+// coop/seamless_thorns.h
+SW_ON(THORNS)
+// coop/seamless_koroktarget.inc
+SW_ON(KOROKTARGET)

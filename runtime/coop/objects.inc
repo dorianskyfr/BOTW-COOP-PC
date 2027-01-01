@@ -789,10 +789,9 @@ static bool stasisfoe_on(void) {
     static int on = -1;
     return sw_on_c(STASISFOE, &on);
 }
-static bool brk_is_burn_cover(const char *n) {
-    return !strncmp(n, "DgnObj_IvyBurn", 14) || !strncmp(n, "Obj_Plant_IvyBurn", 17) ||
-           !strncmp(n, "Obj_IcicleMountainThorn", 23);
-}
+#include "seamless_thorns.h"
+static bool thorns_on(void) { static int on = -1; return sw_on_c(THORNS, &on) && sw_on(FIRE); }
+static bool brk_is_burn_cover(const char *n) { return th_name(n); }
 // (wooden boards burn away with full life too, but they also move: they stay shared physics objects)
 static bool brk_is_wood_board(const char *n) {
     return !strncmp(n, "DgnObj_BoardWood", 16) || !strncmp(n, "DgnObj_DLC_BoardWood", 20);
@@ -808,7 +807,7 @@ static bool brk_delete_only(const char *n) {
 static bool brk_only_name(const char *n) {
     if (breakmore_on() && breakmore_name(n)) return true;
     if ((!strcmp(n, "IceBlock") || !strcmp(n, "IceWall")) && stasisfoe_on()) return true;
-    if (brk_is_burn_cover(n)) return true;
+    if (brk_is_burn_cover(n)) return !thorns_on();  // (Seamless, THORNS: fire.inc's)
     if (!strncmp(n, "Obj_Mineral", 11) || !strncmp(n, "BreakableRock", 13) || !strncmp(n, "FldObj_BreakableRock", 20) ||
         !strncmp(n, "Obj_RockCover", 13) || !strncmp(n, "FldObj_ScaffoldWoodBreak", 24) ||
         !strncmp(n, "BlockCrack", 10) ||  // (2026-11-15 play, bomb shrine Dungeon041: cracked walls not shared)

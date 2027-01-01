@@ -497,12 +497,14 @@ static int korok_direct(Cpu *c, uint32_t hash) {
     ST32(t, (LD8(t + 6) & 4) ? v & ~0x100u : v | 0x100u);
     return 1;
 }
+#include "seamless_koroktarget.inc"
 static struct { CoopKorok k; uint64_t first_ns, next_ns; int tries; bool used, made; } kor_in[8];
 static void korok_ev(const uint8_t *data, int len, int origin) {
     if (!korok_appear_on() || len != (int)sizeof(CoopKorok)) return;
     CoopKorok k;
     memcpy(&k, data, sizeof k);
     if (!coop_korok_ok(&k)) { LOG("[coop] korok: bad event dropped\n"); return; }
+    if (kt_ev(&k)) return;  // (Seamless, KOROKTARGET)
     korok_mark_sent(k.hashid);  // (ours appearing from it is no news for them)
     if (korok_owned_before(k.hashid)) {
         LOG("[coop] korok: Korok %u already collected before this session: skipped (no duplicate seed)\n", k.hashid);
@@ -643,6 +645,7 @@ static void korok_frame(Cpu *c) {
     korok_hold_frame(c, plat_now_ns());
     if (!korok_appear_on() || !local_in_world() || framepace_in_event()) return;
     uint64_t now = plat_now_ns();
+    kt_frame(c);  // (Seamless, KOROKTARGET)
     korok_later_frame(now);
     for (int i = 0; i < 8; i++) {
         if (!kor_in[i].used || now < kor_in[i].next_ns) continue;
