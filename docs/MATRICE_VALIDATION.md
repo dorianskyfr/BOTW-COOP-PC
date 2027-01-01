@@ -28,6 +28,19 @@ L'état de chaque problème est dans le [registre](REGISTRE_1.0.md). Cette matri
 
 Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'aucun essai ne l'a montrée. Les essais L, V et multi-PC sont réservés à Dorian.
 
+## Candidate rc.4.5 (1er janvier 2027)
+
+Deux jeux sur un PC, mode Normal. Détail : [relevé](evidence/2027-01-01_rc4.5.md).
+
+| Fonction | Niveau | Ce qui manque |
+|---|---|---|
+| Lanternes d'Élimith, rencontres, encyclopédie | A, E | Torche à la main, deux foyers |
+| Korogus et sanctuaires d'avant le journal | A, E | Deux foyers |
+| Labyrinthe à bille, ami qui arrive | E | Deux foyers |
+| Seconde mort, non transmise | A, E | Deux foyers, Expert |
+| Retour de l'hôte après un plantage | A, E | Deux foyers |
+| Sauvegarde sur un disque lent, arrêt forcé | E | Vrai disque lent |
+
 ## Base Savage Wind Co-op 0.6.9.5 (sans modification)
 | Fonction | Niveau | Preuve | Remarques |
 |---|---|---|---|

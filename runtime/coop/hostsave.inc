@@ -265,25 +265,26 @@ static int hs_pick_slot(uint64_t gsm, uint32_t id, const char **why) {
 
 // (Seamless, HOSTBACK) The host's first load after their game stopped: seamless_hostback.h. SAVAGEWIND_COOP_HOSTBACK=0: obeyed, as before.
 #include "seamless_hostback.h"
-static const char *sid_uid_of(int slot);  // (seamless_identity.inc)
+static const char *sid_uid_of(int slot), *sid_play_of(int slot);  // (seamless_identity.inc)
 static HostBack hs_hb;
+static void hs_back_forget(void) { hb_forget(&hs_hb); }  // (a save loaded with co-op off: seamless_deathbag.inc)
 static void hs_back_frame(uint64_t now) {
     static uint64_t last_ns;
-    if (!local_in_world()) return;
+    if (!local_in_world() || hsv.req_kind == COOP_HOSTSAVE_LOAD) return;  // (their load still waits here: not judged yet)
     CoopState rs;
     double age = 99;
     coop_net_view(0);
     bool there = coop_net_get_remote(&rs, &age) && age < 2.0 && (rs.flags & COOP_FLAG_IN_WORLD);
     coop_net_view(-1);
     if (!there) return;
-    hb_together(&hs_hb, sid_uid_of(0), coop_net_player_session(0), now - last_ns > 5000000000ull, now);
+    hb_together(&hs_hb, sid_uid_of(0), sid_play_of(0), coop_net_player_session(0), now - last_ns > 5000000000ull, now);
     last_ns = now;
 }
 static bool hs_only_back(uint32_t id) {
     static int on = -1;
-    bool line = false;
-    for (int s = 0; id && s < HS_SLOTS; s++) line |= hs_slot_id(s) == id;
-    return sw_on_c(HOSTBACK, &on) && local_in_world() && hb_only_back(&hs_hb, sid_uid_of(0), coop_net_player_session(0), line);
+    bool newest = id != 0;  // (ids are times: one not known here is a save we missed)
+    for (int s = 0; s < HS_SLOTS; s++) newest &= hs_slot_id(s) <= id;
+    return sw_on_c(HOSTBACK, &on) && local_in_world() && hb_only_back(&hs_hb, sid_uid_of(0), sid_play_of(0), coop_net_player_session(0), newest);
 }
 static bool hostsave_prohib_ours(void) { return hsv.we_set && hostsave_guest(); }  // (Seamless: gate.inc)
 static void hs_guest_frame(Cpu *c, uint64_t gsm, uint64_t ksm, uint64_t now) {

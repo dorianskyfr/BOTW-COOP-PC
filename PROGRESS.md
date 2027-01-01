@@ -4,17 +4,12 @@ Journal des étapes, de la plus récente à la plus ancienne. Le détail des niv
 
 ## 2027-01-01 — préparation de la 1.0 : phase 0 finie, phases 1 et 2 commencées
 
-[Registre unique](docs/REGISTRE_1.0.md) et [analyse de la partie du 31 décembre](docs/evidence/2027-01-01_session-rc4.4.md). Rien n'est publié ; protocole 252. Suite du mod : 95 réussis, 0 échec (suite du lanceur non relancée). Aucun de ces points n'est déclaré corrigé : il manque au moins un essai réel.
+[Registre unique](docs/REGISTRE_1.0.md) et [analyse de la partie du 31 décembre](docs/evidence/2027-01-01_session-rc4.4.md). Protocole 252. Suite du mod : 96 réussis, 0 échec. Aucun de ces points n'est déclaré corrigé : il manque au moins un essai réel.
 
-- B4, B6, B9 : Koroks et sanctuaires d'avant le journal rattrapés, récompense une seule fois. Essais assistés à deux jeux sur un PC, dans les deux sens (s312, s313, s314). Cause trouvée en plus : des Koroks reçus ensemble n'en comptaient qu'un ou deux ; compteur remis d'accord avec ses drapeaux, 2 → 4 constaté (s313 sans la correction effective, s314 avec).
-- N1 : reçus d'autosauvegarde écrits hors du fil du jeu. Compilé, revue indépendante faite, ses remarques appliquées (sauf : deux sauvegardes très proches sur un disque lent attendent encore ; les cadeaux écrivent encore sur le fil du jeu). À essayer avec un disque ralenti et des arrêts forcés.
-- B11, N7 : seconde mort pendant l'arrivée gardée, Link protégé derrière l'écran noir. Règle testée à part, jamais essayée en jeu.
-- B10 : partenaire créé pendant le labyrinthe à bille. Compilé, jamais essayé en jeu.
-- B27, B28, B29 (signalés le 1er janvier) : dialogue de Pru'ha, lanternes bleues, encyclopédie. [Relevé](docs/evidence/2027-01-01_session-s4.md). Essais assistés s315 à s321, revue indépendante appliquée (pas encore sur la seconde cause des lanternes, trouvée après). Manque : deux foyers.
-- En pause le 1er janvier. Reprise : essai en jeu de B11 (seconde mort juste après le retour), **pas encore obtenu**. s322 et s323 n'ont tué personne (`life 0` refusé, `goto` repose Link au sol), s324 n'a pas démarré. Méthode prête, non vérifiée : `life 1`, `fly on`, monter, `fly off`. Puis N1, B10, et une revue de la seconde correction des lanternes.
+- **rc.4.5 « données et sanctuaires »** : B4, B6, B9, B10, B11, B27, B28, B29, N1 et le retour de l'hôte après un plantage. [Relevé](docs/evidence/2027-01-01_rc4.5.md). Deux jeux sur un PC, mode Normal.
 - Mesure : une ligne `[coop] slow:` nomme la partie du mod qui dépasse 40 ms. Reste 54 ms une fois, juste après un chargement (75 à 84 avant l'index des drapeaux).
 
-Reprise : essais en jeu de N1, B11, B10 ; puis reste de la phase 1 (audit des transactions, arrêts forcés, B2, compatibilité des sauvegardes) et de la phase 2 (B1, B3, B5, B7, B8).
+Reprise : rc.4.6 « ennemis et réseau » (B3, B8, N2, N3, N4, endurance de 3 h), puis B1, B2, B5, B7, N8, L1, L3, L4, L9.
 
 ## 2026-12-31 — candidate 1.0.0-rc.4.4 (préversion)
 

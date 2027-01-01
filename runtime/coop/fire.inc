@@ -59,7 +59,7 @@ struct Fire {
     uint64_t found_ns, injected_ns;
     bool out_once;  // (Seamless: not burning any more at the last look)
     uint8_t relit;
-    bool dark;  // (Seamless: a lantern, out and its flag out too at the last look)
+    bool dark, red_once;  // (Seamless: a lantern, not blue and its flag out at the last look; burning but not blue yet)
 };
 static struct Fire fires[FIRE_MAX];
 static int fire_n;
@@ -306,8 +306,11 @@ static void fire_frame(Cpu *c) {
         bool cur = fire_burning(chm), blue = cur && fire_chem_blue(chm);
         if (cur) f->out_once = false;
         bool dark = f->dark;
-        f->dark = !cur && fk_on() && fire_lantern_flag(f->name, f->hash) == 0;
+        f->dark = !blue && fk_on() && (cur ? dark : fire_lantern_flag(f->name, f->hash) == 0);
         if (cur == f->on && blue == f->blue) continue;
+        bool catching = dark && cur && !blue && !f->red_once;  // (asked to burn, the blue comes a moment later)
+        f->red_once = cur && !blue;
+        if (catching) continue;
         if (!cur && fk_on()) {  // (Seamless: seamless_firestate.h)
             int what = fk_out(f->out_once, !ownstory_on() && fire_lantern_lit(f->name, f->hash), f->relit);
             f->out_once = true;

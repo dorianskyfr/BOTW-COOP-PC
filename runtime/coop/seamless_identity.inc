@@ -258,6 +258,7 @@ static const char *sid_uid_of(int slot) {
         return "";
     return sid_peer[slot].uid;
 }
+static const char *sid_play_of(int slot) { return sid_uid_of(slot)[0] && slot != coop_net_my_id() ? sid_peer[slot].play : ""; }  // ("": not known)
 static bool sid_known(int slot) {  // its hello came in this very session
     return slot >= 0 && slot < COOP_MAX_PLAYERS && sid_peer[slot].uid[0] && sid_peer[slot].session &&
            sid_peer[slot].session == coop_net_player_session(slot);

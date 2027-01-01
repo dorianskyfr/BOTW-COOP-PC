@@ -18,20 +18,20 @@ Le détail de S3 est dans [son relevé](evidence/2027-01-01_session-rc4.4.md).
 | B1 | Épines brûlées | P1 | ouvert | Rien : le mod ne note pas les épines brûlées. Le journal ne confirme ni n'infirme. À reproduire | 2 |
 | B2 | Icône de sauvegarde permanente | P0 | ouvert | **Non confirmé chez l'hôte** : 127 apparitions, 127 disparitions, 16 s au plus. L'emblème du mode Expert, permanent et voulu par le jeu, avait été reconnu comme « la Triforce » en S1. À départager par une image de l'écran | 1 |
 | B3 | Gardiens mobiles | P0 | ouvert | Deux Gardiens changent de jeu 21 fois entre 0:33:03 et 0:37:16, selon le joueur le plus proche ou un menu ouvert | 2 |
-| B4 | Korogus différents | P0 | ouvert, cause trouvée | Les 6 Korogus trouvés par l'ami pendant S3 ont tous été crédités, jusqu'à 611 m. L'écart vient d'avant : le journal commun de l'hôte contient 13 Korogus, son compteur en affiche 17. Ceux d'avant le journal ne sont jamais envoyés | 2 |
+| B4 | Korogus différents | P0 | corrigé non prouvé (assisté s312 à s314) | Les 6 Korogus trouvés par l'ami pendant S3 ont tous été crédités, jusqu'à 611 m. L'écart vient d'avant : le journal commun de l'hôte contient 13 Korogus, son compteur en affiche 17. Ceux d'avant le journal ne sont jamais envoyés | 2 |
 | B5 | Ballon de Korogu invisible | P1 | ouvert | La réussite passe (3 cibles à 1:08:02), pas l'apparition des cibles | 2 |
-| B6 | Sanctuaire de l'ami non compté | P0 | ouvert, cause trouvée | Les sanctuaires finis par l'ami pendant S3 (023, 039, 044) ont été comptés. L'entraînement de Cocorico (099) est refusé exprès, car personnel. Ceux d'avant le journal commun ne partent jamais, comme B4 | 2 |
+| B6 | Sanctuaire de l'ami non compté | P0 | corrigé non prouvé (assisté s312 à s314) | Les sanctuaires finis par l'ami pendant S3 (023, 039, 044) ont été comptés. L'entraînement de Cocorico (099) est refusé exprès, car personnel. Ceux d'avant le journal commun ne partent jamais, comme B4 | 2 |
 | B7 | Rappel des armes en attente trop petit | P2 | ouvert | 179 « pas de place » dans le journal | 2 |
 | B8 | Ennemis vus d'un seul côté | P0 | ouvert, piste forte | Colisée, 3:28 à 3:45 : 36 ennemis argentés créés et supprimés sans arrêt, 6 840 fois. Ce sont les `Enemy_*_Dark` déjà vus en S1, alors inexpliqués | 2 |
-| B9 | Téléportation de sanctuaire différente | P0 | ouvert, cause trouvée | Même cause que B6 | 2 |
-| B10 | Ami invisible dans le labyrinthe | P0 | ouvert, cause trouvée | Sanctuaire 039. L'hôte tient le mécanisme de 2:23:31 à 2:26:31. L'ami arrive pendant ce temps. Son personnage n'est créé qu'à 2:26:31, quand l'hôte lâche : le mod ne crée rien tant que Link est « pris par un événement » | 2 |
-| B11 | Ennemis différents après une mort | P0 | ouvert, **hypothèse confirmée** | 23 rechargements de l'hôte après une mort sont restés chez lui. Deux autres (3:41:10 et 3:41:42) ont été pris pour un rechargement volontaire et **envoyés à tout le groupe** : morts de 25 ennemis et 28 étapes de la partie oubliées. Cela arrive quand on meurt de nouveau juste après être revenu | 2 |
+| B9 | Téléportation de sanctuaire différente | P0 | corrigé non prouvé (avec B6) | Même cause que B6 | 2 |
+| B10 | Ami invisible dans le labyrinthe | P0 | corrigé non prouvé (assisté s331) | Sanctuaire 039. L'hôte tient le mécanisme de 2:23:31 à 2:26:31. L'ami arrive pendant ce temps. Son personnage n'est créé qu'à 2:26:31, quand l'hôte lâche : le mod ne crée rien tant que Link est « pris par un événement » | 2 |
+| B11 | Ennemis différents après une mort | P0 | corrigé non prouvé (assisté s328 : bug reproduit ; s329 : 4 morts, 0 envoi) | 23 rechargements de l'hôte après une mort sont restés chez lui. Deux autres (3:41:10 et 3:41:42) ont été pris pour un rechargement volontaire et **envoyés à tout le groupe** : morts de 25 ennemis et 28 étapes de la partie oubliées. Cela arrive quand on meurt de nouveau juste après être revenu | 2 |
 
 ## Trouvé dans S3, non signalé
 
 | N° | Sujet | Gravité | État | Preuve | Phase |
 |---|---|---|---|---|---|
-| N1 | Jeu figé pendant une sauvegarde automatique | P0 | ouvert | 759 ms à 0:35:21 et 283 ms à 2:57:34, dans le code du mod, juste après une sauvegarde | 1 |
+| N1 | Jeu figé pendant une sauvegarde automatique | P0 | corrigé non prouvé (assisté s330 : disque ralenti à 1,5 s, arrêt forcé) | 759 ms à 0:35:21 et 283 ms à 2:57:34, dans le code du mod, juste après une sauvegarde | 1 |
 | N2 | Jeu figé 1,5 s avant une scène commune | P1 | ouvert | 1 501 ms à 2:27:03, en attendant l'ami avant `Demo033_0` | 2 |
 | N3 | Ami disparu en entrant dans une autre zone | P0 | ouvert | 4:02:28, puis plus rien. Plantage, fermeture ou coupure : **impossible à savoir sans son journal** | 3 |
 | N4 | Messages encore préparés pour un joueur parti | P1 | ouvert | 20 481 messages jetés en 90 s, compteur du relais de 1 282 à 16 628 | 3 |
@@ -77,7 +77,7 @@ Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 »
 | N° | Sujet | Gravité | État | Phase |
 |---|---|---|---|---|
 | L1 | Récompense de quête comptée deux fois dans le sac commun | P0 | ouvert | 1 |
-| L2 | Plantage dans la minute après un achat ou une récompense | P0 | ouvert | 1 |
+| L2 | Plantage juste après une récompense | P0 | en partie : récompenses rendues une fois, retour de l'hôte sans perte pour l'invité (assisté s335). Achat non essayé ; le ramassage au sol non sauvegardé du joueur qui plante reste perdu | 1 |
 | L3 | Coop coupée, plantage pendant une sauvegarde : butin dû perdu | P1 | ouvert | 1 |
 | L4 | Registre d'avance laissé par un arrêt brutal, utilisé par une autre sauvegarde | P1 | ouvert, rare | 1 |
 | L5 | Sauvegarde automatique bloquée 25 s, vue une fois | P1 | ouvert | 1 |

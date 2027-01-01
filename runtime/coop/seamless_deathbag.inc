@@ -8,6 +8,7 @@
 #include "../coop_deathbag.h"
 #include "../coop_eatback.h"
 
+static void hs_back_forget(void);  // (hostsave.inc)
 static struct {
     BagItem item[BAG_MAX];
     CoopDish dish[COOP_DISH_MAX];
@@ -365,7 +366,7 @@ static void shares_idle(Cpu *c) {
     else if (!seen && LD32(gsm + HS_GSM_STATE) == 5) {
         seen = true;
         shares_forget();
-        sl_loaded((int)LD32(gsm + HS_GSM_SLOT)), sm_forget(), fk_forget();
+        sl_loaded((int)LD32(gsm + HS_GSM_SLOT)), sm_forget(), fk_forget(), hs_back_forget();
     }
     if (dbag.state != 2 || scene || !local_in_world() || local_paused() || event_running() || spawn_hold()) { calm_ns = 0; return; }
     if (!calm_ns) calm_ns = now;
