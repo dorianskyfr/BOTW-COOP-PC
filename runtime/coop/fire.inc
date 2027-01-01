@@ -59,6 +59,7 @@ struct Fire {
     uint64_t found_ns, injected_ns;
     bool out_once;  // (Seamless: not burning any more at the last look)
     uint8_t relit;
+    bool dark;  // (Seamless: a lantern, out and its flag out too at the last look)
 };
 static struct Fire fires[FIRE_MAX];
 static int fire_n;
@@ -102,6 +103,16 @@ static bool fire_set_chem(Cpu *c, uint64_t chm, bool on, bool blue) {
 // The native chemical effects selector (0x70011827ac) uses bit 20 of the state word for a blue flame.
 static bool fire_chem_blue(uint64_t chm) { return chm && (LD32(chm + 0xc) & (1u << 20)); }
 static bool fire_set(Cpu *c, uint64_t a, bool on) { return fire_set_chem(c, fire_chem(c, a), on, false); }
+#include "seamless_firestate.h"
+static bool fk_on(void) { static int on = -1; return sw_on_c(FIRESTATE, &on); }
+// (Seamless) A Hateno lantern's flag in the save: 1 lit, 0 dark, -1 no lantern / not known.
+static int fire_lantern_flag(const char *name, uint32_t hash) {
+    char flag[80];
+    if (!hash || (name && !strstr(name, "AncientCandlePole"))) return -1;
+    snprintf(flag, sizeof flag, "MainField_TwnObj_AncientCandlePoleRoofOff_A_01_%u", hash);
+    return gdt_get_bool(flag);
+}
+static bool fire_lantern_lit(const char *name, uint32_t hash) { return fire_lantern_flag(name, hash) == 1; }
 static void fire_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     (void)ctx;
     uint32_t uid = LD32(a + PROC_ID);
@@ -117,6 +128,8 @@ static void fire_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
     f->pos[0] = m[3], f->pos[1] = m[7], f->pos[2] = m[11];
     f->on = fire_burning(chm);
     f->blue = f->on && fire_chem_blue(chm);
+    f->dark = fk_on() && fire_lantern_flag(f->name, f->hash) == 0;
+    if (f->dark) f->on = f->blue = false;  // (burning at first sight, its flag dark: just lit here, fire_frame tells it)
     f->found_ns = plat_now_ns();
     // A run-time fire (no HashId) already burning when it appears is a bundle that was just lit here (it becomes
     // FireWoodFromBundle) - unless we lit it for the other player (an event near it is pending / just applied).
@@ -130,17 +143,8 @@ static void fire_seen(Cpu *c, uint64_t a, const char *name, void *ctx) {
         else f->injected_ns = plat_now_ns();
     }
 }
-#include "seamless_firestate.h"
-// (Seamless) A Hateno lantern that the save says is lit.
-static bool fire_lantern_lit(const char *name, uint32_t hash) {
-    char flag[80];
-    if (!hash || (name && !strstr(name, "AncientCandlePole"))) return false;
-    snprintf(flag, sizeof flag, "MainField_TwnObj_AncientCandlePoleRoofOff_A_01_%u", hash);
-    return gdt_get_bool(flag) == 1;
-}
 static FkList fk_list;
 static void fk_forget(void) { fk_list.n = 0; }  // (a save loaded with co-op off: another game)
-static bool fk_on(void) { static int on = -1; return sw_on_c(FIRESTATE, &on); }
 static void fire_send(struct Fire *f, uint32_t area) {
     if (fk_on()) fk_note(&fk_list, f->hash, area, f->pos, f->on, f->blue, plat_now_ns()), f->checked = true;  // (Seamless)
     CoopFire e;
@@ -301,6 +305,8 @@ static void fire_frame(Cpu *c) {
         if (!chm) continue;
         bool cur = fire_burning(chm), blue = cur && fire_chem_blue(chm);
         if (cur) f->out_once = false;
+        bool dark = f->dark;
+        f->dark = !cur && fk_on() && fire_lantern_flag(f->name, f->hash) == 0;
         if (cur == f->on && blue == f->blue) continue;
         if (!cur && fk_on()) {  // (Seamless: seamless_firestate.h)
             int what = fk_out(f->out_once, !ownstory_on() && fire_lantern_lit(f->name, f->hash), f->relit);
@@ -314,7 +320,7 @@ static void fire_frame(Cpu *c) {
             }
         }
         f->on = cur, f->blue = blue;
-        bool ours = now - f->injected_ns > FIRE_ECHO_NS && (now - f->found_ns > FIRE_SETTLE_NS ||
+        bool ours = now - f->injected_ns > FIRE_ECHO_NS && (now - f->found_ns > FIRE_SETTLE_NS || fk_ours_lantern(dark, cur, blue) ||
             (fk_on() && fk_ours_early(f->pos, (const float *)(uintptr_t)(player_info_ptr() + 0x88), now - f->found_ns)));  // (Seamless)
         LOG("[coop] fire: %s %u now %s%s\n", f->name, f->hash, cur ? (blue ? "burning blue" : "burning") : "out",
             ours ? " (here)" : "");

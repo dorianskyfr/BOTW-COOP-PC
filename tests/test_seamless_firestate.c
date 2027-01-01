@@ -27,6 +27,8 @@ int main(void) {
     // out for one look only: the game making it anew; out twice: put out; a lantern lit in the save: never out
     CHECK(fk_out(false, false, 0) == FK_LOOK_AGAIN && fk_out(true, false, 0) == FK_OUT);
     CHECK(fk_out(false, true, 0) == FK_RELIGHT && fk_out(true, true, 3) == FK_RELIGHT && fk_out(true, true, FK_RELIGHTS) != FK_OUT);
+    // a lantern dark in the save that burns blue: a player here lit it; its flag lit: the game did
+    CHECK(fk_ours_lantern(true, true, true) && !fk_ours_lantern(false, true, true) && !fk_ours_lantern(true, false, false) && !fk_ours_lantern(true, true, false));
     printf("test_seamless_firestate: %s\n", bad ? "FAILED" : "ok");
     return bad;
 }

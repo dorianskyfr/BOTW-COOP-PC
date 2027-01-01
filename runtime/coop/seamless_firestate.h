@@ -58,4 +58,8 @@ static bool fk_ours_early(const float fire[3], const float me[3], uint64_t since
     float dx = fire[0] - me[0], dy = fire[1] - me[1], dz = fire[2] - me[2];
     return since_found > FK_OWN_NS && dx * dx + dy * dy + dz * dz < FK_BESIDE_M * FK_BESIDE_M;
 }
+// A Hateno lantern never lights itself unless its flag is lit: dark in the save at the last look and blue now, a player here did
+// it, however new the object and however far. The object is made anew 8 m away: a player who ran up with the torch lit it in its
+// first seconds, and nobody was told (2027-01-01).
+static bool fk_ours_lantern(bool was_dark, bool burning, bool blue) { return was_dark && burning && blue; }
 #endif

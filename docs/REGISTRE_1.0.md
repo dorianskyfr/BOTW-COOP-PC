@@ -46,8 +46,8 @@ Journal de l'hôte seulement, rc.4.4 des deux côtés. Détail : [relevé](evide
 | N° | Problème | Priorité | État | Preuve et cause | Phase |
 |---|---|---|---|---|---|
 | B27 | Dialogue de Pru'ha bloqué | P0 | corrigé non prouvé | L'invité l'avait rencontrée seul, l'hôte non : deux branches de la même conversation, l'hôte attendait des réponses qui ne viendraient jamais. Cas reproduit (s317), puis conversation commune de bout en bout (s318). Manque : deux foyers | 2 |
-| B28 | Lanternes bleues d'Élimith pas synchronisées | P0 | corrigé non prouvé | Le jeu recrée les lanternes éteintes quand on marche ; pris pour une extinction et envoyé à l'ami, deux fois en S4. L'extinction elle-même n'a pas été reproduite, la recréation oui (s315, s316). Manque : deux foyers | 2 |
-| B29 | Encyclopédie non partagée | P1 | corrigé non prouvé | Rien ne la partageait. Fiches partagées, image officielle chez celui qui n'a pas pris la photo, vu à l'écran (s316). Manque : sauvegarde puis retour, deux foyers | 2 |
+| B28 | Lanternes bleues d'Élimith pas synchronisées | P0 | corrigé non prouvé | Le jeu recrée les lanternes éteintes quand on marche ; pris pour une extinction et envoyé à l'ami, deux fois en S4. L'extinction elle-même n'a pas été reproduite, la recréation oui (s315, s316). Seconde cause, vue en s319 : une lanterne allumée dans les secondes qui suivent sa recréation n'était annoncée à personne ; corrigé (s320). Manque : allumage à la torche en vraie partie, deux foyers | 2 |
+| B29 | Encyclopédie non partagée | P1 | corrigé non prouvé | Rien ne la partageait. Fiches partagées, image officielle chez celui qui n'a pas pris la photo, vu à l'écran (s316). Gardée dans le fichier de sauvegarde et après rechargement (s321). Manque : deux foyers | 2 |
 | N8 | Scène du four d'Élimith jouée deux fois chez l'hôte | P2 | ouvert | S4, 783 s : `Demo363_0` rejouée pour l'ami, puis lancée par le jeu lui-même | 2 |
 
 ## Sessions rc.4.1 (S1 et S2)
