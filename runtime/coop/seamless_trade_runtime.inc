@@ -3,6 +3,18 @@
 #include "seamless_trade_io.h"
 static pthread_mutex_t st_lock = PTHREAD_MUTEX_INITIALIZER;
 static StStore st_store;
+// (real game of 2027-01-01, N1: 759 ms and 283 ms of a still picture right after an autosave) The ledger's receipt is read
+// back, hashed and written through to the disk. That is done on threads of their own, under st_lock: while one works, what runs
+// every frame passes its turn (st_enter) instead of waiting for the disk, and what must come after it waits (st_settle).
+static int st_disk;  // (atomic) threads at work
+static bool st_enter(void) {  // false: busy, this frame does without
+    if (__atomic_load_n(&st_disk, __ATOMIC_ACQUIRE)) return false;
+    pthread_mutex_lock(&st_lock);
+    return true;
+}
+static void st_disk_wait(void) {
+    while (__atomic_load_n(&st_disk, __ATOMIC_ACQUIRE)) plat_sleep_until_ns(plat_now_ns() + 1000000ull);
+}
 static uint64_t st_generation;
 static uint8_t st_written_hash[32];
 static char st_paths[HS_SLOTS][1100];
@@ -44,9 +56,11 @@ void seamless_trade_open(StWrite *w, const char *path) {
 }
 
 void seamless_trade_ready(StWrite *w, const uint8_t hash[32]) {
+    __atomic_add_fetch(&st_disk, 1, __ATOMIC_ACQ_REL);
     pthread_mutex_lock(&st_lock);
     if (!st_prepare(&st_store, w->epoch, w->slot, hash)) LOG("[seamless] G6: receipt of slot %d not written ahead\n", w->slot);
     pthread_mutex_unlock(&st_lock);
+    __atomic_sub_fetch(&st_disk, 1, __ATOMIC_ACQ_REL);
 }
 
 void seamless_trade_closed(StWrite *w, bool ok) {
@@ -58,6 +72,7 @@ void seamless_trade_closed(StWrite *w, bool ok) {
 }
 
 static void st_game_begin(void) {
+    st_disk_wait();
     pthread_mutex_lock(&st_lock);
     // (a save made before the ledger is open, on arrival or without co-op, needs its receipt too)
     if (st_enabled() && !st_store.stream && !st_store.failed && !st_none) st_open_profile(false);
@@ -66,12 +81,14 @@ static void st_game_begin(void) {
     pthread_mutex_unlock(&st_lock);
 }
 static void st_game_drop(void) {  // the save that was asked wrote nothing
+    st_disk_wait();
     pthread_mutex_lock(&st_lock);
     st_drop(&st_store);
     pthread_mutex_unlock(&st_lock);
 }
 
-static void st_game_finish(int slot) {
+static void *st_finish_run(void *p) {
+    int slot = (int)(intptr_t)p;
     pthread_mutex_lock(&st_lock);
     if (st_store.epoch) {
         bool ok = slot >= 0 && slot < HS_SLOTS && st_store.closed && st_store.slot == slot;
@@ -81,9 +98,18 @@ static void st_game_finish(int slot) {
         } else LOG("[seamless] G6: published slot %d at journal offset %ld\n", slot, st_store.log.end);
     }
     pthread_mutex_unlock(&st_lock);
+    __atomic_sub_fetch(&st_disk, 1, __ATOMIC_ACQ_REL);
+    return NULL;
+}
+static void st_game_finish(int slot) {
+    pthread_t t;
+    __atomic_add_fetch(&st_disk, 1, __ATOMIC_ACQ_REL);  // (before the thread runs: the ledger stays closed until it is done)
+    if (pthread_create(&t, NULL, st_finish_run, (void *)(intptr_t)slot)) st_finish_run((void *)(intptr_t)slot);
+    else pthread_detach(t);
 }
 
 static void st_game_load(int slot) {
+    st_disk_wait();
     pthread_mutex_lock(&st_lock);
     st_loaded_slot = slot, st_load_gen++;
     st_none = st_accept = false;

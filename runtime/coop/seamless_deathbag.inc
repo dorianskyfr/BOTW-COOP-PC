@@ -306,7 +306,7 @@ static void dbag_restore(Cpu *c) {
 }
 static bool dbag_owed(void) {  // (G6 puts the loaded save right itself first; what it cannot yet does not hold us up)
     if (!st_enabled() || shared_inv_on()) return false;
-    pthread_mutex_lock(&st_lock);
+    if (!st_enter()) return true;  // (the ledger's receipt is being written: next frame)
     bool o = false;
     for (int i = 0; i < st_store.log.n_owed; i++) o |= !st_store.log.owed[i].tried;
     pthread_mutex_unlock(&st_lock);

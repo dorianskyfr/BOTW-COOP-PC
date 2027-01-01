@@ -229,7 +229,7 @@ static void st_pay(Cpu *c, uint64_t now) {
 static StOwed st_owed_was[ST_OWED_MAX];
 static int st_owed_was_n = -1;
 static void st_owed_note(void) {  // (with its copy of the pouch)
-    pthread_mutex_lock(&st_lock);
+    if (!st_enter()) { st_owed_was_n = -1; return; }  // (as while the save is under way: nothing is known)
     const StLog *l = &st_store.log;
     st_owed_was_n = l->file && !st_store.frozen ? l->n_owed : -1;
     if (st_owed_was_n > 0) memcpy(st_owed_was, l->owed, (size_t)l->n_owed * sizeof *l->owed);
@@ -237,6 +237,7 @@ static void st_owed_note(void) {  // (with its copy of the pouch)
 }
 static void st_owed_back(void) {  // (the pouch is that copy again)
     if (!st_enabled()) return;
+    st_disk_wait();
     pthread_mutex_lock(&st_lock);
     if (!st_store.stream && !st_store.failed && !st_none) st_open_profile(false);
     StLog *l = &st_store.log;
@@ -302,6 +303,8 @@ static void st_give(Cpu *c, uint64_t now, const CoopTradeItem *it, int count, in
 static void st_give_frame(Cpu *c, uint64_t now) {
     if (!st_enabled()) return;
     uint64_t mgr = LD64(A_POUCH_MGR);
+    static uint64_t saving_ns;  // (what is noted while a save is written, or right after, may be in it or not)
+    if (__atomic_load_n(&st_disk, __ATOMIC_ACQUIRE)) { saving_ns = now; return; }
     bool pouch = sj_free() && !spawn_hold() && sj_restore_checked() && in_guest(mgr) && in_guest(mgr + 0x44800);
     pthread_mutex_lock(&st_lock);
     StStore *s = &st_store;
@@ -320,7 +323,6 @@ static void st_give_frame(Cpu *c, uint64_t now) {
     else if (pid >= 0 && s->failed) st_say(now, SAY("Dons bloqués : cette sauvegarde n'a pas de reçu. Débloque-les dans le menu Co-op.", "Gifts blocked: this save has no receipt. Unblock them in the Co-op menu."));
     else if (pid >= 0 && !ready) st_say(now, SAY("Sauvegarde d'abord une fois pour pouvoir donner.", "Save once first to be able to give."));
     // 1. What the loaded save lacks or has in excess (before our own gift: it may be of the same kind).
-    static uint64_t saving_ns;  // (what is noted while a save is written, or right after, may be in it or not)
     if (s->epoch) saving_ns = now;
     if (s->failed) sg_n = 0;  // (what it says would go in the ledger of a later load)
     if (ready && shared && l->n_owed) sg_shared(l);
@@ -446,8 +448,7 @@ static void st_solo_frame(Cpu *c) {
         framepace_loading_ui() || dbag_returning() || lw_link_life() <= 0 || gdt_get_bool("SaveProhibition") == 1 ||
         gdt_get_bool("AutoSaveOnOff") == 0) { calm = 0; return; }
     if (!calm) calm = now;
-    if (now - calm < 5000000000ull) return;
-    pthread_mutex_lock(&st_lock);
+    if (now - calm < 5000000000ull || !st_enter()) return;
     StStore *s = &st_store;
     if (!s->stream && !s->failed && !st_none) st_open_profile(false);
     if (s->log.file && !s->frozen && !s->epoch) st_pay(c, now);

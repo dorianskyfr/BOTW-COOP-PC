@@ -1,7 +1,7 @@
 # Runs every automated test of the fork: the protocol test in its 21 modes, upstream's targeted tests and the
 # Seamless tests. Needs MSYS2 (C:\msys64, Co-op\build_coop.ps1 -Setup). Prints one line per test and a summary.
 # The parts do not depend on each other (each net test takes a free port) and run at the same time; -Only <part>: one.
-param([ValidateSet("", "net1", "net2", "net3", "load1", "load2", "load3", "load4", "upstream", "seamless1", "seamless2")][string]$Only = "")
+param([ValidateSet("", "net1", "net2", "net3", "load1", "load2", "load3", "load4", "upstream", "seamless1", "seamless2", "seamless3", "seamless4", "seamless5")][string]$Only = "")
 $ErrorActionPreference = "Continue"
 $repo = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 Push-Location $repo
@@ -9,7 +9,7 @@ $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
 New-Item -ItemType Directory -Force build\tests | Out-Null
 $fail = 0; $pass = 0
 if (-not $Only) {
-    $parts = foreach ($p in "net1", "net2", "net3", "load1", "load2", "load3", "load4", "upstream", "seamless1", "seamless2") {
+    $parts = foreach ($p in "net1", "net2", "net3", "load1", "load2", "load3", "load4", "upstream", "seamless1", "seamless2", "seamless3", "seamless4", "seamless5") {
         $o = "build\tests\part-$p.txt"
         $run = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Only $p" `
             -PassThru -WindowStyle Hidden -RedirectStandardOutput $o -RedirectStandardError "$o.err"
@@ -66,7 +66,7 @@ foreach ($t in $targeted) {
 if ($Only -like "seamless*") {
 $part = [int]$Only.Substring(8) - 1
 $all = @(Get-ChildItem tests -Filter "test_seamless_*.c" | Sort-Object Name)
-for ($i = $part; $i -lt $all.Count; $i += 2) {
+for ($i = $part; $i -lt $all.Count; $i += 5) {
     $t = $all[$i]
     $n = $t.BaseName
     $extra = @()

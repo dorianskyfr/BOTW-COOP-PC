@@ -43,6 +43,7 @@ static const DgRow dg_rows[] = {
     {DG_INFO, "save", "[coop] hostsave: %* written to slot %n", "\"op\":\"written\",\"kind\":$1,\"slot\":#2"},
     {DG_INFO, "save", "[coop] save icon: native %w (state %n, worker %n)", "\"op\":\"indicator\",\"state\":#2,\"worker\":#3,\"display\":$1"},
     {DG_WARN, "save", "[coop] save icon: still up %n s after the last save (asked %n): %*", "\"op\":\"left up\",\"state\":#2,\"result\":$3"},
+    {DG_WARN, "log", "[coop] slow: %* took %n ms in one frame", "\"op\":\"slow\",\"part\":$1,\"ms\":#2"},
     {DG_WARN, "save", "[coop] savestuck: the game's save has not finished for 20 s (state %n, save-file worker %n,", "\"op\":\"stalled\",\"state\":#1,\"worker\":#2"},
     {DG_INFO, "save", "[coop] savestuck: the game's save is idle again", "\"op\":\"idle\""},
     {DG_INFO, "save", "[seamless] given: autosave after a reward or a purchase: %*", "\"op\":\"requested\",\"result\":$1"},

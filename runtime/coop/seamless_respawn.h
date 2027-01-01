@@ -9,6 +9,9 @@
 #define SR_SETTLE_MAX_NS 6000000000ull
 typedef struct { bool dark; uint64_t since, moved, stood; } SrFade;
 enum { SR_KEEP, SR_DARK, SR_LIGHT };
+// Link died again behind the dark screen (real game of 2027-01-01, B11: a Lynel stood where the save put him back). That
+// death is another one: its own load comes next, and it must still be known as a death then.
+static bool sr_died_again(const SrFade *f, uint64_t died_ns, bool alive) { return f->dark && died_ns > f->since && !alive; }
 // pending: the move is still to come; will: it is going to happen; stands: Link stands on ground that is loaded.
 static int sr_fade_step(SrFade *f, uint64_t now, bool pending, bool will, bool stands) {
     if (!f->dark) {

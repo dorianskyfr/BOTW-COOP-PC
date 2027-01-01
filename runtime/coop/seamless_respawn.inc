@@ -40,8 +40,18 @@ static bool srf_will_move(void) {
     }
     return false;
 }
+void rt_link_safe_until(uint64_t until_ns);  // (assists.c)
 static void respawn_fade_frame(Cpu *c, uint64_t now) {
     if (!respawn_fade_on()) return;
+    if (sr_died_again(&srf.f, revive.died_ns, downed_is_alive())) {
+        // (B11: the end of the dark screen took this second death for the first one's: its load was then sent to everyone as
+        // one the host had chosen, and the session's kills were forgotten)
+        LOG("[seamless] respawn: our player died again behind the dark screen: that death counts\n");
+        revive.pending = true, revive.since_ns = 0;
+        srf.away = false, srf.f = (SrFade){0};
+        tp_cover_stop(now);
+        return;
+    }
     bool in = local_in_world();
     if (!revive.pending && !srf.f.dark) { srf.away = false; return; }
     if (revive.pending && !in) srf.away = true;  // (the world of our death is gone: what comes next is the save's)
@@ -58,6 +68,8 @@ static void respawn_fade_frame(Cpu *c, uint64_t now) {
         if (pi) memcpy(me, (const void *)(uintptr_t)(pi + 0x88), 12);
         stands = pi && !control_tp_busy() && revive_ground_anim(local_anim_now) && revive_floor_at(c, me, floor);
     }
+    // (nothing can be seen or done yet: nothing hurts Link until the screen is back, and a moment after it)
+    if (srf.f.dark) rt_link_safe_until(now + SR_LIT_NS);
     switch (sr_fade_step(&srf.f, now, revive.pending, will, stands)) {
     case SR_DARK:
         tp_cover_start(now);

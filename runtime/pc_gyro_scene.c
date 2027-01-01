@@ -26,6 +26,7 @@ static bool enabled(void) { return g_game_version && !strcmp(g_game_version, "1.
 static bool ptr(uint64_t p) { return p >= GUEST_LO && p < GUEST_HI - 0x1000; }
 
 bool pc_gyro_scene_active(void) { return active; }
+bool pc_gyro_scene_held(void) { return interaction; }
 bool pc_gyro_keyboard_active(void) { return apparatus; }
 bool pc_gyro_scene_view(GyroScene *out) {
     pthread_mutex_lock(&lock);

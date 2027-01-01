@@ -152,13 +152,30 @@ static void hs_file_read(void) {
     }
     fclose(f);
 }
+// (written by a thread of its own, the latest contents last: no wait for the disk in the game, N1)
+struct HsFile { char path[1024], text[HS_SLOTS * 48]; size_t len; unsigned no; };
+static pthread_mutex_t hs_file_lock = PTHREAD_MUTEX_INITIALIZER;
+static unsigned hs_file_no;
+static void *hs_file_run(void *v) {
+    struct HsFile *f = v;
+    pthread_mutex_lock(&hs_file_lock);
+    bool ok = f->no != __atomic_load_n(&hs_file_no, __ATOMIC_ACQUIRE) || ss_write_file(f->path, f->text, f->len);
+    pthread_mutex_unlock(&hs_file_lock);
+    if (!ok) LOG("[coop] hostsave: can't write %s\n", HS_FILE);  // (Seamless: whole or not at all)
+    free(f);
+    return NULL;
+}
 static void hs_file_write(void) {
-    char p[1024];
-    hs_file_path(p, sizeof p);
-    char t[HS_SLOTS * 48];
+    struct HsFile *f = malloc(sizeof *f);
+    if (!f) return;
+    hs_file_path(f->path, sizeof f->path);
+    char *t = f->text;
     size_t n = 0;
-    for (int s = 0; s < HS_SLOTS; s++) n += (size_t)snprintf(t + n, sizeof t - n, "%d %u %lld\n", s, hsv.slot_id[s], (long long)hsv.slot_time[s]);
-    if (!ss_write_file(p, t, n)) LOG("[coop] hostsave: can't write %s\n", p);  // (Seamless: whole or not at all)
+    for (int s = 0; s < HS_SLOTS; s++) n += (size_t)snprintf(t + n, sizeof f->text - n, "%d %u %lld\n", s, hsv.slot_id[s], (long long)hsv.slot_time[s]);
+    f->len = n, f->no = __atomic_add_fetch(&hs_file_no, 1, __ATOMIC_ACQ_REL);
+    pthread_t th;
+    if (pthread_create(&th, NULL, hs_file_run, f)) hs_file_run(f);
+    else pthread_detach(th);
 }
 // The id of what slot holds now (0: not a co-op save, or saved again since without us).
 static uint32_t hs_slot_id(int slot) {

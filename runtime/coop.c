@@ -365,6 +365,7 @@ static bool despawn_now(Cpu *c, uint64_t actor, int reason) {
 #define SPAWN_FAIL_HOLD_NS 5000000000ull
 #define SPAWN_FAIL_HOLD_MAX_NS 60000000000ull
 const char *framepace_event_name(void);
+#include "pc_gyro_scene.h"
 static bool evcalm_link_held(const char *as);  // (coop/evcalm.inc)
 static struct {
     uint64_t until_ns, event_since_ns, fail_until_ns, fail_hold_ns;
@@ -410,6 +411,15 @@ static bool reload_hold(void) {
     return on && reload_guard();
 }
 // Once per frame, before anything creates actors (rt_coop_game_frame).
+// (N1, N2) A part of our frame that took long enough to be seen on the screen is named in the log: which one it was could not
+// be told from the real games' logs, only that it was ours.
+#define SLOW_NS 40000000ull
+static void slow_mark(const char *part) {  // (NULL: the start)
+    static uint64_t last;
+    uint64_t now = plat_now_ns();
+    if (part && now - last > SLOW_NS) LOG("[coop] slow: %s took %d ms in one frame\n", part, (int)((now - last) / 1000000ull));
+    last = now;
+}
 static void spawn_hold_frame(uint64_t now) {
     if (!spawn_hold_on()) return;
     bool ev = framepace_in_event(), load = framepace_loading_ui() || reload_hold();
@@ -429,7 +439,13 @@ static void spawn_hold_frame(uint64_t now) {
         if (demo_as) LOG("[coop] spawn hold: our Link is held by the event%s%s (AS %s)\n", shold.event[0] ? " " : "",
                          shold.event, shold_local_as);
     }
-    if ((ev && (now - shold.event_since_ns < SPAWN_HOLD_EVENT_MAX_NS || demo_as)) || load) {
+    // (real game of 2027-01-01, B10) At a shrine's motion-control pedestal the event only holds Link there, for minutes: a
+    // partner who came into the shrine meanwhile had no body on the maze until he let go. Its start still holds as usual.
+    static uint64_t pedestal_ns;
+    if (!ev || !pc_gyro_scene_held()) pedestal_ns = 0;
+    else if (!pedestal_ns) pedestal_ns = now;
+    bool pedestal = pedestal_ns && now - pedestal_ns > SPAWN_HOLD_AFTER_NS;
+    if ((ev && !pedestal && (now - shold.event_since_ns < SPAWN_HOLD_EVENT_MAX_NS || demo_as)) || load) {
         uint64_t tail = (th && ev && (spawn_hold_tower_event(nm) || spawn_hold_tower_event(shold.event)))
                             ? SPAWN_HOLD_TOWER_AFTER_NS
                             : SPAWN_HOLD_AFTER_NS;
@@ -817,6 +833,7 @@ void rt_coop_game_frame(void) {
         coop_voice_update_spatial(inw, larea, lpos, cam_r, pv, pa, pp);
     }
     if (active) {
+        slow_mark(NULL);
         spawn_hold_frame(plat_now_ns());  // (first: no creations while an event / load runs, crash report 21)
         bloodmoon_frame(gc);
         publish_local(gc);
@@ -836,6 +853,7 @@ void rt_coop_game_frame(void) {
         ragdoll_frame(gc);  // (2026-11-15: our ragdoll pose sent; the other player's on the avatar)
         multi_frame(gc);    // (coop-multi: the avatars of the players other than the partner)
         doors_dev_frame(gc);  // (dev `coop door <AS>`)
+        slow_mark("avatars");
         rav_update();       // (n4: every remote avatar, for arrows and enemy targets)
         looks_frame(gc);    // (coop-looks: our tunic colour out + on our own Link; the name tags placed + occluded)
         outline_frame(gc);  // (issue #19: the other players' bones as capsules for the outline pass)
@@ -877,13 +895,16 @@ void rt_coop_game_frame(void) {
                     inject_dev.kind, inject_dev.level, took ? "hit" : "no damage receiver: life written");
             }
         }
+        slow_mark("looks");
         enemies_frame(gc);
+        slow_mark("enemies");
         erag_frame(gc);  // (ENEMYRAG, after enemies_frame: this frame's follow moves) dying enemies' ragdoll poses
         enemyloot_frame(gc);  // (after enemies_frame: this frame's roles and lives; before drops_frame)
         gone_frame(gc);       // (106) placed enemies killed / breakables broken: their game flag sent
         enemyweapon_frame(gc);  // (107) what each enemy holds, sent / given to the copies
         stasisfoe_frame(gc);
         trial_frame(plat_now_ns());  // (Seamless, TRIALBAG: before all that looks at the pouch)
+        slow_mark("enemy items");
         drops_frame(gc);  // (before world_frame: its pouch diff asks drops_owns_gain)
         swordbolt_frame(gc);  // (119, SWORDBOLT: after drops_frame) the host's storm on shared drops in every game
         avatarbolt_frame(gc);  // (AVATARBOLT, #31) a strike on our own Link's gear sent; BOLTWATCH dev log
@@ -898,13 +919,16 @@ void rt_coop_game_frame(void) {
         if (player_info_ptr()) hitwho_frame(LD64(player_info_ptr() + 0x60));  // (dev, with shotprobe)
         dishinv_frame(gc);  // (before dish_frame: a give chosen in the dish window starts there)
         dish_frame(gc);
+        slow_mark("drops and shots");
         world_frame(gc);
+        slow_mark("world");
         arrow_fly_frame(gc);  // (protocol 74) partner's flying arrows (after world_frame: same-frame spawn)
         revive_frame(gc, plat_now_ns());
         gdtq_frame(gc);  // (GDTQ, beast.inc: game flags that waited for a save)
         sk_frame(gc);  // (SESSIONKILLS, gate.inc: enemy kills after a reload / for a late joiner)
         tpbuddy_frame(gc);
         respawn_fade_frame(gc, plat_now_ns());  // (Seamless, RESPAWNFADE: after revive_frame)
+        slow_mark("return and kills");
         zelda_frame(gc);  // (ZELDACALL)
         talk_frame(gc);  // (Seamless, TALKSYNC)
         leave_watch();
@@ -929,10 +953,14 @@ void rt_coop_game_frame(void) {
         bullet_frame();  // (113, BULLETTIME; classic Seamless keeps it local)
         party_frame(gc);  // (114, PARTYHUD, issue #42)
         korok_dev_frame(gc);
+        slow_mark("story progress");
         hostsave_frame(gc);  // (118, HOSTSAVE; also the `coop sv` dev probe)
+        slow_mark("saves");
         seamless_frame(gc);  // (BOTW Seamless Coop: after hostsave_frame, which says when a save is being written)
+        slow_mark("adventure");
         gyro_frame(gc);  // (before objects_frame: it asks gyro_partner_tilting)
         objects_frame(gc);
+        slow_mark("objects");
         rails_frame(gc);
         // (after objects_frame: rb_set_transform only updates body+0x1a0 on the next physics step, so running rbmove
         // before objects_frame let the active follower branch overwrite a test move on the same frame — e.g. when
@@ -948,18 +976,22 @@ void rt_coop_game_frame(void) {
         switches_frame(gc);
         waterpuz_frame(gc);  // (2026-11-19: shrine water wheels, water levels, timed switches)
         event_dev_frame(gc);
+        slow_mark("mechanisms");
         story_frame(gc);
+        slow_mark("scenes");
         mapicon_frame(gc);  // (2026-11-15: the partner as a star on the map)
         mapmark_frame(gc);  // (2026-11-21: the partner as an arrow on the map; shared map markers)
         ping_frame(gc);  // (120, #87: pings)
         guardlegs_frame(plat_now_ns());  // (Seamless: the legs of the Guardians)
         horsemap_frame(plat_now_ns());  // (Seamless: the partners' horses on the map)
+        slow_mark("map");
         trees_frame(gc);  // (2026-11-15: trees cut down in both games)
         critters_frame(gc);  // (2026-11-16: placed critters caught / killed in both games)
         fire_frame(gc);  // (2026-11-19: campfires / cooking pots lit or put out in both games)
         grassfire_frame(gc);  // (2026-11-19: grass set on fire in both games)
         wildlife_frame(gc);
         fauna_frame(gc);  // (2026-11-19) small animals shared (after wildlife_frame: its old roster stands down)
+        slow_mark("nature");
         time_frame();
         splitaudio_frame();  // (coop-splitaudio: player 2 on shared speakers fades out near player 1)
     } else if (gc && bloodmoon.prohibit_tm && code_matches()) {

@@ -12,6 +12,7 @@ typedef struct { bool active; unsigned generation; } GyroScene;  // the drag's v
 bool pc_gyro_scene_active(void);    // in the apparatus with the mouse drag on (Controls: Shrine mouse drag)
 bool pc_gyro_keyboard_active(void); // in the apparatus, whatever the drag switch: the gyro keys and sticks work
 bool pc_gyro_scene_view(GyroScene *out);
+bool pc_gyro_scene_held(void);      // in the apparatus, paused or not (game thread)
 void pc_gyro_scene_tick(void);      // game thread, once a frame
 void rt_gyro_scene_actor(Cpu *c, uint64_t actor, uint64_t control);  // the game code's heartbeat (tools/patches.py)
 // (co-op, runtime/coop/gyro.inc) called from the heartbeat with the mechanism, its action (x20 at the site) and its input;

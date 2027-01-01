@@ -131,11 +131,13 @@ static void sj_journal_leave(const char *file) {
         left ? "could NOT be written yet: tried again until it works" : "written out first");
 }
 // Opens the journal of the playthrough just placed (splay_select): <save root>/seamless/<mode>/journal.tsv.
+static void sj_seed_forget(void);
 static void sj_journal_open(void) {
     if (sj_path[0]) passages_forget();  // (what was open in the game left says nothing of this one)
     sj_journal_leave(sj_path);
     sj_restores_forget();
     memset(&sj, 0, sizeof sj);
+    sj_seed_forget();
     sj_unread = sj_unsaved = sj_flush.owed = false;
     snprintf(sj_path, sizeof sj_path, "%s/journal.tsv", splay.dir);
     SsRead r;
@@ -696,6 +698,42 @@ static void sj_shrines_watch(void) {
         if (sj_record(SJ_KIND_FLAG, f, NULL, 0, coop_net_my_id()) >= 0) LOG("[seamless] journal: %s (open here)\n", f);
     }
 }
+// (seamless_seed.h) The Koroks found and the shrines finished in the save just loaded that the journal lacks. The flags are
+// read once, here; the journal's lines follow one a frame, so 900 of them stop nothing.
+#include "seamless_seed.h"
+static SsdSeed sj_seed;
+static int sj_seeded[2];  // (Koroks, shrines written down since that load)
+static void sj_seed_scan(void) {
+    ssd_begin(&sj_seed, crc_of);
+    sj_seeded[0] = sj_seeded[1] = 0;
+    uint64_t mgr = LD64(A_GDT_MGR), tp = in_guest(mgr) ? LD64(mgr + 0xc00) : 0;
+    uint32_t count = in_guest(tp) ? LD32(tp + 0x08) : 0;
+    uint64_t ptrs = count ? LD64(tp + 0x10) : 0;
+    if (!count || count > FLAG_MAX || !in_guest(ptrs)) return;
+    for (uint32_t i = 0; i < count; i++) {
+        uint64_t f = LD64(ptrs + 8ull * i);
+        if (in_guest(f) && (LD8(f + 0xb) & 1)) ssd_see(&sj_seed, LD32(f + 0xc));
+    }
+    int32_t kn = -1;
+    gdt_get_s32("HiddenKorok_Number", &kn);
+    LOG("[seamless] save: %d Koroks found by its flags, %d by its count; %d flags to compare with the journal\n", sj_seed.koroks, kn, sj_seed.left);
+}
+static void sj_seed_forget(void) { sj_seed.left = 0; }  // (another playthrough's journal)
+static void sj_seed_frame(void) {
+    if (sj_seed.left <= 0 || !local_in_world() || reload_guard() || !sj_restore_checked() || sj_catchup_midway()) return;
+    char f[48];
+    const char *item;
+    for (int k = 0, w; k < 8 && (w = ssd_next(&sj_seed, f, &item)) >= 0; k++) {
+        if (!(ssd_korok(w) ? seamless_world_flag(f) : seamless_shrine_flag(f, NULL) != 0)) continue;  // (not shared in this mode)
+        if (sj_find(&sj, f, sj_crc) >= 0) continue;
+        SjItem it = {.count = 1};
+        snprintf(it.name, sizeof it.name, "%s", item);
+        if (sj_record(SJ_KIND_FLAG, f, &it, 1, coop_net_my_id()) >= 0) sj_seeded[!ssd_korok(w)]++;
+        break;
+    }
+    if (!sj_seed.left && sj_seeded[0] + sj_seeded[1])
+        LOG("[seamless] journal: %d Koroks and %d finished shrines (in our save, not in the journal yet)\n", sj_seeded[0], sj_seeded[1]);
+}
 static void sj_give_items(Cpu *c, const SjEntry *e, char *list, size_t cap) {  // (an entry's reward into our pouch; list: what, for the log)
     int rupee = sw_placed_rupee(e->flag);
     for (int k = 0; k < e->n_items; k++) {
@@ -1010,6 +1048,7 @@ static void sj_seed_story(void) {
             if (piece_flag(f) && gdt_get_bool(f) == 1 && sj_find(&sj, f, sj_crc) < 0) sj_record(SJ_KIND_FLAG, f, NULL, 0, coop_net_my_id());
         }
     if (rises) LOG("[seamless] journal: %d risen shrines (in our save, not in the journal yet)\n", rises);
+    sj_seed_scan();
 }
 static bool dbag_returning(void);  // (seamless_deathbag.inc)
 static bool sj_restore_checked(void) {
@@ -1169,8 +1208,7 @@ static void st_open_profile(bool create) {
         s->failed ? "blocked" : s->frozen ? "awaiting first save" : "verified", s->log.ledger.n, s->log.n_owed);
 }
 static void st_profile_frame(void) {
-    if (!st_enabled() || !sj_restore_checked() || !sj_uid_ok(splay.id) || !sj_uid_ok(sid.uid)) return;
-    pthread_mutex_lock(&st_lock);
+    if (!st_enabled() || !sj_restore_checked() || !sj_uid_ok(splay.id) || !sj_uid_ok(sid.uid) || !st_enter()) return;
     bool audit = false;
     StStore *s = &st_store;
     if (s->stream && (strcmp(s->log.owner.uid, sid.uid) || strcmp(s->log.owner.play, splay.id) ||
@@ -1223,6 +1261,7 @@ static void seamless_frame(Cpu *c) {
     sj_pending_frame(c, now);
     sj_steps_watch(c, now);
     sj_shrines_watch();
+    sj_seed_frame();
     sj_catchup_frame(now);
     sr_frame(c, now);
     own_flags_frame(c, now);

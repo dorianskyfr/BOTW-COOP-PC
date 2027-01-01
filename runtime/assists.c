@@ -56,8 +56,11 @@ int rt_keep_wear(uint32_t type, int32_t newv, int32_t oldv) {
 
 // God mode, the damage taken: Link's damage handling stores his new life, in quarter hearts, through here (tools/patches.py
 // _link_life): God mode keeps the old one, the multiplier scales the loss.
+static uint64_t link_safe_ns;  // (co-op, seamless_respawn.inc: back from a death, the screen still dark)
+void rt_link_safe_until(uint64_t until_ns) { __atomic_store_n(&link_safe_ns, until_ns, __ATOMIC_RELAXED); }
 int32_t rt_link_life(int32_t oldv, int32_t newv) {
     if (newv >= oldv) return newv;
+    if (plat_now_ns() < __atomic_load_n(&link_safe_ns, __ATOMIC_RELAXED)) return oldv;
     __atomic_store_n(&link_damage_ns, plat_now_ns(), __ATOMIC_RELAXED);
     if (g_settings.god_mode) return oldv;
     int32_t v = oldv - scaled(oldv - newv, g_settings.damage_taken);
