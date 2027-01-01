@@ -88,6 +88,7 @@ static struct {
     bool early;  // (gate.inc chest_mine: our chest's items, sent as soon as they reached the pouch)
     int32_t rupees;    // (FOUNDRUPEES, GitHub #131) what our wallet gained with it (a chest's rupee, a quest's pay)
     bool rupee_seen;   // (FOUNDRUPEES) its first wallet look done
+    int32_t scene[ACQ_ITEMS], scene_rupees;  // (Seamless, QUESTTWICE) of these, what came with the scene or at the flag, not picked up beside it
     int32_t keys;      // (SMALLKEY, GitHub #31) small keys our shrine / Divine Beast count gained with it (a chest's key)
 } acq;
 // (FOUNDRUPEES) Rupees go to the wallet (game flag CurrentRupee), not the pouch: the pouch diff never saw a chest's

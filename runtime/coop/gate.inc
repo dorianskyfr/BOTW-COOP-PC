@@ -2129,6 +2129,11 @@ static void world_frame(Cpu *c) {
             recent_gains[i].at_ns = 0;
         }
     }
+    for (int k = 0; k < acq.n && acq.open; k++)
+        if (from_buf[k]) acq.scene[k] = acq.items[k].count;
+    static uint64_t event_end_ns;
+    if (framepace_in_event()) event_end_ns = now;
+    bool given = acq.open && (now - event_end_ns < 2000000000ull || now - acq.opened_ns < 1500000000ull);  // (QUESTTWICE)
     bool preserve_orb = false;
     if (cn >= 0 && pouch_prev_n >= 0 && acq.open) {
         for (int i = 0; i < cn; i++) {
@@ -2156,6 +2161,7 @@ static void world_frame(Cpu *c) {
             } else {
                 acq.items[k].count += cur[i].count - before;
             }
+            if (given) acq.scene[k] = from_buf[k] ? acq.items[k].count : acq.scene[k] + cur[i].count - before;
             acq.last_item_ns = now;
         }
     }
@@ -2177,6 +2183,7 @@ static void world_frame(Cpu *c) {
             acq.rupee_seen = true;
             if (wallet > from && wallet - from <= 99999) {
                 acq.rupees += wallet - from;
+                if (given) acq.scene_rupees += wallet - from;
                 acq.last_item_ns = now;
                 LOG("[coop] share: %s: our wallet +%d (%d -> %d): shared with it\n", acq.w.flag, (int)(wallet - from),
                     (int)from, (int)wallet);
@@ -2187,8 +2194,6 @@ static void world_frame(Cpu *c) {
     // flag came with no item after it). So during a scene (and 2 s after it) the "before" snapshot stays the one from
     // before the scene: a flag turning on at the scene's end still gets the items the scene gave. The window also
     // stays open while a scene runs (at most 40 s) and closes 1 s after the scene or the last item.
-    static uint64_t event_end_ns;
-    if (framepace_in_event()) event_end_ns = now;
     bool scene_recent = now - event_end_ns < 2000000000ull;
     int32_t prev_orbs = -1;
     if (preserve_orb && pouch_prev_n >= 0) {

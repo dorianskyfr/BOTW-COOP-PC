@@ -214,6 +214,24 @@ static bool sp_rupee_chest(const EvWorld *w) { return shared_rupees_on() && sp_t
 // itself gives, not what was picked up beside it. sp_twin below is for BAGLOG off and for unique loot alone.
 static bool bl_takes(void);  // (seamless_baglog.inc)
 static void bl_claim(const char *place, const char *name, int32_t count, bool once, uint64_t now);
+// (QUESTTWICE) A quest's reward is there once too: two players apart who both finished it had it twice in the one pouch. Its
+// step's name is the place: only what came with its scene, not an apple picked up beside it (acq.scene).
+// SAVAGEWIND_COOP_QUESTTWICE=0: off, as before.
+static bool seamless_story_flag(const char *f);  // (seamless_progress.inc)
+static void sp_claim_quest(const EvWorld *w, const EvItem *items, int n) {
+    static int on = -1;
+    uint64_t now = plat_now_ns();
+    if (trial_on() || w->hashid || !sw_on_c(QUESTTWICE, &on) || !seamless_story_flag(w->flag)) return;
+    for (int i = 0; i < n && i < ACQ_ITEMS; i++) {
+        int32_t got = acq.scene[i] < items[i].count ? acq.scene[i] : items[i].count;
+        if (got <= 0 || !sharedinv_handles_name(items[i].name) || !strcmp(items[i].name, "Obj_DungeonClearSeal")) continue;
+        char name[48];
+        wb_name_set(name, sizeof name, items[i].name), wb_append(name, sizeof name, items[i].name, sizeof items[i].name);
+        bl_claim(w->flag, name, got, true, now);
+    }
+    static const char money[48];
+    if (acq.scene_rupees > 0 && shared_rupees_on()) bl_claim(w->flag, money, acq.scene_rupees > 999 ? 999 : acq.scene_rupees, true, now);
+}
 static void sp_claim(const EvWorld *w, const EvItem *items, int n, int32_t rupees) {
     bool clear = !w->hashid && !strncmp(w->flag, "Clear_Dungeon", 13) && (shared_prog_on() || seamless_prog_on());
     if (trial_on() || (!clear && !sp_twin_on(w))) return;  // (a trial's pouch is not the shared one)
@@ -231,7 +249,7 @@ static void sp_claim(const EvWorld *w, const EvItem *items, int n, int32_t rupee
     if (box && rupees > 0 && shared_rupees_on()) bl_claim(w->flag, money, rupees > 999 ? 999 : rupees, true, now);
 }
 static void sp_chest_ours(const EvWorld *w, const EvItem *items, int n, int32_t rupees) {
-    if (bl_takes()) { sp_claim(w, items, n, rupees); return; }
+    if (bl_takes()) { sp_claim(w, items, n, rupees), sp_claim_quest(w, items, n); return; }
     if (!sp_twin_on(w)) return;
     int t = sp_twin_of(w->hashid, plat_now_ns());
     sp_twin[t].ours = true, sp_twin[t].n = n;

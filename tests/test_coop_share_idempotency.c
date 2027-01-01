@@ -467,8 +467,15 @@ static bool fake_group_load;
 static bool op_save_chosen(void) { return fake_group_load; }  // (seamless_onepouch.inc)
 static void op_new_pouch(void) {}
 static void bl_new_pouch(void) {}
-static bool bl_takes(void) { return false; }  // (BAGLOG off here: tests/test_seamless_onepouch.c has it on)
-static void bl_claim(const char *place, const char *name, int32_t count, bool once, uint64_t now) { (void)place, (void)name, (void)count, (void)once, (void)now; }
+static bool fake_bl_takes;
+static bool bl_takes(void) { return fake_bl_takes; }  // (BAGLOG off here but for s17: tests/test_seamless_onepouch.c has it on)
+static struct { char place[80], name[48]; int32_t count; bool once; } claimed[16];
+static int claimed_n;
+static void bl_claim(const char *place, const char *name, int32_t count, bool once, uint64_t now) {
+    (void)now;
+    snprintf(claimed[claimed_n].place, sizeof claimed[0].place, "%s", place), snprintf(claimed[claimed_n].name, sizeof claimed[0].name, "%s", name);
+    claimed[claimed_n].count = count, claimed[claimed_n++].once = once;
+}
 static void op_forget(void) {}
 static bool reload_guard(void) { return false; }
 static int gdt_get_bool_at(uint32_t *at, uint32_t crc, const char *name) { (void)at, (void)crc; return gdt_get_bool(name); }
@@ -485,6 +492,7 @@ static void beastwp_event(const uint8_t *data, int len) { (void)data, (void)len;
 // (BOTW Seamless Coop) the journal hooks gate.inc calls: off here, the upstream behaviour is what this test checks
 // (tests/test_seamless_progress.c tests the journal).
 static bool seamless_prog_on(void) { return false; }
+static bool seamless_story_flag(const char *f) { return strlen(f) > 7 && !strcmp(f + strlen(f) - 7, "_Finish"); }
 static bool seamless_event(Cpu *c, uint16_t type, const uint8_t *data, int len, int origin) {
     (void)c, (void)type, (void)data, (void)len, (void)origin;
     return false;
@@ -1438,6 +1446,28 @@ static void test_s15_own_sword(void) {
     printf("PASS test_s15_own_sword\n");
 }
 
+// (QUESTTWICE) A quest's reward is told with its step's name, what was picked up beside it is not.
+static void test_s17_quest_twice(void) {
+    reset_env();
+    const float pos[3] = {0, 0, 0};
+    fake_bl_takes = true, claimed_n = 0;
+    world_flag_open_acq("BalladOfHeroes_Finish", 0, fake_now_ns, pos);
+    acq.items[0] = (EvItem){3, "Item_Fruit_A"}, acq.scene[0] = 0;       // (picked up)
+    acq.items[1] = (EvItem){5, "Item_Ore_A"}, acq.scene[1] = 2;         // (two given, three found)
+    acq.items[2] = (EvItem){1, "Obj_DungeonClearSeal"}, acq.scene[2] = 1;
+    acq.n = 3, acq.rupees = 120, acq.scene_rupees = 100;
+    acq_send();
+    int ore = 0, rupees = 0;
+    for (int i = 0; i < claimed_n; i++) {
+        assert(!strcmp(claimed[i].place, "BalladOfHeroes_Finish") && claimed[i].once && strcmp(claimed[i].name, "Item_Fruit_A"));
+        if (!strcmp(claimed[i].name, "Item_Ore_A")) ore += claimed[i].count;
+        if (!claimed[i].name[0]) rupees += claimed[i].count;
+    }
+    assert(ore == 2 && rupees == (shared_rupees_on() ? 100 : 0));
+    fake_bl_takes = false;
+    printf("PASS test_s17_quest_twice\n");
+}
+
 static void test_loaded_camp_death(void) {
     reset_env();
     Cpu cpu = {0};
@@ -1474,6 +1504,7 @@ int main(void) {
     test_placed_rupee_skips_wallet_diff();
     test_loaded_camp_death();
     test_s15_own_sword();
+    test_s17_quest_twice();
     test_s14_own_progress();
     test_s2_flag_and_item_together();
     test_s3_save_loaded();
