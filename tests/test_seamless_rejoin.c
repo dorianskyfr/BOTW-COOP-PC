@@ -158,7 +158,8 @@ static bool port_free(int port) {
 }
 static int run(const char *exe, const char *mode) {
     static int port;
-    if (!port) port = 20000 + (int)(plat_now_ns() / 1000000 % 20000);
+    // each scenario its own ports: run_tests.ps1 runs them at the same time
+    if (!port) port = 20000 + (!strcmp(mode, "queue") ? 10000 : !strcmp(mode, "old") ? 20000 : 0) + (int)(plat_now_ns() / 1000000 % 8000);
     for (int i = 0; i < 200; i++) if (port_free(port += 7)) break;
     char po[8];
     snprintf(po, sizeof po, "%d", port);
@@ -222,7 +223,9 @@ int main(int argc, char **argv) {
     if (len <= 0) return 2;
     exe[len] = 0;
 #endif
+    if (argc == 2) return run(exe, argv[1]) != 0;  // (one scenario)
     int bad = silent_kept();
+    if (argc == 3) return bad != 0;  // (that one alone)
     bad += run(exe, "full");
     bad += run(exe, "queue");
     bad += run(exe, "old");

@@ -1,7 +1,7 @@
 # Runs every automated test of the fork: the protocol test in its 21 modes, upstream's targeted tests and the
 # Seamless tests. Needs MSYS2 (C:\msys64, Co-op\build_coop.ps1 -Setup). Prints one line per test and a summary.
 # The parts do not depend on each other (each net test takes a free port) and run at the same time; -Only <part>: one.
-param([ValidateSet("", "net1", "net2", "net3", "load1", "load2", "load3", "load4", "upstream", "seamless1", "seamless2", "seamless3", "seamless4", "seamless5")][string]$Only = "")
+param([ValidateSet("", "net1", "net2", "net3", "load1", "load2", "load3", "load4", "upstream", "seamless1", "seamless2", "seamless3", "seamless4", "seamless5", "slow1", "slow2", "slow3", "slow4", "slow5")][string]$Only = "")
 $ErrorActionPreference = "Continue"
 $repo = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 Push-Location $repo
@@ -9,7 +9,7 @@ $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
 New-Item -ItemType Directory -Force build\tests | Out-Null
 $fail = 0; $pass = 0
 if (-not $Only) {
-    $parts = foreach ($p in "net1", "net2", "net3", "load1", "load2", "load3", "load4", "upstream", "seamless1", "seamless2", "seamless3", "seamless4", "seamless5") {
+    $parts = foreach ($p in "net1", "net2", "net3", "load1", "load2", "load3", "load4", "upstream", "seamless1", "seamless2", "seamless3", "seamless4", "seamless5", "slow1", "slow2", "slow3", "slow4", "slow5") {
         $o = "build\tests\part-$p.txt"
         $run = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Only $p" `
             -PassThru -WindowStyle Hidden -RedirectStandardOutput $o -RedirectStandardError "$o.err"
@@ -65,14 +65,13 @@ foreach ($t in $targeted) {
 }
 if ($Only -like "seamless*") {
 $part = [int]$Only.Substring(8) - 1
-$all = @(Get-ChildItem tests -Filter "test_seamless_*.c" | Sort-Object Name)
+$slow = "test_seamless_rejoin", "test_seamless_onepouch", "test_seamless_trade"  # (30 to 60 s each: parts of their own, below)
+$all = @(Get-ChildItem tests -Filter "test_seamless_*.c" | Where-Object BaseName -notin $slow | Sort-Object Name)
 for ($i = $part; $i -lt $all.Count; $i += 5) {
     $t = $all[$i]
     $n = $t.BaseName
     $extra = @()
-    if ($n -eq "test_seamless_trade") { $extra += "runtime/update_crypto.c" }
     if ($n -eq "test_seamless_log") { $extra += "-march=haswell", "runtime/seamless_log.c", "-lpthread" }
-    if ($n -in "test_seamless_rejoin", "test_seamless_onepouch") { $extra += "-lws2_32", "-liphlpapi" }
     & clang -O1 -Wall -Wno-unused-function -Iruntime $t.FullName @extra -o "build/tests/$n.exe"
     if ($LASTEXITCODE) { "FAIL build $n"; $fail++; continue }
     Invoke-Exe $n "build\tests\$n.exe" @()
@@ -80,6 +79,22 @@ for ($i = $part; $i -lt $all.Count; $i += 5) {
 if ($part -eq 0) {
     & python -I tests/test_gen_steps.py
     if ($LASTEXITCODE) { $fail++; "FAIL gen_steps" } else { $pass++; "PASS gen_steps" }
+}
+}
+if ($Only -like "slow*") {
+# rejoin's scenarios wait for real network delays: one part each (on ports of their own)
+$n, $extra, $a = switch ($Only) {
+    "slow1" { "test_seamless_onepouch", @("-lws2_32", "-liphlpapi"), @() }
+    "slow2" { "test_seamless_trade", @("runtime/update_crypto.c"), @() }
+    "slow3" { "test_seamless_rejoin", @("-lws2_32", "-liphlpapi"), @("full") }
+    "slow4" { "test_seamless_rejoin", @("-lws2_32", "-liphlpapi"), @("queue") }
+    "slow5" { "test_seamless_rejoin", @("-lws2_32", "-liphlpapi"), @("old") }
+}
+$exe = "build\tests\$n-$Only.exe"
+& clang -O1 -Wall -Wno-unused-function -Iruntime "tests/$n.c" @extra -o $exe
+if ($LASTEXITCODE) { "FAIL build $n"; $fail++ } else {
+    Invoke-Exe ("$n $a".Trim() -replace " ", "-") $exe $a
+    if ($Only -eq "slow3") { Invoke-Exe "test_seamless_rejoin-silent" $exe @("silent", "alone") }
 }
 }
 "summary: $pass passed, $fail failed"

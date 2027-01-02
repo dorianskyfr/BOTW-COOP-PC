@@ -1450,7 +1450,7 @@ static void test_s15_own_sword(void) {
 static void test_s17_quest_twice(void) {
     reset_env();
     const float pos[3] = {0, 0, 0};
-    fake_bl_takes = true, claimed_n = 0;
+    fake_shared_inv = fake_shared_rupees = true, fake_bl_takes = true, claimed_n = 0;
     world_flag_open_acq("BalladOfHeroes_Finish", 0, fake_now_ns, pos);
     acq.items[0] = (EvItem){3, "Item_Fruit_A"}, acq.scene[0] = 0;       // (picked up)
     acq.items[1] = (EvItem){5, "Item_Ore_A"}, acq.scene[1] = 2;         // (two given, three found)
@@ -1463,8 +1463,8 @@ static void test_s17_quest_twice(void) {
         if (!strcmp(claimed[i].name, "Item_Ore_A")) ore += claimed[i].count;
         if (!claimed[i].name[0]) rupees += claimed[i].count;
     }
-    assert(ore == 2 && rupees == (shared_rupees_on() ? 100 : 0));
-    fake_bl_takes = false;
+    assert(ore == 2 && rupees == 100);
+    fake_shared_inv = fake_shared_rupees = false, fake_bl_takes = false;
     printf("PASS test_s17_quest_twice\n");
 }
 
