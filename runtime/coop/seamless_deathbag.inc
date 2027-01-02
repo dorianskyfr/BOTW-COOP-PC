@@ -120,7 +120,8 @@ static void dbag_paid_refund(Cpu *c, const char *name, BagPaid *p, int *pn, bool
     }
     LOG("[seamless] deathbag: %s x%d paid for an upgrade the save does not have: back\n", name, (int)back);
 }
-static void dbag_forget(void) { dbag.state = 0, dbag.have = false, dbag.next_ns = 0, dbag_paid_forget(); }
+static void cb_back_forget(void);  // (seamless_crashbag.inc)
+static void dbag_forget(void) { cb_back_forget(), dbag.state = 0, dbag.have = false, dbag.next_ns = 0, dbag_paid_forget(); }
 // (seamless_onepouch.inc) A save we choose loads and we stay with the group's pouch: what was paid for with it stays paid, and
 // what is ours alone comes back, as after a death. begins: the flags are still those of before.
 static void dbag_load_begins(void) { if (!dbag.state) dbag_paid_died(); }
@@ -315,7 +316,7 @@ static bool dbag_owed(void) {  // (G6 puts the loaded save right itself first; w
 }
 static void dg_pouch(const BagItem *now_l, int n);
 static void cb_note(uint64_t now), cb_give(Cpu *c, uint64_t now), cb_idle(bool world, uint64_t now), cb_load(int slot);  // (seamless_crashbag.inc)
-static bool cb_coming(void);
+static bool cb_coming(void), cb_ready(uint64_t now);
 static void dbag_frame(Cpu *c, uint64_t now) {
     static int on_c = -1;
     if (!sw_on_c(DEATHBAG, &on_c)) return;
@@ -351,7 +352,7 @@ static void dbag_frame(Cpu *c, uint64_t now) {
     // as "used since". The copy is kept until then: a second death on the way loses nothing either.)
     if (!last_local.world_since_ns || !last_local.placed_since_ns || !sj_free() || spawn_hold() || !sj_restore_checked() ||
         now - last_local.placed_since_ns < 1000000000ull || dbag_owed() ||
-        op_load || (sinv_reload && shared_inv_on()) || (cb_coming() && coop_save_busy())) return;  // (one pouch for all comes back first)
+        op_load || (sinv_reload && shared_inv_on()) || (cb_coming() && (coop_save_busy() || !cb_ready(now)))) return;  // (one pouch for all comes back first)
     cb_give(c, now);
     dbag.state = 0;
     dbag_restore(c);
@@ -380,6 +381,8 @@ static void shares_idle(Cpu *c) {
     LOG("[seamless] deathbag: co-op ended while we came back from a death: finished now\n");
     revive.pending = false;
     reloadsync_apply(c, now);
+    if (cb_coming() && !cb_ready(now)) { dbag_forget(); return; }
+    cb_give(c, now);
     dbag.state = 0;
     dbag_restore(c);
 }

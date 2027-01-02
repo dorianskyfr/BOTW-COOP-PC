@@ -203,6 +203,7 @@ static struct SessionFlag {
     bool keys, money;  // (Seamless: it gave a small key, rupees)
 } *session_world_flags;
 static int session_world_flag_n, session_world_flag_cap;
+static int session_flag_since, session_flag_begun;  // (Seamless CRASHBAG: the first one since the last save; since the one being written)
 static int32_t session_korok_max = -1;
 static uint64_t korok_recount_ns;  // (seamless_progress.inc korok_count_frame)
 static uint8_t session_beast_loc;  // (#114: bit b = Location_Remains<beast_tab[b]> restored on death reload)
@@ -972,10 +973,11 @@ static void sk_clear(const char *why) {
     sk_n = 0, sk_send_i = -1;
     memset(sk_slot, 0, sizeof sk_slot);
     // (Seamless: the moon brings placed weapons and items back too: not taken away again after a later death)
-    int w = 0;
+    int w = 0, since = session_flag_since, begun = session_flag_begun;
     for (int i = 0; i < session_world_flag_n; i++)
         if (strncmp(session_world_flags[i].flag, "MainField_Weapon_", 17) && strncmp(session_world_flags[i].flag, "MainField_Item_", 15))
             session_world_flags[w++] = session_world_flags[i];
+        else session_flag_since -= i < since, session_flag_begun -= i < begun;
     session_world_flag_n = w;
 }
 // (enemies_frame.inc) an enemy set up and alive here that the session knows is dead and whose flag is on: it dies

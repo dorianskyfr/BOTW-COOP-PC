@@ -31,8 +31,11 @@ typedef struct {
     char play[40], uid[40];
     int32_t mode, shared;
     int64_t base, wall;      // when the save we come from was written; when this copy was (unix seconds)
+    int64_t newest;          // the latest save there was then, in any slot
+    int32_t slot;            // the save's slot
     int32_t sj_n;            // the journal's entries by then
-    uint8_t sj_items[CB_STEPS];  // how many rewards the last of them had
+    uint32_t sj_step[CB_STEPS];  // the last of them, and how many rewards each had (the file may have them in another order)
+    uint8_t sj_items[CB_STEPS];
     uint32_t reg;            // the loot register's number (0: none)
     // the pouch
     int32_t n, dn, rupees, rupees_ok;
@@ -40,6 +43,8 @@ typedef struct {
     CoopDish dish[CB_DISHES];
     uint8_t paid[CB_PAID];
     int32_t paid_num[4], paid_price;
+    BagPaid orb[BAG_PAID_MAX], seed[BAG_PAID_MAX];  // what hearts, stamina and slots cost since the save
+    int32_t orb_n, seed_n;
     // the world
     int32_t flag_n;
     CbFlag flag[CB_FLAGS];
@@ -63,18 +68,26 @@ static void cb_seal(CbSnap *s) {
 static bool cb_whole(const CbSnap *s, size_t got) {
     return got == sizeof *s && s->magic == CB_MAGIC && s->size == sizeof *s && s->sum == cb_hash(0, s, offsetof(CbSnap, sum)) &&
            s->n >= 0 && s->n <= BAG_MAX && s->dn >= -1 && s->dn <= CB_DISHES && s->flag_n >= 0 && s->flag_n <= CB_FLAGS &&
-           s->owed_n >= -1 && s->owed_n <= CB_OWED && s->trade_n >= 0;
+           s->owed_n >= -1 && s->owed_n <= CB_OWED && s->trade_n >= 0 && s->sj_n >= 0 &&
+           s->orb_n >= 0 && s->orb_n <= BAG_PAID_MAX && s->seed_n >= 0 && s->seed_n <= BAG_PAID_MAX;
 }
-// Is this copy of the game the loaded save belongs to? written: when that save was. NULL: yes, else why not.
-// A save written since our last one was being written when the game stopped: of that game too. One from before the last one was
-// chosen by the player; one from after the copy comes from another game or was put back by hand.
-static const char *cb_refused(const CbSnap *s, const char *play, const char *uid, int mode, bool shared, int64_t written, int sj_n) {
+// Is this copy of the game the loaded save belongs to? slot, written: that save's. NULL: yes, else why not.
+// It is the save we came from, or one later than every save there was: that one was being written when the game stopped. Any
+// other one was chosen by the player; one from well after the copy (the game cannot be back that fast) was played without us.
+#define CB_LATE_S 15
+static const char *cb_refused(const CbSnap *s, const char *play, const char *uid, int mode, bool shared, int slot, int64_t written,
+                              int sj_n) {
     if (strcmp(s->play, play) || strcmp(s->uid, uid) || s->mode != mode) return "of another game";
     if (s->shared != shared) return "the pouch was shared and is not, or the other way round";
-    if (!s->base || written < s->base) return "an older save was chosen";
-    if (written > s->wall + 120) return "the save is from after it";
+    if (!s->base || !((slot == s->slot && written == s->base) || written > s->newest)) return "another save was chosen";
+    if (written != s->base && written > s->wall + CB_LATE_S) return "the save is from after it";
     if (sj_n < s->sj_n) return "the journal lacks steps it knows";
     return NULL;
+}
+// How many rewards of the journal's entry i (of the file) the copy had already; -1: not known, nothing is taken from it.
+static int cb_step_had(const CbSnap *s, int i, uint32_t step) {
+    for (int k = s->sj_n < CB_STEPS ? s->sj_n - 1 : CB_STEPS - 1; k >= 0; k--) if (s->sj_step[k] == step) return s->sj_items[k];
+    return i < s->sj_n ? -1 : 0;
 }
 static void cb_gain(CbSnap *s, const char *name, int32_t count) {
     if (count <= 0) return;

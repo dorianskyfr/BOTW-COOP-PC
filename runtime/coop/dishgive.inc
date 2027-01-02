@@ -2,6 +2,8 @@
 #include "coop_dish.h"
 #include "items.h"
 
+static void cb_gone(void);  // (Seamless: seamless_crashbag.inc)
+
 #define A_DISH_RECORD_INIT 0x7000572d80ull
 #define A_DISH_ADD         0x7000d92e3cull   // add the cooked actor's complete record, then save the pouch
 #define A_DISH_RECYCLE     0x7000d95d0cull   // remove this exact pouch record
@@ -439,6 +441,7 @@ static void dish_frame(Cpu *c) {
             dish_status_set(DISH_CHANGED);
             return;
         }
+        cb_gone();  // (Seamless CRASHBAG)
         sharedinv_dish_resync();  // (108) shared dishes: this give is the transfer, not a pouch change to broadcast
         LOG("[coop] dishgive: removed %s to give\n", dish_out.dish.name);
         dish_next_scan = dish_next_send = 0;
