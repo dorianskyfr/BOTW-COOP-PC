@@ -248,7 +248,7 @@ static uint64_t sl_sum(uint64_t h, const unsigned char *p, size_t n) {
     return h ? h : 1;
 }
 // The whole register as text, for the save of that sum. cap: SL_TEXT.
-#define SL_TEXT ((size_t)SL_MAX * 220 + (size_t)SL_OLD * 24 + (size_t)SL_PAID * 120 + 256)
+#define SL_TEXT ((size_t)SL_MAX * 220 + (size_t)SL_OLD * 24 + (size_t)SL_PAID * 120 + 1024)
 static size_t sl_write(const SlBook *b, uint64_t save, char *out, size_t cap) {
     size_t n = (size_t)snprintf(out, cap, "save %016llx %d\nteam", (unsigned long long)save, b->unsure);
     for (int k = 0; k < SL_WHO; k++) n += (size_t)snprintf(out + n, cap - n, " %x", b->team[k]);
@@ -273,10 +273,43 @@ static uint64_t sl_of(const char *text) {
 }
 // Which register goes with a save of that sum: its own (0), the one written ahead of it (1: the game stopped, or the disk
 // refused, between the save and its register) or its own as far as it goes (-1: what it owed may have been given since).
-// ahead_older: the save was written after the register ahead was.
-static int sl_which(uint64_t own, uint64_t ahead, uint64_t save, bool ahead_older) {
+// for_it: the register ahead was written for that very save (sl_ahead_refused).
+static int sl_which(uint64_t own, uint64_t ahead, uint64_t save, bool for_it) {
     if (save && own == save) return 0;
-    return save && ahead == SL_AHEAD && ahead_older ? 1 : -1;
+    return save && ahead == SL_AHEAD && for_it ? 1 : -1;
+}
+// What a register ahead is for: the save begun at that moment (unix seconds), by that player in that game, when the slots' saves
+// were of those times (0: none). Nobody knows yet which slot it goes to: it is the one that changed just then.
+#define SL_SLOTS 8
+#define SL_LATE_S 15  // (a save is written within seconds; a game that stopped is not back, and saving, that fast)
+typedef struct { char play[40], uid[40]; int mode; int64_t begun, was[SL_SLOTS]; } SlThen;
+static size_t sl_write_ahead(const SlBook *b, const SlThen *a, char *out, size_t cap) {
+    size_t n = sl_write(b, SL_AHEAD, out, cap), e = n - 1;
+    while (e && out[e - 1] != '\n') e--;  // (the last line: how many)
+    int lines = 0;
+    sscanf(out + e, "end %d", &lines);
+    e += (size_t)snprintf(out + e, cap - e, "then %s %s %d %lld", a->play, a->uid, a->mode, (long long)a->begun);
+    for (int i = 0; i < SL_SLOTS; i++) e += (size_t)snprintf(out + e, cap - e, " %lld", (long long)a->was[i]);
+    return e + (size_t)snprintf(out + e, cap - e, "\nend %d\n", lines + 1);
+}
+static bool sl_ahead_fits(const SlThen *a, int slot, const int64_t at[SL_SLOTS]) {
+    return at[slot] && at[slot] != a->was[slot] && at[slot] >= a->begun - 2 && at[slot] <= a->begun + SL_LATE_S;  // (2: a disk's rounding)
+}
+// May the register ahead serve for the save of that slot? at: the times of the slots' saves now. NULL: yes, else why not.
+static const char *sl_ahead_refused(const char *text, const char *play, const char *uid, int mode, int slot, const int64_t at[SL_SLOTS]) {
+    SlThen a = {0};
+    long long begun, w[SL_SLOTS];
+    const char *p = strstr(text, "\nthen ");
+    if (!p || sscanf(p, "\nthen %39s %39s %d %lld %lld %lld %lld %lld %lld %lld %lld %lld", a.play, a.uid, &a.mode, &begun, &w[0], &w[1], &w[2],
+                     &w[3], &w[4], &w[5], &w[6], &w[7]) != 12) return "it does not say which save it is for";
+    a.begun = begun;
+    for (int i = 0; i < SL_SLOTS; i++) a.was[i] = w[i];
+    if (strcmp(a.play, play) || strcmp(a.uid, uid) || a.mode != mode) return "of another game";
+    if (slot < 0 || slot >= SL_SLOTS || !at[slot]) return "no such save";
+    if (at[slot] == a.was[slot]) return "this save was there before it";
+    if (!sl_ahead_fits(&a, slot, at)) return "this save was not written just after it";
+    for (int i = 0; i < SL_SLOTS; i++) if (i != slot && sl_ahead_fits(&a, i, at)) return "two saves were written just after it";
+    return NULL;
 }
 // Adds the register found beside the save of that sum to b: what the save has is in our bag, whatever a partner's record said
 // meanwhile. How many lines; 0: it goes with another save (what it owed us may have been given since); -1: not whole.

@@ -143,6 +143,30 @@ int main(void) {
         CHECK(sl_of(t) == SL_AHEAD && sl_read(&E, t, SL_AHEAD) > 0 && E.n == 1 && E.r[0].state == SL_PENDING);
         CHECK(sl_read(&E, t, SL_AHEAD) > 0 && E.n == 1);
     }
+    {   // ... and only for the save it was written for
+        static SlBook D, E;
+        SlRec owed = rec(77, 1, "Weapon_Sword_044", SL_OURS, 1, 0);
+        owed.state = SL_PENDING;
+        sl_put(&D, &owed);
+        SlThen a = {.play = "play", .uid = "me", .mode = 1, .begun = 5000, .was = {4000, 4500, 0, 4990}};
+        size_t len = sl_write_ahead(&D, &a, t, SL_TEXT);
+        CHECK(len == strlen(t) && sl_of(t) == SL_AHEAD && sl_read(&E, t, SL_AHEAD) > 0 && E.n == 1 && E.r[0].state == SL_PENDING);
+#define AT(...) (const int64_t[SL_SLOTS]){__VA_ARGS__}
+#define NO(slot, ...) (sl_ahead_refused(t, "play", "me", 1, slot, AT(__VA_ARGS__)) != NULL)
+        CHECK(!NO(0, 5003, 4500, 0, 4990) && !NO(2, 4000, 4500, 5003, 4990));      // the game stopped while it was written, in a slot or a new one
+        CHECK(!NO(1, 4000, 5000, 0, 4990) && !NO(1, 4000, 4999, 0, 4990));         // at once; a disk that rounds
+        CHECK(!NO(0, 5003, 4500, 0, 90000));                                       // another slot saved long after
+        CHECK(NO(0, 4000, 4500, 0, 4990) && NO(3, 4000, 4500, 0, 4990));           // it was never written: the older ones, even the one of just before
+        CHECK(NO(0, 5003, 4500, 0, 4990) == NO(0, 5015, 4500, 0, 4990) && NO(0, 5016, 4500, 0, 4990) && NO(0, 90000, 4500, 0, 4990));  // played since
+        CHECK(NO(3, 5003, 4500, 0, 4990) && NO(1, 5003, 4500, 0, 4990));           // another slot than the one written
+        CHECK(NO(0, 4200, 4500, 0, 4990) && NO(2, 4000, 4500, 0, 4990));           // an old one put back; none
+        CHECK(NO(0, 5003, 5004, 0, 4990) && NO(-1, 5003) && NO(SL_SLOTS, 5003));   // two of them: not known which
+        CHECK(sl_ahead_refused(t, "other", "me", 1, 0, AT(5003)) && sl_ahead_refused(t, "play", "you", 1, 0, AT(5003)) &&
+              sl_ahead_refused(t, "play", "me", 0, 0, AT(5003)));
+        CHECK(sl_which(77, sl_of(t), 79, false) == -1);
+        sl_write(&D, SL_AHEAD, t, SL_TEXT);
+        CHECK(NO(0, 5003));                                                        // (of a version that did not say)
+    }
     // a loose rupee: only noted (we came later), it is told on as it is; the twin of one that paid, as a twin, also from the file
     {
         const float spot[3] = {120, 5, -40};
