@@ -3188,7 +3188,7 @@ static uint32_t last_safe_area;
 static bool last_safe_valid;
 static bool respawn_fade_on(void);
 static uint64_t respawn_join_ns(void);  // (Seamless, seamless_respawn.inc)
-static void sb_back(uint64_t now);  // (Seamless, seamless_safeback.inc)
+static void sb_died(Cpu *c, uint64_t now), sb_back(uint64_t now);  // (Seamless, seamless_safeback.inc)
 static bool sb_stay(Cpu *c, const float there[3], const float here[3], float d, uint64_t now);
 static void revive_frame(Cpu *c, uint64_t now) {
     reload_rm_frame(c, now);  // (Seamless, seamless_reload.inc)
@@ -3203,6 +3203,7 @@ static void revive_frame(Cpu *c, uint64_t now) {
         last_safe_valid = true;
     }
     if (!revive.pending) return;
+    if (!revive.since_ns) sb_died(c, now);  // (Seamless, SAFEBACK)
     if (!alive_ready) return;  // (wait until post-Game-Over reload finishes with life > 0 and DN_ALIVE)
     static bool reloadsync_done;
     if (!revive.since_ns) {
