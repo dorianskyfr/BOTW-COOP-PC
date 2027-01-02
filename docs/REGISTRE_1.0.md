@@ -89,6 +89,7 @@ Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 »
 | L11 | Joueurs derrière un CGNAT | P1 | le relais existe et a porté S1 à S3 ; décidé : gardé tel quel | 3 |
 | L12 | Messages d'erreur du lanceur | P1 | non testé cas par cas | 3 |
 | L13 | Cadeaux entre joueurs, coupés | P2 | décidé : restent coupés pour la 1.0 | 4 |
+| L14 | Jeu arrêté en combat : réponse jamais écrite du maillage de navigation | P0 | corrigé non prouvé (rc.5, assisté s411, témoin s412, s413) | 1 |
 
 ## Jamais joué
 

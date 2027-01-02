@@ -4,6 +4,7 @@ Ce que vous allez voir
 - Épines brûlées : elles brûlent chez les deux et restent brûlées.
 - Korogus à ballons : l'ami voit les cibles et le tir, et reçoit la noix.
 - Four d'Élimith : la scène n'est plus jouée deux fois. Même correction au réveil dans le sanctuaire de la Renaissance.
+- Plantage en plein combat : un défaut du jeu d'origine pouvait fermer le jeu quand un ennemi cherchait où marcher. Corrigé.
 - Armes en attente, sac plein : vraie icône, plus grande, avec un compteur lisible.
 
 Objets et récompenses

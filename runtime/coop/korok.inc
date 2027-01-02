@@ -498,6 +498,7 @@ static int korok_direct(Cpu *c, uint32_t hash) {
     return 1;
 }
 #include "seamless_koroktarget.inc"
+#include "seamless_navray.inc"
 static struct { CoopKorok k; uint64_t first_ns, next_ns; int tries; bool used, made; } kor_in[8];
 static void korok_ev(const uint8_t *data, int len, int origin) {
     if (!korok_appear_on() || len != (int)sizeof(CoopKorok)) return;

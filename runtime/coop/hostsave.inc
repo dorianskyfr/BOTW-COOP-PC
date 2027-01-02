@@ -544,6 +544,12 @@ static void hs_thaw(uint32_t st, uint32_t kb, uint64_t now) {
     LOG("[coop] savethaw: the last save left the game's flag copy frozen (no picture to write): released\n");
 }
 
+// The save being written has its copy of the pouch already: what leaves the pouch now is still in that save.
+static bool hs_pouch_copied(void) {
+    uint64_t gdt = LD64(A_GDT_MGR);
+    return in_guest(gdt) && (LD32(gdt + HS_GDT_STATE) & HS_GDT_FROZEN);
+}
+
 // Every co-op frame (coop.c rt_coop_game_frame, `active`).
 static void sj_load_started(void);  // Seamless: placement can survive a same-area reload
 static void hostsave_frame(Cpu *c) {

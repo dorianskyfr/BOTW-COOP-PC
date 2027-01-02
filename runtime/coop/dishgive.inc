@@ -4,6 +4,8 @@
 
 static void cb_gone(void), cb_ask(uint64_t now);
 static bool cb_safe(uint64_t now);  // (Seamless: seamless_crashbag.inc)
+static void cb_dish_home(void), cb_dish_away(void);
+static bool hs_pouch_copied(void);  // (Seamless: hostsave.inc)
 static bool cb_asking(void);
 
 #define A_DISH_RECORD_INIT 0x7000572d80ull
@@ -40,7 +42,7 @@ static bool dish_queued, dish_returning;
 // slots saved without it (the newest save is one of them), and a load that gave it back to us while the answer is on its way.
 static uint64_t dish_begun_id;
 static uint32_t dish_without;
-static bool dish_newest_without, dish_in_pouch;
+static bool dish_newest_without, dish_in_pouch, dish_looked;
 #include "seamless_dish.h"
 static uint64_t dish_id, dish_next_send, dish_next_scan, dish_mem;
 // The menu (render thread) only hands a request over (dish_req + dish_req_pending) and reads dish_can_give; the pouch
@@ -441,7 +443,17 @@ static void dish_frame(Cpu *c) {
         LOG("[coop] dishgive: we joined again: %s is still on its way to player %d\n", dish_out.dish.name, g);
     bool same_peer = g >= 0 && coop_net_dish_session(g, &us, &them) && dish_out.from == us &&
                      (!dish_out.to || !them || dish_out.to == them);
-    if (dish_queued && can_change_pouch) {
+    // (Seamless) Sent already, and a save that still had it was loaded: it is taken out again until the answer comes, or it
+    // could be eaten here and there. Not found: that save is from before it was cooked, nothing comes back either.
+    if (dish_in_pouch && !dish_looked && can_change_pouch && !hs_pouch_copied()) {
+        dish_looked = true;
+        if (dish_remove(c, mgr, &dish_out.dish)) {
+            dish_in_pouch = false, dish_next_scan = 0;
+            cb_dish_away(), sharedinv_dish_resync();
+            LOG("[coop] dishgive: %s is out of the loaded pouch until the answer comes\n", dish_out.dish.name);
+        }
+    }
+    if (dish_queued && can_change_pouch && !hs_pouch_copied()) {  // (Seamless: not under a save being written)
         dish_queued = false;
         if (!same_peer || !dish_player_near(g, dish_out.area)) {
             dish_out.id = 0;
@@ -476,6 +488,7 @@ static void dish_frame(Cpu *c) {
         if (can_change_pouch && dish_add(c, mgr, &dish_out.dish)) {
             sharedinv_dish_resync();  // (108) a returned dish is not a new shared dish
             LOG("[coop] dishgive: %s back in our pouch\n", dish_out.dish.name);
+            if (dish_without) cb_dish_home();  // (Seamless)
             dish_out.id = 0, dish_returning = false, dish_next_scan = 0;
             dish_status_set(DISH_RETURNED);
         }
@@ -505,7 +518,7 @@ static void dish_loaded(int slot) {
     if (!dish_out.id) return;
     if (!dish_queued && slot >= 0 && slot < 32 && dish_without >> slot & 1) { dish_in_pouch = false; return; }
     if (!dish_queued && !dish_returning && !cb_asking()) {
-        dish_in_pouch = true;
+        dish_in_pouch = true, dish_looked = false;
         LOG("[coop] dishgive: a save was loaded: %s is here again until the answer comes\n", dish_out.dish.name);
         return;
     }

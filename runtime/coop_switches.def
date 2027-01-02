@@ -1103,3 +1103,5 @@ SW_ON(RAFTDRIVE)
 SW_ON(THORNS)
 // coop/seamless_koroktarget.inc
 SW_ON(KOROKTARGET)
+// coop/seamless_navray.inc
+SW_ON(NAVRAY)

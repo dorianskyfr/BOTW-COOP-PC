@@ -233,6 +233,7 @@ static void talk_hooks_init(void) {}     // (Seamless: seamless_talk / heaps / f
 static void heaps_init(void) {}
 static void newgame_init(void) {}
 static void kt_hooks_init(void) {}
+static void navray_hooks_init(void) {}
 static void foekeep_hooks_init(void) {}
 static void hs_save_icon_install(void) {}
 static struct { bool pending; uint64_t died_ns, since_ns; } revive;  // (Seamless: avatar.inc, read by enemies_save_loaded)

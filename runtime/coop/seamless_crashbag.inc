@@ -26,6 +26,7 @@ static unsigned cb_no = 1;   // (atomic) a file begun under another number is no
 static char cb_file[720];    // (cb_io) the file there is ("": none), and its number
 static unsigned cb_file_no;
 static unsigned cb_done;     // (atomic) the last question (cb.ask) a written copy answers
+static unsigned cb_clean = 1;  // (atomic) no file of before this drop is left
 static int cb_busy;
 static bool cb_on(void) { static int on = -1; return sw_on_c(CRASHBAG, &on); }
 static bool cb_path(char *out, size_t cap, uint32_t reg) {
@@ -46,7 +47,12 @@ static void cb_from(int slot) {  // the save we come from from here on
     }
 }
 static void cb_wipe(void) {  // (cb_io) a file of before the last drop goes
-    if (cb_file[0] && cb_file_no != __atomic_load_n(&cb_no, __ATOMIC_ACQUIRE)) remove(cb_file), cb_file[0] = 0;
+    unsigned no = __atomic_load_n(&cb_no, __ATOMIC_ACQUIRE);
+    if (cb_file[0] && cb_file_no != no) {
+        if (remove(cb_file) && errno != ENOENT) return;  // (held by something else: tried again at the next one)
+        cb_file[0] = 0;
+    }
+    __atomic_store_n(&cb_clean, no, __ATOMIC_RELEASE);
 }
 static void *cb_wipe_run(void *p) {
     (void)p;
@@ -97,13 +103,19 @@ static void cb_ask(uint64_t now) {
 static bool cb_safe(uint64_t now) {  // (false and no longer asking: it is not to be sent)
     if (!cb.ask_ns) return true;
     bool used = cb_on() && !shared_inv_on() && !shared_rupees_on();
-    bool written = dish_newest_without || __atomic_load_n(&cb_done, __ATOMIC_ACQUIRE) == cb.ask;
+    bool written = __atomic_load_n(&cb_done, __ATOMIC_ACQUIRE) == cb.ask;
+    if (!written && dish_newest_without) {  // (the save does not have it. The copy of before still does: it goes first)
+        cb_gone();
+        written = __atomic_load_n(&cb_clean, __ATOMIC_ACQUIRE) == __atomic_load_n(&cb_no, __ATOMIC_ACQUIRE);
+    }
     int way = cb_dish_way(used, written, cb.base, cb.newest, now - cb.ask_ns);
     if (way == CB_SEND && !used) cb_gone();  // (no copy now: no older one either)
     if (way != CB_WAIT) cb.ask_ns = 0;
     return way == CB_SEND;
 }
 static bool cb_asking(void) { return cb.ask_ns != 0; }
+static void cb_dish_away(void) { cb.snap_ns = 0, cb_gone(); }
+static void cb_dish_home(void) { cr_want(); }  // (a save was made while it was away: one that has it again)
 static void cb_back_forget(void) { free(cb.back), cb.back = NULL, free(cb.reg_text), cb.reg_text = NULL, cb.wait_ns = 0; }
 // Something in the pouch may still get its flag, its step or its line in the ledger: no copy now.
 static bool cb_moving(uint64_t now) {

@@ -1546,6 +1546,7 @@ static void heaps_init(void);
 static void newgame_init(void);
 static void foekeep_hooks_init(void);
 static void kt_hooks_init(void);
+static void navray_hooks_init(void);
 // Before the game runs (runtime/main.c): overrides are only seen by calls not yet cached. Co-op only.
 void coop_hooks_init(void) {
     static const HostFn wraps[THAW_JOBS] = {thaw_job0, thaw_job1, thaw_job2, thaw_job3, thaw_job4, thaw_job5};
@@ -1566,6 +1567,7 @@ void coop_hooks_init(void) {
     newgame_init();     // (Seamless, seamless_newgame.inc)
     foekeep_hooks_init();  // (Seamless, seamless_foekeep.inc)
     kt_hooks_init();       // (Seamless, seamless_koroktarget.inc)
+    navray_hooks_init();   // (Seamless, seamless_navray.inc)
     if (hpgauge_on()) {  // (HPGAUGE)
         if ((enemy_maxlife_orig = dispatch_lookup(A_ENEMY_MAXLIFE)))
             hle_override(A_ENEMY_MAXLIFE, enemy_maxlife_hook, "coop enemy max life (health bar)");
