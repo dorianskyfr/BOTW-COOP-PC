@@ -4,6 +4,7 @@
 
 static void cb_gone(void), cb_ask(uint64_t now);
 static bool cb_safe(uint64_t now);  // (Seamless: seamless_crashbag.inc)
+static bool cb_asking(void);
 
 #define A_DISH_RECORD_INIT 0x7000572d80ull
 #define A_DISH_ADD         0x7000d92e3cull   // add the cooked actor's complete record, then save the pouch
@@ -35,6 +36,7 @@ static bool dish_back_taken;
 static CoopDishResult dish_last_result[COOP_MAX_PLAYERS];  // per giver: our last answer (sent again for a repeat)
 static bool dish_reply[COOP_MAX_PLAYERS];
 static bool dish_queued, dish_returning;
+static bool dish_out_saved;  // (Seamless) a save was begun since our outgoing dish left the pouch: that save does not have it
 #include "seamless_dish.h"
 static uint64_t dish_id, dish_next_send, dish_next_scan, dish_mem;
 // The menu (render thread) only hands a request over (dish_req + dish_req_pending) and reads dish_can_give; the pouch
@@ -442,7 +444,7 @@ static void dish_frame(Cpu *c) {
             dish_status_set(DISH_CHANGED);
             return;
         }
-        cb_ask(now);  // (Seamless CRASHBAG)
+        cb_ask(now), dish_out_saved = false;  // (Seamless CRASHBAG)
         sharedinv_dish_resync();  // (108) shared dishes: this give is the transfer, not a pouch change to broadcast
         LOG("[coop] dishgive: removed %s to give\n", dish_out.dish.name);
         dish_next_scan = dish_next_send = 0;
@@ -463,12 +465,28 @@ static void dish_frame(Cpu *c) {
             dish_out.id = 0, dish_returning = false, dish_next_scan = 0;
             dish_status_set(DISH_RETURNED);
         }
-    } else if (!dish_queued && same_peer && now >= dish_next_send && cb_safe(now) &&
+    } else if (!dish_queued && cb_asking() && !cb_safe(now)) {  // (Seamless: a copy of the pouch without it comes first)
+        if (!cb_asking()) {
+            dish_returning = true;
+            dish_status_set(DISH_RETURNING);
+            LOG("[coop] dishgive: no copy of the pouch without %s could be written: it is not sent\n", dish_out.dish.name);
+        }
+    } else if (!dish_queued && same_peer && now >= dish_next_send &&
                coop_net_send_event_to(g, COOP_EV_DISH, &dish_out, sizeof dish_out)) {
         // The reliable link retries packets. Re-offer the same id as well so a
         // link queue reset can recover while the two session identities survive.
         dish_next_send = now + 3000000000ull;
     }
+}
+
+// (Seamless CRASHBAG) A save begins: our outgoing dish is not in it. A save was loaded (not after a death): a dish taken out
+// after that save, and not sent yet or on its way back, is in the loaded pouch already.
+static void dish_save_begun(void) { if (dish_out.id && !dish_queued) dish_out_saved = true; }
+static void dish_loaded(void) {
+    if (!dish_out.id || (!dish_queued && (dish_out_saved || !(dish_returning || cb_asking())))) return;
+    LOG("[coop] dishgive: a save was loaded: %s is not given\n", dish_out.dish.name);
+    dish_out.id = 0, dish_queued = dish_returning = false, dish_left_ns = 0;
+    dish_status_set(DISH_RETURNED);
 }
 
 RT_ON_RESET(coop_dish_reset) {

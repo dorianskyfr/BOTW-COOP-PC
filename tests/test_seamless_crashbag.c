@@ -132,8 +132,16 @@ static void steps(void) {
     CHECK(cb_step_had(&s, 5, 999) == -1 && cb_step_had(&s, CB_STEPS + 40, 999) == 0 && cb_step_had(&s, 90, 102) == 2);
 }
 
+// A dish is never in both pouches: without a copy it is not sent, unless nothing could bring ours back.
+static void dish(void) {
+    CHECK(cb_dish_way(true, true, 5, 5, 0) == CB_SEND && cb_dish_way(true, true, 5, 5, CB_DISH_NS * 2) == CB_SEND);
+    CHECK(cb_dish_way(true, false, 5, 5, CB_DISH_NS - 1) == CB_WAIT && cb_dish_way(true, false, 5, 5, CB_DISH_NS) == CB_BACK);
+    CHECK(cb_dish_way(true, false, 0, 5, CB_DISH_NS) == CB_BACK && cb_dish_way(true, false, 0, 0, 0) == CB_SEND);
+    CHECK(cb_dish_way(false, false, 5, 5, 0) == CB_SEND);
+}
+
 int main(void) {
-    whole(), which_save(), steps(), moves(), trades(), once(), pace();
+    dish(), whole(), which_save(), steps(), moves(), trades(), once(), pace();
     puts(fails ? "crashbag FAILED" : "crashbag ok");
     return fails != 0;
 }

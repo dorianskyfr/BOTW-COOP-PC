@@ -2919,7 +2919,7 @@ static void coop_pending_draw(ImGuiIO &io, float scale) {
     static int index[COOP_PENDING_TYPES] = {-1, -1, -1};
     static char actor[COOP_PENDING_TYPES][40];
     const float s = fmaxf(scale, 0.5f);
-    const float size = 52.0f * s, count_h = 20.0f * s;  // (a pouch cell, readable from a sofa; no wider than the small one was)
+    const float size = 52.0f * s, count_h = 28.0f * s;  // (a pouch cell, readable from a sofa; no wider than the small one was)
     ImDrawList *draw = ImGui::GetBackgroundDrawList();
     float x = 24.0f * s, y = io.DisplaySize.y * 0.21f;
     for (int i = 0; i < COOP_PENDING_TYPES; i++) {

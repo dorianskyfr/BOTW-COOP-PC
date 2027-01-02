@@ -91,11 +91,15 @@ static void cb_gone(void) { if (cb.there) cb_drop(false); }
 // A dish on its way to a partner: it leaves once a copy without it is on the disk. The game may stop at any moment then: before,
 // the dish is still ours and was not sent; after, it is theirs only, whatever our save says.
 static void cb_ask(uint64_t now) { cb.ask++, cb.ask_ns = now, cb.snap_ns = 0, cb.pace = (CbPace){0}, dbag.next_ns = 0; }
-static bool cb_safe(uint64_t now) {
-    if (!cb.ask_ns || __atomic_load_n(&cb_done, __ATOMIC_ACQUIRE) == cb.ask) return cb.ask_ns = 0, true;
-    if (cb_on() && cb.base && !shared_inv_on() && !shared_rupees_on() && now - cb.ask_ns < 6000000000ull) return false;
-    return cb.ask_ns = 0, cb_gone(), true;  // (no copy now: no older one either)
+static bool cb_safe(uint64_t now) {  // (false and no longer asking: it is not to be sent)
+    if (!cb.ask_ns) return true;
+    bool used = cb_on() && !shared_inv_on() && !shared_rupees_on();
+    int way = cb_dish_way(used, __atomic_load_n(&cb_done, __ATOMIC_ACQUIRE) == cb.ask, cb.base, cb.newest, now - cb.ask_ns);
+    if (way == CB_SEND && !used) cb_gone();  // (no copy now: no older one either)
+    if (way != CB_WAIT) cb.ask_ns = 0;
+    return way == CB_SEND;
 }
+static bool cb_asking(void) { return cb.ask_ns != 0; }
 static void cb_back_forget(void) { free(cb.back), cb.back = NULL, free(cb.reg_text), cb.reg_text = NULL, cb.wait_ns = 0; }
 // Something in the pouch may still get its flag, its step or its line in the ledger: no copy now.
 static bool cb_moving(uint64_t now) {
@@ -207,7 +211,7 @@ static void cb_note(uint64_t now) {
 }
 
 // ---- saves and loads (hostsave.inc)
-static void cb_save_start(void) { session_flag_begun = session_world_flag_n; }
+static void cb_save_start(void) { session_flag_begun = session_world_flag_n, dish_save_begun(); }
 static void cb_save_end(int slot) {
     if (slot < 0 || slot >= HS_SLOTS) return;
     cb_from(slot);
@@ -217,6 +221,7 @@ static void cb_load(int slot) {  // (co-op on or off)
     bool first = !cb.seen;
     cb.seen = true, cb.snap_ns = 0;
     if (revive.pending && dbag.have) return;  // (a death: the file still says what the pouch was)
+    dish_loaded();
     cb_from(slot), session_flag_since = session_flag_begun = session_world_flag_n;
     cb.fresh = first && cb_on(), cb.idle_ns = 0;
     cb_back_forget();
@@ -349,8 +354,11 @@ static void cb_give(Cpu *c, uint64_t now) {
     korok_recount_ns = plat_now_ns();
     free(s);
 }
+
 RT_ON_RESET(seamless_crashbag_reset) {
     if (cb.there) cb_drop(true);  // (back to the start screen: no crash)
     cb_back_forget();
+    unsigned ask = cb.ask;  // (cb_done answers by number: none is used twice)
     memset(&cb, 0, sizeof cb);
+    cb.ask = ask;
 }
