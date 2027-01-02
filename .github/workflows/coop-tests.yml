@@ -50,6 +50,7 @@ jobs:
           for f in tests/test_seamless_*.c; do
             n=$(basename "$f" .c); extra=""
             [ "$n" = test_seamless_trade ] && extra="runtime/update_crypto.c"
+            [ "$n" = test_seamless_savehold ] && extra="runtime/update_crypto.c -lpthread"
             [ "$n" = test_seamless_log ] && extra="-march=haswell runtime/seamless_log.c -lpthread"
             { [ "$n" = test_seamless_rejoin ] || [ "$n" = test_seamless_onepouch ]; } && extra="-lws2_32 -liphlpapi"
             echo "== $n"
