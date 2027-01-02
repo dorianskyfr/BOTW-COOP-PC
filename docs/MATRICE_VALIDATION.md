@@ -28,6 +28,18 @@ L'état de chaque problème est dans le [registre](REGISTRE_1.0.md). Cette matri
 
 Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'aucun essai ne l'a montrée. Les essais L, V et multi-PC sont réservés à Dorian.
 
+## Candidate rc.5.1 (2 janvier 2027)
+
+Deux jeux sur un PC, **mode Expert**. Détail : [relevé](evidence/2027-01-02_rc5.1.md).
+
+| Fonction | Niveau | Ce qui manque |
+|---|---|---|
+| Sauvegarde sans attendre le disque | A, E (disque ralenti) | Un vrai disque lent, deux foyers |
+| Arrêt brutal pendant une sauvegarde, coop active | A, E (4 arrêts) | Partie réelle, deux foyers |
+| Registre d'une seule sauvegarde, coop coupée | A | Tout essai en jeu |
+| Retour après une mort près d'un ennemi | A, E (Lynel) | Partie réelle, deux foyers |
+| Ennemis qui ne changent plus de joueur sans arrêt | C, relu | Le même combat rejoué |
+
 ## Candidate rc.5 (2 janvier 2027)
 
 Deux jeux sur un PC, mode Normal. Détail : [relevé](evidence/2027-01-02_rc5.md).

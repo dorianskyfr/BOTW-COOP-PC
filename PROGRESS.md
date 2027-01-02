@@ -2,6 +2,10 @@
 
 Journal des étapes, de la plus récente à la plus ancienne. Le détail des niveaux se trouve dans `docs/MATRICE_VALIDATION.md`.
 
+## 2027-01-02 — candidate 1.0.0-rc.5.1 (préversion)
+
+[Relevé complet](docs/evidence/2027-01-02_rc5.1.md). Corrections seulement, protocole 252 inchangé : gel pendant une sauvegarde (L15), registre du butin servi à une autre sauvegarde ou perdu coop coupée (L3, L4), morts en boucle près d'un Lynel (N7), ennemis qui changent de joueur sans arrêt (L16). Essais en mode Expert : 4 arrêts brutaux, morts au Lynel, endurance de 15 minutes. Relecture indépendante en quatre passes. Suite du mod : 104 réussis, 0 échec. Reste : une partie entre deux foyers, l'endurance de 3 h, N3, L7, L8, L17.
+
 ## 2027-01-02 — candidate 1.0.0-rc.5 (préversion)
 
 [Relevé complet](docs/evidence/2027-01-02_rc5.md). Corrections seulement, protocole 252 inchangé : épines, ballons Korogus, objets rendus après un plantage, récompense de quête en double, plat offert en double, scène du four, compteur d'armes, plantage en combat (maillage de navigation). Endurance de 33 puis 22 minutes. Gardiens volants, tourelles, parade, achat et vente essayés pour la première fois. Suite du mod : 102 réussis, 0 échec. Reste : une partie entre deux foyers ([fiche à cocher](docs/PROTOCOLE_DEUX_FOYERS.md)), l'endurance de 3 h, le mode Expert.

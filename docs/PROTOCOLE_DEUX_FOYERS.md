@@ -16,7 +16,7 @@ F4 note le moment dans le journal. Il n'envoie rien : l'envoi se fait à la main
 
 - [ ] Chacun copie son dossier de sauvegardes ailleurs.
 - [ ] Chacun installe la RC 5 **par le lanceur**. L'un des deux, si possible, part d'un PC sans version précédente.
-- [ ] Le lanceur affiche `1.0.0-rc.5` chez les deux.
+- [ ] Le lanceur affiche `1.0.0-rc.5.1` chez les deux.
 - [ ] A crée une **nouvelle partie** dans un emplacement libre, B la rejoint. Vous partez du Plateau du Prélude.
 
 | À noter | A | B |

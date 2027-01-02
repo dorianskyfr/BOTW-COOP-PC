@@ -2,6 +2,18 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### 1.0.0-rc.5.1 (release candidate, pre-release, 2027-01-02; protocol 252, unchanged)
+
+Tried with two games on one PC only, in Expert, not yet between two homes. Record: `docs/evidence/2027-01-02_rc5.1.md`. Fixes only.
+
+- A save no longer waits for the disk: a slow or busy disk froze the picture for one to two seconds. Nothing is skipped; the save's own file waits
+  for its receipt on the game's file thread.
+- After a Game Over, a player is no longer put back beside a partner who stands next to an enemy that is up, and the autosave after a reward waits until
+  no enemy is near: a real game had 17 deaths in a row beside one Lynel (`SAFEBACK`).
+- Our own game crashed: the register of what we are owed serves the one save it was written for, never another; kept with co-op off too;
+  the copy of the pouch is written about a second sooner.
+- Enemies near a lookout in alarm, or just given back, no longer change hands again and again (337 times for one Moriblin).
+
 ### 1.0.0-rc.5 (release candidate, pre-release, 2027-01-02; protocol 252, unchanged)
 
 Tried with two games on one PC only, not yet between two homes. Record: `docs/evidence/2027-01-02_rc5.md`. Fixes only.

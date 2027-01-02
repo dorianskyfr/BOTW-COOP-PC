@@ -37,7 +37,7 @@ Le détail de S3 est dans [son relevé](evidence/2027-01-01_session-rc4.4.md).
 | N4 | Messages encore préparés pour un joueur parti | P1 | corrigé non prouvé (assisté s353, s354) | Plus d'effet bref préparé pour un joueur muet depuis 30 s : plus de 1 000 messages perdus en 75 s avant, 0 après | 3 |
 | N5 | Coupure de 1,9 s, 69 % de pertes | P2 | corrigé prouvé | 2:34:43 : retour tout seul, rien de perdu dans le journal | — |
 | N6 | « Rejoindre » refusé 27 fois sur 35 | P2 | corrigé non prouvé (assisté s359, s360) | La demande attend 8 s au lieu d'être refusée ; être essoufflé ne bloque plus | 3 |
-| N7 | Mort en boucle au même endroit | P1 | ouvert | 17 morts notées chez l'hôte entre 3:29 et 3:45 ; il revient à côté du Lynel et meurt aussitôt | 2 |
+| N7 | Mort en boucle au même endroit | P1 | corrigé non prouvé (rc.5.1, auto et assisté s431) | 17 morts notées chez l'hôte entre 3:29 et 3:45 ; il revient à côté du Lynel et meurt aussitôt. Causes : retour à côté de l'ami en plein combat, et sauvegarde de récompense écrite au milieu du combat, rechargée 8 fois | 2 |
 
 ## Partie du 1er janvier, 11 h 28 à 12 h 01 (S4), signalé par Dorian
 
@@ -78,8 +78,8 @@ Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 »
 |---|---|---|---|---|
 | L1 | Récompense de quête comptée deux fois dans le sac commun | P0 | corrigé non prouvé (rc.5, auto et assisté s375, témoin s376) | 1 |
 | L2 | Plantage juste après une récompense | P0 | corrigé non prouvé (rc.5, auto et assisté s377 à s408, témoin s399). Achat et vente compris. Restent perdues les 2 ou 3 dernières secondes | 1 |
-| L3 | Coop coupée, plantage pendant une sauvegarde : butin dû perdu | P1 | en partie : plantage pendant une sauvegarde essayé, rien de perdu (s377) ; coop coupée non essayée | 1 |
-| L4 | Registre d'avance laissé par un arrêt brutal, utilisé par une autre sauvegarde | P1 | ouvert, rare | 1 |
+| L3 | Coop coupée, plantage pendant une sauvegarde : butin dû perdu | P1 | corrigé non prouvé (rc.5.1, auto ; assisté s377, s426 avec coop). Coop coupée : tests automatiques seulement | 1 |
+| L4 | Registre d'avance laissé par un arrêt brutal, utilisé par une autre sauvegarde | P1 | corrigé non prouvé (rc.5.1, auto) | 1 |
 | L5 | Sauvegarde automatique bloquée 25 s, vue une fois | P1 | ouvert | 1 |
 | L6 | Plantage du sanctuaire 040 | P0 | corrigé non prouvé, jamais reproduit | 2 |
 | L7 | Saccade de 40 à 150 ms à l'arrivée d'un ami | P2 | ouvert | 2 |
@@ -90,7 +90,10 @@ Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 »
 | L12 | Messages d'erreur du lanceur | P1 | non testé cas par cas | 3 |
 | L13 | Cadeaux entre joueurs, coupés | P2 | décidé : restent coupés pour la 1.0 | 4 |
 | L14 | Jeu arrêté en combat : réponse jamais écrite du maillage de navigation | P0 | corrigé non prouvé (rc.5, assisté s411, témoin s412, s413) | 1 |
-| L15 | Gel de 1 à 2 s pendant une sauvegarde quand le disque est lent (reçu des dons attendu par le jeu) | P2 | ouvert, déjà là en rc.4.6 (s409, s418 ; non reproduit s419, s420) | 3 |
+| L15 | Gel de 1 à 2 s pendant une sauvegarde quand le disque est lent (reçu des dons attendu par le jeu) | P2 | corrigé non prouvé (rc.5.1, auto, assisté s422 avec un disque ralenti de 700 ms, témoin s423) | 3 |
+| L16 | Ennemi qui change de joueur sans arrêt près d'un guetteur, ou juste rendu (337 fois pour un Moblin, journal réel) | P1 | corrigé non prouvé (rc.5.1, code relu) ; le décalage à l'écran n'a pas été rejoué | 2 |
+| L17 | Ennemis « Dark » du Colisée créés et retirés sans arrêt (6 840 fois, journaux réels) | P2 | ouvert : on ne sait pas qui les retire, le jeu ou le mod. Aucune correction sans cause | 2 |
+| L18 | Plantage pendant qu'une fenêtre « nouvel objet » est ouverte : ce qui vient d'être ramassé manque (s425, 2 objets) | P2 | ouvert, limite connue de la copie anti-plantage | 3 |
 
 ## Jamais joué
 
