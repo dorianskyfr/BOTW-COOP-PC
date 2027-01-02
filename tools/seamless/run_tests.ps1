@@ -72,6 +72,7 @@ for ($i = $part; $i -lt $all.Count; $i += 5) {
     $n = $t.BaseName
     $extra = @()
     if ($n -eq "test_seamless_log") { $extra += "-march=haswell", "runtime/seamless_log.c", "-lpthread" }
+    if ($n -eq "test_seamless_savehold") { $extra += "runtime/update_crypto.c", "-lpthread" }
     & clang -O1 -Wall -Wno-unused-function -Iruntime $t.FullName @extra -o "build/tests/$n.exe"
     if ($LASTEXITCODE) { "FAIL build $n"; $fail++; continue }
     Invoke-Exe $n "build\tests\$n.exe" @()
