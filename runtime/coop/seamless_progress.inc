@@ -1258,26 +1258,22 @@ static bool st_who(StOwner *o, char *journal, size_t cap) {
     return true;
 }
 // (lock held) create: co-op runs and G7 has identified the local profile and mode; else only a ledger that exists.
-static void st_open_profile(bool create) {
+struct StOpen { StOwner owner; char journal[760]; bool create; };
+static bool st_open_who(struct StOpen *o, bool create) {  // (the game thread: whose ledger. false: there is none to open)
+    o->create = create;
+    struct stat sb;
+    if (!st_who(&o->owner, o->journal, sizeof o->journal)) { st_none = !create; return false; }
+    for (int i = 0; i < HS_SLOTS; i++) snprintf(st_paths[i], sizeof st_paths[i], "%s/save_0/%d/game_data.sav", sp_session_save_dir(), i);
+    if (!create && stat(o->journal, &sb) && errno == ENOENT) { st_none = true; return false; }
+    return true;
+}
+static void st_open_run(const struct StOpen *o) {  // (up to eight saves read and as many receipts written: any thread)
     StStore *s = &st_store;
-    char journal[760];
-    const char *paths[HS_SLOTS];
-    StOwner owner;
-    if (!st_who(&owner, journal, sizeof journal)) {
-        st_none = !create;
-        return;
-    }
-    for (int i = 0; i < HS_SLOTS; i++) {
-        snprintf(st_paths[i], sizeof st_paths[i], "%s/save_0/%d/game_data.sav", sp_session_save_dir(), i);
-        paths[i] = st_paths[i];
-    }
+    const char *journal = o->journal, *paths[HS_SLOTS];
+    for (int i = 0; i < HS_SLOTS; i++) paths[i] = st_paths[i];
     struct stat sb;
     bool missing = stat(journal, &sb) && errno == ENOENT;
-    if (missing && !create) {
-        st_none = true;
-        return;
-    }
-    if (!st_acquire(s, journal, &owner, missing)) st_stop(s);
+    if (!st_acquire(s, journal, &o->owner, missing && o->create)) st_stop(s);
     else {
         st_first_marks(s, paths);
         if (st_accept) st_trust(s, st_before.ledger.t ? &st_before : NULL);
@@ -1285,7 +1281,7 @@ static void st_open_profile(bool create) {
     }
     if (s->failed && !st_gifts_on()) {  // (DROPLEDGER alone: a save made without it is taken as it is, nobody has to say so)
         st_shutdown(s);
-        bool gifts = !st_acquire(s, journal, &owner, false);
+        bool gifts = !st_acquire(s, journal, &o->owner, false);
         for (int i = 0; !gifts && i < s->log.ledger.n; i++) gifts = !st_ground(&s->log.ledger.t[i]);
         if (gifts) st_stop(s);
         else st_trust(s, NULL), LOG("[seamless] ground: this save has no receipt: taken as it is\n");
@@ -1293,12 +1289,36 @@ static void st_open_profile(bool create) {
     st_accept = false;
     st_free(&st_before.ledger);
     st_in_n = st_ret_n = 0;
-    st_early = !create;
+    st_early = !o->create;
     LOG("[seamless] G6 profile: %s (%d entries, %d owed)\n",
         s->failed ? "blocked" : s->frozen ? "awaiting first save" : "verified", s->log.ledger.n, s->log.n_owed);
 }
+static void st_open_profile(bool create) {  // (here and now: only where nothing may go on without it)
+    struct StOpen o;
+    if (st_open_who(&o, create)) st_open_run(&o);
+}
+static void *st_open_thread(void *p) {
+    pthread_mutex_lock(&st_lock);
+    st_open_run(p);
+    free(p);
+    st_work_done();
+    return NULL;
+}
+// (lock held, the game thread) The same on a thread: st_enter says no until it is done.
+static void st_open_start(bool create) {
+    struct StOpen *o = malloc(sizeof *o);
+    bool go = o && st_open_who(o, create);
+    pthread_t t;
+    __atomic_add_fetch(&st_disk, 1, __ATOMIC_ACQ_REL);
+    if (go && !pthread_create(&t, NULL, st_open_thread, o)) { pthread_detach(t); return; }
+    if (go) st_open_run(o);
+    free(o);
+    st_work_done();
+    pthread_mutex_lock(&st_lock);  // (the caller's)
+}
 static void st_profile_frame(void) {
     if (!st_enabled() || !sj_restore_checked() || !sj_uid_ok(splay.id) || !sj_uid_ok(sid.uid) || !st_enter()) return;
+    static uint64_t opened;  // (the load whose ledger was asked for, +1)
     bool audit = false;
     StStore *s = &st_store;
     if (s->stream && (strcmp(s->log.owner.uid, sid.uid) || strcmp(s->log.owner.play, splay.id) ||
@@ -1308,9 +1328,9 @@ static void st_profile_frame(void) {
         else if (!s->epoch) st_shutdown(s);
     } else st_early = false;
     if (!s->stream && !s->failed && !hsv.kind) {
-        st_open_profile(true);
-        audit = s->stream && !s->failed;
-    }
+        opened = (uint64_t)st_load_gen + 1;
+        st_open_start(true);
+    } else if (opened == (uint64_t)st_load_gen + 1) opened = 0, audit = s->stream && !s->failed;
     pthread_mutex_unlock(&st_lock);
     if (audit) st_audit_pouch();
 }

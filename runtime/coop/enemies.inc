@@ -4101,8 +4101,10 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
             else if (h_recent) want = 0;
             if (want >= 0 && now - e->owner_ns > AGGRO_HOLD_NS && (bool)want != e->guest_runs && (!want || body))
                 e->guest_runs = want, e->aggro_handoff = want;
-        } else if (!stal_lock && want < 0 && alertswap_on() && !e->animal && e->last > 0 && now - e->owner_ns > AGGRO_HOLD_NS) {
+        } else if (!stal_lock && want < 0 && alertswap_on() && !e->animal && e->last > 0 && now - e->owner_ns > AGGRO_HOLD_NS &&
+                   now >= e->kept_until) {
             // (ALERTSWAP) the other player hit it just now, the runner's player not for AGGRO_NS: the other's now
+            // (rc.5.1: not while the other game has just given it back, kept_until: one Moriblin changed hands 337 times)
             uint64_t run_hit = e->guest_runs ? e->peer_hit_ns : e->hurt_ns;
             uint64_t oth_hit = e->guest_runs ? e->hurt_ns : e->peer_hit_ns;
             float oth_d = e->guest_runs ? dh : dg;
@@ -4169,7 +4171,9 @@ static void enemy_owner(Cpu *c, struct Enemy *e, uint64_t now, bool host_busy) {
             if (!e->guest_runs) player_as_name(c, e->actor, las, sizeof las);
             else if (!(coop_net_remote_enemy_pos(e->hash, lq, lr, &lage, las, sizeof las) && lage < ENEMY_FOLLOW_MAX_AGE))
                 las[0] = 0;
-            if (strstr(las, "Search") && !strstr(las, "CareFree") && other < AGGRO_RANGE &&
+            // (rc.5.1: not one that LOOKOUT, below, keeps in its lookout's game: the two rules sent it to and fro)
+            bool kept = !fighting && body && now >= e->kept_until && lookout_on() && lookout_of(e, now);
+            if (strstr(las, "Search") && !strstr(las, "CareFree") && other < AGGRO_RANGE && !kept &&
                 other + FIGHTSWAP_MARGIN < own) {
                 e->swap_ns = 0;
                 e->guest_runs = !e->guest_runs, e->aggro_handoff = e->guest_runs;

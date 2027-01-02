@@ -9,6 +9,7 @@
 //   is copied to journal.tsv.damaged and written again from what is good.
 #pragma once
 #include "seamless_journal.h"
+#include "seamless_slowdisk.h"
 #include <errno.h>
 #ifdef _WIN32
 #include <io.h>
@@ -18,6 +19,7 @@ __declspec(dllimport) int __stdcall MoveFileExA(const char *, const char *, unsi
 #endif
 
 static bool ss_flush(FILE *f) {
+    slow_disk();
     if (fflush(f)) return false;
 #ifdef _WIN32
     return _commit(_fileno(f)) == 0;

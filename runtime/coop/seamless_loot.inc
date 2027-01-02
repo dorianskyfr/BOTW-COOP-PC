@@ -139,10 +139,13 @@ static void sl_wallet_moved(int32_t d) {
 }
 
 // ---- the register's file, beside the save it belongs to (written by a thread of its own: no wait in the game)
+// The lock is held while the disk works: the game never waits for it (rc.5 tests, 2027-01-02: every save begins twice, when it is
+// asked and when the pouch is copied, and the second one stood still until the first had reached the disk, 2.1 s once). The
+// numbers say which file is the latest: a thread that finds a newer number writes nothing, and the newer one writes after it.
 static pthread_mutex_t sl_file_lock = PTHREAD_MUTEX_INITIALIZER;
 struct SlFile { char path[720], save[1024], ahead[720]; int slot; unsigned no, ahead_no; SlBook b; };  // (ahead: the register kept before the save)
 static struct SlFile *sl_begun;  // the register as it was when the save now being written was begun
-static unsigned sl_file_no[HS_SLOTS], sl_ahead_no;
+static unsigned sl_file_no[HS_SLOTS], sl_ahead_no;  // (atomic)
 static void sl_save_path(char *out, size_t cap, int slot) { snprintf(out, cap, "%s/save_0/%d/game_data.sav", sp_session_save_dir(), slot); }
 static uint64_t sl_save_sum(const char *path) {  // 0: no such save
     FILE *f = fopen(path, "rb");
@@ -157,7 +160,7 @@ static void *sl_ahead_write(void *p) {
     struct SlFile *f = p;
     char *t = malloc(SL_TEXT);
     pthread_mutex_lock(&sl_file_lock);
-    if (sl_ahead_no == f->ahead_no && !(t && ss_write_file(f->ahead, t, sl_write(&f->b, SL_AHEAD, t, SL_TEXT))))
+    if (__atomic_load_n(&sl_ahead_no, __ATOMIC_ACQUIRE) == f->ahead_no && !(t && ss_write_file(f->ahead, t, sl_write(&f->b, SL_AHEAD, t, SL_TEXT))))
         LOG("[seamless] loot: the register ahead of this save could NOT be written\n");
     pthread_mutex_unlock(&sl_file_lock);
     free(t), free(f);
@@ -173,14 +176,14 @@ static void *sl_file_write(void *p) {
         uint64_t sum = sl_save_sum(f->save);
         pthread_mutex_lock(&sl_file_lock);
         if (ok && sum == was && look) {  // (the one ahead has done its work, unless another save has begun since)
-            if (f->ahead[0] && sl_ahead_no == f->ahead_no) remove(f->ahead);
+            if (f->ahead[0] && __atomic_load_n(&sl_ahead_no, __ATOMIC_ACQUIRE) == f->ahead_no) remove(f->ahead);
             pthread_mutex_unlock(&sl_file_lock);
             break;
         }
-        bool last = sl_file_no[f->slot] == f->no;
+        bool last = __atomic_load_n(&sl_file_no[f->slot], __ATOMIC_ACQUIRE) == f->no;
         if (last) {
             ok = sum && ss_write_file(f->path, t, sl_write(&f->b, sum, t, SL_TEXT));
-            if (ok && look && f->ahead[0] && sl_ahead_no == f->ahead_no) remove(f->ahead);
+            if (ok && look && f->ahead[0] && __atomic_load_n(&sl_ahead_no, __ATOMIC_ACQUIRE) == f->ahead_no) remove(f->ahead);
         }
         pthread_mutex_unlock(&sl_file_lock);
         if (!last) break;
@@ -236,9 +239,7 @@ static void sl_save_begin(void) {  // (hostsave.inc: the game starts a save: wha
     for (int i = 0; i < SL_PAID; i++)
         if (!sl.paid[i].cut && now - sl.paid[i].ns > SL_SAME_NS) sl_begun->b.paid[i].ns = 0;  // (nobody can still tell of the same one)
     sl_begun->ahead[0] = 0;
-    pthread_mutex_lock(&sl_file_lock);
-    sl_begun->ahead_no = ++sl_ahead_no;
-    pthread_mutex_unlock(&sl_file_lock);
+    sl_begun->ahead_no = __atomic_add_fetch(&sl_ahead_no, 1, __ATOMIC_ACQ_REL);
     if (!sl_name(sl_begun->ahead, sizeof sl_begun->ahead, "next")) { sl_begun->ahead[0] = 0; return; }
     struct SlFile *f = malloc(sizeof *f);
     pthread_t t;
@@ -250,9 +251,7 @@ static void sl_save_begin(void) {  // (hostsave.inc: the game starts a save: wha
 static void sl_file_start(struct SlFile *f, int slot) {  // (f is the thread's from here on)
     if (!sl_path(f->path, sizeof f->path, slot)) { free(f); return; }
     sl_save_path(f->save, sizeof f->save, slot);
-    pthread_mutex_lock(&sl_file_lock);
-    f->slot = slot, f->no = ++sl_file_no[slot];
-    pthread_mutex_unlock(&sl_file_lock);
+    f->slot = slot, f->no = __atomic_add_fetch(&sl_file_no[slot], 1, __ATOMIC_ACQ_REL);
     pthread_t t;
     if (pthread_create(&t, NULL, sl_file_write, f)) sl_file_write(f);
     else pthread_detach(t);
@@ -336,6 +335,7 @@ static char *cb_register(uint64_t *sum);  // (seamless_crashbag.inc)
 static void sl_file_frame(void) {
     if (sls.file_slot < 0 || !sj_restore_checked() || !splay.id[0]) return;
     int slot = sls.file_slot, n = -2;
+    if (pthread_mutex_trylock(&sl_file_lock)) return;  // (a register is being written: the next frame)
     sls.file_slot = -1;
     for (int p = 0; p < COOP_MAX_PLAYERS; p++) if (sls.asked[p]) sls.send_i = 0;  // (asked while we were loading)
     bool ahead = false;
@@ -345,14 +345,11 @@ static void sl_file_frame(void) {
         sls.solo = NULL;
         char *then = cb_register(&sum);  // (a crash: the pouch is that of a moment after this save, so is the register)
         if (then) free(t), t = then;
-        if (!t) {
-            pthread_mutex_lock(&sl_file_lock);
-            t = sl_find_text(slot, &sum, &ahead);
-            pthread_mutex_unlock(&sl_file_lock);
-        }
+        if (!t) t = sl_find_text(slot, &sum, &ahead);
         if (t) n = sl_read(&sl, t, sum);
         free(t);
     }
+    pthread_mutex_unlock(&sl_file_lock);
     if (ahead && n >= 0) {
         LOG("[seamless] loot: the game stopped before the register of save %d was written: the one kept ahead of it serves\n", slot);
         if (!sls.late_slot) sls.late_slot = slot + 1;

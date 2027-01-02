@@ -4,6 +4,7 @@
 #ifndef SEAMLESS_TRADE_LOG_H
 #define SEAMLESS_TRADE_LOG_H
 #include "seamless_trade.h"
+#include "seamless_slowdisk.h"
 #ifdef _WIN32
 #include <io.h>
 #else
@@ -37,6 +38,7 @@ typedef struct {
 } StLog;
 
 static bool st_sync(FILE *file) {
+    slow_disk();
     if (fflush(file)) return false;
 #ifdef _WIN32
     return _commit(_fileno(file)) == 0;

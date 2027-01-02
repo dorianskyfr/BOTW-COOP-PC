@@ -119,7 +119,7 @@ static void cb_dish_home(void) { cr_want(); }  // (a save was made while it was 
 static void cb_back_forget(void) { free(cb.back), cb.back = NULL, free(cb.reg_text), cb.reg_text = NULL, cb.wait_ns = 0; }
 // Something in the pouch may still get its flag, its step or its line in the ledger: no copy now.
 static bool cb_moving(uint64_t now) {
-    return (rupee_buf_ns && now - rupee_buf_ns <= 2100000000ull) || now - event_end_ns < 2100000000ull || sg_n || sj_held_n || sj_unsaved;
+    return (rupee_buf_ns && now - rupee_buf_ns <= 2100000000ull) || now - event_end_ns < 2100000000ull || sg_n || sg_held_n || sj_held_n || sj_unsaved;
 }
 // What must not move while a copy is being settled: an item and its flag, its step, its record come one after the other.
 static uint64_t cb_loot_sig(void) {

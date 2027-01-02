@@ -181,7 +181,6 @@ static void st_send(const StLog *l, const StTrade *t, int op) {
     }
 }
 
-static int sg_n;
 static bool sg_other(Cpu *c, const StTrade *t);  // (seamless_ground.inc)
 static void sg_shared(StLog *l);
 // (lock held) Pays what the loaded save is owed.
@@ -326,7 +325,7 @@ static void st_give_frame(Cpu *c, uint64_t now) {
     if (s->epoch) saving_ns = now;
     if (s->failed) sg_n = 0;  // (what it says would go in the ledger of a later load)
     if (ready && shared && l->n_owed) sg_shared(l);
-    if (ready && !shared) sg_frame(s, saving_ns && now - saving_ns < 3000000000ull);
+    if (ready && !shared) sg_frame(s, sg_q, &sg_n, saving_ns && now - saving_ns < 3000000000ull);
     if (ready && !shared && pouch && (now >= st_next_owed || pid >= 0)) st_next_owed = now + ST_OWED_NS, st_pay(c, now);
     if (ready && !shared && bag) {
         // 2. A gift that never left (the game stopped at that very moment): still in the pouch.
@@ -450,8 +449,8 @@ static void st_solo_frame(Cpu *c) {
     if (!calm) calm = now;
     if (now - calm < 5000000000ull || !st_enter()) return;
     StStore *s = &st_store;
-    if (!s->stream && !s->failed && !st_none) st_open_profile(false);
-    if (s->log.file && !s->frozen && !s->epoch) st_pay(c, now);
+    if (!s->stream && !s->failed && !st_none) st_open_start(false);  // (looked at again in 250 ms)
+    else if (s->log.file && !s->frozen && !s->epoch) st_pay(c, now);
     pthread_mutex_unlock(&st_lock);
 }
 

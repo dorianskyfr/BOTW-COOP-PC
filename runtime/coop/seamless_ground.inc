@@ -2,8 +2,7 @@
 // BOTW Seamless Coop, DROPLEDGER: what is dropped here and picked up there, in the G6 ledger (rules: seamless_ground.h).
 // The drops' code (drops.inc) only notes what happens; it is written from st_give_frame, in order, once the ledger is open and no
 // save is running. SAVAGEWIND_COOP_DROPLEDGER=0: off.
-static struct { uint8_t op; uint32_t id, gen, kind, play; int32_t left, life, val; char name[ST_ITEM_LEN]; } sg_q[128];
-static int sg_n;
+// (sg_q, sg_n: seamless_trade_runtime.inc)
 static int sg_type(const char *s) {
     if (!strncmp(s, "Weapon_Bow_", 11)) return 1;
     if (!strncmp(s, "Weapon_Shield_", 14)) return 3;
@@ -30,20 +29,20 @@ static void sg_owe(StLog *l, const char *tid, int d) {
     *o = (StOwed){.d = (int8_t)d, .left = 1};
     strcpy(o->tid, tid);
 }
-static void sg_new(StStore *s, int k, int role, bool saving, int64_t t0) {
-    StTrade t = {.role = (uint8_t)role, .type = sg_type(sg_q[k].name), .count = 1, .value = 1};
+static void sg_new(StStore *s, const SgNote *q, int role, bool saving, int64_t t0) {
+    StTrade t = {.role = (uint8_t)role, .type = sg_type(q->name), .count = 1, .value = 1};
     if (t.type < 0) return;
-    if (t.type != 7) t.value = sg_q[k].life, t.mod = sg_q[k].kind, t.modval = sg_q[k].kind ? (uint32_t)sg_q[k].val : 0;
-    snprintf(t.item, sizeof t.item, "%s", sg_q[k].name);
+    if (t.type != 7) t.value = q->life, t.mod = q->kind, t.modval = q->kind ? (uint32_t)q->val : 0;
+    snprintf(t.item, sizeof t.item, "%s", q->name);
     strcpy(t.giver, role == ST_GIVER ? s->log.owner.uid : ST_NOBODY);
     strcpy(t.receiver, role == ST_GIVER ? ST_NOBODY : s->log.owner.uid);
-    sg_tid(t.tid, sg_q[k].id, sg_q[k].left, saving, s->log.owner.uid, t0);
+    sg_tid(t.tid, q->id, q->left, saving, s->log.owner.uid, t0);
     if (!st_catalog_match(&t, items_by_actor(t.item))) return;
     int rc = st_record(s, &t, role == ST_GIVER ? ST_ESCROW : ST_DELIVERED, t0);
-    if (rc != 1) { LOG("[seamless] ground: %s (id %08x) not written (%d)\n", t.item, sg_q[k].id, rc); return; }
-    if (sg_q[k].gen != st_load_gen) sg_owe(&s->log, t.tid, role == ST_GIVER ? -1 : 1);
-    LOG("[seamless] ground: %s (id %08x) %s, %d in the bag\n", t.item, sg_q[k].id, role == ST_GIVER ? "left on the ground" : "is ours now",
-        (int)sg_q[k].left);
+    if (rc != 1) { LOG("[seamless] ground: %s (id %08x) not written (%d)\n", t.item, q->id, rc); return; }
+    if (q->gen != st_load_gen) sg_owe(&s->log, t.tid, role == ST_GIVER ? -1 : 1);
+    LOG("[seamless] ground: %s (id %08x) %s, %d in the bag\n", t.item, q->id, role == ST_GIVER ? "left on the ground" : "is ours now",
+        (int)q->left);
 }
 static void sg_to(StStore *s, int k, int state, int64_t t0) {
     StTrade t = s->log.ledger.t[k];
@@ -74,19 +73,19 @@ static void sg_shared(StLog *l) {
     l->n_owed = w;
 }
 // (lock held; the ledger is open and nothing is being saved)
-static void sg_frame(StStore *s, bool saved_now) {
+static void sg_frame(StStore *s, SgNote *q, int *n, bool saved_now) {
     int64_t t0 = time(NULL);
     int k = 0;
-    for (; k < sg_n && s->log.file; k++) {
-        if (sg_q[k].play != crc_of(s->log.owner.play)) continue;  // (noted in another playthrough)
-        int g = sg_find(&s->log.ledger, ST_GIVER, sg_q[k].id, t0), r = sg_find(&s->log.ledger, ST_RECEIVER, sg_q[k].id, t0);
-        switch (sg_q[k].op) {
-            case SG_DROP: if (g < 0) sg_new(s, k, ST_GIVER, saved_now, t0); break;
+    for (; k < *n && s->log.file; k++) {
+        if (q[k].play != crc_of(s->log.owner.play)) continue;  // (noted in another playthrough)
+        int g = sg_find(&s->log.ledger, ST_GIVER, q[k].id, t0), r = sg_find(&s->log.ledger, ST_RECEIVER, q[k].id, t0);
+        switch (q[k].op) {
+            case SG_DROP: if (g < 0) sg_new(s, &q[k], ST_GIVER, saved_now, t0); break;
             case SG_TAKEN: if (g >= 0) sg_to(s, g, ST_DELIVERED, t0); break;
             case SG_GOT:
                 if (g >= 0) sg_to(s, g, ST_REVERTED, t0);
                 else if (r >= 0) sg_to(s, r, ST_DELIVERED, t0);
-                else sg_new(s, k, ST_RECEIVER, saved_now, t0);
+                else sg_new(s, &q[k], ST_RECEIVER, saved_now, t0);
                 break;
             case SG_BACK:
                 if (g >= 0) sg_to(s, g, ST_DELIVERED, t0);
@@ -94,5 +93,5 @@ static void sg_frame(StStore *s, bool saved_now) {
                 break;
         }
     }
-    memmove(sg_q, sg_q + k, (size_t)(sg_n -= k) * sizeof *sg_q);
+    memmove(q, q + k, (size_t)(*n -= k) * sizeof *q);
 }
