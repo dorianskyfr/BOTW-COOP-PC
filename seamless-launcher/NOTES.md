@@ -1,21 +1,22 @@
-Candidate 1.0 (rc.4.6) : ennemis et réseau. Corrections seulement. Mettez tous les joueurs à jour : elle parle le même protocole que la rc.4.5, mais chacun a besoin des corrections chez lui.
+Candidate 1.0 (rc.5) : bugs visibles et butin. Corrections seulement. Mettez tous les joueurs à jour : elle parle le même protocole que la rc.4.6, mais chacun a besoin des corrections chez lui.
 
-Ennemis
-- Gardiens qui marchent : partagés de bien plus loin. Ils ne se promènent plus chacun de leur côté et ne « sautent » plus quand on s'approche.
-- En combat, un Gardien ne change plus de joueur entre deux tirs et ne reçoit plus de coups fantômes.
-- Colisée : les vrais ennemis ont de nouveau tous leur place. Des ennemis endormis, invisibles, prenaient celle des autres.
+Ce que vous allez voir
+- Épines brûlées : elles brûlent chez les deux et restent brûlées.
+- Korogus à ballons : l'ami voit les cibles et le tir, et reçoit la noix.
+- Four d'Élimith : la scène n'est plus jouée deux fois. Même correction au réveil dans le sanctuaire de la Renaissance.
+- Armes en attente, sac plein : vraie icône, plus grande, avec un compteur lisible.
 
-Réseau
-- « Rejoindre » un ami : la demande attend quelques secondes au lieu d'être refusée quand vous êtes essoufflé ou qu'il est en l'air.
-- Un joueur absent n'accumule plus de messages inutiles.
-- Scènes de sanctuaire : l'image reste figée 0,8 s au plus en attendant l'ami, au lieu de 1,5 s.
+Objets et récompenses
+- Si votre jeu plante, ce que vous avez ramassé depuis la dernière sauvegarde revient. Il peut manquer les deux ou trois dernières secondes.
+- Avec l'option « sac commun », une récompense de quête obtenue par deux joueurs séparés ne compte plus deux fois.
+- Un plat offert part une à trois secondes plus tard : il ne peut plus exister chez les deux si un jeu plante.
 
 À savoir
-- Essayée avec deux jeux sur un seul PC, par commandes d'essai, pas encore entre deux maisons.
-- Gardiens volants, et pattes ou parade contre un Gardien : pas rejoués avec cette version.
-- Pas encore corrigé : épines brûlées, cibles à ballons des Korogus, scène du four d'Élimith jouée deux fois, ami qui disparaît en changeant de zone (il nous faut les deux journaux).
-- Si votre propre jeu plante, ce que vous avez ramassé par terre depuis la dernière sauvegarde est perdu.
-- Avec l'option « sac commun », une récompense de quête obtenue par deux joueurs séparés peut encore compter deux fois.
-- Les cadeaux entre joueurs restent coupés.
+- Essayée sur un seul PC, pas encore entre deux maisons. Une fiche à cocher est prête : docs/PROTOCOLE_DEUX_FOYERS.md.
+- Icône de sauvegarde « permanente » : jamais reproduite. Si elle reste plus de 30 secondes, prenez une photo de l'écran, puis F4. L'emblème du mode Expert, lui, reste affiché : c'est le jeu d'origine.
+- Ami qui disparaît en changeant de zone : pas de cause trouvée dans les journaux. La rc.5 note maintenant chez chacun pourquoi l'autre n'est pas affiché.
+- Courses et pistes de fleurs des Korogus : chacun fait les siennes.
+- Avec le sac commun, si vous jouez seul et que votre jeu plante, le butin depuis la dernière sauvegarde reste perdu.
+- Les cadeaux depuis le menu restent coupés.
 
 En cas de bug : F4 au moment du problème, puis exportez les journaux depuis le lanceur, chez les deux joueurs. Rien n'est envoyé tout seul.

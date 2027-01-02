@@ -611,6 +611,8 @@ static void stop(void) {
     coop_split_shutdown();  // _exit skips the window's exit handler
     coop_upnp_shutdown();  // (coop-upnp) our router mapping goes
     pgo_dump();
+    extern void coop_crashbag_closed(void);  // (Seamless: runtime/coop/seamless_crashbag.inc)
+    coop_crashbag_closed();
     fflush(stderr);
     _exit(0);
 }

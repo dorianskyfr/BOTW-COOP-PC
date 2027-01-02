@@ -4,7 +4,7 @@
 #include "seamless_crashbag.h"
 #define CB_CALM_NS 1200000000ull  // an item can come up to a second before its flag (gate.inc: recent_gains; longer: cb_moving)
 _Static_assert(PAID_N <= CB_PAID && COOP_DISH_MAX <= CB_DISHES, "the copy holds them all");
-struct CbFile { CbSnap s; char path[720], reg[720]; SlBook *book; unsigned no; };
+struct CbFile { CbSnap s; char path[720], reg[720]; SlBook *book; unsigned no, ask; };
 static struct {
     CbSnap snap;             // what the next file would say
     uint64_t snap_ns, sig;   // since when nothing has moved under it (0: none yet)
@@ -17,14 +17,15 @@ static struct {
     char *reg_text;          // its loot register
     uint64_t reg_sig;
     uint32_t reg, reg_made;
-    uint64_t idle_ns, wait_ns;
+    uint64_t idle_ns, wait_ns, ask_ns;
+    unsigned ask;            // (cb_ask)
 } cb;
 static bool attempt_running(void);  // (seamless_attempts.inc)
-static uint64_t event_end_ns;        // (gate.inc)
 static pthread_mutex_t cb_io = PTHREAD_MUTEX_INITIALIZER;  // (held while the disk works: never waited for in the game)
 static unsigned cb_no = 1;   // (atomic) a file begun under another number is not to be there any more
 static char cb_file[720];    // (cb_io) the file there is ("": none), and its number
 static unsigned cb_file_no;
+static unsigned cb_done;     // (atomic) the last question (cb.ask) a written copy answers
 static int cb_busy;
 static bool cb_on(void) { static int on = -1; return sw_on_c(CRASHBAG, &on); }
 static bool cb_path(char *out, size_t cap, uint32_t reg) {
@@ -67,7 +68,7 @@ static void *cb_write(void *p) {
     pthread_mutex_lock(&cb_io);
     if (ok && f->no == __atomic_load_n(&cb_no, __ATOMIC_ACQUIRE)) {
         ok = ss_write_file(f->path, (const char *)&f->s, sizeof f->s);
-        if (ok) snprintf(cb_file, sizeof cb_file, "%s", f->path), cb_file_no = f->no;
+        if (ok) snprintf(cb_file, sizeof cb_file, "%s", f->path), cb_file_no = f->no, __atomic_store_n(&cb_done, f->ask, __ATOMIC_RELEASE);
     }
     cb_wipe();
     pthread_mutex_unlock(&cb_io);
@@ -84,8 +85,17 @@ static void cb_drop(bool now) {  // what the file says is over. now: the game en
     if (now || pthread_create(&t, NULL, cb_wipe_run, NULL)) cb_wipe_run(NULL);
     else pthread_detach(t);
 }
-// A dish goes to a partner, with no ledger to say so: a copy that still has it must not come back.
+// A dish goes to a partner, with no ledger to say so: a copy that still has it must not come back. Or the journal notes the
+// reward of a step that was done here long before: after the copy, yet already in it.
 static void cb_gone(void) { if (cb.there) cb_drop(false); }
+// A dish on its way to a partner: it leaves once a copy without it is on the disk. The game may stop at any moment then: before,
+// the dish is still ours and was not sent; after, it is theirs only, whatever our save says.
+static void cb_ask(uint64_t now) { cb.ask++, cb.ask_ns = now, cb.snap_ns = 0, cb.pace = (CbPace){0}, dbag.next_ns = 0; }
+static bool cb_safe(uint64_t now) {
+    if (!cb.ask_ns || __atomic_load_n(&cb_done, __ATOMIC_ACQUIRE) == cb.ask) return cb.ask_ns = 0, true;
+    if (cb_on() && cb.base && !shared_inv_on() && !shared_rupees_on() && now - cb.ask_ns < 6000000000ull) return false;
+    return cb.ask_ns = 0, cb_gone(), true;  // (no copy now: no older one either)
+}
 static void cb_back_forget(void) { free(cb.back), cb.back = NULL, free(cb.reg_text), cb.reg_text = NULL, cb.wait_ns = 0; }
 // Something in the pouch may still get its flag, its step or its line in the ledger: no copy now.
 static bool cb_moving(uint64_t now) {
@@ -144,6 +154,7 @@ static bool cb_take(CbSnap *s) {  // (right after the deathbag's own copy: dbag,
     }
     s->owed_n = -1;
     if (!st_enabled()) return true;
+    s->ledger = 1;
     if (st_owed_was_n > CB_OWED || !st_enter()) return false;  // (the ledger's receipt is being written: the next look)
     const StLedger *l = &st_store.log.ledger;
     if (!st_store.log.file || st_store.epoch || (st_store.frozen && l->n)) {  // (a save is being written, or it is not read yet)
@@ -157,7 +168,8 @@ static bool cb_take(CbSnap *s) {  // (right after the deathbag's own copy: dbag,
     if (s->owed_n > 0) memcpy(s->owed, st_owed_was, (size_t)s->owed_n * sizeof s->owed[0]);
     return true;
 }
-static void cb_exit(void) { cb_drop(true); }  // (the game was closed, not stopped short)
+static void cb_exit(void) { cb_drop(true); }
+void coop_crashbag_closed(void) { cb_drop(true); }  // (control.c: `exit`, which runs no exit handler)  // (the game was closed, not stopped short)
 static void cb_note(uint64_t now) {
     if (!cb_on() || !cb.base || cb.fresh || cb.back || attempt_running()) return;
     // (one pouch for all: the partners have it. And a ledger that failed would not say what we gave)
@@ -185,7 +197,7 @@ static void cb_note(uint64_t now) {
         cb.reg = f->s.reg, cb.reg_sig = loot;
     }
     cb.pace = (CbPace){cb_things(&f->s), cb_hash(0, f->s.item, (size_t)f->s.n * sizeof f->s.item[0]), now};
-    f->no = cb_no, cb.there = true;
+    f->no = cb_no, f->ask = cb.ask, cb.there = true;
     static bool hooked;
     if (!hooked) hooked = true, atexit(cb_exit);
     __atomic_store_n(&cb_busy, 1, __ATOMIC_RELEASE);
@@ -257,7 +269,12 @@ static void cb_decide(void) {
             else {
                 int was = s->n;
                 cb_gain(s, item, e->items[m].count);
-                for (int k = was; bonus && k < s->n; k++) s->item[k].mod = kind, s->item[k].modval = value;
+                const GameItem *it = items_by_actor(item);
+                for (int k = was; it && k < s->n; k++) {  // (new, as a partner's share is)
+                    if (!bag_equipment(&s->item[k])) continue;
+                    s->item[k].value = it->value;
+                    if (bonus) s->item[k].mod = kind, s->item[k].modval = value;
+                }
             }
             late++;
         }
@@ -271,7 +288,7 @@ static bool cb_coming(void) { return cb.back != NULL; }
 // The ledger of the gifts says what left us or came after the copy: it is read first. Without it nothing is given back.
 static bool cb_ready(uint64_t now) {
     if (!cb.wait_ns) cb.wait_ns = now;
-    bool ok = cb.back->owed_n < 0;
+    bool ok = !cb.back->ledger;
     if (!ok && st_enabled() && st_enter()) {
         const StLedger *l = &st_store.log.ledger;
         ok = st_store.log.file && !st_store.epoch && !(st_store.frozen && l->n) && l->n >= cb.back->trade_n;
@@ -295,7 +312,7 @@ static void cb_give(Cpu *c, uint64_t now) {
     if (!s) return;
     cb.back = NULL;
     cb.wait_ns = 0;
-    if (s->owed_n >= 0) {
+    if (s->ledger) {
         st_disk_wait();  // (cb_ready: nothing at work)
         pthread_mutex_lock(&st_lock);
         const StLedger *l = &st_store.log.ledger;
@@ -318,8 +335,9 @@ static void cb_give(Cpu *c, uint64_t now) {
     dbag.rupees = s->rupees, dbag.rupees_ok = s->rupees_ok;
     for (int i = 0; i < PAID_N; i++) paid.on[i] = s->paid[i];
     memcpy(paid.num, s->paid_num, sizeof paid.num), paid_fairy_price = s->paid_price;
-    memcpy(paid.orb, s->orb, sizeof paid.orb), paid.orb_n = s->orb_n;
-    memcpy(paid.seed, s->seed, sizeof paid.seed), paid.seed_n = s->seed_n;
+    // (shared upgrades: the partners bring the heart or the slot itself back, sooner or later. Not its price as well)
+    memcpy(paid.orb, s->orb, sizeof paid.orb), paid.orb_n = shared_prog_on() ? 0 : s->orb_n;
+    memcpy(paid.seed, s->seed, sizeof paid.seed), paid.seed_n = sinv_pouch_on() ? 0 : s->seed_n;
     st_owed_was_n = s->owed_n;
     if (s->owed_n > 0) memcpy(st_owed_was, s->owed, (size_t)s->owed_n * sizeof s->owed[0]);
     for (int i = 0; i < s->flag_n; i++) {  // (what was taken stays taken)

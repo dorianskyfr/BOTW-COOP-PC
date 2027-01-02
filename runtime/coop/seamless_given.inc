@@ -53,6 +53,7 @@ static void cr_open_notes(const char *path) {
 
 // ---- the save just loaded against the notes
 static bool cr_to_journal(const SjEntry *e) {
+    cb_gone();  // (CRASHBAG: what it gave is in this save)
     if (!seamless_shrine_flag(e->flag, NULL)) return sj_record_who(e->kind, e->flag, e->items, e->n_items, coop_net_my_id(), e->who) >= 0;
     SjItem orb = {.name = "Obj_DungeonClearSeal", .count = 1};
     char name[32];

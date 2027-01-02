@@ -49,7 +49,7 @@ typedef struct {
     int32_t flag_n;
     CbFlag flag[CB_FLAGS];
     // the gifts' ledger: how many trades, what the last of them did to the pouch, what was owed
-    int32_t trade_n, owed_n;
+    int32_t ledger, trade_n, owed_n;  // (ledger 0: there was none)
     int8_t trade[CB_TRADES];
     StOwed owed[CB_OWED];
     uint64_t sum;            // (last)

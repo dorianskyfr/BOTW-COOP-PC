@@ -2,7 +2,8 @@
 #include "coop_dish.h"
 #include "items.h"
 
-static void cb_gone(void);  // (Seamless: seamless_crashbag.inc)
+static void cb_gone(void), cb_ask(uint64_t now);
+static bool cb_safe(uint64_t now);  // (Seamless: seamless_crashbag.inc)
 
 #define A_DISH_RECORD_INIT 0x7000572d80ull
 #define A_DISH_ADD         0x7000d92e3cull   // add the cooked actor's complete record, then save the pouch
@@ -419,7 +420,7 @@ static void dish_frame(Cpu *c) {
             dish_reply[g] = false;
     if (dish_back_taken && can_change_pouch) {  // (Seamless)
         bool out = dish_remove(c, mgr, &dish_back.dish);
-        if (out) sharedinv_dish_resync();
+        if (out) cb_gone(), sharedinv_dish_resync();
         LOG("[coop] dishgive: %s was taken after all: %s\n", dish_back.dish.name, out ? "ours removed" : "ours is used already");
         dish_back_taken = false, dish_back.id = 0, dish_next_scan = 0;
     }
@@ -441,7 +442,7 @@ static void dish_frame(Cpu *c) {
             dish_status_set(DISH_CHANGED);
             return;
         }
-        cb_gone();  // (Seamless CRASHBAG)
+        cb_ask(now);  // (Seamless CRASHBAG)
         sharedinv_dish_resync();  // (108) shared dishes: this give is the transfer, not a pouch change to broadcast
         LOG("[coop] dishgive: removed %s to give\n", dish_out.dish.name);
         dish_next_scan = dish_next_send = 0;
@@ -462,7 +463,7 @@ static void dish_frame(Cpu *c) {
             dish_out.id = 0, dish_returning = false, dish_next_scan = 0;
             dish_status_set(DISH_RETURNED);
         }
-    } else if (!dish_queued && same_peer && now >= dish_next_send &&
+    } else if (!dish_queued && same_peer && now >= dish_next_send && cb_safe(now) &&
                coop_net_send_event_to(g, COOP_EV_DISH, &dish_out, sizeof dish_out)) {
         // The reliable link retries packets. Re-offer the same id as well so a
         // link queue reset can recover while the two session identities survive.

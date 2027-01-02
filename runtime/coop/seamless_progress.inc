@@ -800,7 +800,7 @@ static void sj_seed_frame(void) {
         if (sj_find(&sj, f, sj_crc) >= 0) continue;
         SjItem it = {.count = 1};
         snprintf(it.name, sizeof it.name, "%s", item);
-        sj_hold = true;
+        sj_hold = true, cb_gone();  // (CRASHBAG: in our pouch long since)
         if (sj_record(SJ_KIND_FLAG, f, &it, 1, coop_net_my_id()) >= 0) sj_seeded[!ssd_korok(w)]++;
         sj_hold = false;
         break;
@@ -966,6 +966,7 @@ static void sj_pending_frame(Cpu *c, uint64_t now) {
                     LOG("[seamless] given: %s was set again without its reward (the game stopped between the two): player %d's copy has it:%s\n",
                         p->e.flag, p->origin, list);
                 }
+                if (p->e.n_items) cb_gone();  // (CRASHBAG: noted, not given)
                 sj_record_who(SJ_KIND_FLAG, p->e.flag, p->e.items, k < 0 || !sj.e[k].n_items ? p->e.n_items : 0, p->origin, p->who);
                 if (p->live) peer_ev_taken[p->origin & 7] = false;
             }

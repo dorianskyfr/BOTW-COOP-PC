@@ -203,6 +203,7 @@ static struct SessionFlag {
     bool keys, money;  // (Seamless: it gave a small key, rupees)
 } *session_world_flags;
 static int session_world_flag_n, session_world_flag_cap;
+static uint64_t event_end_ns;  // (the last frame of a scene: what it gave may get its flag up to 2 s later)
 static int session_flag_since, session_flag_begun;  // (Seamless CRASHBAG: the first one since the last save; since the one being written)
 static int32_t session_korok_max = -1;
 static uint64_t korok_recount_ns;  // (seamless_progress.inc korok_count_frame)
@@ -2133,7 +2134,6 @@ static void world_frame(Cpu *c) {
     }
     for (int k = 0; k < acq.n && acq.open; k++)
         if (from_buf[k]) acq.scene[k] = acq.items[k].count;
-    static uint64_t event_end_ns;
     if (framepace_in_event()) event_end_ns = now;
     bool given = acq.open && (now - event_end_ns < 2000000000ull || now - acq.opened_ns < 1500000000ull);  // (QUESTTWICE)
     bool preserve_orb = false;
