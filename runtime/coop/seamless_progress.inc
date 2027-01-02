@@ -1233,6 +1233,7 @@ static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_pieces.inc"
 #include "seamless_onehit.inc"
 #include "seamless_attempts.inc"
+#include "seamless_safeback.inc"
 #include "seamless_given.inc"
 
 // Seamless G6: whose ledger the save being played belongs to. Also right for a save made before G7 has looked at it, or

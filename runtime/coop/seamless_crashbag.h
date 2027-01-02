@@ -32,6 +32,8 @@ typedef struct {
     int32_t mode, shared;
     int64_t base, wall;      // when the save we come from was written; when this copy was (unix seconds)
     int64_t newest;          // the latest save there was then, in any slot
+    int64_t at;              // when the pouch was looked at
+    int32_t saving;          // a save was being written then, its own copy of the pouch already made
     int32_t slot;            // the save's slot
     int32_t sj_n;            // the journal's entries by then
     uint32_t sj_step[CB_STEPS];  // the last of them, and how many rewards each had (the file may have them in another order)
@@ -74,13 +76,15 @@ static bool cb_whole(const CbSnap *s, size_t got) {
 // Is this copy of the game the loaded save belongs to? slot, written: that save's. NULL: yes, else why not.
 // It is the save we came from, or one later than every save there was: that one was being written when the game stopped. Any
 // other one was chosen by the player; one from well after the copy (the game cannot be back that fast) was played without us.
+// And the later one is only older than the copy if it had its pouch by then: else it holds all the copy does and what came
+// after it, which the copy would take away.
 #define CB_LATE_S 15
 static const char *cb_refused(const CbSnap *s, const char *play, const char *uid, int mode, bool shared, int slot, int64_t written,
                               int sj_n) {
     if (strcmp(s->play, play) || strcmp(s->uid, uid) || s->mode != mode) return "of another game";
     if (s->shared != shared) return "the pouch was shared and is not, or the other way round";
     if (!s->base || !((slot == s->slot && written == s->base) || written > s->newest)) return "another save was chosen";
-    if (written != s->base && written > s->wall + CB_LATE_S) return "the save is from after it";
+    if (written != s->base && (s->saving ? written > s->wall + CB_LATE_S : written >= s->at)) return "the save is from after it";
     if (sj_n < s->sj_n) return "the journal lacks steps it knows";
     return NULL;
 }
@@ -130,12 +134,17 @@ static int cb_dish_way(bool used, bool written, int64_t base, int64_t newest, ui
     if (written || !used || (!base && !newest)) return CB_SEND;  // (no save at all: nothing can bring it back)
     return waited < (base ? CB_DISH_NS : CB_DISH_SAVE_NS) ? CB_WAIT : CB_BACK;
 }
-// When to write: the first change at once, then at most every second; wear alone every five.
+// The loot register's next number (never 0). The first of a game is drawn: a copy of an earlier game never finds, under the number
+// it names, a register of this one.
+static uint32_t cb_reg_next(uint32_t reg, uint32_t drawn) {
+    reg = reg ? reg + 1 : drawn;
+    return reg ? reg : 2;
+}
+// When to write: a change at once (the calm a copy waits for keeps two of them more than a second apart); wear alone every five.
 typedef struct { uint64_t things, all, wrote_ns; } CbPace;
 static bool cb_due(const CbPace *p, uint64_t things, uint64_t all, uint64_t now) {
     if (!p->wrote_ns) return true;
-    uint64_t d = now - p->wrote_ns;
-    return things != p->things ? d >= 1000000000ull : all != p->all && d >= 5000000000ull;
+    return things != p->things || (all != p->all && now - p->wrote_ns >= 5000000000ull);
 }
 // What the pouch holds, its wear aside.
 static uint64_t cb_things(const CbSnap *s) {

@@ -3188,7 +3188,8 @@ static uint32_t last_safe_area;
 static bool last_safe_valid;
 static bool respawn_fade_on(void);
 static uint64_t respawn_join_ns(void);  // (Seamless, seamless_respawn.inc)
-#include "seamless_safeback.inc"  // (Seamless, SAFEBACK)
+static void sb_back(uint64_t now);  // (Seamless, seamless_safeback.inc)
+static bool sb_stay(Cpu *c, const float there[3], const float here[3], float d, uint64_t now);
 static void revive_frame(Cpu *c, uint64_t now) {
     reload_rm_frame(c, now);  // (Seamless, seamless_reload.inc)
     uint64_t pi = player_info_ptr(), pa_act = pi ? LD64(pi + 0x60) : 0;

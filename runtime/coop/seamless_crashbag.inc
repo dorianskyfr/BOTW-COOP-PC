@@ -13,6 +13,8 @@ static struct {
     int slot;
     bool there;              // a file was written since the last drop
     bool seen, fresh;        // a save was loaded in this process; it is the first one, not compared yet
+    bool left;               // it was played without being compared: the crash's copy is not for what follows
+    uint64_t late_ns;        // since when it is played so, co-op on
     CbSnap *back;            // the crash's copy, on its way to the pouch
     char *reg_text;          // its loot register
     uint64_t reg_sig;
@@ -150,6 +152,7 @@ static bool cb_take(CbSnap *s) {  // (right after the deathbag's own copy: dbag,
     if (dbag.n < 0 || dbag.dn < 0 || session_world_flag_n - session_flag_since > CB_FLAGS) return false;
     memset(s, 0, offsetof(CbSnap, sum));
     snprintf(s->play, sizeof s->play, "%s", splay.id), snprintf(s->uid, sizeof s->uid, "%s", sid.uid);
+    s->at = (int64_t)time(NULL), s->saving = hsv.kind && (hsv.froze || hs_pouch_copied());
     s->mode = splay.mode, s->base = cb.base, s->newest = cb.newest, s->slot = cb.slot;
     s->sj_n = sj.n;
     for (int i = sj.n > CB_STEPS ? sj.n - CB_STEPS : 0; i < sj.n; i++)
@@ -190,7 +193,24 @@ static bool cb_take(CbSnap *s) {  // (right after the deathbag's own copy: dbag,
 }
 static void cb_exit(void) { cb_drop(true); }
 void coop_crashbag_closed(void) { cb_drop(true); }  // (control.c: `exit`, which runs no exit handler)  // (the game was closed, not stopped short)
+static bool cb_leave(void) {  // the copy of before this process goes unused (false: tried again)
+    char path[720];
+    if (!cb_path(path, sizeof path, 0) || pthread_mutex_trylock(&cb_io)) return false;
+    if (!cb_file[0]) snprintf(cb_file, sizeof cb_file, "%s", path), cb_file_no = __atomic_load_n(&cb_no, __ATOMIC_ACQUIRE);
+    pthread_mutex_unlock(&cb_io);
+    cb_drop(false);
+    return true;
+}
 static void cb_note(uint64_t now) {
+    // (the journal could not be read at once: what is gathered from here on is not in the copy, which would take it away)
+    if (cb_on() && cb.fresh) {
+        if (!cb.late_ns) cb.late_ns = now;
+        else if (now - cb.late_ns > 3000000000ull) cb.fresh = false, cb.left = true;
+    }
+    if (cb_on() && cb.left) {
+        if (cb_leave()) cb.left = false;
+        return;
+    }
     if (!cb_on() || !cb.base || cb.fresh || cb.back || attempt_running()) return;
     // (one pouch for all: the partners have it. And a ledger that failed would not say what we gave)
     if (shared_inv_on() || shared_rupees_on() || (st_enabled() && __atomic_load_n(&st_store.failed, __ATOMIC_RELAXED))) { cb_gone(); return; }
@@ -199,7 +219,7 @@ static void cb_note(uint64_t now) {
     if (cb.snap_ns && sig != cb.sig) cb.snap_ns = 0;
     if (!cb.snap_ns) {
         if (!cb_take(&cb.snap)) return;
-        cb.snap.reg = !sl_on() ? 0 : loot == cb.reg_sig ? cb.reg : cb.reg + 1;
+        cb.snap.reg = !sl_on() ? 0 : loot == cb.reg_sig ? cb.reg : cb_reg_next(cb.reg, arc4random());
         uint64_t all = cb_hash(0, cb.snap.item, (size_t)cb.snap.n * sizeof cb.snap.item[0]);
         if (!cb_due(&cb.pace, cb_things(&cb.snap), all, now)) return;
         cb.snap_ns = now, cb.sig = sig;
@@ -240,15 +260,18 @@ static void cb_load(int slot) {  // (co-op on or off)
     if (revive.pending && dbag.have) return;  // (a death: the file still says what the pouch was)
     dish_loaded(slot);
     cb_from(slot), session_flag_since = session_flag_begun = session_world_flag_n;
-    cb.fresh = first && cb_on(), cb.idle_ns = 0;
+    cb.left |= cb.fresh, cb.fresh = first && cb_on(), cb.idle_ns = cb.late_ns = 0;
     cb_back_forget();
     if (!first) cb_drop(false);
 }
 static void cb_idle(bool world, uint64_t now) {  // (every frame co-op is not running: what is done alone is not in the copy)
+    uint64_t gsm = LD64(SV_GSM_PTR);  // (a save starts: as st_solo_frame sees it, just after this)
+    uint32_t st = in_guest(gsm) ? LD32(gsm + HS_GSM_STATE) : 0;
+    if (st_enabled() && hsv.have && !hsv.kind && !hsv.gsm_st && (st == 1 || st == 8) && in_guest(LD64(SV_KSM_PTR))) sl_solo_begin();
     if (!world) { cb.idle_ns = 0; return; }
     if (!cb.idle_ns) cb.idle_ns = now;
     if (now - cb.idle_ns < 3000000000ull) return;
-    if (cb.base || cb.fresh) cb_drop(false), cb.base = 0, cb.fresh = false, cb.snap_ns = 0;
+    if (cb.base || cb.fresh) cb.left |= cb.fresh, cb_drop(false), cb.base = 0, cb.fresh = false, cb.snap_ns = 0;
 }
 // The loaded save has been placed and its playthrough is known, nothing of the journal is set again yet.
 static void cb_decide(void) {

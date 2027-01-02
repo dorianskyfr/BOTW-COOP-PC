@@ -65,6 +65,7 @@ static struct {
     bool purse_known;
     uint32_t ask_no, asked[COOP_MAX_PLAYERS];  // our question's number; those still to be told that this was all
     uint64_t save;     // the sum of the save being loaded
+    int64_t at[SL_SLOTS];  // when each slot's save had been written by then
     uint64_t ask_ns;
     int file_slot;     // the save's register is still to be read (-1: no)
     bool late_begun;   // a save was begun before that
@@ -143,7 +144,7 @@ static void sl_wallet_moved(int32_t d) {
 // asked and when the pouch is copied, and the second one stood still until the first had reached the disk, 2.1 s once). The
 // numbers say which file is the latest: a thread that finds a newer number writes nothing, and the newer one writes after it.
 static pthread_mutex_t sl_file_lock = PTHREAD_MUTEX_INITIALIZER;
-struct SlFile { char path[720], save[1024], ahead[720]; int slot; unsigned no, ahead_no; SlBook b; };  // (ahead: the register kept before the save)
+struct SlFile { char path[720], save[1024], ahead[720]; int slot; unsigned no, ahead_no, then_no; SlThen then; SlBook b; };  // (ahead: the register kept before the save)
 static struct SlFile *sl_begun;  // the register as it was when the save now being written was begun
 static unsigned sl_file_no[HS_SLOTS], sl_ahead_no;  // (atomic)
 static void sl_save_path(char *out, size_t cap, int slot) { snprintf(out, cap, "%s/save_0/%d/game_data.sav", sp_session_save_dir(), slot); }
@@ -156,11 +157,33 @@ static uint64_t sl_save_sum(const char *path) {  // 0: no such save
     fclose(f);
     return h;
 }
+_Static_assert(SL_SLOTS == HS_SLOTS, "a register ahead knows every slot");
+static void sl_save_times(int64_t at[SL_SLOTS]) {
+    for (int i = 0; i < SL_SLOTS; i++) {
+        char path[1024];
+        struct stat s;
+        sl_save_path(path, sizeof path, i);
+        at[i] = !stat(path, &s) ? (int64_t)s.st_mtime : 0;
+    }
+}
+// The saves as they were when this one was asked. Looked at by the writing threads, never in the game; the register is written
+// again once the game has copied its pouch: the first look counts, the second could come after the save itself.
+static pthread_mutex_t sl_then_lock = PTHREAD_MUTEX_INITIALIZER;  // (held for a copy in memory only)
+static unsigned sl_then_no, sl_then_got;
+static int64_t sl_then_was[SL_SLOTS];
+static void sl_then_look(struct SlFile *f) {
+    sl_save_times(f->then.was);
+    pthread_mutex_lock(&sl_then_lock);
+    if (sl_then_got == f->then_no) memcpy(f->then.was, sl_then_was, sizeof sl_then_was);
+    else if (sl_then_no == f->then_no) memcpy(sl_then_was, f->then.was, sizeof sl_then_was), sl_then_got = f->then_no;
+    pthread_mutex_unlock(&sl_then_lock);
+}
 static void *sl_ahead_write(void *p) {
     struct SlFile *f = p;
+    sl_then_look(f);
     char *t = malloc(SL_TEXT);
     pthread_mutex_lock(&sl_file_lock);
-    if (__atomic_load_n(&sl_ahead_no, __ATOMIC_ACQUIRE) == f->ahead_no && !(t && ss_write_file(f->ahead, t, sl_write(&f->b, SL_AHEAD, t, SL_TEXT))))
+    if (__atomic_load_n(&sl_ahead_no, __ATOMIC_ACQUIRE) == f->ahead_no && !(t && ss_write_file(f->ahead, t, sl_write_ahead(&f->b, &f->then, t, SL_TEXT))))
         LOG("[seamless] loot: the register ahead of this save could NOT be written\n");
     pthread_mutex_unlock(&sl_file_lock);
     free(t), free(f);
@@ -194,14 +217,20 @@ static void *sl_file_write(void *p) {
     return NULL;
 }
 static bool st_who(StOwner *o, char *journal, size_t cap);  // (seamless_progress.inc)
-static bool sl_name(char *out, size_t cap, const char *what) {
-    if (splay.id[0]) return snprintf(out, cap, "%s/loot-%.8s-%s.txt", splay.dir, splay.id, what) < (int)cap;
-    StOwner o;  // (co-op off since the game began: the playthrough is read, as for the ledger)
-    char dir[760];
-    if (!st_who(&o, dir, sizeof dir)) return false;
-    char *cut = strrchr(dir, '/');
+// Whose register: the game being played now, in its mode. Not the one co-op last ran with: another may have been loaded alone
+// since. (Its id is then read from its file, once per load.)
+static struct { bool have; StOwner o; char dir[760]; } sl_game;
+static const StOwner *sl_owner(void) {
+    int mode = seamless_mode_now();
+    if (sl_game.have && sl_game.o.mode == mode && (splay.mode != mode || !splay.id[0] || !strcmp(splay.id, sl_game.o.play))) return &sl_game.o;
+    sl_game.have = st_who(&sl_game.o, sl_game.dir, sizeof sl_game.dir);
+    char *cut = sl_game.have ? strrchr(sl_game.dir, '/') : NULL;
     if (cut) *cut = 0;
-    return snprintf(out, cap, "%s/loot-%.8s-%s.txt", dir, o.play, what) < (int)cap;
+    return sl_game.have ? &sl_game.o : NULL;
+}
+static bool sl_name(char *out, size_t cap, const char *what) {
+    const StOwner *o = sl_owner();
+    return o && snprintf(out, cap, "%s/loot-%.8s-%s.txt", sl_game.dir, o->play, what) < (int)cap;
 }
 static bool sl_path(char *out, size_t cap, int slot) {
     char what[12];
@@ -217,18 +246,37 @@ static char *sl_text(const char *path) {
 }
 // The register that goes with a save (sl_which): its text (malloc; NULL: none), and the sum to read it with. Lock held.
 static char *sl_find_text(int slot, uint64_t *sum, bool *ahead) {
-    char path[720], next[720], save[1024];
+    char path[720], next[720];
     char *t = sl_path(path, sizeof path, slot) ? sl_text(path) : NULL;
     *ahead = false;
     if (t && *sum && sl_of(t) == *sum) return t;
-    struct stat a, b;
-    sl_save_path(save, sizeof save, slot);
-    if (!sl_name(next, sizeof next, "next") || stat(next, &a) || stat(save, &b)) return t;
-    char *n = sl_text(next);
-    if (!n || sl_which(t ? sl_of(t) : 0, sl_of(n), *sum, b.st_mtime + 2 >= a.st_mtime) != 1) { free(n); return t; }
+    const StOwner *o = sl_owner();
+    char *n = o && sl_name(next, sizeof next, "next") ? sl_text(next) : NULL;
+    if (!n) return t;
+    const char *why = sl_ahead_refused(n, o->play, o->uid, o->mode, slot, sls.at);
+    if (why) LOG("[seamless] loot: a register kept ahead of a save is there, not used for save %d: %s\n", slot, why);
+    if (sl_which(t ? sl_of(t) : 0, sl_of(n), *sum, !why) != 1) { free(n); return t; }
     free(t);
     *sum = SL_AHEAD, *ahead = true;
     return n;
+}
+static void sl_ahead_start(bool again) {  // (sl_begun, in a file before the save is. again: same save, its pouch is copied now)
+    sl_begun->ahead[0] = 0;
+    pthread_mutex_lock(&sl_then_lock);
+    sl_begun->then_no = again && sl_then_no ? sl_then_no : ++sl_then_no;
+    pthread_mutex_unlock(&sl_then_lock);
+    sl_begun->ahead_no = __atomic_add_fetch(&sl_ahead_no, 1, __ATOMIC_ACQ_REL);
+    const StOwner *o = sl_owner();
+    if (!o || !sl_name(sl_begun->ahead, sizeof sl_begun->ahead, "next")) { sl_begun->ahead[0] = 0; return; }
+    SlThen *a = &sl_begun->then;
+    *a = (SlThen){.mode = o->mode, .begun = (int64_t)time(NULL)};
+    snprintf(a->play, sizeof a->play, "%s", o->play), snprintf(a->uid, sizeof a->uid, "%s", o->uid);
+    struct SlFile *f = malloc(sizeof *f);
+    pthread_t t;
+    if (!f) return;
+    *f = *sl_begun;
+    if (pthread_create(&t, NULL, sl_ahead_write, f)) sl_ahead_write(f);
+    else pthread_detach(t);
 }
 static void sl_save_begin(void) {  // (hostsave.inc: the game starts a save: what is taken from here on is not in it)
     free(sl_begun), sl_begun = NULL;
@@ -238,15 +286,7 @@ static void sl_save_begin(void) {  // (hostsave.inc: the game starts a save: wha
     uint64_t now = plat_now_ns();
     for (int i = 0; i < SL_PAID; i++)
         if (!sl.paid[i].cut && now - sl.paid[i].ns > SL_SAME_NS) sl_begun->b.paid[i].ns = 0;  // (nobody can still tell of the same one)
-    sl_begun->ahead[0] = 0;
-    sl_begun->ahead_no = __atomic_add_fetch(&sl_ahead_no, 1, __ATOMIC_ACQ_REL);
-    if (!sl_name(sl_begun->ahead, sizeof sl_begun->ahead, "next")) { sl_begun->ahead[0] = 0; return; }
-    struct SlFile *f = malloc(sizeof *f);
-    pthread_t t;
-    if (!f) return;
-    *f = *sl_begun;
-    if (pthread_create(&t, NULL, sl_ahead_write, f)) sl_ahead_write(f);
-    else pthread_detach(t);
+    sl_ahead_start(hsv.kind != 0);
 }
 static void sl_file_start(struct SlFile *f, int slot) {  // (f is the thread's from here on)
     if (!sl_path(f->path, sizeof f->path, slot)) { free(f); return; }
@@ -294,10 +334,9 @@ static void sl_saved(int slot) {  // (hostsave.inc: it is written)
 }
 // (seamless_trade_give.inc) The game saved with co-op off. Nothing is given then, and nothing we were owed may be lost: the
 // register of the save we play goes with the new one, whatever its slot.
-static void sl_solo_saved(int slot) {
-    if (!sl_on() || slot < 0 || slot >= HS_SLOTS) return;
+static struct SlFile *sl_solo_book(void) {  // (malloc; NULL: none)
     struct SlFile *f = calloc(1, sizeof *f);
-    if (!f) return;
+    if (!f) return NULL;
     if (sls.file_slot < 0) f->b = sl;  // (it was read: co-op ran in this game)
     else {
         if (!sls.solo && sls.file_slot < HS_SLOTS) {  // (kept: that save may be the next one written over)
@@ -308,8 +347,20 @@ static void sl_solo_saved(int slot) {
             pthread_mutex_unlock(&sl_file_lock);
         }
         f->b.unsure = true;
-        if (!sls.solo || sl_read(&f->b, sls.solo, sls.solo_sum) < 0) { free(f); return; }
+        if (!sls.solo || sl_read(&f->b, sls.solo, sls.solo_sum) < 0) { free(f); return NULL; }
     }
+    return f;
+}
+// The game starts a save with co-op off (seamless_crashbag.inc: cb_idle): as with co-op, its register is there before it is.
+static void sl_solo_begin(void) {
+    free(sl_begun), sl_begun = NULL, sls.late_begun = false;
+    if (sl_on() && (sl_begun = sl_solo_book())) sl_ahead_start(false);
+}
+static void sl_solo_saved(int slot) {
+    if (!sl_on() || slot < 0 || slot >= HS_SLOTS) return;
+    struct SlFile *f = sl_begun ? sl_begun : sl_solo_book();  // (begun: the register of when it was, co-op may have run since)
+    sl_begun = NULL;
+    if (!f) return;
     LOG("[seamless] loot: saved alone in slot %d: its register comes with it (%d records)\n", slot, f->b.n);
     sl_file_start(f, slot);
 }
@@ -319,6 +370,7 @@ static void sl_loaded(int slot) {  // (hostsave.inc: this save is being loaded; 
     free(sl_begun), sl_begun = NULL;
     free(sl_late), sl_late = NULL, sls.late_begun = false, sls.late_slot = 0;
     free(sls.solo), sls.solo = NULL;
+    sl_game.have = false;
     if (revive.pending && dbag.have) return;  // (after a death the bag is given back as it was: so is the register)
     sls.purse_known = false;
     sl_forget();
@@ -327,6 +379,7 @@ static void sl_loaded(int slot) {  // (hostsave.inc: this save is being loaded; 
         char path[1024];
         sl_save_path(path, sizeof path, slot);
         sls.save = sl_save_sum(path);
+        sl_save_times(sls.at);
     }
     memset(sl_foe, 0, sizeof sl_foe);
 }

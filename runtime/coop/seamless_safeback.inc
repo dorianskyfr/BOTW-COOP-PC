@@ -1,4 +1,4 @@
-// Part of runtime/coop.c (included by gate.inc, same translation unit).
+// Part of runtime/coop.c (included by seamless_progress.inc, same translation unit).
 // (BOTW Seamless Coop, SAFEBACK, register N7) Real game of 2026-12-31: 17 deaths in 16 minutes next to one Lynel. Two causes:
 // - after a Game Over Link was put next to the partner, who was fighting it (revive_frame asks sb_choose first now);
 // - the autosave after a reward was asked for in the middle of that fight, and written as Link died: every Game Over then

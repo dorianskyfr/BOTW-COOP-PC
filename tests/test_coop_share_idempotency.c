@@ -488,6 +488,8 @@ void control_fail(ControlReply *r, const char *fmt, ...) { (void)r, (void)fmt; }
 // (Seamless: what the fork calls from here, out of these tests)
 static bool sl_owe(const char *name, const struct WBonus *b) { (void)name, (void)b; return false; }
 static bool respawn_fade_on(void) { return false; }
+static void sb_back(uint64_t now) { (void)now; }
+static bool sb_stay(Cpu *c, const float there[3], const float here[3], float d, uint64_t now) { (void)c, (void)there, (void)here, (void)d, (void)now; return false; }
 static void beastwp_event(const uint8_t *data, int len) { (void)data, (void)len; }  // (beastwp.inc is not in this test)
 // (BOTW Seamless Coop) the journal hooks gate.inc calls: off here, the upstream behaviour is what this test checks
 // (tests/test_seamless_progress.c tests the journal).
