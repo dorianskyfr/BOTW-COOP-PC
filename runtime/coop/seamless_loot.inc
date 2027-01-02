@@ -816,9 +816,12 @@ static void sl_things_frame(Cpu *c, uint64_t now, bool hands) {
         } else in->gone_ns = 0;
     }
 }
+static char sl_owe_name[48];  // (dev: `coop loot owe <weapon>`, as a partner's chest when our bag is full)
+static int sl_owe_dev;
 static void sl_frame(Cpu *c, uint64_t now) {
     if (!sl_on()) return;
     sl_file_frame();
+    if (__atomic_exchange_n(&sl_owe_dev, 0, __ATOMIC_ACQUIRE)) sl_owe(sl_owe_name, NULL);
     sl_net_frame(now);
     char area[96];
     uint32_t here = local_in_world() ? local_area(area, sizeof area) : 0;
@@ -854,6 +857,10 @@ static void sl_frame(Cpu *c, uint64_t now) {
     sl_things_frame(c, now, hands);
     sl_give_frame(c, now);
     sl_hud_frame(true, now);
+}
+static void sl_owe_cmd(const char *name) {
+    snprintf(sl_owe_name, sizeof sl_owe_name, "%s", name);
+    __atomic_store_n(&sl_owe_dev, 1, __ATOMIC_RELEASE);
 }
 static void sl_cmd(ControlReply *r) {  // coop loot (dev): the register and what lies about, to the log
     static const char *const st[4] = {"?", "known", "PENDING", "have"};

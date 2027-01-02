@@ -2,6 +2,18 @@
 
 ## BOTW Seamless Coop (fork BOTW-COOP-PC)
 
+### 1.0.0-rc.5 (release candidate, pre-release, 2027-01-02; protocol 252, unchanged)
+
+Tried with two games on one PC only, not yet between two homes. Record: `docs/evidence/2027-01-02_rc5.md`. Fixes only.
+
+- Burnt thorns burn for both and stay burnt. Koroks with balloons: the targets, the hit and the seed are shared. Races and flower trails stay each player's own.
+- Our own game crashed: what was gathered since the last save comes back (`CRASHBAG`), from a light copy written by a thread within about three seconds.
+  Never used after a normal quit or for another save. A cooked dish given to a partner leaves once that copy no longer has it.
+- Shared pouch: a quest reward counts once, whoever finishes it and whenever (`QUESTTWICE`).
+- Hateno's furnace and the terminal of the Shrine of Resurrection: the scene is played once in each game (`OWNSOON`).
+- Weapons waiting for room: a bigger icon with a readable count.
+- Diagnostics: each journal says why a partner's figure is not shown (`view`) and when its own game changes area (`zone`).
+
 ### 1.0.0-rc.4.6 (release candidate, pre-release, 2027-01-01; protocol 252, unchanged)
 
 Tried with two games on one PC only. Record: `docs/evidence/2027-01-01_rc4.6.md`.
