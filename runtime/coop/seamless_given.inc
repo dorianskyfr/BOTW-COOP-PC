@@ -150,6 +150,7 @@ static void cr_save_frame(Cpu *c, uint64_t now) {
     // (an open acquisition goes in the journal first. A gift asks for its own save: seamless_trade_give.inc)
     bool can = still && !acq.open && !st_ask_save && !spawn_hold() && !hostsave_guest() && !hsv.kind && !hs_busy(gsm, ksm)[0] &&
                !attempt_running() && gdt_get_bool("SaveProhibition") != 1 && gdt_get_bool("AutoSaveOnOff") != 0;
+    if (can && cr_save.first_ns && sb_save_waits(c, now)) can = false;  // (SAFEBACK: not beside an enemy)
     if (!cr_save_due(&cr_save, now, can)) return;
     Cpu saved = *c;
     c->x[0] = gsm, c->x[1] = 0;

@@ -1105,3 +1105,5 @@ SW_ON(THORNS)
 SW_ON(KOROKTARGET)
 // coop/seamless_navray.inc
 SW_ON(NAVRAY)
+// coop/seamless_safeback.inc
+SW_ON(SAFEBACK)

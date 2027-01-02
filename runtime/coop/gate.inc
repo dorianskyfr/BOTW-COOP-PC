@@ -3188,6 +3188,7 @@ static uint32_t last_safe_area;
 static bool last_safe_valid;
 static bool respawn_fade_on(void);
 static uint64_t respawn_join_ns(void);  // (Seamless, seamless_respawn.inc)
+#include "seamless_safeback.inc"  // (Seamless, SAFEBACK)
 static void revive_frame(Cpu *c, uint64_t now) {
     reload_rm_frame(c, now);  // (Seamless, seamless_reload.inc)
     uint64_t pi = player_info_ptr(), pa_act = pi ? LD64(pi + 0x60) : 0;
@@ -3205,6 +3206,7 @@ static void revive_frame(Cpu *c, uint64_t now) {
     static bool reloadsync_done;
     if (!revive.since_ns) {
         revive.since_ns = now;
+        sb_back(now);  // (Seamless, SAFEBACK)
         reloadsync_done = false;
     }
     if (!reloadsync_done && !coop_save_busy()) {  // (all in one go: a poll of the flags follows it)
@@ -3300,6 +3302,7 @@ static void revive_frame(Cpu *c, uint64_t now) {
             return;
         }
     }
+    if (sb_stay(c, rs.pos, me, d, now)) return;  // (Seamless, SAFEBACK)
     float to[3];
     bool safe_used = revive_safe_on();
     bool clear = false;
