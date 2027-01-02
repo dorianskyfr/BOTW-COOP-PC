@@ -1,0 +1,120 @@
+// (CRASHBAG) runtime/coop/seamless_crashbag.h: when a crash's copy of the pouch may be used, and what it then holds.
+// clang -O1 -Wall -Iruntime tests/test_seamless_crashbag.c
+#include <stdio.h>
+#include <stdlib.h>
+#include "coop_net.h"
+#include "coop/seamless_trade_log.h"
+#include "coop/seamless_crashbag.h"
+
+static int fails;
+#define CHECK(x) do { if (!(x)) printf("FAIL line %d: %s\n", __LINE__, #x), fails++; } while (0)
+static CbSnap s, t;
+
+static int32_t has(const CbSnap *b, const char *name) { return bag_total(b->item, b->n, name); }
+static void fresh(void) {
+    memset(&s, 0, sizeof s);
+    strcpy(s.play, "play"), strcpy(s.uid, "me");
+    s.base = 1000, s.wall = 1500, s.sj_n = 10, s.owed_n = -1;
+}
+
+static void whole(void) {
+    fresh();
+    cb_gain(&s, "Item_Fruit_A", 3);
+    cb_seal(&s);
+    CHECK(cb_whole(&s, sizeof s));
+    CHECK(!cb_whole(&s, sizeof s - 1) && !cb_whole(&s, 0));
+    for (size_t at = 0; at < offsetof(CbSnap, sum); at += 997) {  // (cut short or damaged anywhere)
+        t = s;
+        ((uint8_t *)&t)[at] ^= 1;
+        CHECK(!cb_whole(&t, sizeof t));
+    }
+    t = s, t.n = BAG_MAX + 1, cb_seal(&t);
+    CHECK(!cb_whole(&t, sizeof t));
+    t = s, t.flag_n = -1, cb_seal(&t);
+    CHECK(!cb_whole(&t, sizeof t));
+}
+
+static void which_save(void) {
+    fresh();
+    CHECK(!cb_refused(&s, "play", "me", 0, false, 1000, 10));       // the save we came from
+    CHECK(!cb_refused(&s, "play", "me", 0, false, 1400, 12));       // stopped while another one was written
+    CHECK(!cb_refused(&s, "play", "me", 0, false, 1510, 12));       // written just after the last copy
+    CHECK(cb_refused(&s, "play", "me", 0, false, 999, 10) != NULL);  // an older one, chosen
+    CHECK(cb_refused(&s, "play", "me", 0, false, 2000, 10) != NULL);  // played since without the mod, or put back by hand
+    CHECK(cb_refused(&s, "play", "me", 0, false, 0, 10) != NULL);
+    CHECK(cb_refused(&s, "other", "me", 0, false, 1000, 10) != NULL);
+    CHECK(cb_refused(&s, "play", "you", 0, false, 1000, 10) != NULL);
+    CHECK(cb_refused(&s, "play", "me", 1, false, 1000, 10) != NULL);
+    CHECK(cb_refused(&s, "play", "me", 0, true, 1000, 10) != NULL);
+    CHECK(cb_refused(&s, "play", "me", 0, false, 1000, 9) != NULL);  // the journal went back: its steps would be redone
+    s.base = 0;
+    CHECK(cb_refused(&s, "play", "me", 0, false, 1000, 10) != NULL);
+}
+
+static void moves(void) {
+    fresh();
+    cb_gain(&s, "Item_Fruit_A", 3), cb_gain(&s, "Item_Fruit_A", 2);
+    CHECK(s.n == 1 && has(&s, "Item_Fruit_A") == 5);
+    cb_gain(&s, "Weapon_Sword_001", 1), cb_gain(&s, "Weapon_Sword_001", 1), cb_gain(&s, "Weapon_Bow_001", 1);
+    CHECK(s.n == 4 && has(&s, "Weapon_Sword_001") == 2 && s.item[1].type == 0 && s.item[3].type == 1);
+    cb_gain(&s, "NormalArrow", 10);
+    CHECK(s.item[4].type == 2 && has(&s, "NormalArrow") == 10);
+    cb_loss(&s, "Weapon_Sword_001", 1);
+    CHECK(s.n == 4 && has(&s, "Weapon_Sword_001") == 1);
+    cb_loss(&s, "Item_Fruit_A", 2);
+    CHECK(has(&s, "Item_Fruit_A") == 3);
+    cb_loss(&s, "Item_Fruit_A", 50), cb_loss(&s, "Item_None", 1), cb_gain(&s, "Item_None", 0), cb_gain(&s, "Item_None", -4);
+    CHECK(s.n == 3 && !has(&s, "Item_Fruit_A") && !has(&s, "Item_None"));
+    s.n = BAG_MAX;
+    cb_gain(&s, "Item_New", 1);
+    CHECK(s.n == BAG_MAX && !has(&s, "Item_New"));
+}
+
+static void trades(void) {
+    fresh();
+    s.trade_n = 2, s.trade[0] = 0, s.trade[1] = -1;
+    CHECK(cb_trade_moved(&s, 0, 0) == 0 && cb_trade_moved(&s, 1, -1) == 0);
+    CHECK(cb_trade_moved(&s, 0, -1) == -1);  // its item left after the copy: not given back to us as well
+    CHECK(cb_trade_moved(&s, 1, 0) == 1);    // it came back
+    CHECK(cb_trade_moved(&s, 2, 1) == 1 && cb_trade_moved(&s, 2, -1) == -1);  // one of after the copy
+    s.trade_n = CB_TRADES + 5;
+    memset(s.trade, 0, sizeof s.trade);
+    CHECK(cb_trade_moved(&s, 4, -1) == 0);   // (older than what it knows: long settled)
+    CHECK(cb_trade_moved(&s, 5, -1) == -1);
+}
+
+// The pouch after the load is made the copy: whatever the save had of it, each thing is there once.
+static void once(void) {
+    static BagItem add[BAG_MAX], del[BAG_MAX], save[2];
+    int an, dn;
+    fresh();
+    cb_gain(&s, "Item_Fruit_A", 7), cb_gain(&s, "Weapon_Sword_001", 1);
+    for (int32_t had = 0; had <= 7; had++) {
+        save[0] = (BagItem){.type = 7, .count = had}, strcpy(save[0].name, "Item_Fruit_A");
+        save[1] = (BagItem){.type = 0, .count = 1}, strcpy(save[1].name, "Weapon_Sword_001");
+        bag_diff(s.item, s.n, save, 2, add, &an, del, &dn);
+        CHECK(!dn && an == (had < 7) && (!an || add[0].count == 7 - had));
+    }
+}
+
+static void pace(void) {
+    CbPace p = {0};
+    CHECK(cb_due(&p, 1, 1, 5));
+    p = (CbPace){1, 1, 1000000000ull};
+    CHECK(!cb_due(&p, 1, 1, 90000000000ull));
+    CHECK(!cb_due(&p, 2, 2, 1500000000ull) && cb_due(&p, 2, 2, 2000000000ull));
+    CHECK(!cb_due(&p, 1, 2, 5000000000ull) && cb_due(&p, 1, 2, 6000000000ull));
+    fresh();
+    cb_gain(&s, "Weapon_Sword_001", 1);
+    uint64_t was = cb_things(&s);
+    s.item[0].value = 12;
+    CHECK(cb_things(&s) == was);  // (wear)
+    s.base++;
+    CHECK(cb_things(&s) != was);  // (a new save)
+}
+
+int main(void) {
+    whole(), which_save(), moves(), trades(), once(), pace();
+    puts(fails ? "crashbag FAILED" : "crashbag ok");
+    return fails != 0;
+}

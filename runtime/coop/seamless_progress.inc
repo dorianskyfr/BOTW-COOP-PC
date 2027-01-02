@@ -1136,6 +1136,7 @@ static void sj_seed_story(void) {
     sj_seed_scan();
 }
 static bool dbag_returning(void);  // (seamless_deathbag.inc)
+static void cb_decide(void);       // (seamless_crashbag.inc)
 static bool sj_restore_checked(void) {
     return last_local.placed_since_ns && last_local.placed_since_ns == sj_restored_placed;
 }
@@ -1193,6 +1194,7 @@ static void sj_restore_frame(uint64_t now) {
         return;
     }
     sj_seed_story();
+    cb_decide();
     if (!sj.n) return;
     int missing = 0, items = 0;
     bool own_pouch = !shared_inv_on() && !dbag_returning();
@@ -1223,6 +1225,7 @@ static void se_frame(uint64_t now);           // (seamless_ending.inc)
 #include "seamless_ground.inc"
 #include "seamless_deathbag.inc"
 #include "seamless_loot.inc"
+#include "seamless_crashbag.inc"
 #include "seamless_walls.inc"
 #include "seamless_feet.inc"
 #include "seamless_orbs.inc"

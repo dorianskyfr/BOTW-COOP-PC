@@ -332,6 +332,15 @@ static bool story_shared(const char *flow, const char *entry) {
     return (!strncmp(flow, "Demo", 4) || !strncmp(flow, "SDemo_", 6) || !strncmp(flow, "Npc_King_", 9)) &&
            !story_own(flow) && strncmp(entry, "Talk", 4);
 }
+// (Seamless, OWNSOON) Scenes our own game starts by itself a moment later, once the partner's step has come: the copy was played,
+// then ours, the same. Hateno's furnace (real game of 2027-01-01: CarryingBlueFireEXMini / Demo_HatenoWarp called Demo363_0 four
+// seconds after the copy) and the terminal of the Shrine of Resurrection (real game of 2026-12-28). Ours is waited for; the
+// partner goes on meanwhile, its step only comes then. Nothing came: the copy, as before.
+#define STORY_OWN_SOON_NS 12000000000ull
+static bool story_own_soon(const char *flow) {
+    static int on = -1;
+    return (!strcmp(flow, "Demo363_0") || !strcmp(flow, "Demo701_0")) && sw_on_c(OWNSOON, &on);
+}
 static bool text_at(uint64_t p, char *out, size_t cap) {
     if (!in_guest(p) || !in_guest(p + 64)) return false;
     const char *s = (const char *)(uintptr_t)p;
@@ -707,6 +716,14 @@ static void story_frame(Cpu *c) {
             story_ack(e->flow, e->entry, false);
             LOG("[coop] story: %s / %s not reached by our own flow in %d s (not started alone)\n", e->flow, e->entry,
                 (int)(CASTLE_OWN_WAIT / 1000000000ull));
+        }
+        return;
+    }
+    if (now - story_in.at < STORY_OWN_SOON_NS && story_own_soon(e->flow)) {
+        if (!story_in.busy_said) {
+            story_in.busy_said = true;
+            story_ack(e->flow, e->entry, false);
+            LOG("[coop] story: %s / %s: our own game is about to play it: waited for\n", e->flow, e->entry);
         }
         return;
     }

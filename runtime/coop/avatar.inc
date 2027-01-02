@@ -4250,6 +4250,8 @@ static void avatar_inputs_reset(void) {
     LOG("[coop] avatar: cleared animation targets and look state for %llx\n", (unsigned long long)rp->avatar.actor);
 }
 
+static int multi_pid(const PlayerState *m);  // (multi.inc)
+static void dg_view(int p, const char *why, float d, uint32_t here, uint32_t there, uint64_t now);  // (seamless_diag.inc)
 static void avatar_frame(Cpu *c) {
     uint64_t now = plat_now_ns();
     char area[96];
@@ -4284,6 +4286,13 @@ static void avatar_frame(Cpu *c) {
     bool got = coop_net_get_remote(&rs, &age);
     bool show = local_in_world() && got && age < 3 && (rs.flags & COOP_FLAG_IN_WORLD) &&
                 fabsf(rs.pos[0]) + fabsf(rs.pos[1]) + fabsf(rs.pos[2]) > 1 && rs.area == here;
+    if (local_in_world()) {  // (Seamless: a partner seen or not, and why, in both players' diagnostic journals)
+        const float *me = (const float *)(uintptr_t)(player_info_ptr() + 0x88);
+        dg_view(rp == &rp_partner ? coop_net_partner_id() : multi_pid(rp),
+                !got ? "no news" : age >= 3 ? "silent" : !(rs.flags & COOP_FLAG_IN_WORLD) ? "loading or menu there" :
+                rs.area != here ? "another area" : !show ? "no place" : rp->avatar.actor ? "" :
+                spawn_hold() ? "a scene runs here" : "not made yet", got ? dist3(me, rs.pos) : 0, here, got ? rs.area : 0, now);
+    }
     if (!show) {
         static uint64_t hide_log_ns;
         if (local_in_world() && coop_net_on() && ((got && age < 35.0) || coop_net_players(10.0)) && now - hide_log_ns > 10000000000ull) {

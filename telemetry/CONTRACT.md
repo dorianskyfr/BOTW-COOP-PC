@@ -26,6 +26,8 @@ Kinds (more keys may come):
 | `player.join` / `player.leave` | `p`, `player` (their pseudonym, when known), `reason` |
 | `reconnect` | `p`, `gap` (ms) |
 | `net` | every 10 s, per player: `p`, `rtt`, `jit` (ms), `loss` (%; absent between two guests: the host passes on only part of what they send), `tx`, `rx` (packets), `path` (`direct`, `relay`, `lan`) |
+| `zone` | our own side: `area` (8 hex), `name`, `world` (bool: in the world, not loading nor dead): at each change |
+| `view` | a partner's figure on our screen: `p`, `shown` (bool), `why` (`no news`, `silent`, `loading or menu there`, `another area`, `no place`, `a scene runs here`, `not made yet`; empty when shown), `was` (the reason before), `d` (m), `here`, `there` (both areas), `for` (ms); at each change, and every 30 s while missing |
 | `perf` | every 10 s: `fps`, `ms_max`, `cpu` (%), `mem` (MB), `gpu` (%), `coop_ms` and `coop_ms_max` (sampled co-op update duration, ms) |
 | `authority` | `obj`, `name`, `from`, `to` (player numbers), `why` |
 | `object` | `op` (`create`, `destroy`), `obj`, `name`, `why` |

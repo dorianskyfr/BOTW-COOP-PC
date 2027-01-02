@@ -332,6 +332,7 @@ static void sl_loaded(int slot) {  // (hostsave.inc: this save is being loaded; 
     memset(sl_foe, 0, sizeof sl_foe);
 }
 static void sl_ask(void) { sls.ask = true, sls.ask_no = arc4random() | 1u; }
+static char *cb_register(uint64_t *sum);  // (seamless_crashbag.inc)
 static void sl_file_frame(void) {
     if (sls.file_slot < 0 || !sj_restore_checked() || !splay.id[0]) return;
     int slot = sls.file_slot, n = -2;
@@ -342,6 +343,8 @@ static void sl_file_frame(void) {
         uint64_t sum = sls.solo ? sls.solo_sum : sls.save;
         char *t = sls.solo;
         sls.solo = NULL;
+        char *then = cb_register(&sum);  // (a crash: the pouch is that of a moment after this save, so is the register)
+        if (then) free(t), t = then;
         if (!t) {
             pthread_mutex_lock(&sl_file_lock);
             t = sl_find_text(slot, &sum, &ahead);

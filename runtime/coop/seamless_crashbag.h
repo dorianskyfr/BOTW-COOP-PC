@@ -1,0 +1,129 @@
+// BOTW Seamless Coop (CRASHBAG): what was gathered since the last save is not lost when our own game crashes. Plain C, no game:
+// tests/test_seamless_crashbag.c. The rest: seamless_crashbag.inc.
+//
+// The world keeps what we took (the journal, the partners) while the save we come back to is from before: the same trouble as
+// after a death, which seamless_deathbag.inc settles from a copy in memory. That copy is now in a file too. It says what the
+// pouch held at one moment, together with everything that tells what was already in it at that moment:
+//   - the steps of the journal (sj_n): a later one brings its own reward;
+//   - what was being gathered (its step not in the journal yet, so undone after the load): taken out of the copy;
+//   - the world's flags since the last save: taken things stay taken;
+//   - the loot register (a file of its own, named by its number) and the gifts' ledger.
+// A copy is only used after a crash, once, by the first load, for a save of that same game. Any doubt: not used, as before.
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+#include "../coop_deathbag.h"
+
+#define CB_MAGIC 0x31474243u
+#define CB_FLAGS 256
+#define CB_DISHES 60
+#define CB_TRADES 64
+#define CB_OWED 64
+#define CB_PAID 320
+#define CB_STEPS 64
+typedef struct { char flag[80]; uint32_t hashid, area; uint8_t keys, money; } CbFlag;
+typedef struct { char name[64]; int32_t count; } CbGain;
+typedef struct {
+    // who and when
+    uint32_t magic, size;
+    char play[40], uid[40];
+    int32_t mode, shared;
+    int64_t base, wall;      // when the save we come from was written; when this copy was (unix seconds)
+    int32_t sj_n;            // the journal's entries by then
+    uint8_t sj_items[CB_STEPS];  // how many rewards the last of them had
+    uint32_t reg;            // the loot register's number (0: none)
+    // the pouch
+    int32_t n, dn, rupees, rupees_ok;
+    BagItem item[BAG_MAX];
+    CoopDish dish[CB_DISHES];
+    uint8_t paid[CB_PAID];
+    int32_t paid_num[4], paid_price;
+    // the world
+    int32_t flag_n;
+    CbFlag flag[CB_FLAGS];
+    // the gifts' ledger: how many trades, what the last of them did to the pouch, what was owed
+    int32_t trade_n, owed_n;
+    int8_t trade[CB_TRADES];
+    StOwed owed[CB_OWED];
+    uint64_t sum;            // (last)
+} CbSnap;
+
+static uint64_t cb_hash(uint64_t h, const void *p, size_t n) {
+    const uint8_t *b = p;
+    if (!h) h = 1469598103934665603ull;
+    for (size_t i = 0; i < n; i++) h = (h ^ b[i]) * 1099511628211ull;
+    return h;
+}
+static void cb_seal(CbSnap *s) {
+    s->magic = CB_MAGIC, s->size = sizeof *s;
+    s->sum = cb_hash(0, s, offsetof(CbSnap, sum));
+}
+static bool cb_whole(const CbSnap *s, size_t got) {
+    return got == sizeof *s && s->magic == CB_MAGIC && s->size == sizeof *s && s->sum == cb_hash(0, s, offsetof(CbSnap, sum)) &&
+           s->n >= 0 && s->n <= BAG_MAX && s->dn >= -1 && s->dn <= CB_DISHES && s->flag_n >= 0 && s->flag_n <= CB_FLAGS &&
+           s->owed_n >= -1 && s->owed_n <= CB_OWED && s->trade_n >= 0;
+}
+// Is this copy of the game the loaded save belongs to? written: when that save was. NULL: yes, else why not.
+// A save written since our last one was being written when the game stopped: of that game too. One from before the last one was
+// chosen by the player; one from after the copy comes from another game or was put back by hand.
+static const char *cb_refused(const CbSnap *s, const char *play, const char *uid, int mode, bool shared, int64_t written, int sj_n) {
+    if (strcmp(s->play, play) || strcmp(s->uid, uid) || s->mode != mode) return "of another game";
+    if (s->shared != shared) return "the pouch was shared and is not, or the other way round";
+    if (!s->base || written < s->base) return "an older save was chosen";
+    if (written > s->wall + 120) return "the save is from after it";
+    if (sj_n < s->sj_n) return "the journal lacks steps it knows";
+    return NULL;
+}
+static void cb_gain(CbSnap *s, const char *name, int32_t count) {
+    if (count <= 0) return;
+    BagItem b = {.type = 7, .count = count, .value = count};
+    strncpy(b.name, name, sizeof b.name - 1);
+    bool gear = bag_equipment(&b);
+    if (!strncmp(name, "Weapon_Bow_", 11)) b.type = 1;
+    else if (!strncmp(name, "Weapon_Shield_", 14)) b.type = 3;
+    else if (strstr(name, "Arrow")) b.type = 2;
+    else if (gear) b.type = 0;
+    if (!gear)
+        for (int i = 0; i < s->n; i++)
+            if (!strcmp(s->item[i].name, name)) { s->item[i].count += count; return; }
+    for (int k = gear ? count : 1; k > 0 && s->n < BAG_MAX; k--) {
+        if (gear) b.count = 1, b.value = 0;
+        s->item[s->n++] = b;
+    }
+}
+// Taken out of the copy: never more than it has. The newest of a name goes first.
+static void cb_loss(CbSnap *s, const char *name, int32_t count) {
+    for (int i = s->n - 1; i >= 0 && count > 0; i--) {
+        if (strcmp(s->item[i].name, name)) continue;
+        int32_t d = s->item[i].count < count ? s->item[i].count : count;
+        count -= d;
+        if (!(s->item[i].count -= d)) memmove(&s->item[i], &s->item[i + 1], (size_t)(--s->n - i) * sizeof s->item[0]);
+    }
+}
+// The ledger has moved since the copy: what trade i (of now_n) does to the pouch now, against what it did then. 0: the same.
+static int cb_trade_moved(const CbSnap *s, int i, int balance) {
+    if (i >= s->trade_n) return balance;
+    return s->trade_n - i <= CB_TRADES ? balance - s->trade[i % CB_TRADES] : 0;
+}
+// When to write: the first change at once, then at most every second; wear alone every five.
+typedef struct { uint64_t things, all, wrote_ns; } CbPace;
+static bool cb_due(const CbPace *p, uint64_t things, uint64_t all, uint64_t now) {
+    if (!p->wrote_ns) return true;
+    uint64_t d = now - p->wrote_ns;
+    return things != p->things ? d >= 1000000000ull : all != p->all && d >= 5000000000ull;
+}
+// What the pouch holds, its wear aside.
+static uint64_t cb_things(const CbSnap *s) {
+    uint64_t h = cb_hash(0, &s->rupees, sizeof s->rupees);
+    for (int i = 0; i < s->n; i++) {
+        h = cb_hash(h, s->item[i].name, strlen(s->item[i].name));
+        h = cb_hash(h, &s->item[i].count, sizeof s->item[i].count);
+    }
+    h = cb_hash(h, &s->dn, sizeof s->dn);
+    h = cb_hash(h, &s->sj_n, sizeof s->sj_n), h = cb_hash(h, &s->flag_n, sizeof s->flag_n);
+    h = cb_hash(h, &s->trade_n, sizeof s->trade_n), h = cb_hash(h, s->trade, sizeof s->trade);
+    h = cb_hash(h, &s->base, sizeof s->base);
+    return cb_hash(h, &s->reg, sizeof s->reg);
+}

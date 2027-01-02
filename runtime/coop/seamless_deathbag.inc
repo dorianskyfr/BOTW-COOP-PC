@@ -314,6 +314,8 @@ static bool dbag_owed(void) {  // (G6 puts the loaded save right itself first; w
     return o;
 }
 static void dg_pouch(const BagItem *now_l, int n);
+static void cb_note(uint64_t now), cb_give(Cpu *c, uint64_t now), cb_idle(bool world, uint64_t now), cb_load(int slot);  // (seamless_crashbag.inc)
+static bool cb_coming(void);
 static void dbag_frame(Cpu *c, uint64_t now) {
     static int on_c = -1;
     if (!sw_on_c(DEATHBAG, &on_c)) return;
@@ -336,6 +338,7 @@ static void dbag_frame(Cpu *c, uint64_t now) {
         if (st_enabled()) st_owed_note();
         dback_look(), dback.dn = -1;
         dg_pouch(dbag.item, dbag.n);  // (seamless_diag.inc)
+        cb_note(now);
         return;
     }
     if (dbag.state == 1) {
@@ -348,7 +351,8 @@ static void dbag_frame(Cpu *c, uint64_t now) {
     // as "used since". The copy is kept until then: a second death on the way loses nothing either.)
     if (!last_local.world_since_ns || !last_local.placed_since_ns || !sj_free() || spawn_hold() || !sj_restore_checked() ||
         now - last_local.placed_since_ns < 1000000000ull || dbag_owed() ||
-        op_load || (sinv_reload && shared_inv_on())) return;  // (one pouch for all comes back first)
+        op_load || (sinv_reload && shared_inv_on()) || (cb_coming() && coop_save_busy())) return;  // (one pouch for all comes back first)
+    cb_give(c, now);
     dbag.state = 0;
     dbag_restore(c);
 }
@@ -366,8 +370,9 @@ static void shares_idle(Cpu *c) {
     else if (!seen && LD32(gsm + HS_GSM_STATE) == 5) {
         seen = true;
         shares_forget();
-        sl_loaded((int)LD32(gsm + HS_GSM_SLOT)), sm_forget(), fk_forget(), hs_back_forget();
+        cb_load((int)LD32(gsm + HS_GSM_SLOT)), sl_loaded((int)LD32(gsm + HS_GSM_SLOT)), sm_forget(), fk_forget(), hs_back_forget();
     }
+    cb_idle(!scene && local_in_world(), now);
     if (dbag.state != 2 || scene || !local_in_world() || local_paused() || event_running() || spawn_hold()) { calm_ns = 0; return; }
     if (!calm_ns) calm_ns = now;
     if (now - calm_ns < 3000000000ull) return;

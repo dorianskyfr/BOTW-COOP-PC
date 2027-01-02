@@ -64,6 +64,31 @@ static void dg_players(uint64_t now) {
         }
     }
 }
+// A partner's figure here: seen, or not and why. Said when it changes (held for half a second: a scene's first frames say
+// nothing), and every 30 s while it is missing. With `zone` and the other game's own lines, the two journals tell which side it was.
+static void dg_view(int p, const char *why, float d, uint32_t here, uint32_t there, uint64_t now) {
+    static struct { const char *why, *next; uint64_t at, since, said; } v[COOP_MAX_PLAYERS];
+    if (p < 0 || p >= COOP_MAX_PLAYERS || !dg.session) return;
+    if (!v[p].next || strcmp(why, v[p].next)) v[p].next = why, v[p].at = now;
+    bool changed = (!v[p].why || strcmp(why, v[p].why)) && now - v[p].at > 500000000ull;
+    if (!changed && !(v[p].why && v[p].why[0] && !strcmp(why, v[p].why) && now - v[p].said > 30000000000ull)) return;
+    if (changed) v[p].since = v[p].at;
+    coop_diag_ev(why[0] && strcmp(why, "another area") ? DG_WARN : DG_INFO, "view", "\"p\":%d,\"shown\":%s,\"why\":\"%s\",\"was\":\"%s\",\"d\":%.0f,\"here\":\"%08x\",\"there\":\"%08x\",\"for\":%llu",
+                 p, why[0] ? "false" : "true", why, v[p].why ? v[p].why : "", d < 99999 ? d : 99999.0f, here, there,
+                 (unsigned long long)((now - v[p].since) / 1000000ull));
+    v[p].why = why, v[p].said = now;
+}
+// Our own side of it: each change of area, each time we leave the world (a load, a menu of the title, a death) and come back.
+static void dg_zone(void) {
+    static uint32_t was;
+    static int in = -1;
+    char area[96] = "";
+    uint32_t here = local_area(area, sizeof area);
+    int now_in = local_in_world();
+    if (!dg.session || (here == was && now_in == in)) return;
+    was = here, in = now_in;
+    coop_diag_ev(DG_INFO, "zone", "\"area\":\"%08x\",\"name\":%s,\"world\":%s", here, coop_diag_q(area), now_in ? "true" : "false");
+}
 static void dg_figures(uint64_t now) {
     if (now < dg.tick) return;
     if (dg.tick && dg.frames) {
@@ -233,6 +258,7 @@ static void dg_frame(Cpu *c, uint64_t coop_start) {
     static uint64_t slow;
     if (now >= slow) {
         slow = now + 250000000ull, dg_players(now);
+        if (c && code_matches()) dg_zone();
         if (c && code_matches() && now >= dg.seen_ns && local_in_world()) dg.seen_ns = now + 2000000000ull, dg_where();
     }
     dg_figures(now);

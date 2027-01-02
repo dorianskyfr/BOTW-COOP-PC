@@ -27,6 +27,10 @@ static int multi_max_avatars(void) {
     return n;
 }
 static bool multi_av_alive(const PlayerState *m);
+static int multi_pid(const PlayerState *m) {  // whose figure this is (-1: nobody's)
+    for (int p = 0; p < COOP_MAX_PLAYERS; p++) if (m && multi_ctx[p] == m) return p;
+    return -1;
+}
 // The NPC class's input hook (coop/astree.inc astree_npc_hook): the avatars and horse puppets of the extra players.
 // (Their effect / sound set inputs are not written: phase 1.)
 static void multi_npc_inputs(uint64_t a) {

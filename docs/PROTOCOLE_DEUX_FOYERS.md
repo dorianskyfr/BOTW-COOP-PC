@@ -1,78 +1,117 @@
-# Partie de validation entre deux maisons
+# Partie de validation entre deux maisons (RC 5)
 
-Ce parcours reste à jouer avec la RC 4.4. Prévoyez trois à quatre heures, chacun chez soi. A héberge, B rejoint. La connexion se vérifie d'abord avec [Test à deux sur deux PC](DEUX_PC.md). Les anomalies des deux parties précédentes sont consignées dans [le relevé RC 4.2](evidence/2026-12-30_rc4.2.md).
+Ce parcours reste à jouer. La RC 5 a été essayée sur un seul PC avec deux jeux, pas encore entre deux maisons.
 
-## Règles
+Prévoyez environ trois heures, chacun chez soi. **A** héberge, **B** rejoint. Le parcours se fait à deux, sans aide extérieure. Il peut se couper après n'importe quelle partie. Gardez cette page ouverte et cochez au fur et à mesure.
 
-- Jouez normalement, sans commande d'essai ni modification de sauvegarde.
-- Chacun copie son dossier de sauvegardes avant de commencer.
-- Au moindre défaut : F4 tout de suite, puis notez l'heure et ce que chacun voyait.
-- Si un objet disparaît ou se dédouble, arrêtez, enregistrez et exportez les journaux des deux PC avant de continuer.
+## Les trois règles
 
-## Avant de commencer
+1. Jouez normalement, sans commande d'essai ni modification de sauvegarde.
+2. Au moindre défaut, **chacun appuie sur F4 tout de suite**, même celui qui n'a rien vu. Puis notez l'heure et ce que chacun voyait.
+3. Si un objet disparaît ou se dédouble : arrêtez-vous, appuyez sur F4, sauvegardez et exportez les journaux des deux PC avant de continuer.
 
-1. Même version du lanceur et du mod chez les deux.
-2. Notez le mode (classique, survie, coopération libre) et si le sac commun est activé.
-3. Notez « direct » ou « par le relais », et le nombre de ms.
+F4 note le moment dans le journal. Il n'envoie rien : l'envoi se fait à la main, à la fin.
 
-## Essai court de la RC 4.4 (30 minutes)
+## Avant de commencer (15 minutes)
 
-À faire en premier, en LAN, par VPN ou entre deux maisons. Notez laquelle des trois.
+- [ ] Chacun copie son dossier de sauvegardes ailleurs.
+- [ ] Chacun installe la RC 5 **par le lanceur**. L'un des deux, si possible, part d'un PC sans version précédente.
+- [ ] Le lanceur affiche `1.0.0-rc.5` chez les deux.
+- [ ] A crée une **nouvelle partie** dans un emplacement libre, B la rejoint. Vous partez du Plateau du Prélude.
 
-| Étape | Qui | Attendu |
+| À noter | A | B |
 |---|---|---|
-| 1. Nettoyer un camp à deux, puis attendre la Lune de sang et tuer de nouveau deux ennemis | A et B, un chacun | Les ennemis reviennent chez les deux. Les deux nouveaux morts le sont chez les deux |
-| 2. Couper le Wi-Fi ou le câble 20 secondes pendant que A ouvre un coffre, puis le remettre | B | B revient tout seul et reçoit le contenu, une fois |
-| 3. Remplir le sac d'armes, laisser A ramasser une arme d'ennemi, sauvegarder, puis fermer le jeu par le gestionnaire des tâches | B | Au retour, B fait de la place et reçoit l'arme, une fois |
-| 4. Activer « L'hôte sauvegarde pour tous », sauvegarder, puis recharger | A | Les deux rechargent la même étape, sac et rubis corrects |
-| 5. Marcher deux minutes près d'un octorok volant, puis d'un voyageur | A et B | Ni tremblement, ni changement de place sous vos yeux |
-| 6. Exporter les journaux | A **et** B | Deux fichiers ZIP, le jour même |
+| Heure de début et fuseau | | |
+| Direct ou par le relais, et nombre de ms | | |
+| Mode (classique, survie, coopération libre), sac commun oui ou non | | |
+| Mode Expert oui ou non (son emblème reste affiché en permanence, c'est le jeu d'origine) | | |
 
-## Première heure : jouer ensemble
+Le Plateau complet est long. Après l'étape 3, vous pouvez continuer avec votre partie habituelle pour les étapes qui demandent d'autres régions. Notez-le si vous le faites.
 
-4. Un camp d'ennemis, deux coffres, un sanctuaire, une tour, un Korogu. Attendu : chacun reçoit sa part, une seule fois.
-5. A pose une arme, B la ramasse, puis A recharge une sauvegarde d'avant. Attendu : une seule arme, chez B.
-6. Refaites l'étape 5 en échangeant les rôles.
+## Partie 1 : ensemble (1 heure)
 
-## Deuxième heure : loin l'un de l'autre
+| Étape | Attendu | A | B |
+|---|---|---|---|
+| 1. Sortir du sanctuaire de la Renaissance et prendre la tablette | Chacun a la tablette. La scène du terminal ne passe qu'une fois chez chacun | | |
+| 2. Ouvrir trois coffres et couper trois arbres à fruits | Chacun reçoit sa part, une seule fois | | |
+| 3. Nettoyer un camp à deux, avec le coffre du camp | Mêmes ennemis, mêmes morts, coffre ouvert chez les deux | | |
+| 4. Brûler des épines **devant l'autre**, puis s'éloigner et revenir | Elles brûlent chez les deux et restent brûlées | | |
+| 5. Trouver un Korogu à ballons, l'un tire, l'autre regarde | L'autre voit les ballons et reçoit la noix, une seule fois | | |
+| 6. Remplir le sac d'armes, en gagner deux de plus, puis faire de la place | Le compteur d'armes en attente se lit bien. Les armes arrivent une fois chacune | | |
+| 7. Sauvegarder à la main, puis regarder l'icône | L'icône s'éteint en moins de 20 secondes chez les deux | | |
 
-7. Chacun part dans une région différente pendant 30 minutes. Attendu : sanctuaires, tours et quêtes avancent chez les deux.
-8. Achetez chacun une armure et un cœur ou un anneau d'endurance. Attendu : chacun paie une fois et reçoit une fois.
-9. Essayez ce qui n'a jamais été joué : cheval, appareil photo, Lithorok, Stalhinox, Gardien, dragon.
+Si l'icône de sauvegarde reste allumée plus de 30 secondes : **photo de l'écran**, puis F4.
 
-## Troisième heure : ce qui casse
+## Partie 2 : un sanctuaire de chaque type (40 minutes)
 
-10. B coupe son réseau deux minutes pendant que les deux jouent, puis revient. Attendu : comptes justes, rien en double.
-11. B meurt, puis A meurt. Attendu : retour au bon endroit, sac inchangé.
-12. B ferme son jeu par le gestionnaire des tâches une minute après une récompense, puis revient. Attendu : la récompense est là, une fois.
-13. A ferme le jeu, puis relance la partie. B revient avec le même code.
+| Étape | Attendu | A | B |
+|---|---|---|---|
+| 8. Une épreuve d'énigme | Les mécanismes bougent pareil chez les deux | | |
+| 9. Une épreuve de force | Même Gardien, mêmes coups, il meurt chez les deux | | |
+| 10. Une bénédiction (sanctuaire sans énigme) | Coffre et emblème une fois chacun | | |
+| 11. Un labyrinthe à boule à incliner. B est **déjà sur la plateforme** quand A prend la commande | La plateforme bouge chez les deux, personne n'est éjecté, la boule reste la même | | |
+| 12. A finit un sanctuaire pendant que B est **dans une autre région** | Le sanctuaire devient bleu sur la carte de B. B reçoit son emblème, une seule fois | | |
 
-## À la fin
+## Partie 3 : loin l'un de l'autre (40 minutes)
 
-14. Comparez : cœurs, endurance, armures, objets importants, sanctuaires, quêtes.
-15. Notez la mémoire du jeu au début et à la fin (gestionnaire des tâches) et les moments de ralentissement.
-16. Exportez les journaux des deux PC depuis le lanceur.
+| Étape | Attendu | A | B |
+|---|---|---|---|
+| 13. Chacun part 20 minutes dans une région différente | Tours, sanctuaires, Korogus et quêtes avancent chez les deux | | |
+| 14. Chacun achète et vend un objet dans une boutique | Chacun paie une fois et reçoit une fois. Avec le sac commun, le solde est le même chez les deux | | |
+| 15. Affronter un Gardien mobile à deux | Même position, pattes coupées chez les deux, un tir renvoyé le blesse chez les deux | | |
+| 16. Attendre une Lune de sang, puis retourner au camp de l'étape 3 | La scène passe chez les deux, les ennemis reviennent chez les deux | | |
+| 17. Vous rejoindre à la limite de deux régions | Chacun revoit l'autre en moins de 10 secondes | | |
 
-## Parcours des anomalies des sessions A et B
+Si l'ami disparaît à l'écran alors qu'il est tout près : F4 **chez les deux**. Notez l'heure exacte. Le journal dit maintenant pourquoi l'autre n'est pas affiché.
 
-| Partie | Action et résultat à observer |
-|---|---|
-| A | Viser puis effacer un ping proche d'une flèche de partenaire. Laisser un autre tampon en place. Vérifier les deux cartes après retour de l'invité. |
-| A | Ramasser séparément des rubis au sol, dans un coffre, auprès d'un monstre et après avoir cassé un objet. Comparer les variations des deux soldes, puis vendre, acheter et recharger. |
-| A | Remplir le sac d'armes puis obtenir plusieurs récompenses. Relever les icônes, quantités et sons chez les deux. Libérer une place et vérifier la durabilité de l'équipement reçu. |
-| A | Jouer les quatre familles de Gardiens, avec destruction de pattes, tir réfléchi et récupération du butin. Enchaîner esquives et tirs ralentis, aussi simultanément. |
-| A | Revenir dans un camp déjà nettoyé par l'ami, puis rejouer le camp après une Lune de sang. Essayer un coffre flottant sur une plateforme, avec Polaris et Cinetis. |
-| A | Faire une sauvegarde native, puis attendre l'extinction de l'icône. Tester la carte, l'inventaire, les dialogues et le menu du mod avec et sans Steam Input, à 30 et 60 images/s. |
-| B | Suivre un voyageur et laisser un joueur arriver plus tard. Discuter avec le PNJ, puis reprendre la route. Vérifier la dernière position d'un cheval quand son propriétaire quitte la région. |
-| B | Entrer dans le tutoriel de Cocorico à des moments différents. Chacun effectue les esquives, parade et attaque chargée. Vérifier le Gardien et la récompense de chacun. |
-| B | Déclencher les poules par chaque joueur, puis avec l'invité qui arrive pendant l'attaque. Vérifier la caméra, la fin de la scène et la restitution des commandes. |
-| B | Ouvrir la barrière d'un sanctuaire avant l'arrivée de l'autre joueur. Refaire le trajet avec retard, mort, changement de région, reconnexion et rechargement. Marcher à deux sur une plateforme et utiliser les boules mobiles. |
+## Partie 4 : ce qui casse (30 minutes)
 
-Pour chaque anomalie, noter l'heure locale avec le fuseau, le joueur qui vient d'agir, le dernier mouvement visible de chaque côté et la version de jeu. En cas de plantage, conserver le rapport système local. Si la session est relayée, faire relever le créneau du relais sans transmettre le code de partie.
+| Étape | Attendu | A | B |
+|---|---|---|---|
+| 18. B meurt, puis A meurt | Retour au bon endroit, l'autre continue à jouer, sac juste | | |
+| 19. B coupe son réseau **5 minutes**. Les deux continuent à jouer, puis B le remet | B revient. Chacun reçoit ce que l'autre a fait, une fois | | |
+| 20. B ramasse trois objets au sol, attend 5 secondes, puis ferme le jeu par le gestionnaire des tâches et revient | Les trois objets sont là, une seule fois | | |
+| 21. A sauvegarde, ferme le jeu normalement, puis relance la partie | B revient avec le même code, rien ne manque | | |
+
+## À la fin : comparer (10 minutes)
+
+Comparez à voix haute. Dans le mode Seamless, les trois premières lignes doivent être **identiques**. Les sacs sont personnels, sauf avec le sac commun.
+
+| Compteur | A | B | Doit être |
+|---|---|---|---|
+| Noix korogus trouvées | | | identique |
+| Sanctuaires terminés | | | identique |
+| Tours activées | | | identique |
+| Rubis | | | identique **seulement** avec le sac commun |
+| Cœurs et endurance | | | propre à chacun |
+| Objet perdu ou en double ? | | | aucun |
+| Plus longue saccade ressentie | | | |
+
+Un compteur différent n'est pas forcément un défaut si l'un de vous vient de recevoir un objet en attente. Attendez une minute et relisez.
+
+## Envoyer les journaux
+
+1. Chacun appuie une dernière fois sur **F4**, puis quitte le jeu normalement.
+2. Chacun ouvre le lanceur, « Paramètres », « Exporter les journaux ».
+3. Gardez les **deux** fichiers ZIP, avec cette page remplie. Un défaut se voit souvent chez l'un et se crée chez l'autre : un seul journal ne suffit pas.
+
+Les journaux ne contiennent ni pseudo, ni adresse, ni code de partie dans la partie diagnostic. Rien ne part sans votre accord.
 
 ## Réussi si
 
 - aucun plantage et aucune sauvegarde refusée ;
 - aucun objet perdu ou en double ;
 - aucune étape de l'histoire bloquée ;
+- les compteurs communs sont identiques ;
 - la partie reprend le lendemain, chez les deux.
+
+Une étape ratée n'annule pas les autres. Notez-la et continuez.
+
+## S'il reste du temps
+
+- Cheval : B meurt à cheval, puis retrouve son cheval à un relais. A suit un cheval mis au relais par B.
+- Gardien volant et tourelle fixe.
+- Lithorok, Stalhinox, dragon.
+- A pose une arme, B la ramasse, puis A recharge une sauvegarde d'avant. Attendu : une seule arme, chez B.
+- B remplit son sac, ferme le jeu par le gestionnaire des tâches avec une arme en attente, puis revient. Attendu : l'arme arrive une fois.
+- « L'hôte sauvegarde pour tous » : sauvegarder puis recharger. Attendu : même étape chez les deux.

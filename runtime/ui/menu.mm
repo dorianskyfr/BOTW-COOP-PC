@@ -2919,7 +2919,7 @@ static void coop_pending_draw(ImGuiIO &io, float scale) {
     static int index[COOP_PENDING_TYPES] = {-1, -1, -1};
     static char actor[COOP_PENDING_TYPES][40];
     const float s = fmaxf(scale, 0.5f);
-    const float size = 28.0f * s;
+    const float size = 52.0f * s, count_h = 20.0f * s;  // (a pouch cell, readable from a sofa; no wider than the small one was)
     ImDrawList *draw = ImGui::GetBackgroundDrawList();
     float x = 24.0f * s, y = io.DisplaySize.y * 0.21f;
     for (int i = 0; i < COOP_PENDING_TYPES; i++) {
@@ -2934,13 +2934,20 @@ static void coop_pending_draw(ImGuiIO &io, float scale) {
         }
         const ItemIcon *icon = index[i] >= 0 ? item_icon(index[i], true) : nullptr;
         const GameItem *it = items_by_actor(g.actor);
-        ImVec2 min(x, y), max(x + size * 2.0f, y + size);
-        draw->AddRectFilled(min, max, IM_COL32(10, 12, 16, 158), 4.0f * s);
-        if (icon && icon->tex)
-            draw->AddImage((ImTextureID)icon->tex, ImVec2(x + 2.0f * s, y + 2.0f * s), ImVec2(x + size, y + size - 2.0f * s));
+        ImVec2 min(x, y), max(x + size, y + size);
+        draw->AddRectFilled(min, max, IM_COL32(10, 12, 16, 150), 5.0f * s);
+        draw->AddRect(min, max, IM_COL32(236, 228, 200, 120), 5.0f * s, 0, fmaxf(1.0f, s));
+        if (icon && icon->tex && icon->w > 0 && icon->h > 0) {
+            float k = (size - 6.0f * s) / (float)(icon->w > icon->h ? icon->w : icon->h), w = icon->w * k, h = icon->h * k;
+            ImVec2 at(x + (size - w) * 0.5f, y + (size - h) * 0.5f);
+            draw->AddImage((ImTextureID)icon->tex, at, ImVec2(at.x + w, at.y + h));
+        }
         char count[16];
         snprintf(count, sizeof count, "×%d", g.count);
-        draw->AddText(g_font, 14.0f * s, ImVec2(x + size + 2.0f * s, y + 6.0f * s), IM_COL32_WHITE, count);
+        ImVec2 cs = g_font->CalcTextSizeA(count_h, FLT_MAX, 0, count), ct(x + size - cs.x - 4.0f * s, y + size - cs.y - s);
+        for (int o = 0; o < 4; o++)
+            draw->AddText(g_font, count_h, ImVec2(ct.x + (o & 1 ? 1.5f : -1.5f) * s, ct.y + (o & 2 ? 1.5f : -1.5f) * s), IM_COL32(0, 0, 0, 210), count);
+        draw->AddText(g_font, count_h, ct, IM_COL32_WHITE, count);
         // with the inventory open: what it is, without a mouse
         if (it && framepace_menu_ui() && !framepace_map_ui()) {
             char what[160];
@@ -2948,9 +2955,9 @@ static void coop_pending_draw(ImGuiIO &io, float scale) {
                              i == COOP_PENDING_SHIELD ? it->guard : it->attack);
             if (g.durability > 0 && k > 0 && k < (int)sizeof what)
                 snprintf(what + k, sizeof what - (size_t)k, "  %s %g", tr("Durability"), g.durability / 100.0);
-            float ty = y + size + (4.0f + 17.0f * i) * s;
-            draw->AddText(g_font, 14.0f * s, ImVec2(25.0f * s, ty + s), IM_COL32(0, 0, 0, 200), what);
-            draw->AddText(g_font, 14.0f * s, ImVec2(24.0f * s, ty), IM_COL32_WHITE, what);
+            float ty = y + size + (4.0f + 21.0f * i) * s;
+            draw->AddText(g_font, 18.0f * s, ImVec2(25.0f * s, ty + s), IM_COL32(0, 0, 0, 200), what);
+            draw->AddText(g_font, 18.0f * s, ImVec2(24.0f * s, ty), IM_COL32_WHITE, what);
         }
         if (it && ImGui::IsMouseHoveringRect(min, max, false)) {
             ImGui::BeginTooltip();
@@ -2960,7 +2967,7 @@ static void coop_pending_draw(ImGuiIO &io, float scale) {
             if (g.bonus) ImGui::Text("%s 0x%08x (%u)", tr("Effect"), g.bonus, g.bonus_value);
             ImGui::EndTooltip();
         }
-        x += size * 2.0f + 4.0f * s;
+        x += size + 5.0f * s;
     }
 }
 static void coop_party_draw(ImGuiIO &io, float scale) {
