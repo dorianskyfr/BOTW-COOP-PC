@@ -4,7 +4,7 @@ Journal des étapes, de la plus récente à la plus ancienne. Le détail des niv
 
 ## 2027-01-02 — candidate 1.0.0-rc.5 (préversion)
 
-[Relevé complet](docs/evidence/2027-01-02_rc5.md). Corrections seulement, protocole 252 inchangé : épines, ballons Korogus, objets rendus après un plantage, récompense de quête en double, plat offert en double, scène du four, compteur d'armes. Gardiens volants, tourelles, parade, achat et vente essayés pour la première fois. Suite du mod : 102 réussis, 0 échec. Reste : une partie entre deux foyers ([fiche à cocher](docs/PROTOCOLE_DEUX_FOYERS.md)), l'endurance de 3 h, le mode Expert.
+[Relevé complet](docs/evidence/2027-01-02_rc5.md). Corrections seulement, protocole 252 inchangé : épines, ballons Korogus, objets rendus après un plantage, récompense de quête en double, plat offert en double, scène du four, compteur d'armes, plantage en combat (maillage de navigation). Endurance de 33 puis 22 minutes. Gardiens volants, tourelles, parade, achat et vente essayés pour la première fois. Suite du mod : 102 réussis, 0 échec. Reste : une partie entre deux foyers ([fiche à cocher](docs/PROTOCOLE_DEUX_FOYERS.md)), l'endurance de 3 h, le mode Expert.
 
 ## 2027-01-01 — préparation de la 1.0 : phase 0 finie, phases 1 et 2 commencées
 

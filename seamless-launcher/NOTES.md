@@ -19,7 +19,8 @@ Objets et récompenses
 - Courses et pistes de fleurs des Korogus : chacun fait les siennes.
 - Avec le sac commun, si vous jouez seul et que votre jeu plante, le butin depuis la dernière sauvegarde reste perdu.
 - Charger vous-même une sauvegarde d'avant un plat offert vous rend ce plat.
-- Jamais rejoués à deux : cheval mort, cheval à l'écurie, mode Expert avec cette version. Endurance essayée sur 30 minutes, pas sur 3 heures.
+- Jamais rejoués à deux : cheval mort, cheval à l'écurie, mode Expert avec cette version. Endurance essayée sur 33 puis 22 minutes, pas sur 3 heures.
+- Sur un disque lent ou très occupé, le jeu peut se figer 1 à 2 secondes pendant une sauvegarde. Ce n'est pas nouveau dans la rc.5.
 - Les cadeaux depuis le menu restent coupés.
 
 En cas de bug : F4 au moment du problème, puis exportez les journaux depuis le lanceur, chez les deux joueurs. Rien n'est envoyé tout seul.

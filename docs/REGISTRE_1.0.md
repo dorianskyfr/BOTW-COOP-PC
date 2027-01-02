@@ -90,6 +90,7 @@ Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 »
 | L12 | Messages d'erreur du lanceur | P1 | non testé cas par cas | 3 |
 | L13 | Cadeaux entre joueurs, coupés | P2 | décidé : restent coupés pour la 1.0 | 4 |
 | L14 | Jeu arrêté en combat : réponse jamais écrite du maillage de navigation | P0 | corrigé non prouvé (rc.5, assisté s411, témoin s412, s413) | 1 |
+| L15 | Gel de 1 à 2 s pendant une sauvegarde quand le disque est lent (reçu des dons attendu par le jeu) | P2 | ouvert, déjà là en rc.4.6 (s409, s418 ; non reproduit s419, s420) | 3 |
 
 ## Jamais joué
 
