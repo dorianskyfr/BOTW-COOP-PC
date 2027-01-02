@@ -23,27 +23,30 @@ static void sg_frame(StStore *s, SgNote *q, int *n, bool saved_now);
 // does not wait. Nothing is written in the ledger meanwhile (st_enter), so it is, when that work ends, what it was when the save
 // began, what was noted until then aside (sg_held): the last thread begins the save in its place, before it lets the ledger go.
 // The save's own file waits for that (seamless_trade_open: the game's file thread).
-static pthread_mutex_t st_turn = PTHREAD_MUTEX_INITIALIZER;  // (never held while the disk works)
+static pthread_mutex_t st_turn = PTHREAD_MUTEX_INITIALIZER;  // (held for the copy of the notes and the begin of a held save only)
 static bool st_save_waits;  // (atomic; written under st_turn)
 static uint64_t st_generation;
-static void st_begin_held(SgNote *q, int *n) {  // (st_lock held)
-    if (st_store.log.file && !st_store.frozen && !st_store.epoch) sg_frame(&st_store, q, n, true);  // (what was just picked up or dropped, before the save)
+static void st_begin_held(bool all) {  // (st_lock held. all: the game thread, its own notes too)
+    if (st_store.log.file && !st_store.frozen && !st_store.epoch) {  // (what was just picked up or dropped, before the save)
+        if (sg_held_n) sg_frame(&st_store, sg_held, &sg_held_n, true);
+        if (all) sg_frame(&st_store, sg_q, &sg_n, true);
+    }  // (a ledger that takes nothing yet: the notes stay, st_give_frame writes them)
     if (st_store.log.file) st_begin_save(&st_store, ++st_generation);
 }
 static void st_work_done(void) {  // (a thread's work ends. st_lock held, and given back here)
     pthread_mutex_lock(&st_turn);
     bool go = !__atomic_sub_fetch(&st_disk, 1, __ATOMIC_ACQ_REL) && __atomic_load_n(&st_save_waits, __ATOMIC_ACQUIRE);
     if (go) {
-        st_begin_held(sg_held, &sg_held_n);
-        sg_held_n = 0;
+        st_begin_held(false);
         __atomic_store_n(&st_save_waits, false, __ATOMIC_RELEASE);
     }
     pthread_mutex_unlock(&st_turn);
     pthread_mutex_unlock(&st_lock);
 }
 static void st_hold(void) {  // (st_turn held, the game thread: this save begins when the disk is done)
-    for (int i = 0; i < sg_n && sg_held_n < (int)(sizeof sg_held / sizeof *sg_held); i++) sg_held[sg_held_n++] = sg_q[i];
-    sg_n = 0;
+    int k = 0;
+    for (; k < sg_n && sg_held_n < (int)(sizeof sg_held / sizeof *sg_held); k++) sg_held[sg_held_n++] = sg_q[k];
+    memmove(sg_q, sg_q + k, (size_t)(sg_n -= k) * sizeof *sg_q);
     __atomic_store_n(&st_save_waits, true, __ATOMIC_RELEASE);
 }
 static uint8_t st_written_hash[32];
@@ -113,7 +116,7 @@ static void st_game_begin(void) {
         st_hold();
         pthread_mutex_unlock(&st_turn);
         st_open_start(false);
-    } else st_begin_held(sg_q, &sg_n);
+    } else st_begin_held(true);
     pthread_mutex_unlock(&st_lock);
 }
 static void st_game_drop(void) {  // the save that was asked wrote nothing

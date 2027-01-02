@@ -47,6 +47,7 @@ static void cb_save_start(void), cb_save_end(int slot), cb_load(int slot);  // (
 static void sl_save_begin(void), sl_saved(int slot), sl_loaded(int slot), dback_saved(void);  // (Seamless: seamless_loot.inc, seamless_deathbag.inc)
 static void cr_save_begin(void), cr_saved(void);  // (Seamless: seamless_given.inc)
 static struct { volatile int pending, watch; int op, slot, flag; } sv_dev;
+static const char *hs_busy(uint64_t gsm, uint64_t ksm);
 static void sv_dev_frame(Cpu *c) {
     static uint32_t last[16];
     static bool have;
@@ -72,6 +73,7 @@ static void sv_dev_frame(Cpu *c) {
     sv_dev.pending = 0;
     uint64_t g = LD64(SV_GSM_PTR);
     if (!in_guest(g)) { LOG("[coop] sv: no GSM\n"); return; }
+    if (sv_dev.op != 3 && hs_busy(g, LD64(SV_KSM_PTR))[0]) { LOG("[coop] sv: a save is at work, not asked\n"); return; }  // (as every other save)
     if (sv_dev.op == 3) reload_guard_start("dev load");  // (a code load runs no Demo025_2)
     Cpu saved = *c;
     const char *what = "?";

@@ -323,8 +323,9 @@ static void st_give_frame(Cpu *c, uint64_t now) {
     else if (pid >= 0 && !ready) st_say(now, SAY("Sauvegarde d'abord une fois pour pouvoir donner.", "Save once first to be able to give."));
     // 1. What the loaded save lacks or has in excess (before our own gift: it may be of the same kind).
     if (s->epoch) saving_ns = now;
-    if (s->failed) sg_n = 0;  // (what it says would go in the ledger of a later load)
+    if (s->failed) sg_n = sg_held_n = 0;  // (what it says would go in the ledger of a later load)
     if (ready && shared && l->n_owed) sg_shared(l);
+    if (ready && !shared && sg_held_n) sg_frame(s, sg_held, &sg_held_n, true);  // (a held save's, first: they are older)
     if (ready && !shared) sg_frame(s, sg_q, &sg_n, saving_ns && now - saving_ns < 3000000000ull);
     if (ready && !shared && pouch && (now >= st_next_owed || pid >= 0)) st_next_owed = now + ST_OWED_NS, st_pay(c, now);
     if (ready && !shared && bag) {

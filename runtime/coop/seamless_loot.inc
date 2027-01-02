@@ -339,8 +339,8 @@ static struct SlFile *sl_solo_book(void) {  // (malloc; NULL: none)
     if (!f) return NULL;
     if (sls.file_slot < 0) f->b = sl;  // (it was read: co-op ran in this game)
     else {
+        bool ahead = false;
         if (!sls.solo && sls.file_slot < HS_SLOTS) {  // (kept: that save may be the next one written over)
-            bool ahead;
             sls.solo_sum = sls.save;
             pthread_mutex_lock(&sl_file_lock);
             sls.solo = sl_find_text(sls.file_slot, &sls.solo_sum, &ahead);
@@ -348,6 +348,8 @@ static struct SlFile *sl_solo_book(void) {  // (malloc; NULL: none)
         }
         f->b.unsure = true;
         if (!sls.solo || sl_read(&f->b, sls.solo, sls.solo_sum) < 0) { free(f); return NULL; }
+        struct SlFile *own = ahead ? malloc(sizeof *own) : NULL;  // (only kept ahead of it: that file is about to be this save's)
+        if (own) own->b = f->b, own->ahead[0] = 0, sl_file_start(own, sls.file_slot);
     }
     return f;
 }

@@ -256,6 +256,31 @@ int main(void) {
         forget();
     }
 
+    at("g: a ledger that takes nothing yet (waits for its first save): the notes are not lost");
+    work_start(&w, true);
+    note(60);
+    st_game_begin();
+    st_store.frozen = true;
+    work_end(&w);
+    CHECK(!frames && !st_save_waits && sg_held_n == 1 && sg_held[0].id == 60);
+    st_game_drop();
+    st_store.frozen = false;
+    note(61);
+    st_game_begin();  // (the next one writes them, the older first)
+    CHECK(frames == 2 && took_n == 2 && took[0] == 60 && took[1] == 61 && !sg_n && !sg_held_n);
+    forget();
+
+    at("h: more notes than can be set aside");
+    for (int i = 0; i < 100; i++) note(100 + i);
+    work_start(&w, true);
+    st_game_begin();
+    for (int i = 0; i < 100; i++) note(200 + i);
+    st_game_begin();
+    CHECK(sg_held_n == 128 && sg_n == 72 && sg_held[127].id == 227 && sg_q[0].id == 228);
+    work_end(&w);
+    CHECK(took_n == 128 && !sg_held_n && sg_n == 72);
+    forget();
+
     at("end");
     st_shutdown(&st_store);
     char path[800];
