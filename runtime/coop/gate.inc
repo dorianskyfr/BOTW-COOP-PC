@@ -3202,8 +3202,8 @@ static void revive_frame(Cpu *c, uint64_t now) {
         last_safe_area = local_area(sarea, sizeof sarea);
         last_safe_valid = true;
     }
+    if (!revive.pending || !revive.since_ns) sb_died(c, now);  // (Seamless, SAFEBACK)
     if (!revive.pending) return;
-    if (!revive.since_ns) sb_died(c, now);  // (Seamless, SAFEBACK)
     if (!alive_ready) return;  // (wait until post-Game-Over reload finishes with life > 0 and DN_ALIVE)
     static bool reloadsync_done;
     if (!revive.since_ns) {
