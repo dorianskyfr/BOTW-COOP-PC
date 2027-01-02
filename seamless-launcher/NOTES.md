@@ -7,16 +7,18 @@ Ce que vous allez voir
 - Armes en attente, sac plein : vraie icône, plus grande, avec un compteur lisible.
 
 Objets et récompenses
-- Si votre jeu plante, ce que vous avez ramassé depuis la dernière sauvegarde revient. Il peut manquer les deux ou trois dernières secondes.
+- Si votre jeu plante, vous gardez ce que vous avez ramassé, acheté ou vendu depuis la dernière sauvegarde. Il peut manquer les deux ou trois dernières secondes.
 - Avec l'option « sac commun », une récompense de quête obtenue par deux joueurs séparés ne compte plus deux fois.
-- Un plat offert part une à trois secondes plus tard : il ne peut plus exister chez les deux si un jeu plante.
+- Un plat offert part une à trois secondes plus tard, et ne peut plus se retrouver chez les deux si un jeu plante. Si votre jeu ne peut pas le garantir, le plat vous est rendu.
 
 À savoir
 - Essayée sur un seul PC, pas encore entre deux maisons. Une fiche à cocher est prête : docs/PROTOCOLE_DEUX_FOYERS.md.
-- Icône de sauvegarde « permanente » : jamais reproduite. Si elle reste plus de 30 secondes, prenez une photo de l'écran, puis F4. L'emblème du mode Expert, lui, reste affiché : c'est le jeu d'origine.
+- Icône de sauvegarde : celle du jeu pouvait rester après un chargement. Elle est rangée depuis la rc.4.3. Si elle reste encore plus de 30 secondes, prenez une photo de l'écran, puis F4. L'emblème du mode Expert, lui, reste affiché : c'est le jeu d'origine.
 - Ami qui disparaît en changeant de zone : pas de cause trouvée dans les journaux. La rc.5 note maintenant chez chacun pourquoi l'autre n'est pas affiché.
 - Courses et pistes de fleurs des Korogus : chacun fait les siennes.
 - Avec le sac commun, si vous jouez seul et que votre jeu plante, le butin depuis la dernière sauvegarde reste perdu.
+- Charger vous-même une sauvegarde d'avant un plat offert vous rend ce plat.
+- Jamais rejoués à deux : cheval mort, cheval à l'écurie, mode Expert avec cette version. Endurance essayée sur 30 minutes, pas sur 3 heures.
 - Les cadeaux depuis le menu restent coupés.
 
 En cas de bug : F4 au moment du problème, puis exportez les journaux depuis le lanceur, chez les deux joueurs. Rien n'est envoyé tout seul.

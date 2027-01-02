@@ -28,6 +28,26 @@ L'état de chaque problème est dans le [registre](REGISTRE_1.0.md). Cette matri
 
 Une fonction de Savage Wind Co-op dont le code existe reste à « C » tant qu'aucun essai ne l'a montrée. Les essais L, V et multi-PC sont réservés à Dorian.
 
+## Candidate rc.5 (2 janvier 2027)
+
+Deux jeux sur un PC, mode Normal. Détail : [relevé](evidence/2027-01-02_rc5.md).
+
+| Fonction | Niveau | Ce qui manque |
+|---|---|---|
+| Épines brûlées, cibles à ballons des Korogus | E | Deux foyers |
+| Objets rendus après un plantage, achat et vente compris | A, E (arrêts forcés) | Partie réelle, deux foyers |
+| Plat offert : jamais chez les deux | A, E (arrêt forcé) | Deux foyers |
+| Récompense de quête, sac commun | A, E | Deux foyers |
+| Scène du four d'Élimith | E | Vraie torche, deux foyers |
+| Armes en attente : icône, compteur, place libérée | E | Deux foyers |
+| Icône de sauvegarde | E | Une photo si elle reste encore |
+| Gardien mobile : pattes et parade | E | Expert, deux foyers |
+| Gardiens volants, tourelles | E | Expert, deux foyers |
+| Labyrinthe, ami debout dessus | E | Deux foyers |
+| Sanctuaire fini, ami dans une autre région | E | Deux foyers |
+| Cheval monté puis descendu, vu par l'ami | E | Cheval mort, cheval à l'écurie |
+| Pourquoi un ami n'est pas affiché (journal) | E | Journaux de deux foyers |
+
 ## Candidate rc.4.6 (1er janvier 2027)
 
 Deux jeux sur un PC, mode Normal. Détail : [relevé](evidence/2027-01-01_rc4.6.md).

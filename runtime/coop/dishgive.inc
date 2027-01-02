@@ -36,7 +36,11 @@ static bool dish_back_taken;
 static CoopDishResult dish_last_result[COOP_MAX_PLAYERS];  // per giver: our last answer (sent again for a repeat)
 static bool dish_reply[COOP_MAX_PLAYERS];
 static bool dish_queued, dish_returning;
-static bool dish_out_saved;  // (Seamless) a save was begun since our outgoing dish left the pouch: that save does not have it
+// (Seamless) Saves and our outgoing dish, once it is out of the pouch: the one that was out when the save now written was begun, the
+// slots saved without it (the newest save is one of them), and a load that gave it back to us while the answer is on its way.
+static uint64_t dish_begun_id;
+static uint32_t dish_without;
+static bool dish_newest_without, dish_in_pouch;
 #include "seamless_dish.h"
 static uint64_t dish_id, dish_next_send, dish_next_scan, dish_mem;
 // The menu (render thread) only hands a request over (dish_req + dish_req_pending) and reads dish_can_give; the pouch
@@ -317,8 +321,13 @@ static void dish_event(uint16_t type, const uint8_t *data, int len, int origin) 
             return;
         LOG("[coop] dishgive: partner %s %s (player %d)\n", result.accepted ? "took" : "refused", dish_out.dish.name, origin);
         if (result.accepted) {
-            dish_out.id = dish_back.id = 0, dish_returning = dish_back_taken = false;  // (Seamless: it was coming back)
+            if (dish_in_pouch) dish_back = dish_out, dish_back_taken = true;  // (Seamless: a load gave it back to us, it is theirs)
+            else dish_back.id = 0, dish_back_taken = false;
+            dish_out.id = 0, dish_returning = dish_in_pouch = false;  // (Seamless: it was coming back)
             dish_status_set(DISH_SENT);
+        } else if (dish_in_pouch) {
+            dish_out.id = 0, dish_returning = dish_in_pouch = false;
+            dish_status_set(DISH_RETURNED);
         } else {
             dish_returning = true;
             dish_status_set(DISH_RETURNING);
@@ -444,7 +453,7 @@ static void dish_frame(Cpu *c) {
             dish_status_set(DISH_CHANGED);
             return;
         }
-        cb_ask(now), dish_out_saved = false;  // (Seamless CRASHBAG)
+        cb_ask(now), dish_begun_id = 0, dish_without = 0, dish_newest_without = dish_in_pouch = false;  // (Seamless CRASHBAG)
         sharedinv_dish_resync();  // (108) shared dishes: this give is the transfer, not a pouch change to broadcast
         LOG("[coop] dishgive: removed %s to give\n", dish_out.dish.name);
         dish_next_scan = dish_next_send = 0;
@@ -455,8 +464,13 @@ static void dish_frame(Cpu *c) {
     else if (!dish_left_ns) dish_left_ns = now;
     else if (now - dish_left_ns > DISH_LEFT_NS) {
         LOG("[coop] dishgive: player %d left before the answer: %s comes back\n", g, dish_out.dish.name);
-        dish_left_ns = 0, dish_returning = true, dish_back = dish_out;
+        dish_left_ns = 0, dish_returning = !dish_in_pouch, dish_back = dish_out;
         dish_status_set(DISH_RETURNING);
+        if (dish_in_pouch) {  // (Seamless: a load gave it back already)
+            dish_out.id = 0, dish_in_pouch = false;
+            dish_status_set(DISH_RETURNED);
+            return;
+        }
     }
     if (dish_returning) {
         if (can_change_pouch && dish_add(c, mgr, &dish_out.dish)) {
@@ -479,11 +493,22 @@ static void dish_frame(Cpu *c) {
     }
 }
 
-// (Seamless CRASHBAG) A save begins: our outgoing dish is not in it. A save was loaded (not after a death): a dish taken out
-// after that save, and not sent yet or on its way back, is in the loaded pouch already.
-static void dish_save_begun(void) { if (dish_out.id && !dish_queued) dish_out_saved = true; }
-static void dish_loaded(void) {
-    if (!dish_out.id || (!dish_queued && (dish_out_saved || !(dish_returning || cb_asking())))) return;
+// (Seamless CRASHBAG) A save was loaded (not after a death). If it was not saved without our outgoing dish, the dish is in the
+// loaded pouch: not sent yet or on its way back, it is over; sent, the answer says whose it is.
+static void dish_save_begun(void) { dish_begun_id = dish_out.id && !dish_queued && !dish_in_pouch ? dish_out.id : 0; }
+static void dish_saved(int slot) {
+    dish_newest_without = dish_begun_id && dish_begun_id == dish_out.id;
+    if (dish_newest_without) dish_without |= 1u << slot;
+    else dish_without &= ~(1u << slot);
+}
+static void dish_loaded(int slot) {
+    if (!dish_out.id) return;
+    if (!dish_queued && slot >= 0 && slot < 32 && dish_without >> slot & 1) { dish_in_pouch = false; return; }
+    if (!dish_queued && !dish_returning && !cb_asking()) {
+        dish_in_pouch = true;
+        LOG("[coop] dishgive: a save was loaded: %s is here again until the answer comes\n", dish_out.dish.name);
+        return;
+    }
     LOG("[coop] dishgive: a save was loaded: %s is not given\n", dish_out.dish.name);
     dish_out.id = 0, dish_queued = dish_returning = false, dish_left_ns = 0;
     dish_status_set(DISH_RETURNED);
@@ -495,7 +520,8 @@ RT_ON_RESET(coop_dish_reset) {
     dish_out_pid = dish_in_pid = -1;
     memset(dish_last_result, 0, sizeof dish_last_result);
     memset(dish_reply, 0, sizeof dish_reply);
-    dish_queued = dish_returning = dish_back_taken = false;
+    dish_queued = dish_returning = dish_back_taken = dish_in_pouch = dish_newest_without = false;
+    dish_begun_id = 0, dish_without = 0;
     dish_left_ns = 0, dish_back.id = 0;
     __atomic_store_n(&dish_dev_action, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&dish_req_pending, 0, __ATOMIC_RELEASE);

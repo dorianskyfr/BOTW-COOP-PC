@@ -8,7 +8,7 @@ Tried with two games on one PC only, not yet between two homes. Record: `docs/ev
 
 - Burnt thorns burn for both and stay burnt. Koroks with balloons: the targets, the hit and the seed are shared. Races and flower trails stay each player's own.
 - Our own game crashed: what was gathered since the last save comes back (`CRASHBAG`), from a light copy written by a thread within about three seconds.
-  Never used after a normal quit or for another save. A cooked dish given to a partner leaves once that copy no longer has it.
+  Never used after a normal quit or for another save. What was bought or sold counts too. A cooked dish given to a partner leaves once that copy no longer has it; with no copy in 6 s it comes back.
 - Shared pouch: a quest reward counts once, whoever finishes it and whenever (`QUESTTWICE`).
 - Hateno's furnace and the terminal of the Shrine of Resurrection: the scene is played once in each game (`OWNSOON`).
 - Weapons waiting for room: a bigger icon with a readable count.

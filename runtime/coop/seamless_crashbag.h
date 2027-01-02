@@ -121,12 +121,14 @@ static int cb_trade_moved(const CbSnap *s, int i, int balance) {
     return s->trade_n - i <= CB_TRADES ? balance - s->trade[i % CB_TRADES] : 0;
 }
 // A dish taken out of the pouch for a partner: may it leave? CB_BACK: no copy without it could be written in time, while the save
-// may still have it: it comes back to us, sent nowhere.
+// may still have it: it comes back to us, sent nowhere. written: that copy, or a save begun since, is there. No base: nothing is
+// copied before the next save, which was asked for.
 enum { CB_WAIT, CB_SEND, CB_BACK };
 #define CB_DISH_NS 6000000000ull
+#define CB_DISH_SAVE_NS 15000000000ull
 static int cb_dish_way(bool used, bool written, int64_t base, int64_t newest, uint64_t waited) {
     if (written || !used || (!base && !newest)) return CB_SEND;  // (no save at all: nothing can bring it back)
-    return waited < CB_DISH_NS ? CB_WAIT : CB_BACK;
+    return waited < (base ? CB_DISH_NS : CB_DISH_SAVE_NS) ? CB_WAIT : CB_BACK;
 }
 // When to write: the first change at once, then at most every second; wear alone every five.
 typedef struct { uint64_t things, all, wrote_ns; } CbPace;

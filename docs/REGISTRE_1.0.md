@@ -15,16 +15,16 @@ Le détail de S3 est dans [son relevé](evidence/2027-01-01_session-rc4.4.md).
 
 | N° | Sujet | Gravité | État | Ce que disent les journaux | Phase |
 |---|---|---|---|---|---|
-| B1 | Épines brûlées | P1 | ouvert | Rien : le mod ne note pas les épines brûlées. Le journal ne confirme ni n'infirme. À reproduire | 2 |
-| B2 | Icône de sauvegarde permanente | P0 | ouvert | **Non confirmé chez l'hôte** : 127 apparitions, 127 disparitions, 16 s au plus. L'emblème du mode Expert, permanent et voulu par le jeu, avait été reconnu comme « la Triforce » en S1. À départager par une image de l'écran | 1 |
-| B3 | Gardiens mobiles | P0 | partiel, assisté | Cause : rien de partagé au-delà de 120 m, et un Gardien passait pour calme en plein combat. Écart de 41 m ramené à 0,6 m en moyenne, aucun changement de joueur en combat (s342, s352, s362). Restent : pattes, parade, volants, Expert | 2 |
+| B1 | Épines brûlées | P1 | corrigé non prouvé (rc.5, assisté) | Rien : le mod ne note pas les épines brûlées. Le journal ne confirme ni n'infirme. À reproduire **rc.5** : brûlées chez les deux, de près, de loin et après un retour | 2 |
+| B2 | Icône de sauvegarde permanente | P0 | corrigé non prouvé (rc.4.3, assisté) | **Non confirmé chez l'hôte** : 127 apparitions, 127 disparitions, 16 s au plus. L'emblème du mode Expert, permanent et voulu par le jeu, avait été reconnu comme « la Triforce » en S1. À départager par une image de l'écran **rc.5** : 14 cas dans 196 journaux d’essai, icône du jeu restée après un chargement, tous rangés | 1 |
+| B3 | Gardiens mobiles | P0 | partiel, assisté | Cause : rien de partagé au-delà de 120 m, et un Gardien passait pour calme en plein combat. Écart de 41 m ramené à 0,6 m en moyenne, aucun changement de joueur en combat (s342, s352, s362). Restent : pattes, parade, volants, Expert **rc.5** : pattes, parade, volants et tourelles essayés (s386, s387, s393). Reste : Expert | 2 |
 | B4 | Korogus différents | P0 | corrigé non prouvé (assisté s312 à s314) | Les 6 Korogus trouvés par l'ami pendant S3 ont tous été crédités, jusqu'à 611 m. L'écart vient d'avant : le journal commun de l'hôte contient 13 Korogus, son compteur en affiche 17. Ceux d'avant le journal ne sont jamais envoyés | 2 |
-| B5 | Ballon de Korogu invisible | P1 | ouvert | La réussite passe (3 cibles à 1:08:02), pas l'apparition des cibles | 2 |
-| B6 | Sanctuaire de l'ami non compté | P0 | corrigé non prouvé (assisté s312 à s314) | Les sanctuaires finis par l'ami pendant S3 (023, 039, 044) ont été comptés. L'entraînement de Cocorico (099) est refusé exprès, car personnel. Ceux d'avant le journal commun ne partent jamais, comme B4 | 2 |
-| B7 | Rappel des armes en attente trop petit | P2 | ouvert | 179 « pas de place » dans le journal | 2 |
+| B5 | Ballon de Korogu invisible | P1 | corrigé non prouvé (rc.5, assisté) | La réussite passe (3 cibles à 1:08:02), pas l'apparition des cibles **rc.5** : cibles et coups partagés, vraies flèches | 2 |
+| B6 | Sanctuaire de l'ami non compté | P0 | corrigé non prouvé (assisté s312 à s314) | Les sanctuaires finis par l'ami pendant S3 (023, 039, 044) ont été comptés. L'entraînement de Cocorico (099) est refusé exprès, car personnel. Ceux d'avant le journal commun ne partent jamais, comme B4 **rc.5** : sanctuaire fini pendant que l’ami est à 2 km, emblème reçu (s403) | 2 |
+| B7 | Rappel des armes en attente trop petit | P2 | corrigé non prouvé (rc.5, assisté) | 179 « pas de place » dans le journal **rc.5** : icône et compteur agrandis, vus à l’écran (s397) | 2 |
 | B8 | Ennemis vus d'un seul côté | P0 | corrigé non prouvé (assisté s350, s351) | Colisée : le jeu crée et supprime lui-même quatre variantes par emplacement, aussi sans coop. Les endormies prenaient les places des vrais ennemis dans le message : 5 oubliés avant, 0 après | 2 |
 | B9 | Téléportation de sanctuaire différente | P0 | corrigé non prouvé (avec B6) | Même cause que B6 | 2 |
-| B10 | Ami invisible dans le labyrinthe | P0 | corrigé non prouvé (assisté s331) | Sanctuaire 039. L'hôte tient le mécanisme de 2:23:31 à 2:26:31. L'ami arrive pendant ce temps. Son personnage n'est créé qu'à 2:26:31, quand l'hôte lâche : le mod ne crée rien tant que Link est « pris par un événement » | 2 |
+| B10 | Ami invisible dans le labyrinthe | P0 | corrigé non prouvé (assisté s331) | Sanctuaire 039. L'hôte tient le mécanisme de 2:23:31 à 2:26:31. L'ami arrive pendant ce temps. Son personnage n'est créé qu'à 2:26:31, quand l'hôte lâche : le mod ne crée rien tant que Link est « pris par un événement » **rc.5** : ami debout sur le labyrinthe, il suit le plateau (s394) | 2 |
 | B11 | Ennemis différents après une mort | P0 | corrigé non prouvé (assisté s328 : bug reproduit ; s329 : 4 morts, 0 envoi) | 23 rechargements de l'hôte après une mort sont restés chez lui. Deux autres (3:41:10 et 3:41:42) ont été pris pour un rechargement volontaire et **envoyés à tout le groupe** : morts de 25 ennemis et 28 étapes de la partie oubliées. Cela arrive quand on meurt de nouveau juste après être revenu | 2 |
 
 ## Trouvé dans S3, non signalé
@@ -33,7 +33,7 @@ Le détail de S3 est dans [son relevé](evidence/2027-01-01_session-rc4.4.md).
 |---|---|---|---|---|---|
 | N1 | Jeu figé pendant une sauvegarde automatique | P0 | corrigé non prouvé (assisté s330 : disque ralenti à 1,5 s, arrêt forcé) | 759 ms à 0:35:21 et 283 ms à 2:57:34, dans le code du mod, juste après une sauvegarde | 1 |
 | N2 | Jeu figé 1,5 s avant une scène commune | P1 | réduit, non rejoué | Attente de l'ami ramenée de 1,5 à 0,8 s en sanctuaire ; 9 réponses sur 10 arrivent en 0,7 s ou moins | 2 |
-| N3 | Ami disparu en entrant dans une autre zone | P0 | ouvert | 4:02:28, puis plus rien. Plantage, fermeture ou coupure : **impossible à savoir sans son journal** | 3 |
+| N3 | Ami disparu en entrant dans une autre zone | P0 | ouvert, diagnostic ajouté | 4:02:28, puis plus rien. Plantage, fermeture ou coupure : **impossible à savoir sans son journal** **rc.5** : toutes les absences des journaux de l’hôte sont expliquées ; le journal dit maintenant pourquoi un ami n’est pas affiché | 3 |
 | N4 | Messages encore préparés pour un joueur parti | P1 | corrigé non prouvé (assisté s353, s354) | Plus d'effet bref préparé pour un joueur muet depuis 30 s : plus de 1 000 messages perdus en 75 s avant, 0 après | 3 |
 | N5 | Coupure de 1,9 s, 69 % de pertes | P2 | corrigé prouvé | 2:34:43 : retour tout seul, rien de perdu dans le journal | — |
 | N6 | « Rejoindre » refusé 27 fois sur 35 | P2 | corrigé non prouvé (assisté s359, s360) | La demande attend 8 s au lieu d'être refusée ; être essoufflé ne bloque plus | 3 |
@@ -48,7 +48,7 @@ Journal de l'hôte seulement, rc.4.4 des deux côtés. Détail : [relevé](evide
 | B27 | Dialogue de Pru'ha bloqué | P0 | corrigé non prouvé | L'invité l'avait rencontrée seul, l'hôte non : deux branches de la même conversation, l'hôte attendait des réponses qui ne viendraient jamais. Cas reproduit (s317), puis conversation commune de bout en bout (s318). Manque : deux foyers | 2 |
 | B28 | Lanternes bleues d'Élimith pas synchronisées | P0 | corrigé non prouvé | Le jeu recrée les lanternes éteintes quand on marche ; pris pour une extinction et envoyé à l'ami, deux fois en S4. L'extinction elle-même n'a pas été reproduite, la recréation oui (s315, s316). Seconde cause, vue en s319 : une lanterne allumée dans les secondes qui suivent sa recréation n'était annoncée à personne ; corrigé (s320). Manque : allumage à la torche en vraie partie, deux foyers | 2 |
 | B29 | Encyclopédie non partagée | P1 | corrigé non prouvé | Rien ne la partageait. Fiches partagées, image officielle chez celui qui n'a pas pris la photo, vu à l'écran (s316). Gardée dans le fichier de sauvegarde et après rechargement (s321). Manque : deux foyers | 2 |
-| N8 | Scène du four d'Élimith jouée deux fois chez l'hôte | P2 | ouvert | S4, 783 s : `Demo363_0` rejouée pour l'ami, puis lancée par le jeu lui-même | 2 |
+| N8 | Scène du four d'Élimith jouée deux fois chez l'hôte | P2 | corrigé non prouvé (rc.5, assisté) | S4, 783 s : `Demo363_0` rejouée pour l'ami, puis lancée par le jeu lui-même **rc.5** : une fois chez chacun (s383, s392) ; doublon complet non reproduit sans la correction | 2 |
 
 ## Sessions rc.4.1 (S1 et S2)
 
@@ -58,7 +58,7 @@ Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 »
 |---|---|---|---|---|---|---|
 | B12 | Ping qui ne se supprime pas | P1 | corrigé non prouvé | assisté | Après une reconnexion | 3 |
 | B13 | Fenêtre de butin partagé | P1 | corrigé non prouvé | assisté ; S3 montre la fenêtre pour les noix Korogu | Quantité, son, plusieurs à la fois | 1 |
-| B14 | Rubis pour chacun | P0 | corrigé non prouvé | assisté | Vente, achat, rubis libres | 1 |
+| B14 | Rubis pour chacun | P0 | corrigé non prouvé | assisté ; achat et vente chez Terry (s408) | Rubis libres | 1 |
 | B15 | Ralentis personnels | P1 | corrigé non prouvé | assisté | Deux esquives à la fois, arc, parade | 2 |
 | B16 | Coffres qui s'envolent | P1 | corrigé non prouvé | assisté ; S3 : ballons d'octoroks rendus propres à chacun à 3:16 et 3:27 | Essai réel | 2 |
 | B17 | Physique des sanctuaires | P0 | corrigé non prouvé | assisté (033, 099) | Boule, plateformes, rotations, Polaris | 2 |
@@ -76,9 +76,9 @@ Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 »
 
 | N° | Sujet | Gravité | État | Phase |
 |---|---|---|---|---|
-| L1 | Récompense de quête comptée deux fois dans le sac commun | P0 | ouvert | 1 |
-| L2 | Plantage juste après une récompense | P0 | en partie : récompenses rendues une fois, retour de l'hôte sans perte pour l'invité (assisté s335). Achat non essayé ; le ramassage au sol non sauvegardé du joueur qui plante reste perdu | 1 |
-| L3 | Coop coupée, plantage pendant une sauvegarde : butin dû perdu | P1 | ouvert | 1 |
+| L1 | Récompense de quête comptée deux fois dans le sac commun | P0 | corrigé non prouvé (rc.5, auto et assisté s375, témoin s376) | 1 |
+| L2 | Plantage juste après une récompense | P0 | corrigé non prouvé (rc.5, auto et assisté s377 à s408, témoin s399). Achat et vente compris. Restent perdues les 2 ou 3 dernières secondes | 1 |
+| L3 | Coop coupée, plantage pendant une sauvegarde : butin dû perdu | P1 | en partie : plantage pendant une sauvegarde essayé, rien de perdu (s377) ; coop coupée non essayée | 1 |
 | L4 | Registre d'avance laissé par un arrêt brutal, utilisé par une autre sauvegarde | P1 | ouvert, rare | 1 |
 | L5 | Sauvegarde automatique bloquée 25 s, vue une fois | P1 | ouvert | 1 |
 | L6 | Plantage du sanctuaire 040 | P0 | corrigé non prouvé, jamais reproduit | 2 |
@@ -92,7 +92,7 @@ Aucun n'est clos : il manque à tous l'essai réel. « Sans signalement en S3 »
 
 ## Jamais joué
 
-Phase 4. Chaque ligne finit jouée à plusieurs, ou écrite comme limite de la 1.0 : Gardiens volants et tourelles ; cheval mort ou à l'écurie ; vente et achat ; arbre recoupé ; appareil photo ; Lithoroks ; purification de Naydra ; écailles de dragon ; œil de Stalhinox ; armure achetée à deux ; fin de l'Épreuve de l'épée ; suite de l'Ode aux Prodiges ; régénération en Expert sur plusieurs ennemis ; un sanctuaire entier de chaque type, proches et éloignés ; huit vrais joueurs.
+Phase 4. Chaque ligne finit jouée à plusieurs, ou écrite comme limite de la 1.0 : cheval mort ou à l'écurie ; arbre recoupé ; appareil photo ; Lithoroks ; purification de Naydra ; écailles de dragon ; œil de Stalhinox ; armure achetée à deux ; fin de l'Épreuve de l'épée ; suite de l'Ode aux Prodiges ; régénération en Expert sur plusieurs ennemis ; un sanctuaire entier de chaque type, proches et éloignés ; huit vrais joueurs.
 
 ## Ordre des corrections
 

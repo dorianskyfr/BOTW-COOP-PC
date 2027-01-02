@@ -90,11 +90,15 @@ static void cb_drop(bool now) {  // what the file says is over. now: the game en
 static void cb_gone(void) { if (cb.there) cb_drop(false); }
 // A dish on its way to a partner: it leaves once a copy without it is on the disk. The game may stop at any moment then: before,
 // the dish is still ours and was not sent; after, it is theirs only, whatever our save says.
-static void cb_ask(uint64_t now) { cb.ask++, cb.ask_ns = now, cb.snap_ns = 0, cb.pace = (CbPace){0}, dbag.next_ns = 0; }
+static void cb_ask(uint64_t now) {
+    cb.ask++, cb.ask_ns = now, cb.snap_ns = 0, cb.pace = (CbPace){0}, dbag.next_ns = 0;
+    if (cb_on() && !cb.base && cb.newest) cr_want();  // (played alone since the last save: no copy before the next one)
+}
 static bool cb_safe(uint64_t now) {  // (false and no longer asking: it is not to be sent)
     if (!cb.ask_ns) return true;
     bool used = cb_on() && !shared_inv_on() && !shared_rupees_on();
-    int way = cb_dish_way(used, __atomic_load_n(&cb_done, __ATOMIC_ACQUIRE) == cb.ask, cb.base, cb.newest, now - cb.ask_ns);
+    bool written = dish_newest_without || __atomic_load_n(&cb_done, __ATOMIC_ACQUIRE) == cb.ask;
+    int way = cb_dish_way(used, written, cb.base, cb.newest, now - cb.ask_ns);
     if (way == CB_SEND && !used) cb_gone();  // (no copy now: no older one either)
     if (way != CB_WAIT) cb.ask_ns = 0;
     return way == CB_SEND;
@@ -216,12 +220,13 @@ static void cb_save_end(int slot) {
     if (slot < 0 || slot >= HS_SLOTS) return;
     cb_from(slot);
     session_flag_since = session_flag_begun, cb.snap_ns = 0;
+    dish_saved(slot);
 }
 static void cb_load(int slot) {  // (co-op on or off)
     bool first = !cb.seen;
     cb.seen = true, cb.snap_ns = 0;
     if (revive.pending && dbag.have) return;  // (a death: the file still says what the pouch was)
-    dish_loaded();
+    dish_loaded(slot);
     cb_from(slot), session_flag_since = session_flag_begun = session_world_flag_n;
     cb.fresh = first && cb_on(), cb.idle_ns = 0;
     cb_back_forget();

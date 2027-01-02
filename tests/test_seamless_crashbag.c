@@ -136,7 +136,8 @@ static void steps(void) {
 static void dish(void) {
     CHECK(cb_dish_way(true, true, 5, 5, 0) == CB_SEND && cb_dish_way(true, true, 5, 5, CB_DISH_NS * 2) == CB_SEND);
     CHECK(cb_dish_way(true, false, 5, 5, CB_DISH_NS - 1) == CB_WAIT && cb_dish_way(true, false, 5, 5, CB_DISH_NS) == CB_BACK);
-    CHECK(cb_dish_way(true, false, 0, 5, CB_DISH_NS) == CB_BACK && cb_dish_way(true, false, 0, 0, 0) == CB_SEND);
+    CHECK(cb_dish_way(true, false, 0, 5, CB_DISH_NS) == CB_WAIT && cb_dish_way(true, false, 0, 5, CB_DISH_SAVE_NS) == CB_BACK);
+    CHECK(cb_dish_way(true, true, 0, 5, CB_DISH_NS) == CB_SEND && cb_dish_way(true, false, 0, 0, 0) == CB_SEND);
     CHECK(cb_dish_way(false, false, 5, 5, 0) == CB_SEND);
 }
 
